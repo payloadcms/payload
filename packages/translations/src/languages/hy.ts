@@ -559,6 +559,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     trash: 'աղբ',
     trashedCountSuccessfully: '{{count}} {{label}} տեղափոխվել է աղբարկղում։',
     treeLayout: 'Ծառ',
+    treeSearchResults:
+      'Համապատասխան փաստաթղթերը ցուցադրվում են հարթ ցանկով։ Ծառին վերադառնալու համար մաքրեք որոնումը, զտիչները և խմբավորումը։',
     true: 'Ճիշտ',
     unauthorized: 'Չթույլատրված',
     unchecked: 'Չնշված',

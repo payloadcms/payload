@@ -565,6 +565,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     trash: 'Prullenbak',
     trashedCountSuccessfully: '{{count}} {{label}} verplaatst naar prullenbak.',
     treeLayout: 'Boom',
+    treeSearchResults:
+      'Overeenkomende documenten worden als een platte lijst getoond. Wis zoeken, filters en groepering om terug te keren naar de boom.',
     true: 'Waar',
     unauthorized: 'Onbevoegd',
     unchecked: 'Niet geselecteerd',

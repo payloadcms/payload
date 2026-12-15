@@ -553,6 +553,8 @@ export const skTranslations: DefaultTranslationsObject = {
     trash: 'Koš',
     trashedCountSuccessfully: '{{count}} {{label}} presunuté do koša.',
     treeLayout: 'Strom',
+    treeSearchResults:
+      'Zodpovedajúce dokumenty sa zobrazujú ako plochý zoznam. Pre návrat k stromu zrušte vyhľadávanie, filtre a zoskupenie.',
     true: 'Pravda',
     unauthorized: 'Neoprávnený prístup',
     unchecked: 'Nevybrané',

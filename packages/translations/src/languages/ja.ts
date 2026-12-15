@@ -556,6 +556,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     trash: 'ゴミ箱',
     trashedCountSuccessfully: '{{count}} {{label}}がゴミ箱に移動しました。',
     treeLayout: 'ツリー',
+    treeSearchResults:
+      '一致するドキュメントをフラットなリストで表示しています。ツリーに戻るには検索、フィルター、グループ化を解除してください。',
     true: 'true',
     unauthorized: '未認証',
     unchecked: 'チェックなし',

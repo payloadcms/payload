@@ -555,6 +555,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     trash: 'Atkritumi',
     trashedCountSuccessfully: '{{count}} {{label}} pārvietoti uz miskasti.',
     treeLayout: 'Koks',
+    treeSearchResults:
+      'Atbilstošie dokumenti tiek rādīti plakanā sarakstā. Lai atgrieztos kokā, notīriet meklēšanu, filtrus un grupēšanu.',
     true: 'Patiesi',
     unauthorized: 'Neautorizēts',
     unchecked: 'Neatzīmēts',

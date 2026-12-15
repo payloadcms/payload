@@ -556,6 +556,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     trash: 'Otpad',
     trashedCountSuccessfully: '{{count}} {{label}} premješteno u smeće.',
     treeLayout: 'Stablo',
+    treeSearchResults:
+      'Odgovarajući dokumenti prikazani su kao ravni popis. Očistite pretraživanje, filtre i grupiranje za povratak na stablo.',
     true: 'Istinito',
     unauthorized: 'Neovlašteno',
     unchecked: 'Neoznačeno',

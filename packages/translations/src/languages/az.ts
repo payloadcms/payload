@@ -560,6 +560,8 @@ export const azTranslations: DefaultTranslationsObject = {
     trash: 'Zibil',
     trashedCountSuccessfully: '{{count}} {{label}} zibilə köçürüldü.',
     treeLayout: 'Ağac',
+    treeSearchResults:
+      'Uyğun sənədlər düz siyahıda göstərilir. Ağaca qayıtmaq üçün axtarışı, filtrləri və qruplaşdırmanı təmizləyin.',
     true: 'Doğru',
     unauthorized: 'İcazəsiz',
     unchecked: 'Seçilməmiş',

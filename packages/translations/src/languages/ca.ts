@@ -561,6 +561,8 @@ export const caTranslations: DefaultTranslationsObject = {
     trash: 'Brossa',
     trashedCountSuccessfully: "{{count}} {{label}} s'ha mogut a la paperera.",
     treeLayout: 'Arbre',
+    treeSearchResults:
+      'Els documents coincidents es mostren en una llista plana. Esborreu la cerca, els filtres i l’agrupació per tornar a l’arbre.',
     true: 'Veritat',
     unauthorized: 'No autoritzat',
     unchecked: 'Desmarcat',

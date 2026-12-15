@@ -549,6 +549,8 @@ export const taTranslations: DefaultTranslationsObject = {
     trash: 'குப்பை',
     trashedCountSuccessfully: '{{count}} {{label}} குப்பைக்குச் செலுத்தப்பட்டது.',
     treeLayout: 'மரம்',
+    treeSearchResults:
+      'பொருந்தும் ஆவணங்கள் தட்டையான பட்டியலாகக் காட்டப்படுகின்றன. மரத்திற்குத் திரும்ப தேடல், வடிப்பான்கள் மற்றும் குழுவாக்கத்தை நீக்கவும்.',
     true: 'உண்மை',
     unauthorized: 'அனுமதி இல்லை',
     unchecked: 'தேர்வு செய்யப்படாத',

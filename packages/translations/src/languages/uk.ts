@@ -552,6 +552,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     trash: 'Сміття',
     trashedCountSuccessfully: '{{count}} {{label}} перенесено в кошик.',
     treeLayout: 'Дерево',
+    treeSearchResults:
+      'Знайдені документи показано пласким списком. Очистьте пошук, фільтри й групування, щоб повернутися до дерева.',
     true: 'Так',
     unauthorized: 'Немає доступу',
     unchecked: 'Необрано',

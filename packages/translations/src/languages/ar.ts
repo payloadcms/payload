@@ -544,6 +544,8 @@ export const arTranslations: DefaultTranslationsObject = {
     trash: 'سلة المهملات',
     trashedCountSuccessfully: '{{count}} {{label}} تم نقلها إلى سلة المهملات.',
     treeLayout: 'شجرة',
+    treeSearchResults:
+      'تُعرض المستندات المطابقة في قائمة مسطحة. امسح البحث وعوامل التصفية والتجميع للعودة إلى الشجرة.',
     true: 'صحيح',
     unauthorized: 'غير مصرح به',
     unchecked: 'غير محدد',

@@ -559,6 +559,8 @@ export const nbTranslations: DefaultTranslationsObject = {
     trash: 'Søppel',
     trashedCountSuccessfully: '{{count}} {{label}} flyttet til søppel.',
     treeLayout: 'Tre',
+    treeSearchResults:
+      'Samsvarende dokumenter vises som en flat liste. Fjern søk, filtre og gruppering for å gå tilbake til treet.',
     true: 'Sann',
     unauthorized: 'Ikke autorisert',
     unchecked: 'Uavhuket',

@@ -531,6 +531,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     trash: '垃圾箱',
     trashedCountSuccessfully: '{{count}} {{label}} 被移至垃圾箱。',
     treeLayout: '树形',
+    treeSearchResults: '匹配的文档以平铺列表显示。清除搜索、筛选和分组以返回树形视图。',
     true: '是',
     unauthorized: '未经授权',
     unchecked: '未选中',

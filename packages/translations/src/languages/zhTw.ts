@@ -529,6 +529,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     trash: '垃圾桶',
     trashedCountSuccessfully: '{{count}} 個 {{label}} 已移至垃圾桶。',
     treeLayout: '樹狀',
+    treeSearchResults: '符合條件的文件以平面清單顯示。清除搜尋、篩選及分組以返回樹狀檢視。',
     true: '是',
     unauthorized: '未經授權',
     unchecked: '未勾選',

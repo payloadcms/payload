@@ -556,6 +556,8 @@ export const daTranslations: DefaultTranslationsObject = {
     trash: 'Affald',
     trashedCountSuccessfully: '{{count}} {{label}} flyttet til papirkurven.',
     treeLayout: 'Træ',
+    treeSearchResults:
+      'Matchende dokumenter vises som en flad liste. Ryd søgning, filtre og gruppering for at vende tilbage til træet.',
     true: 'Sandt',
     unauthorized: 'Uautoriseret',
     unchecked: 'Ikke markeret',

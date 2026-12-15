@@ -553,6 +553,8 @@ export const isTranslations: DefaultTranslationsObject = {
     trash: 'Rusl',
     trashedCountSuccessfully: '{{count}} {{label}} færð í rusl.',
     treeLayout: 'Tré',
+    treeSearchResults:
+      'Samsvarandi skjöl eru sýnd sem flatur listi. Hreinsaðu leit, síur og flokkun til að fara aftur í tréð.',
     true: 'Satt',
     unauthorized: 'Óheimilt',
     unchecked: 'Óhakið',

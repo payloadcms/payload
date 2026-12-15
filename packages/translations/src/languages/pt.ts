@@ -561,6 +561,8 @@ export const ptTranslations: DefaultTranslationsObject = {
     trash: 'Lixo',
     trashedCountSuccessfully: '{{count}} {{label}} movido para o lixo.',
     treeLayout: 'Árvore',
+    treeSearchResults:
+      'Os documentos correspondentes são apresentados numa lista simples. Limpe a pesquisa, os filtros e o agrupamento para voltar à árvore.',
     true: 'Verdadeiro',
     unauthorized: 'Não autorizado',
     unchecked: 'Desmarcado',

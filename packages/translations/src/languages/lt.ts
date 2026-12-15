@@ -561,6 +561,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     trash: 'Šiukšlės',
     trashedCountSuccessfully: '{{count}} {{label}} perkeltas į šiukšlinę.',
     treeLayout: 'Medis',
+    treeSearchResults:
+      'Atitinkantys dokumentai rodomi plokščiame sąraše. Norėdami grįžti prie medžio, išvalykite paiešką, filtrus ir grupavimą.',
     true: 'Tiesa',
     unauthorized: 'Neleistinas',
     unchecked: 'Nežymėta',

@@ -560,6 +560,8 @@ export const ruTranslations: DefaultTranslationsObject = {
     trash: 'Мусор',
     trashedCountSuccessfully: '{{count}} {{label}} перемещено в корзину.',
     treeLayout: 'Дерево',
+    treeSearchResults:
+      'Найденные документы показаны плоским списком. Сбросьте поиск, фильтры и группировку, чтобы вернуться к дереву.',
     true: 'Правда',
     unauthorized: 'Нет доступа',
     unchecked: 'Не отмечено',

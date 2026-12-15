@@ -569,6 +569,8 @@ export const frTranslations: DefaultTranslationsObject = {
     trash: 'Corbeille',
     trashedCountSuccessfully: '{{count}} {{label}} déplacé à la corbeille.',
     treeLayout: 'Arbre',
+    treeSearchResults:
+      'Les documents correspondants sont affichés dans une liste à plat. Effacez la recherche, les filtres et le regroupement pour revenir à l’arbre.',
     true: 'Vrai',
     unauthorized: 'Non autorisé',
     unchecked: 'Non coché',

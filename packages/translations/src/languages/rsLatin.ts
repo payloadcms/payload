@@ -556,6 +556,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     trash: 'Otpad',
     trashedCountSuccessfully: '{{count}} {{label}} premešteno u kantu za smeće.',
     treeLayout: 'Stablo',
+    treeSearchResults:
+      'Odgovarajući dokumenti su prikazani kao ravna lista. Obrišite pretragu, filtere i grupisanje za povratak na stablo.',
     true: 'Istinito',
     unauthorized: 'Niste autorizovani',
     unchecked: 'Neoznačeno',

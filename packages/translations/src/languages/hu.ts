@@ -565,6 +565,8 @@ export const huTranslations: DefaultTranslationsObject = {
     trash: 'Szemét',
     trashedCountSuccessfully: '{{count}} {{label}} átkerült a szemeteskukába.',
     treeLayout: 'Fa',
+    treeSearchResults:
+      'Az egyező dokumentumok lapos listában jelennek meg. A fához való visszatéréshez törölje a keresést, a szűrőket és a csoportosítást.',
     true: 'Igaz',
     unauthorized: 'Jogosulatlan',
     unchecked: 'Nincs bejelölve',

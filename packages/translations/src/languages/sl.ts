@@ -555,6 +555,8 @@ export const slTranslations: DefaultTranslationsObject = {
     trash: 'Smeti',
     trashedCountSuccessfully: '{{count}} {{label}} premaknjeno v smeti.',
     treeLayout: 'Drevo',
+    treeSearchResults:
+      'Ujemajoči se dokumenti so prikazani kot raven seznam. Počistite iskanje, filtre in združevanje za vrnitev v drevo.',
     true: 'Da',
     unauthorized: 'Nepooblaščeno',
     unchecked: 'Nepotrjeno',

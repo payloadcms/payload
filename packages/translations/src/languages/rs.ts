@@ -555,6 +555,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     trash: 'Smeće',
     trashedCountSuccessfully: '{{count}} {{label}} premješteno u smeće.',
     treeLayout: 'Стабло',
+    treeSearchResults:
+      'Одговарајући документи су приказани као равна листа. Обришите претрагу, филтере и груписање за повратак на стабло.',
     true: 'Istinito',
     unauthorized: 'Нисте ауторизовани',
     unchecked: 'Neoznačeno',

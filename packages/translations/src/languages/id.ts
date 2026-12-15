@@ -559,6 +559,8 @@ export const idTranslations: DefaultTranslationsObject = {
     trash: 'Tempat Sampah',
     trashedCountSuccessfully: '{{count}} {{label}} dipindahkan ke tempat sampah.',
     treeLayout: 'Pohon',
+    treeSearchResults:
+      'Dokumen yang cocok ditampilkan sebagai daftar datar. Hapus pencarian, filter, dan pengelompokan untuk kembali ke pohon.',
     true: 'Benar',
     unauthorized: 'Tidak Sah',
     unchecked: 'Belum dicentang',

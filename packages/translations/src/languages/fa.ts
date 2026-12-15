@@ -548,6 +548,8 @@ export const faTranslations: DefaultTranslationsObject = {
     trash: 'سطل زباله',
     trashedCountSuccessfully: '{{count}} {{label}} به سطل زباله منتقل شد.',
     treeLayout: 'درخت',
+    treeSearchResults:
+      'سندهای منطبق به صورت فهرست مسطح نمایش داده می‌شوند. برای بازگشت به درخت، جستجو، فیلترها و گروه‌بندی را پاک کنید.',
     true: 'بله',
     unauthorized: 'غیرمجاز',
     unchecked: 'لغو انتخاب',

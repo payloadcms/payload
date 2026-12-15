@@ -565,6 +565,8 @@ export const esTranslations: DefaultTranslationsObject = {
     trash: 'Basura',
     trashedCountSuccessfully: '{{count}} {{label}} movidos a la papelera.',
     treeLayout: 'Árbol',
+    treeSearchResults:
+      'Los documentos coincidentes se muestran en una lista plana. Borra la búsqueda, los filtros y la agrupación para volver al árbol.',
     true: 'Verdadero',
     unauthorized: 'No autorizado',
     unchecked: 'No seleccionado',

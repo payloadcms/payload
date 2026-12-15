@@ -570,6 +570,8 @@ export const deTranslations: DefaultTranslationsObject = {
     trash: 'Papierkorb',
     trashedCountSuccessfully: '{{count}} {{label}} wurde in den Papierkorb verschoben.',
     treeLayout: 'Baum',
+    treeSearchResults:
+      'Passende Dokumente werden als flache Liste angezeigt. Entferne Suche, Filter und Gruppierung, um zum Baum zurückzukehren.',
     true: 'Wahr',
     unauthorized: 'Nicht autorisiert',
     unchecked: 'Nicht ausgewählt',

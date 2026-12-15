@@ -556,6 +556,8 @@ export const plTranslations: DefaultTranslationsObject = {
     trash: 'Śmieci',
     trashedCountSuccessfully: '{{count}} {{label}} przeniesiono do kosza.',
     treeLayout: 'Drzewo',
+    treeSearchResults:
+      'Pasujące dokumenty są wyświetlane jako płaska lista. Wyczyść wyszukiwanie, filtry i grupowanie, aby wrócić do drzewa.',
     true: 'Prawda',
     unauthorized: 'Brak autoryzacji',
     unchecked: 'Niezaznaczone',

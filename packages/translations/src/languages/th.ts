@@ -536,6 +536,8 @@ export const thTranslations: DefaultTranslationsObject = {
     trash: 'ถังขยะ',
     trashedCountSuccessfully: '{{count}} {{label}} ถูกย้ายไปยังถังขยะ',
     treeLayout: 'แผนผังต้นไม้',
+    treeSearchResults:
+      'แสดงเอกสารที่ตรงกันเป็นรายการแบบเรียบ ล้างการค้นหา ตัวกรอง และการจัดกลุ่มเพื่อกลับไปยังแผนผังต้นไม้',
     true: 'จริง',
     unauthorized: 'ไม่ได้รับอนุญาต',
     unchecked: 'ยังไม่ได้เลือก',

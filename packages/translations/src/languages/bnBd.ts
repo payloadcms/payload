@@ -557,6 +557,8 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     trash: 'আবর্জনা',
     trashedCountSuccessfully: '{{count}} {{label}} ট্র্যাশে মুভ করা হয়েছে।',
     treeLayout: 'ট্রি',
+    treeSearchResults:
+      'মিলে যাওয়া নথিগুলি সমতল তালিকায় দেখানো হচ্ছে। ট্রিতে ফিরতে অনুসন্ধান, ফিল্টার ও গ্রুপিং সরান।',
     true: 'সত্য',
     unauthorized: 'অননুমোদিত',
     unchecked: 'অচিহ্নিত',

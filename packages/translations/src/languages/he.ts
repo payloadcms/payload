@@ -540,6 +540,8 @@ export const heTranslations: DefaultTranslationsObject = {
     trash: 'זבל',
     trashedCountSuccessfully: '{{count}} {{label}} הועברו לפח.',
     treeLayout: 'עץ',
+    treeSearchResults:
+      'המסמכים התואמים מוצגים ברשימה שטוחה. יש לנקות את החיפוש, המסננים והקיבוץ כדי לחזור לעץ.',
     true: 'True',
     unauthorized: 'אין הרשאה',
     unchecked: 'לא מסומן',

@@ -552,6 +552,8 @@ export const etTranslations: DefaultTranslationsObject = {
     trash: 'Prügi',
     trashedCountSuccessfully: '{{count}} {{label}} kanti prügikasti.',
     treeLayout: 'Puu',
+    treeSearchResults:
+      'Sobivad dokumendid kuvatakse lameda loendina. Puusse naasmiseks tühjendage otsing, filtrid ja rühmitamine.',
     true: 'Tõene',
     unauthorized: 'Volitamata',
     unchecked: 'Märkimata',

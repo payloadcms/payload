@@ -558,6 +558,8 @@ export const svTranslations: DefaultTranslationsObject = {
     trash: 'Papperskorg',
     trashedCountSuccessfully: '{{count}} {{label}} flyttades till papperskorgen.',
     treeLayout: 'Träd',
+    treeSearchResults:
+      'Matchande dokument visas som en platt lista. Rensa sökning, filter och gruppering för att återgå till trädet.',
     true: 'Sann',
     unauthorized: 'Obehörig',
     unchecked: 'Omarkerad',

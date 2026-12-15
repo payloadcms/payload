@@ -562,6 +562,8 @@ export const trTranslations: DefaultTranslationsObject = {
     trash: 'Çöp',
     trashedCountSuccessfully: '{{count}} {{label}} çöp kutusuna taşındı.',
     treeLayout: 'Ağaç',
+    treeSearchResults:
+      'Eşleşen belgeler düz liste olarak gösteriliyor. Ağaca dönmek için aramayı, filtreleri ve gruplandırmayı temizleyin.',
     true: 'Doğru',
     unauthorized: 'Yetkisiz',
     unchecked: 'Seçilmemiş',

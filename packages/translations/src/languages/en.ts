@@ -556,6 +556,8 @@ export const enTranslations = {
     trash: 'Trash',
     trashedCountSuccessfully: '{{count}} {{label}} moved to trash.',
     treeLayout: 'Tree',
+    treeSearchResults:
+      'Showing matching documents as a flat list. Clear search, filters and grouping to return to the tree.',
     true: 'True',
     unauthorized: 'Unauthorized',
     unchecked: 'Unchecked',

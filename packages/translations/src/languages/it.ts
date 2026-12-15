@@ -564,6 +564,8 @@ export const itTranslations: DefaultTranslationsObject = {
     trash: 'Cestino',
     trashedCountSuccessfully: '{{count}} {{label}} spostati nel cestino.',
     treeLayout: 'Albero',
+    treeSearchResults:
+      'I documenti corrispondenti sono mostrati in un elenco piatto. Rimuovi ricerca, filtri e raggruppamento per tornare all’albero.',
     true: 'Vero',
     unauthorized: 'Non autorizzato',
     unchecked: 'Non selezionato',

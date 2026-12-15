@@ -545,6 +545,8 @@ export const myTranslations: DefaultTranslationsObject = {
     trash: 'ဖျက်သိမ်းခြင်း',
     trashedCountSuccessfully: '{{count}} {{label}} သို့ ဖယ်ရှားလိုက်သည်။',
     treeLayout: 'သစ်ပင်ပုံစံ',
+    treeSearchResults:
+      'ကိုက်ညီသော စာရွက်စာတမ်းများကို ရိုးရိုးစာရင်းဖြင့် ပြထားသည်။ သစ်ပင်ပုံစံသို့ ပြန်ရန် ရှာဖွေမှု၊ စစ်ထုတ်မှုနှင့် အုပ်စုဖွဲ့မှုကို ရှင်းလင်းပါ။',
     true: 'အမှန်',
     unauthorized: 'အခွင့်မရှိပါ။',
     unchecked: 'မစစ်ဆေးရသေးပါ',

@@ -553,6 +553,8 @@ export const koTranslations: DefaultTranslationsObject = {
     trash: '휴지통',
     trashedCountSuccessfully: '{{count}} {{label}}가 휴지통으로 이동했습니다.',
     treeLayout: '트리',
+    treeSearchResults:
+      '일치하는 문서를 일반 목록으로 표시합니다. 트리로 돌아가려면 검색, 필터 및 그룹화를 해제하세요.',
     true: '참',
     unauthorized: '권한 없음',
     unchecked: '선택되지 않음',

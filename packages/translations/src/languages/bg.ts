@@ -557,6 +557,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     trash: 'Боклук',
     trashedCountSuccessfully: '{{count}} {{label}} преместени в кошчето.',
     treeLayout: 'Дърво',
+    treeSearchResults:
+      'Съвпадащите документи са показани като плосък списък. Изчистете търсенето, филтрите и групирането, за да се върнете към дървото.',
     true: 'Вярно',
     unauthorized: 'Неоторизиран',
     unchecked: 'Непроверен',
