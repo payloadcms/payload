@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { Payload, PayloadRequest, Where } from '../types/index.js'
 
 import { APIError } from '../errors/index.js'
@@ -102,6 +104,16 @@ export const resolveEffectiveOperations = async ({
           req,
           write,
         })
+
+        // Publishing a locale retains only previously published translations on the row.
+        // Apply stored draft translations last so a later publication cannot remove them.
+        const status = write.data._status
+        if (write.operation === 'publish' && write.locales && isDraft({ status })) {
+          write.locales = [...write.locales].sort(
+            (a, b) =>
+              Number(isDraft({ locale: a, status })) - Number(isDraft({ locale: b, status })),
+          )
+        }
       }
     }
 
@@ -257,7 +269,7 @@ const resolveWrites = async ({
   }
 
   const rowIsPublished = isPublished(shadow._status)
-  const newerDraft = await findNewerDraft({ collectionSlug, payload, req, shadow })
+  const latestDraft = await findLatestDraft({ collectionSlug, payload, req, shadow })
 
   if (change.operation === 'create') {
     // Only the latest source state is applied. If a branch published and then
@@ -266,8 +278,8 @@ const resolveWrites = async ({
     return [
       ...getTrashAccessWrites({ collectionSlug, payload, shadow }),
       {
-        data: newerDraft ?? shadow,
-        draft: Boolean(newerDraft) || !rowIsPublished,
+        data: latestDraft ?? shadow,
+        draft: Boolean(latestDraft) || !rowIsPublished,
         operation: 'create',
       },
     ]
@@ -295,12 +307,18 @@ const resolveWrites = async ({
     shadow,
   })
 
-  if (newerDraft) {
+  // A normal update can store a partial translation with draft status on the branch row.
+  // The version stores the row ID as its parent. Compare the content as timestamps can tie.
+  const isVersionOnlyDraft =
+    latestDraft &&
+    (!publishedOnBranch || !isDeepStrictEqual({ ...latestDraft, id: shadow.id }, shadow))
+
+  if (isVersionOnlyDraft) {
     return [
       ...(trashStateWrite
         ? [{ ...trashStateWrite, trashState: 'apply' as const }]
         : getTrashAccessWrites({ collectionSlug, payload, shadow })),
-      { data: newerDraft, draft: true, operation: 'update' },
+      { data: latestDraft, draft: true, operation: 'update' },
     ]
   }
 
@@ -474,13 +492,8 @@ const hasBranchPublishedVersion = async ({
   return false
 }
 
-/**
- * The branch's newest version when it sits above the branch's published row.
- *
- * Returns null when the newest version *is* the published state, so that a
- * publish is not applied twice — once as the row and again as its own version.
- */
-const findNewerDraft = async ({
+/** Return the latest version if at least one locale has draft status. */
+const findLatestDraft = async ({
   collectionSlug,
   payload,
   req,
