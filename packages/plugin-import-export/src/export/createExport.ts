@@ -10,18 +10,14 @@ import type { ExportDoc } from '../types.js'
 import { applyFieldHooks } from '../utilities/applyFieldHooks.js'
 import { buildDisabledFieldRegex } from '../utilities/buildDisabledFieldRegex.js'
 import { escapeCSVFormulaString } from '../utilities/escapeCSVFormulaString.js'
+import { registerFieldHooks } from '../utilities/flattenedFields.js'
 import { flattenObject } from '../utilities/flattenObject.js'
-import {
-  getCustomBeforeExportFieldPaths,
-  getExportFieldFunctions,
-} from '../utilities/getExportFieldFunctions.js'
+import { getExportFieldFunctions } from '../utilities/getExportFieldFunctions.js'
 import { getFilename } from '../utilities/getFilename.js'
 import { getSchemaColumns, mergeColumns } from '../utilities/getSchemaColumns.js'
 import { getSelect } from '../utilities/getSelect.js'
 import { validateLimitValue } from '../utilities/validateLimitValue.js'
 import { createExportBatchProcessor, type ExportFindArgs } from './batchProcessor.js'
-import { filterDiscoveryColumnsReplacedByCustomHooks } from './filterDiscoveryColumnsReplacedByCustomHooks.js'
-import { resolveStreamedCSVColumns } from './resolveStreamedCSVColumns.js'
 
 export type Export = {
   /**
@@ -220,8 +216,11 @@ export const createExport = async (args: CreateExportArgs) => {
     includeCustom: false,
   })
 
-  const customBeforeExportFieldPaths = getCustomBeforeExportFieldPaths({
-    fields: collectionConfig.flattenedFields,
+  const customBeforeExportFieldPaths: string[] = []
+  registerFieldHooks(collectionConfig.flattenedFields, '', {}, (field, fullKey) => {
+    if (typeof field.custom?.['plugin-import-export']?.hooks?.beforeExport === 'function') {
+      customBeforeExportFieldPaths.push(fullKey)
+    }
   })
 
   const exportHooks = collectionConfig.custom?.['plugin-import-export']?.exportHooks
@@ -298,15 +297,9 @@ export const createExport = async (args: CreateExportArgs) => {
       }
     }
 
-    // Header columns are fixed once the first CSV chunk is written. Scan every
-    // batch first so a later document with a longer array (or any other key the
-    // first page never had) is not dropped. This matches the non-streaming path,
-    // which collects columns across all pages before writing.
-    //
-    // Discovery uses built-in serializers only (no custom beforeExport) so json /
-    // relationship columns match streamed rows, while custom hooks still run once
-    // per doc during the stream. Hook-derived keys (and any first-fetch drift)
-    // are merged when the first streamed batch is finalized below.
+    // Header columns are fixed once the first CSV chunk is written. Discover
+    // columns across every page first so later-batch array indices (and any
+    // other keys the first page never had) are not dropped.
     let allColumns: string[] = []
     let columnsFinalized = false
     let scannedColumns: string[] = []
@@ -336,16 +329,13 @@ export const createExport = async (args: CreateExportArgs) => {
           ),
       })
 
-      allColumns = resolveStreamedCSVColumns({
-        scannedColumns,
-        schemaColumns,
-      })
+      allColumns = mergeColumns(schemaColumns, scannedColumns)
 
       if (debug) {
         req.payload.logger.debug({
           dataColumnsCount: scannedColumns.length,
           finalColumnsCount: allColumns.length,
-          msg: 'Pre-scanned CSV columns across all batches',
+          msg: 'Discovered CSV columns across all batches',
         })
       }
     }
@@ -415,14 +405,10 @@ export const createExport = async (args: CreateExportArgs) => {
 
           const originalDocs = result.docs as Record<string, unknown>[]
 
-          // Pre-scan already merged schema columns with every batch. When a
-          // before hook rewrites this batch, drop keys it removed and keep keys
-          // it added, without discarding columns that only exist in later batches.
-          let firstBatchRawColumns: string[] | undefined
+          // Capture pre-hook keys so an in-place before hook cannot hide removals.
+          const rawColumns: string[] = []
           if (!columnsFinalized) {
-            const rawColumns: string[] = []
             const seenRawColumns = new Set<string>()
-
             for (const row of batchRows) {
               for (const key of Object.keys(row)) {
                 if (!seenRawColumns.has(key)) {
@@ -431,8 +417,6 @@ export const createExport = async (args: CreateExportArgs) => {
                 }
               }
             }
-
-            firstBatchRawColumns = rawColumns
           }
 
           let batchRowsToWrite = batchRows
@@ -451,7 +435,6 @@ export const createExport = async (args: CreateExportArgs) => {
           if (!columnsFinalized) {
             const hookColumns: string[] = []
             const seenHookColumns = new Set<string>()
-
             for (const row of batchRowsToWrite) {
               for (const key of Object.keys(row)) {
                 if (!seenHookColumns.has(key)) {
@@ -461,43 +444,45 @@ export const createExport = async (args: CreateExportArgs) => {
               }
             }
 
-            const rawColumns = firstBatchRawColumns ?? []
-            // Discovery may record built-in keys (e.g. serialized `metadata`) for
-            // fields whose custom beforeExport later expands or renames them.
-            // Drop those discovery keys once the first post-field-hook rows are known.
-            const filteredScannedColumns = filterDiscoveryColumnsReplacedByCustomHooks({
-              customFieldPaths: customBeforeExportFieldPaths,
-              scannedColumns,
-              streamedColumns: rawColumns.length > 0 ? rawColumns : hookColumns,
+            // Drop discovery parent keys that a custom beforeExport replaced with
+            // expanded children (e.g. `metadata` → `metadata_note`). Keep later
+            // array indices under the same field.
+            const streamedColumns = rawColumns.length > 0 ? rawColumns : hookColumns
+            const streamedSet = new Set(streamedColumns)
+            const customPathSet = new Set(customBeforeExportFieldPaths)
+            const filteredScannedColumns = scannedColumns.filter((key) => {
+              if (!customPathSet.has(key) || streamedSet.has(key)) {
+                return true
+              }
+              return !streamedColumns.some((streamedKey) => streamedKey.startsWith(`${key}_`))
             })
 
             if (Boolean(exportHooks?.before) && batchRowsToWrite.length > 0) {
-              allColumns = resolveStreamedCSVColumns({
-                hookColumns,
-                rawColumns,
-                scannedColumns: filteredScannedColumns,
-                schemaColumns,
-              })
+              const hookColumnSet = new Set(hookColumns)
+              const removedByHook = rawColumns.filter((key) => !hookColumnSet.has(key))
+              const merged = mergeColumns(schemaColumns, [
+                ...filteredScannedColumns,
+                ...hookColumns,
+              ])
+              const allowed = new Set<string>([...hookColumns, ...filteredScannedColumns])
+              for (const key of removedByHook) {
+                allowed.delete(key)
+              }
+              allColumns = merged.filter((column) => allowed.has(column))
             } else {
-              // Merge first fetched batch keys (post field-hook flatten) so
-              // hook-derived columns and any keys that appeared after the
-              // pre-scan are present before rows are padded.
-              const firstBatchColumns = rawColumns.length > 0 ? rawColumns : hookColumns
+              const firstBatchColumns = streamedColumns
               const mergedScannedColumns = [...filteredScannedColumns]
               const seenScannedColumns = new Set(filteredScannedColumns)
-
               for (const key of firstBatchColumns) {
                 if (!seenScannedColumns.has(key)) {
                   seenScannedColumns.add(key)
                   mergedScannedColumns.push(key)
                 }
               }
-
-              allColumns = resolveStreamedCSVColumns({
-                scannedColumns:
-                  mergedScannedColumns.length > 0 ? mergedScannedColumns : firstBatchColumns,
+              allColumns = mergeColumns(
                 schemaColumns,
-              })
+                mergedScannedColumns.length > 0 ? mergedScannedColumns : firstBatchColumns,
+              )
             }
             columnsFinalized = true
 
