@@ -34,6 +34,15 @@ export type AdminContextCache = {
   getPartial: (
     createPartialContext: () => Promise<PartialAdminContext>,
   ) => Promise<PartialAdminContext>
+  /**
+   * Reuses the permissions of one user and locale within the current request. Without it, every
+   * admin context (the root layout, the page and its metadata) computes the full permissions again,
+   * which walks every field of every collection, global and block.
+   */
+  getPermissions?: (
+    resolvePermissions: () => Promise<AdminContext['permissions']>,
+    ...cacheArgs: unknown[]
+  ) => Promise<AdminContext['permissions']>
   /** Reuses a complete admin context for the supplied key and cache arguments. */
   getRequest: (
     createContext: () => Promise<AdminContext>,
@@ -181,7 +190,16 @@ export async function initAdminContext({
       }
     }
 
-    const permissions = await getAccessResults({ req })
+    const resolvePermissions = () => getAccessResults({ req })
+    const permissions = cache?.getPermissions
+      ? await cache.getPermissions(
+          resolvePermissions,
+          payload,
+          req.user?.collection,
+          req.user?.id,
+          req.locale,
+        )
+      : await resolvePermissions()
 
     return {
       cookies,
