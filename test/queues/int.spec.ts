@@ -1,3 +1,5 @@
+import type { Where } from 'payload'
+
 import { spawn } from 'node:child_process'
 import path from 'path'
 import {
@@ -2541,6 +2543,49 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
 
     expect(jobAfterRelease.processingToken).toBe('other-worker')
     expect(jobAfterRelease.processingUntil).toBeTruthy()
+  })
+
+  test('should cancel only the scheduled job with the exact input message', async ({ payload }) => {
+    const message = "Editor's Café/UK"
+    const waitUntil = new Date(Date.now() + 60_000)
+    const job = await payload.jobs.queue({
+      input: { message },
+      overrideAccess: true,
+      task: 'CreateSimple',
+      waitUntil,
+    })
+    const otherJob = await payload.jobs.queue({
+      input: { message: `${message} 2` },
+      overrideAccess: true,
+      task: 'CreateSimple',
+      waitUntil,
+    })
+
+    const where: Where = {
+      and: [{ taskSlug: { equals: 'CreateSimple' } }, { 'input.message': { equals: message } }],
+    }
+    const { totalDocs } = await payload.count({
+      collection: 'payload-jobs',
+      overrideAccess: true,
+      where,
+    })
+    expect(totalDocs).toBe(1)
+
+    await payload.jobs.cancel({ overrideAccess: true, where })
+
+    const canceled = await payload.findByID({
+      id: job.id,
+      collection: 'payload-jobs',
+      overrideAccess: true,
+    })
+    const pending = await payload.findByID({
+      id: otherJob.id,
+      collection: 'payload-jobs',
+      overrideAccess: true,
+    })
+    expect(canceled.error).toMatchObject({ cancelled: true })
+    expect(pending.hasError).toBe(false)
+    expect(pending.waitUntil).toBe(waitUntil.toISOString())
   })
 
   test('ensure jobs can be cancelled using payload.jobs.cancel', async ({ payload }) => {
