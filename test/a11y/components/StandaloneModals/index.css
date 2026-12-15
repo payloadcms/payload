@@ -1,0 +1,23 @@
+.standalone-modal-container.payload__modal-container {
+  pointer-events: none;
+}
+
+.standalone-modal-container > [data-payload-modal-slug] {
+  pointer-events: auto;
+}
+
+.standalone-modal-container > .nonmodal-dialog {
+  inset-inline-start: auto;
+  inset-inline-end: var(--spacer-3);
+  width: calc(var(--spacer-3) * 20);
+  min-block-size: 0;
+  padding: var(--spacer-3);
+  background: var(--color-bg);
+}
+
+.standalone-modal-background button,
+.standalone-modal-background input,
+.nonmodal-dialog button,
+.nonmodal-dialog input {
+  min-block-size: var(--spacer-4);
+}

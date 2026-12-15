@@ -1,5 +1,5 @@
 'use client'
-import { Modal, useModal } from '@faceless-ui/modal'
+import { useModal } from '@faceless-ui/modal'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import type { LabelSegment } from './highlightLabel.js'
@@ -11,6 +11,7 @@ import { useConfig } from '../../providers/Config/index.js'
 import { useEntityVisibility } from '../../providers/EntityVisibility/index.js'
 import { useRouter } from '../../providers/RouterAdapter/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
+import { Modal } from '../Modal/index.js'
 import { buildActions } from './buildActions.js'
 import { filterActions } from './filterActions.js'
 import { splitLabelByMatches } from './highlightLabel.js'
@@ -41,6 +42,7 @@ export const CommandPalette: React.FC = () => {
   const [search, setSearch] = useState('')
   const [rawActiveIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const focusTrapOptions = useMemo(() => ({ initialFocus: () => inputRef.current }), [])
 
   const listboxId = useId()
 
@@ -73,12 +75,11 @@ export const CommandPalette: React.FC = () => {
   const activeAction = flatActions[activeIndex]
   const activeOptionId = activeAction ? optionId(activeAction) : null
 
-  // Reset state whenever the palette opens, and focus the input.
+  // Reset state whenever the palette opens.
   useEffect(() => {
     if (isOpen) {
       setSearch('')
       setActiveIndex(0)
-      requestAnimationFrame(() => inputRef.current?.focus())
     }
   }, [isOpen])
 
@@ -158,7 +159,12 @@ export const CommandPalette: React.FC = () => {
   const hasResults = flatActions.length > 0
 
   return (
-    <Modal className={baseClass} onClick={onBackdropClick} slug={commandPaletteSlug}>
+    <Modal
+      className={baseClass}
+      focusTrapOptions={focusTrapOptions}
+      onClick={onBackdropClick}
+      slug={commandPaletteSlug}
+    >
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard handling is delegated to the input (combobox pattern) */}
       <div className={`${baseClass}__inner`} onKeyDown={onKeyDown}>
         <input

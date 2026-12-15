@@ -14,6 +14,7 @@ catalogs:
       version: 4.6.7
 
 overrides:
+  '@faceless-ui/modal>focus-trap': 8.2.6
   '@types/request>form-data': ^2.5.6
   amazon-cognito-identity-js>js-cookie: ^3.0.7
   copyfiles: 2.4.1
@@ -23,6 +24,9 @@ overrides:
   react: 19.3.1
   react-dom: 19.3.1
   typescript: npm:@typescript/typescript6@6.0.2
+
+patchedDependencies:
+  '@faceless-ui/modal@3.0.2': d8ce8f321a61743e0f6f78c00af5f999dadb3a87ff0bfe97af03a74e9be54097
 
 importers:
 
@@ -1115,7 +1119,7 @@ importers:
     dependencies:
       '@faceless-ui/modal':
         specifier: 3.0.2
-        version: 3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 3.0.2(patch_hash=d8ce8f321a61743e0f6f78c00af5f999dadb3a87ff0bfe97af03a74e9be54097)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@payloadcms/translations':
         specifier: workspace:*
         version: link:../translations
@@ -1295,7 +1299,7 @@ importers:
     dependencies:
       '@faceless-ui/modal':
         specifier: 3.0.2
-        version: 3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 3.0.2(patch_hash=d8ce8f321a61743e0f6f78c00af5f999dadb3a87ff0bfe97af03a74e9be54097)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@faceless-ui/scroll-info':
         specifier: 2.0.0
         version: 2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1646,7 +1650,7 @@ importers:
         version: 3.2.2(react@19.3.1)
       '@faceless-ui/modal':
         specifier: 3.0.2
-        version: 3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 3.0.2(patch_hash=d8ce8f321a61743e0f6f78c00af5f999dadb3a87ff0bfe97af03a74e9be54097)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@faceless-ui/scroll-info':
         specifier: 2.0.0
         version: 2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -11013,8 +11017,8 @@ packages:
   flatted@3.5.1:
     resolution: {integrity: sha512-qzp88St5qssOkS6hnWEvsFqE6SGoQtamMc6ghNo2s2idGn3rvHl/mdmLKQr5egZeVcqHfVCXtPoY+DP0flzPTg==}
 
-  focus-trap@7.5.4:
-    resolution: {integrity: sha512-N7kHdlgsO/v+iD/dMoJKtsSqs5Dz/dXZVebRgJw23LDk+jMi/974zyiOYDziY2JPp8xivq9BmUGwIJMiuSBi7w==}
+  focus-trap@8.2.6:
+    resolution: {integrity: sha512-4V7uTf/7Ax3ynfbey6K3o8NOfIz+go9atKNtFU+KCP5NWhyvn2M/Qk4HY+9kOi8NWujpglRGe0y6G3r/L5M/Pw==}
 
   follow-redirects@1.16.3:
     resolution: {integrity: sha512-toOSoqN6d51Wjf1aOFJYcoVv1aND9rj/CwjLU0Vz40oDuSpWDayCeKe4JpL5NL0WdFvoOOCI3BRo69HahjbR1A==}
@@ -17849,10 +17853,10 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 1.8.0
 
-  '@faceless-ui/modal@3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@faceless-ui/modal@3.0.2(patch_hash=d8ce8f321a61743e0f6f78c00af5f999dadb3a87ff0bfe97af03a74e9be54097)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       body-scroll-lock: 4.0.0-beta.0
-      focus-trap: 7.5.4
+      focus-trap: 8.2.6
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-transition-group: 4.4.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -25004,7 +25008,7 @@ snapshots:
 
   flatted@3.5.1: {}
 
-  focus-trap@7.5.4:
+  focus-trap@8.2.6:
     dependencies:
       tabbable: 6.5.2
 

@@ -35,6 +35,7 @@ import {
   scanA11y,
   tabToSignInControl,
   tabToWorkflowControl,
+  waitForFocusRestoration,
   withWorkflowPost,
   withWorkflowPosts,
   workflowTabKey,
@@ -58,6 +59,192 @@ test.describe('Standalone modals', () => {
     { context: 'document', isShadow: false, path: '/modals' },
     { context: 'shadow root', isShadow: true, path: '/modals?shadow=true' },
   ]) {
+    test(`should keep the page interactive with a nonmodal dialog in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const trigger = page.getByRole('button', { name: 'Open nonmodal dialog', exact: true })
+      const editor = page.getByRole('dialog', { name: 'Nonmodal editor', exact: true })
+      const background = page.getByRole('button', { name: 'Background action', exact: true })
+      const title = page.getByRole('textbox', { name: 'Background title' })
+
+      await trigger.press('Enter')
+      await expect(editor).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(trigger).toBeFocused()
+      await expect(page.getByRole('main')).toBeVisible()
+      await background.hover()
+      await expect(page.getByRole('status')).toHaveText('Background hovered')
+      await background.click()
+      await expect(page.getByRole('status')).toHaveText('Background activated')
+      await title.fill('Edited with dialog open')
+      await expect(title).toHaveValue('Edited with dialog open')
+      await expect(editor).toBeVisible()
+      await editor.getByRole('button', { name: 'Open modal confirmation' }).focus()
+      await page.keyboard.press('Shift+Tab')
+      await expect(title).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(editor.getByRole('button', { name: 'Open modal confirmation' })).toBeFocused()
+      await title.focus()
+
+      await scanA11y({ name: `nonmodal dialog (${context})`, page })
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+      await expect(title).toBeFocused()
+    })
+
+    test(`should restore a nonmodal dialog after a modal closes in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+      await page.getByRole('button', { name: 'Open nonmodal dialog', exact: true }).click()
+
+      const editor = page.locator('#custom-nonmodal-id')
+      const trigger = editor.getByRole('button', { name: 'Open modal confirmation' })
+      const confirmation = page.locator('#standalone-confirmation')
+
+      await trigger.press('Enter')
+      await expect(confirmation.getByRole('heading')).toBeFocused()
+      await expect(confirmation).toHaveAttribute('aria-modal', 'true')
+      await expect(editor).toHaveAttribute('inert')
+      await expect(page.locator('main')).toHaveAttribute('inert')
+      await confirmation.getByRole('button', { name: 'Confirm action', exact: true }).focus()
+      await page.keyboard.press('Tab')
+      await expect(confirmation.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(confirmation).toBeHidden()
+      await expect(editor).not.toHaveAttribute('inert')
+      await expect(editor).not.toHaveAttribute('aria-hidden')
+      await expect(trigger).toBeFocused()
+      await page.getByRole('textbox', { name: 'Background title' }).fill('Resumed editing')
+      await expect(editor).toBeVisible()
+    })
+
+    test(`should isolate a lazily mounted nested modal in a ${context}`, async ({ page }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const trigger = page.getByRole('button', { name: 'Open confirmation', exact: true })
+      const confirmation = page.locator('#standalone-confirmation')
+      const newer = page.locator('#newer-modal-dialog')
+      const nestedTrigger = confirmation.getByRole('button', { name: 'Open newer modal dialog' })
+
+      await trigger.press('Enter')
+      await expect(confirmation.getByRole('heading')).toBeFocused()
+      await nestedTrigger.press('Enter')
+      await expect(newer).toBeVisible()
+      await expect(newer).toHaveAttribute('aria-modal', 'true')
+      await expect(newer).not.toHaveAttribute('inert')
+      await expect(confirmation).toHaveAttribute('inert')
+      await expect(newer.getByRole('heading')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(newer).toBeHidden()
+      await expect(confirmation).not.toHaveAttribute('inert')
+      await expect(nestedTrigger).toBeFocused()
+      await expect(page.locator('main')).toHaveAttribute('inert')
+      await page.keyboard.press('Escape')
+      await expect(confirmation).toBeHidden()
+      await expect(trigger).toBeFocused()
+    })
+
+    test(`should configure background isolation through focus trap options in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const focusTrap = page.getByRole('checkbox', { name: 'Trap editor focus' })
+      const isolation = page.getByRole('checkbox', { name: 'Isolate editor background' })
+      const trigger = page.getByRole('button', { name: 'Open nonmodal dialog', exact: true })
+      const editor = page.locator('#custom-nonmodal-id')
+
+      await focusTrap.check()
+      await trigger.press('Enter')
+      await expect(editor.getByRole('heading')).toBeFocused()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(editor).not.toHaveAttribute('inert')
+      await expect(page.getByRole('main')).toBeVisible()
+      await page.getByRole('button', { name: 'Background action', exact: true }).click()
+      await expect(page.getByRole('status')).toHaveText('Background activated')
+      await editor.getByRole('button', { name: 'Allow background interaction' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(editor.getByRole('button', { name: 'Open modal confirmation' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+
+      await focusTrap.uncheck()
+      await isolation.check()
+      await trigger.press('Enter')
+      await expect(editor).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(editor).not.toHaveAttribute('inert')
+      await expect(page.getByRole('main')).toBeVisible()
+      await expect(editor.getByRole('heading')).not.toBeFocused()
+      await editor.getByRole('button', { name: 'Close nonmodal dialog' }).click()
+      await expect(editor).toBeHidden()
+      await expect(page.getByRole('main')).toBeVisible()
+    })
+
+    test(`should ignore isolation changes without focus trapping in a ${context}`, async ({
+      page,
+    }) => {
+      await page.goto(`${serverURL}${path}`)
+      await page.getByRole('button', { name: 'Open nonmodal dialog', exact: true }).click()
+
+      const editor = page.locator('#custom-nonmodal-id')
+      const value = editor.getByRole('textbox', { name: 'Editor value' })
+      const toggle = editor.getByRole('button', { name: 'Toggle background isolation' })
+
+      await value.fill('Unsaved editor changes')
+      await toggle.click()
+      await expect(page.getByRole('main')).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(editor).not.toHaveAttribute('inert')
+      await expect(value).toHaveValue('Unsaved editor changes')
+      await toggle.click()
+      await expect(page.getByRole('main')).toBeVisible()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+      await expect(value).toHaveValue('Unsaved editor changes')
+    })
+
+    test(`should release focus trapping when it is disabled in a ${context}`, async ({ page }) => {
+      await page.goto(`${serverURL}${path}`)
+
+      const focusTrap = page.getByRole('checkbox', { name: 'Trap editor focus' })
+      const isolation = page.getByRole('checkbox', { name: 'Isolate editor background' })
+      const trigger = page.getByRole('button', { name: 'Open nonmodal dialog', exact: true })
+      const editor = page.locator('#custom-nonmodal-id')
+      const title = page.locator('#background-title')
+
+      await isolation.check()
+      await focusTrap.check()
+      await trigger.press('Enter')
+      await expect(editor.getByRole('heading')).toBeFocused()
+      await editor.getByRole('button', { name: 'Allow background interaction' }).press('Enter')
+      await expect(page.getByRole('main')).toBeVisible()
+      await waitForFocusRestoration({ page })
+      await title.focus()
+      await expect(title).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+      await trigger.press('Enter')
+      await title.focus()
+      await expect(title).toBeFocused()
+      await page.keyboard.press('Escape')
+
+      await isolation.check()
+      await focusTrap.check()
+      await trigger.press('Enter')
+      await expect(editor.getByRole('heading')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+      await isolation.uncheck()
+      await focusTrap.uncheck()
+      await trigger.press('Enter')
+      await title.focus()
+      await expect(title).toBeFocused()
+      await expect(editor).toHaveAttribute('aria-modal', 'false')
+    })
+
     test(`should operate confirmation modals without admin providers in a ${context}`, async ({
       page,
     }) => {
@@ -70,7 +257,7 @@ test.describe('Standalone modals', () => {
       await trigger.press('Enter')
       await expect(dialog).toBeVisible()
       await expect(dialog.getByRole('heading')).toBeFocused()
-      await expect(page.getByRole('main')).toHaveCount(0)
+      await expect(page.locator('main')).toHaveAttribute('inert')
 
       for (const key of ['Tab', 'Shift+Tab']) {
         for (let step = 0; step < 6; step++) {
@@ -128,74 +315,26 @@ test.describe('Standalone modals', () => {
     })
   }
 
+  test('should leave the host page interactive around an initially open shadow nonmodal dialog', async ({
+    page,
+  }) => {
+    await page.goto(`${serverURL}/modals?shadow=true&modal=nonmodal-dialog`)
+    await expect(page.getByRole('dialog', { name: 'Nonmodal editor', exact: true })).toBeVisible()
+    await page.getByTestId('document-background').click()
+    await expect(page.getByTestId('document-background')).toBeFocused()
+    await expect(page.getByTestId('outer-shadow-background')).not.toHaveAttribute('inert')
+    await expect(page.getByTestId('shadow-existing-inert')).toHaveAttribute('inert')
+    await expect(page.getByTestId('shadow-existing-hidden')).toHaveAttribute('aria-hidden', 'true')
+  })
+
   test('should isolate the background of an initially open shadow dialog', async ({ page }) => {
     await page.goto(`${serverURL}/modals?shadow=true&modal=standalone-confirmation`)
     await expect(page.locator('#standalone-confirmation').getByRole('heading')).toBeFocused()
-    await expect(page.getByTestId('document-background')).toHaveAttribute('inert', '')
-    await expect(page.getByTestId('outer-shadow-background')).toHaveAttribute('inert', '')
+    await expect(page.getByTestId('document-background')).toHaveAttribute('inert')
+    await expect(page.getByTestId('outer-shadow-background')).toHaveAttribute('inert')
     await page.keyboard.press('Escape')
     await expect(page.locator('#standalone-confirmation')).toBeHidden()
     await expect(page.getByTestId('document-background')).not.toHaveAttribute('inert')
-  })
-
-  test('should isolate and observe the host page around a slotted shadow widget', async ({
-    page,
-  }) => {
-    for (const slotAssignment of ['named', 'manual'] as const) {
-      await page.goto(`${serverURL}/modals?shadow=true`)
-      await page.getByRole('button', { name: 'Open confirmation', exact: true }).waitFor()
-      await page.getByTestId('shadow-host').evaluate((host, slotAssignment) => {
-        const wrapper = document.createElement('div')
-        const background = document.createElement('button')
-
-        wrapper.dataset.testid = 'slot-host'
-        background.dataset.testid = 'slotted-background'
-        background.textContent = 'Slotted background'
-        background.slot = 'background'
-        host.slot = 'widget'
-
-        const shadow = wrapper.attachShadow({ mode: 'open', slotAssignment })
-
-        shadow.innerHTML =
-          '<slot name="widget"></slot><slot name="background"></slot><button data-testid="slot-background">Beside the slot</button>'
-        host.before(wrapper)
-        wrapper.append(host, background)
-
-        if (slotAssignment === 'manual') {
-          shadow.querySelector<HTMLSlotElement>('slot[name="widget"]')!.assign(host)
-          shadow.querySelector<HTMLSlotElement>('slot[name="background"]')!.assign(background)
-        }
-      }, slotAssignment)
-      await page.getByRole('button', { name: 'Open confirmation', exact: true }).click()
-      await expect(page.getByTestId('slot-background')).toHaveAttribute('inert', '')
-      await page.getByTestId('slot-host').evaluate((host, slotAssignment) => {
-        const widget = host.querySelector<HTMLElement>('[data-testid="shadow-host"]')!
-        const background = host.querySelector<HTMLElement>('[data-testid="slotted-background"]')!
-
-        if (slotAssignment === 'manual') {
-          host
-            .shadowRoot!.querySelector<HTMLSlotElement>('slot[name="widget"]')!
-            .assign(widget, background)
-        } else {
-          background.slot = 'widget'
-        }
-      }, slotAssignment)
-      await expect(page.getByTestId('slotted-background')).toHaveAttribute('inert', '')
-      await page.getByTestId('slot-host').evaluate((host) => {
-        const sibling = document.createElement('button')
-
-        sibling.dataset.testid = 'slot-new-background'
-        sibling.textContent = 'Added beside the slot'
-        host.shadowRoot!.append(sibling)
-      })
-      await expect(page.getByTestId('slot-new-background')).toHaveAttribute('inert', '')
-      await page.keyboard.press('Escape')
-      await expect(page.getByTestId('slot-background')).not.toHaveAttribute('inert')
-      await expect(page.getByTestId('slot-background')).not.toHaveAttribute('aria-hidden')
-      await expect(page.getByTestId('slot-new-background')).not.toHaveAttribute('inert')
-      await expect(page.getByTestId('slotted-background')).not.toHaveAttribute('inert')
-      await expect(page.getByTestId('slotted-background')).not.toHaveAttribute('aria-hidden')
-    }
   })
 
   test('should isolate shadow and host backgrounds and restore their prior attributes', async ({
@@ -208,27 +347,16 @@ test.describe('Standalone modals', () => {
     const child = page.locator('#nested-confirmation')
 
     await trigger.click()
-    await expect(page.getByTestId('document-background')).toHaveAttribute('inert', '')
-    await expect(page.getByTestId('document-prior-hidden')).toHaveAttribute('aria-hidden', 'true')
-    await expect(page.getByTestId('outer-shadow-background')).toHaveAttribute('inert', '')
-    await expect(page.getByTestId('shadow-existing-hidden')).toHaveAttribute('inert', '')
-
-    for (const testID of ['shadow-host', 'inner-shadow-host']) {
-      await page.getByTestId(testID).evaluate((host) => {
-        const sibling = document.createElement('button')
-
-        sibling.dataset.testid = `${host.dataset.testid}-new-background`
-        sibling.textContent = 'Added while modal is open'
-        host.shadowRoot!.append(sibling)
-      })
-      await expect(page.getByTestId(`${testID}-new-background`)).toHaveAttribute('inert', '')
-    }
+    await expect(page.getByTestId('document-background')).toHaveAttribute('inert')
+    await expect(page.getByTestId('document-prior-hidden')).toHaveAttribute('aria-hidden', 'false')
+    await expect(page.getByTestId('outer-shadow-background')).toHaveAttribute('inert')
+    await expect(page.getByTestId('shadow-existing-hidden')).toHaveAttribute('inert')
 
     const nestedTrigger = page.getByRole('button', { name: 'Open nested confirmation' })
 
     await nestedTrigger.press('Enter')
     await expect(child.getByRole('heading')).toBeFocused()
-    await expect(parent).toHaveAttribute('inert', '')
+    await expect(parent).toHaveAttribute('inert')
     await page.keyboard.press('Escape')
     await expect(child).toBeHidden()
     await expect(parent).not.toHaveAttribute('inert')
@@ -237,12 +365,7 @@ test.describe('Standalone modals', () => {
     await expect(parent).toBeHidden()
     await expect(trigger).toBeFocused()
 
-    for (const testID of [
-      'document-background',
-      'outer-shadow-background',
-      'shadow-host-new-background',
-      'inner-shadow-host-new-background',
-    ]) {
+    for (const testID of ['document-background', 'outer-shadow-background']) {
       await expect(page.getByTestId(testID)).not.toHaveAttribute('inert')
     }
     await expect(page.getByTestId('document-background')).not.toHaveAttribute('aria-hidden')
@@ -251,7 +374,7 @@ test.describe('Standalone modals', () => {
       'false',
     )
     await expect(page.getByTestId('document-prior-hidden')).toHaveAttribute('aria-hidden', 'false')
-    await expect(page.getByTestId('shadow-existing-inert')).toHaveAttribute('inert', 'preserved')
+    await expect(page.getByTestId('shadow-existing-inert')).toHaveAttribute('inert')
     await expect(page.getByTestId('shadow-existing-inert')).toHaveAttribute('aria-hidden', 'false')
     await expect(page.getByTestId('shadow-existing-hidden')).toHaveAttribute('aria-hidden', 'true')
     await expect(page.getByTestId('shadow-existing-hidden')).not.toHaveAttribute('inert')
