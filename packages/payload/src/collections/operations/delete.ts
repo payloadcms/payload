@@ -143,7 +143,7 @@ export const deleteOperation = async <
 
     const errors: BulkOperationResult<TSlug, TSelect>['errors'] = []
 
-    const promises = docs.map(async (doc) => {
+    const deleteDocument = async (doc: (typeof docs)[number]) => {
       let result
 
       const { id } = doc
@@ -314,18 +314,18 @@ export const deleteOperation = async <
         })
       }
       return null
-    })
+    }
 
-    // Process sequentially when using single transaction mode to avoid shared state issues
-    // Process in parallel when using one transaction for better performance
+    // Process sequentially when using single transaction mode, so that each document's transaction
+    // is isolated from the next. Process in parallel when using one transaction for better performance
     let awaitedDocs
     if (req.payload.db.bulkOperationsSingleTransaction) {
       awaitedDocs = []
-      for (const promise of promises) {
-        awaitedDocs.push(await promise)
+      for (const doc of docs) {
+        awaitedDocs.push(await deleteDocument(doc))
       }
     } else {
-      awaitedDocs = await Promise.all(promises)
+      awaitedDocs = await Promise.all(docs.map(deleteDocument))
     }
 
     // /////////////////////////////////////
