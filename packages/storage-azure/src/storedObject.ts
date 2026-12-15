@@ -5,9 +5,6 @@ import { RestError } from '@azure/storage-blob'
 import { Readable } from 'node:stream'
 import { StoredFileChangedError } from 'payload'
 
-const isNotFound = (err: unknown): boolean =>
-  typeof err === 'object' && err !== null && 'statusCode' in err && err.statusCode === 404
-
 export const headAzureObject = async ({
   client,
   storageFilePath,
@@ -28,7 +25,7 @@ export const headAzureObject = async ({
       sizeInBytes: properties.contentLength,
     }
   } catch (err) {
-    if (isNotFound(err)) {
+    if (err instanceof RestError && err.statusCode === 404) {
       return null
     }
 

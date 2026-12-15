@@ -1,10 +1,8 @@
 import type { Storage } from '@google-cloud/storage'
 import type { StoredObjectHead, StoredObjectRange, StoredObjectRead } from 'payload'
 
+import { ApiError } from '@google-cloud/storage'
 import { addAbortSignal, Readable } from 'node:stream'
-
-const isNotFound = (err: unknown): boolean =>
-  typeof err === 'object' && err !== null && 'code' in err && err.code === 404
 
 export const headGCSObject = async ({
   bucket,
@@ -24,7 +22,7 @@ export const headGCSObject = async ({
       sizeInBytes: Number(metadata.size),
     }
   } catch (err) {
-    if (isNotFound(err)) {
+    if (err instanceof ApiError && err.code === 404) {
       return null
     }
 

@@ -36,8 +36,8 @@ export async function createStoredFileSource({
     throw new APIError(`No configured storage can read the files of "${collection.slug}".`, 500)
   }
 
-  const stored = await withLegacyCloudUploadFileData({ collection, doc, req })
-  const [entry] = getUploadFileEntries({ collection, doc: stored, req, roles: [role] })
+  const docWithFileData = await withLegacyCloudUploadFileData({ collection, doc, req })
+  const [entry] = getUploadFileEntries({ collection, doc: docWithFileData, req, roles: [role] })
 
   if (entry?.status !== 'stored') {
     return null
@@ -49,17 +49,8 @@ export async function createStoredFileSource({
     return null
   }
 
-  const fileObject = getUploadFileObject({ doc: stored, role })
+  const fileObject = getUploadFileObject({ doc: docWithFileData, role })
   const { objectVersion, sizeInBytes } = head
-
-  const openRange = async ({
-    range,
-    signal,
-  }: {
-    range: StoredObjectRange
-    signal?: AbortSignal
-  }): Promise<ReadableStream<Uint8Array>> =>
-    readRange({ key: entry.key, objectVersion, range, reader, req, signal })
 
   return {
     filename: String(fileObject?.filename),
@@ -76,7 +67,9 @@ export async function createStoredFileSource({
       }
 
       const bytes = new Uint8Array(
-        await new Response(await openRange({ range, signal })).arrayBuffer(),
+        await new Response(
+          await openRangeStream({ key: entry.key, objectVersion, range, reader, req, signal }),
+        ).arrayBuffer(),
       )
       signal?.throwIfAborted()
 
@@ -94,7 +87,7 @@ export async function createStoredFileSource({
       const stream =
         range.endByte === range.startByte
           ? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() })
-          : await openRange({ range, signal })
+          : await openRangeStream({ key: entry.key, objectVersion, range, reader, req, signal })
 
       // Piping with a signal errors the stream and cancels the storage read when it aborts.
       return signal ? stream.pipeThrough(new TransformStream(), { signal }) : stream
@@ -102,7 +95,7 @@ export async function createStoredFileSource({
   }
 }
 
-const readRange = async ({
+const openRangeStream = async ({
   key,
   objectVersion,
   range,

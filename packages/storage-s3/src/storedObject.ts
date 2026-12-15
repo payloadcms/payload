@@ -3,12 +3,7 @@ import type { StoredObjectHead, StoredObjectRange, StoredObjectRead } from 'payl
 
 import { StoredFileChangedError } from 'payload'
 
-const isNotFound = (err: unknown): boolean =>
-  typeof err === 'object' &&
-  err !== null &&
-  (('name' in err && (err.name === 'NoSuchKey' || err.name === 'NotFound')) ||
-    ('$metadata' in err &&
-      (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404))
+import { isNotFound } from './isNotFound.js'
 
 const isPreconditionFailed = ({ err }: { err: unknown }): boolean =>
   typeof err === 'object' &&
@@ -35,7 +30,7 @@ export const headS3Object = async ({
 
     return { mimeType: head.ContentType, objectVersion: head.ETag, sizeInBytes: head.ContentLength }
   } catch (err) {
-    if (isNotFound(err)) {
+    if (isNotFound({ err })) {
       return null
     }
 
@@ -58,7 +53,7 @@ export const getS3Object = async ({
   signal?: AbortSignal
   storageFilePath: string
 }): Promise<StoredObjectRead> => {
-  let object: Awaited<ReturnType<AWS.S3['getObject']>>
+  let object: AWS.GetObjectCommandOutput
 
   try {
     object = await client.getObject(

@@ -28,7 +28,7 @@ export const resolveLocalSourcePath = async ({
 }: {
   key: string
   staticDir: string
-}): Promise<{ root: string; sourcePath: string }> => {
+}): Promise<{ root: string; source: string; sourcePath: string }> => {
   const root = await fs.realpath(staticDir)
   const source = path.resolve(root, normalizeStorageKey({ key }))
 
@@ -42,13 +42,12 @@ export const resolveLocalSourcePath = async ({
     throw new Error('Local storage source escapes its directory')
   }
 
-  return { root, sourcePath }
+  return { root, source, sourcePath }
 }
 
 const resolvePaths = async ({ from, staticDir, to }: LocalFileOperationArgs) => {
   // Runs the source checks (inside root, and its real path inside root).
-  const { root } = await resolveLocalSourcePath({ key: from, staticDir })
-  const source = path.resolve(root, normalizeStorageKey({ key: from }))
+  const { root, source } = await resolveLocalSourcePath({ key: from, staticDir })
   const destination = path.resolve(root, normalizeStorageKey({ key: to }))
 
   if (source === destination) {
