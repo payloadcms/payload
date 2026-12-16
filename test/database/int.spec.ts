@@ -9,6 +9,7 @@ import type {
   PayloadRequest,
   TypeWithID,
   ValidationError,
+  Where,
 } from 'payload'
 
 import {
@@ -5872,6 +5873,38 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     expect(query1.totalDocs).toEqual(1)
     expect(query2.totalDocs).toEqual(1)
     expect(query3.totalDocs).toEqual(1)
+  })
+
+  test('should apply both and and or groups in the same where object', async ({ payload }) => {
+    const [docA, docB, docC] = await Promise.all(
+      ['group a', 'group b', 'group c'].map((title) =>
+        payload.create({ collection: postsSlug, data: { title }, overrideAccess: true }),
+      ),
+    )
+
+    const andGroup: Where[] = [{ id: { in: [docA.id, docB.id] } }]
+    const orGroup: Where[] = [{ title: { equals: 'group b' } }, { title: { equals: 'group c' } }]
+
+    const andFirst = await payload.find({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { and: andGroup, or: orGroup },
+    })
+
+    const orFirst = await payload.find({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { or: orGroup, and: andGroup },
+    })
+
+    expect(andFirst.docs.map(({ id }) => id)).toStrictEqual([docB.id])
+    expect(orFirst.docs.map(({ id }) => id)).toStrictEqual([docB.id])
+
+    await payload.delete({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { id: { in: [docA.id, docB.id, docC.id] } },
+    })
   })
 
   test('db.deleteOne should not fail if query does not resolve to any document', async ({
