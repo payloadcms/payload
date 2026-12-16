@@ -210,9 +210,11 @@ export const traverseFields = ({
     }
 
     if (field.type === 'blocks' && !adapter.blocksAsJSON) {
-      if (fieldData === undefined) {
+      // Replacing a parent row must clear its old blocks even if the new row omits them.
+      if (fieldData === undefined && !insideArrayOrBlock) {
         return
       }
+
       addBlockTablesToDelete({ adapter, baseTableName, blocksToDelete, field })
 
       // Block rows are replaced in full like array rows, so their path-keyed rows are cleared by
