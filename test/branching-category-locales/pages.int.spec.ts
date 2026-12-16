@@ -30,6 +30,93 @@ async function editPage({ payload }: { payload: Payload }) {
 }
 
 test.suite('Branching: page translations', { config: './config.ts' }, () => {
+  for (const { description, status } of [
+    { description: 'a published translation', status: 'published' },
+    { description: 'a partial translation', status: 'draft' },
+    { description: 'no previous translation', status: null },
+  ] as const) {
+    test(`should keep a German draft on main private with ${description}`, async ({ payload }) => {
+      const { branch, pageArgs, user } = await editPage({ payload })
+      const german = { ...pageArgs, fallbackLocale: false, locale: 'de' } as const
+
+      await payload.update({ ...pageArgs, branch, data: { title: titles.fr }, locale: 'fr' })
+      if (status) {
+        await payload.update({
+          ...german,
+          data: {
+            _status: status,
+            ...(status === 'published' && { hero: { type: 'none' }, layout }),
+            title: 'Deutsch',
+          },
+        })
+      }
+      await payload.update({ ...german, data: { title: 'Entwurf' }, draft: true })
+
+      const before = await payload.findByID(german)
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+
+      expect(before.title ?? null).toBe(status ? 'Deutsch' : null)
+      expect(preview.canMerge).toBe(true)
+
+      const result = await payload.branches.merge({ branch, user })
+
+      expect(result.merged).toHaveLength(1)
+      expect(await payload.findByID({ ...german, draft: true })).toMatchObject({
+        _status: 'draft',
+        title: 'Entwurf',
+      })
+      const onMain = await payload.findByID(german)
+
+      expect(onMain.title ?? null).toBe(before.title ?? null)
+      expect(onMain._status).toBe(before._status)
+    })
+  }
+
+  for (const order of ['before', 'after']) {
+    test(`should merge a French title saved ${order} a German draft on the branch`, async ({
+      payload,
+    }) => {
+      const { branch, pageArgs, user } = await editPage({ payload })
+      const german = { ...pageArgs, fallbackLocale: false, locale: 'de' } as const
+      const french = { ...pageArgs, fallbackLocale: false, locale: 'fr' } as const
+      const saveFrench = () => payload.update({ ...french, branch, data: { title: titles.fr } })
+      const draftGerman = () =>
+        payload.update({ ...german, branch, data: { title: 'Entwurf' }, draft: true })
+
+      if (order === 'before') {
+        await saveFrench()
+        await draftGerman()
+      } else {
+        await draftGerman()
+        await saveFrench()
+      }
+
+      expect(await payload.findByID({ ...french, branch })).toMatchObject({ title: titles.fr })
+
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+
+      expect(preview.canMerge).toBe(true)
+
+      const result = await payload.branches.merge({ branch, user })
+
+      expect(result.merged).toHaveLength(1)
+      expect((await payload.findByID(german)).title ?? null).toBeNull()
+      expect(await payload.findByID({ ...german, draft: true })).toMatchObject({
+        _status: 'draft',
+        title: 'Entwurf',
+      })
+      expect(await payload.findByID(french)).toMatchObject({ _status: 'draft', title: titles.fr })
+
+      const versions = await payload.findVersions({
+        collection: pagesSlug,
+        user,
+        where: { parent: { equals: pageArgs.id } },
+      })
+
+      expect(versions.totalDocs).toBe(2)
+    })
+  }
+
   test('should merge a French title when the layout is only in English', async ({ payload }) => {
     const { branch, pageArgs, user } = await editPage({ payload })
 

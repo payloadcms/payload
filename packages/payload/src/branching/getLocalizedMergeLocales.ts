@@ -19,11 +19,13 @@ const requiresEditorInspection = new WeakMap<Entity, boolean>()
 export async function getCollectionMergeLocales({
   collection,
   docID,
+  latestDraft,
   req,
   write,
 }: {
   collection: SanitizedCollectionConfig
   docID: number | string
+  latestDraft?: EffectiveWrite['data']
   req: PayloadRequest
   write: EffectiveWrite
 }): Promise<string[] | undefined> {
@@ -49,15 +51,18 @@ export async function getCollectionMergeLocales({
     return
   }
 
-  const hasTranslation = ({ document, locale }: { document: JsonObject; locale: string }) => {
+  const isLocalizedPublish = write.operation === 'publish' && hasLocalizeStatusEnabled(collection)
+  const hasTranslation = ({
+    document,
+    locale,
+  }: {
+    document: EffectiveWrite['data']
+    locale: string
+  }) => {
     const data = cloneValidationData({ data: document, deferPropertyCopies: true })
 
     // MongoDB can default an empty locale to draft. That alone requires no write to main.
-    if (
-      write.operation === 'publish' &&
-      hasLocalizeStatusEnabled(collection) &&
-      data._status?.[locale] === 'draft'
-    ) {
+    if (isLocalizedPublish && getLocaleValue({ locale, value: data._status }) === 'draft') {
       delete data._status
     }
 
@@ -71,11 +76,15 @@ export async function getCollectionMergeLocales({
     })
   }
 
-  const sourceLocales = new Set(
-    locales.filter((locale) => hasTranslation({ document: write.data, locale })),
+  // A branch may have both stored translations and separate drafts. Never publish
+  // an absent translation, as that would copy main's latest draft into its row.
+  const sourceLocales = locales.filter(
+    (locale) =>
+      hasTranslation({ document: write.data, locale }) ||
+      (latestDraft && hasTranslation({ document: latestDraft, locale })),
   )
-  if (sourceLocales.size === locales.length) {
-    return locales
+  if (isLocalizedPublish || sourceLocales.length === locales.length) {
+    return sourceLocales
   }
 
   // Include translations on main so that clearing the last value in a locale still runs validation.
@@ -91,8 +100,9 @@ export async function getCollectionMergeLocales({
     },
     req,
   })
+  const storedLocales = new Set(sourceLocales)
   const writeLocales = locales.filter(
-    (locale) => sourceLocales.has(locale) || (main && hasTranslation({ document: main, locale })),
+    (locale) => storedLocales.has(locale) || (main && hasTranslation({ document: main, locale })),
   )
 
   // A document with only shared values still needs one update.
