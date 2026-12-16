@@ -92,7 +92,7 @@ runs:
         echo "PNPM_INSTALL_CACHE_KEY=$PNPM_INSTALL_CACHE_KEY" >> $GITHUB_ENV
 
     - name: Restore pnpm install cache
-      if: ${{ inputs.pnpm-restore-cache == 'true' || inputs.restore-build == 'true' }}
+      if: ${{ inputs.pnpm-restore-cache == 'true' }}
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
         path: ${{ env.STORE_PATH }}

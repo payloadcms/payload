@@ -526,6 +526,7 @@ jobs:
       - name: Node setup
         uses: ./.github/actions/setup
         with:
+          pnpm-restore-cache: false
           restore-build: true
 
       - name: Download prepared test environment
@@ -642,6 +643,7 @@ jobs:
       - name: Node setup
         uses: ./.github/actions/setup
         with:
+          pnpm-restore-cache: false
           restore-build: true
 
       - name: Download prepared test environment
