@@ -10,6 +10,7 @@ import type {
   PayloadRequest,
   TypeWithID,
   ValidationError,
+  Where,
 } from 'payload'
 
 import {
@@ -5007,6 +5008,36 @@ describe('database', () => {
     expect(query1.totalDocs).toEqual(1)
     expect(query2.totalDocs).toEqual(1)
     expect(query3.totalDocs).toEqual(1)
+  })
+
+  it('should apply both and and or groups in the same where object', async () => {
+    const [docA, docB, docC] = await Promise.all(
+      ['group a', 'group b', 'group c'].map((title) =>
+        payload.create({ collection: postsSlug, data: { title } }),
+      ),
+    )
+
+    const andGroup: Where[] = [{ id: { in: [docA.id, docB.id] } }]
+    const orGroup: Where[] = [{ title: { equals: 'group b' } }, { title: { equals: 'group c' } }]
+
+    const andFirst = await payload.find({
+      collection: postsSlug,
+      where: { and: andGroup, or: orGroup },
+    })
+
+    const orFirst = await payload.find({
+      collection: postsSlug,
+
+      where: { or: orGroup, and: andGroup },
+    })
+
+    expect(andFirst.docs.map(({ id }) => id)).toStrictEqual([docB.id])
+    expect(orFirst.docs.map(({ id }) => id)).toStrictEqual([docB.id])
+
+    await payload.delete({
+      collection: postsSlug,
+      where: { id: { in: [docA.id, docB.id, docC.id] } },
+    })
   })
 
   it('db.deleteOne should not fail if query does not resolve to any document', async () => {
