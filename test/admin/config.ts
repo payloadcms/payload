@@ -102,7 +102,7 @@ export default buildConfigWithDefaults({
           tabs: {
             // Collections stays first so other admin e2e suites still see the collection links.
             // custom-tab is left out on purpose: tabs not in `order` go after the listed ones.
-            order: ['collections', 'custom-tab-2'],
+            order: ['nav', 'custom-tab-2'],
             items: [
               {
                 slug: 'custom-tab',

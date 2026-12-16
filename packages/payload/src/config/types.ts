@@ -1141,7 +1141,7 @@ type RootAdminConfig = {
         /** Tabs to add to the sidebar. Hierarchy collections add their tabs here. */
         items?: SidebarTab[]
         /**
-         * Tab slugs in the order to show them. The built-in Collections tab has the slug `collections`.
+         * Tab slugs in the order to show them. The built-in Collections tab has the slug `nav`.
          * Tabs that are not listed come after the listed ones, in their default order.
          * The first tab is active until the user selects another one.
          */

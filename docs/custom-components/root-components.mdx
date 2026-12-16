@@ -385,7 +385,7 @@ export default function MyCustomNav() {
 
 ### sidebar.tabs
 
-The `sidebar.tabs` property adds tabs to the sidebar of the built-in Nav, and sets the order of the tabs. The sidebar always has a built-in Collections tab, with the slug `collections`. [Hierarchy](../hierarchy/overview) collections also add a tab each, with the slug `hierarchy-<collection-slug>`.
+The `sidebar.tabs` property adds tabs to the sidebar of the built-in Nav, and sets the order of the tabs. The sidebar always has a built-in Collections tab, with the slug `nav`. [Hierarchy](../hierarchy/overview) collections also add a tab each, with the slug `hierarchy-<collection-slug>`.
 
 To add tabs or change their order, use the `admin.components.sidebar.tabs` property in your Payload Config:
 
@@ -399,7 +399,7 @@ export default buildConfig({
     components: {
       sidebar: {
         tabs: {
-          order: ['hierarchy-tags', 'collections'],
+          order: ['hierarchy-tags', 'nav'],
           items: [
             {
               slug: 'reports',
@@ -422,7 +422,7 @@ The following options are available:
 
 | Option  | Description                                                                                                                                                                    |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `items` | The tabs to add. Each tab needs a `slug` and `components.Content` and `components.Icon`. You can also set a `label` and `disabled`. The slug `collections` is reserved.        |
+| `items` | The tabs to add. Each tab needs a `slug` and `components.Content` and `components.Icon`. You can also set a `label` and `disabled`. The slug `nav` is reserved.                |
 | `order` | Tab slugs in the order to show them. Tabs that are not in the list come after the listed tabs, in their default order. Payload throws an error for a slug that matches no tab. |
 
 The first tab is active until the user selects a different tab. Payload saves the user's selection in their preferences.

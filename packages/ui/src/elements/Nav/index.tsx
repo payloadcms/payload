@@ -1,7 +1,7 @@
 import type { PayloadRequest, ServerProps } from 'payload'
 
 import { EntityType } from 'payload'
-import { COLLECTIONS_SIDEBAR_TAB_SLUG } from 'payload/shared'
+import { NAV_SIDEBAR_TAB_SLUG } from 'payload/shared'
 import React from 'react'
 
 import type { EntityToGroup } from '../../utilities/groupNavItems.js'
@@ -196,7 +196,7 @@ export const DefaultNav: React.FC<NavProps> = async (props) => {
     order: sidebarTabsConfig?.order,
     tabs: [
       {
-        slug: COLLECTIONS_SIDEBAR_TAB_SLUG,
+        slug: NAV_SIDEBAR_TAB_SLUG,
         components: {
           Content: (
             <>

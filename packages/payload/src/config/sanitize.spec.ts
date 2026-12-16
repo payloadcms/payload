@@ -163,7 +163,7 @@ describe('sanitizeConfig', () => {
             sidebar: {
               tabs: {
                 items: [{ slug: 'reports', components: { Content: '/Reports#Reports' } }],
-                order: ['hierarchy-folders', 'reports', 'collections'],
+                order: ['hierarchy-folders', 'reports', 'nav'],
               },
             },
           },
@@ -181,7 +181,7 @@ describe('sanitizeConfig', () => {
           components: {
             sidebar: {
               tabs: {
-                order: ['collections', 'reprots'],
+                order: ['nav', 'reprots'],
               },
             },
           },
@@ -190,7 +190,7 @@ describe('sanitizeConfig', () => {
     ).toThrow(InvalidConfiguration)
   })
 
-  it('should throw when a custom sidebar tab uses the built-in collections slug', () => {
+  it('should throw when a custom sidebar tab uses the built-in nav slug', () => {
     expect(() =>
       sanitizeConfig({
         ...configDefaults,
@@ -198,7 +198,7 @@ describe('sanitizeConfig', () => {
           components: {
             sidebar: {
               tabs: {
-                items: [{ slug: 'collections', components: { Content: '/Custom#Custom' } }],
+                items: [{ slug: 'nav', components: { Content: '/Custom#Custom' } }],
               },
             },
           },
