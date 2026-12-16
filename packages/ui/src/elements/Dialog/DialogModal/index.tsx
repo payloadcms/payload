@@ -1,14 +1,12 @@
 'use client'
 import type { ComponentProps } from 'react'
 
-import React, { createContext, use, useEffect, useState } from 'react'
+import React, { createContext, use, useState } from 'react'
 
 import { drawerZBase, useDrawerDepth } from '../../Drawer/index.js'
-import { Modal, useModal } from '../../Modal/index.js'
+import { Modal } from '../../Modal/index.js'
 import { DialogContext } from '../context.js'
 import '../index.css'
-
-type FocusTrapOptions = ComponentProps<typeof Modal>['focusTrapOptions']
 
 const baseClass = 'dialog'
 
@@ -20,7 +18,7 @@ export type DialogModalProps = {
   readonly className?: string
   readonly closeOnBlur?: boolean
   readonly closeOnEsc?: boolean
-  readonly focusTrapOptions?: FocusTrapOptions
+  readonly onOpen?: ComponentProps<typeof Modal>['onOpen']
   readonly role?: 'alertdialog' | 'dialog'
   readonly size?: DialogSize
   readonly slug: string
@@ -33,35 +31,13 @@ export const DialogModal: React.FC<DialogModalProps> = ({
   className,
   closeOnBlur = false,
   closeOnEsc = true,
-  focusTrapOptions,
+  onOpen,
   role,
   size = 'small',
 }) => {
   const [isConfirming, setConfirming] = useState(false)
-  const { modalState } = useModal()
   const drawerDepth = useDrawerDepth()
   const dialogDepth = useDialogDepth()
-
-  useEffect(() => {
-    const latestOpenModal = Object.values(modalState)
-      .filter((modal) => modal.isOpen)
-      .sort((a, b) => (b.openedOn ?? 0) - (a.openedOn ?? 0))[0]
-
-    if (closeOnEsc || latestOpenModal?.slug !== slug) {
-      return
-    }
-
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopImmediatePropagation()
-        e.preventDefault()
-      }
-    }
-
-    // Capture phase fires before ModalProvider's bubble-phase listener
-    document.addEventListener('keydown', handler, true)
-    return () => document.removeEventListener('keydown', handler, true)
-  }, [closeOnEsc, modalState, slug])
 
   return (
     <DialogDepthProvider>
@@ -69,7 +45,12 @@ export const DialogModal: React.FC<DialogModalProps> = ({
         <Modal
           aria-describedby={ariaDescribedBy}
           closeOnBlur={closeOnBlur}
-          focusTrapOptions={focusTrapOptions}
+          onCancel={(event) => {
+            if (!closeOnEsc) {
+              event.preventDefault()
+            }
+          }}
+          onOpen={onOpen}
           role={role}
           slug={slug}
           style={{ zIndex: drawerZBase + drawerDepth + dialogDepth + 1 }}

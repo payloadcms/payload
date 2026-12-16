@@ -23,11 +23,11 @@ export type ConfirmationModalProps = {
   closeOnEsc?: boolean
   confirmingLabel?: string
   confirmLabel?: string
-  focusTrapOptions?: ComponentProps<typeof DialogModal>['focusTrapOptions']
   heading: React.ReactNode
   modalSlug: string
   onCancel?: OnCancel
   onConfirm: () => Promise<void> | void
+  onOpen?: ComponentProps<typeof DialogModal>['onOpen']
   role?: 'alertdialog' | 'dialog'
 }
 
@@ -40,11 +40,11 @@ export function ConfirmationModal(props: ConfirmationModalProps) {
     closeOnEsc,
     confirmingLabel,
     confirmLabel,
-    focusTrapOptions,
     heading,
     modalSlug,
     onCancel,
     onConfirm,
+    onOpen,
     role,
   } = props
 
@@ -53,7 +53,7 @@ export function ConfirmationModal(props: ConfirmationModalProps) {
       aria-describedby={ariaDescribedBy}
       className={className}
       closeOnEsc={closeOnEsc}
-      focusTrapOptions={focusTrapOptions}
+      onOpen={onOpen}
       role={role}
       slug={modalSlug}
     >

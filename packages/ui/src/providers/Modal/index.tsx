@@ -5,14 +5,13 @@ import type { ComponentProps } from 'react'
 import { ModalProvider as FacelessModalProvider } from '@faceless-ui/modal'
 import React from 'react'
 
-import { ModalAccessibility } from '../ModalAccessibility/index.js'
 import { ModalFocusProvider } from '../ModalFocus/index.js'
 
 export { ModalContainer } from '@faceless-ui/modal'
 
 export type ModalProviderProps = ComponentProps<typeof FacelessModalProvider>
 
-/** Provides shared modal state, background isolation, and focus restoration. */
+/** Provides shared modal state and popup focus restoration; dialogs isolate the background natively. */
 export function ModalProvider({
   children,
   classPrefix = 'payload',
@@ -27,10 +26,7 @@ export function ModalProvider({
       transTime={transTime}
       zIndex={zIndex}
     >
-      <ModalFocusProvider>
-        <ModalAccessibility />
-        {children}
-      </ModalFocusProvider>
+      <ModalFocusProvider>{children}</ModalFocusProvider>
     </FacelessModalProvider>
   )
 }

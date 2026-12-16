@@ -3,7 +3,7 @@
 import type { ComponentProps } from 'react'
 
 import { Modal as FacelessModal, useModal } from '@faceless-ui/modal'
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { useModalFocus } from '../../providers/ModalFocus/index.js'
 import {
@@ -16,14 +16,7 @@ import './index.css'
 export { useModal } from '@faceless-ui/modal'
 
 export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => {
-  const {
-    id,
-    slug,
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledBy,
-    focusTrapOptions,
-    trapFocus = true,
-  } = props
+  const { id, slug, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, onClose } = props
   const modalID = id || slug
   const { containerRef, modalState } = useModal()
   const isOpen = Boolean(modalState[slug]?.isOpen)
@@ -36,44 +29,6 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
       popupFocusTargetsRef.current = getReturnFocusTargets()
     }
   }, [getReturnFocusTargets, isOpen])
-  const options = useMemo(
-    () => ({
-      escapeDeactivates: false,
-      initialFocus: () => {
-        const root = getRootNode({ element: containerRef.current })
-        const modal = root.getElementById(modalID)
-        const activeElement = getDeepestActiveElement({ root })
-
-        if (
-          activeElement instanceof HTMLElement &&
-          activeElement !== modal &&
-          modal?.contains(activeElement)
-        ) {
-          return activeElement
-        }
-
-        const heading = modal?.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6')
-
-        if (heading) {
-          heading.tabIndex = -1
-        }
-        return heading ?? modal
-      },
-      setReturnFocus: (opener: HTMLElement) =>
-        (popupFocusTargetsRef.current.length ? popupFocusTargetsRef.current : [opener]).find(
-          (element) =>
-            element?.isConnected &&
-            element !== document.body &&
-            element !== document.documentElement &&
-            !isWithinInertTree({ element }) &&
-            !element.matches(':disabled') &&
-            element.getClientRects().length > 0 &&
-            getComputedStyle(element).visibility !== 'hidden',
-        ) ?? false,
-      ...focusTrapOptions,
-    }),
-    [containerRef, modalID, focusTrapOptions],
-  )
 
   useEffect(() => {
     if (!isOpen || ariaLabel || ariaLabelledBy) {
@@ -99,8 +54,6 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
 
         if (
           shouldResolveInitialFocus &&
-          trapFocus &&
-          focusTrapOptions?.initialFocus === undefined &&
           !isWithinInertTree({ element: modal }) &&
           (getDeepestActiveElement({ root }) === modal ||
             getDeepestActiveElement({ root }) === modal.ownerDocument.body)
@@ -118,24 +71,27 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
       subtree: true,
     })
     return () => observer.disconnect()
-  }, [
-    containerRef,
-    isOpen,
-    modalID,
-    slug,
-    ariaLabel,
-    ariaLabelledBy,
-    trapFocus,
-    focusTrapOptions?.initialFocus,
-  ])
+  }, [containerRef, isOpen, modalID, slug, ariaLabel, ariaLabelledBy])
 
   return (
     <FacelessModal
       {...props}
       data-payload-modal-slug={slug}
-      focusTrapOptions={options}
       id={modalID}
-      tabIndex={-1}
+      onClose={(event) => {
+        // Native return focus cannot restore a popup control that was hidden or removed.
+        const target = popupFocusTargetsRef.current.find(
+          (element) =>
+            element.isConnected &&
+            !isWithinInertTree({ element }) &&
+            !element.matches(':disabled') &&
+            element.getClientRects().length > 0 &&
+            getComputedStyle(element).visibility !== 'hidden',
+        )
+
+        target?.focus({ preventScroll: true })
+        onClose?.(event)
+      }}
     />
   )
 }

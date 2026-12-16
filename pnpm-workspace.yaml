@@ -32,6 +32,7 @@ savePrefix: ''
 verifyDepsBeforeRun: false
 
 overrides:
+  '@faceless-ui/modal': 'file:./test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz'
   '@types/request>form-data': '^2.5.6'
   'amazon-cognito-identity-js>js-cookie': '^3.0.7'
   copyfiles: 'catalog:'
