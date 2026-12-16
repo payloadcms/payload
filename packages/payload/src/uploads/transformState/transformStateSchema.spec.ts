@@ -99,10 +99,13 @@ describe('transformStateSchema', () => {
     expect((objectSchema.properties!.custom as JSONSchema4).additionalProperties).toStrictEqual({
       $ref: '#/$defs/payload.JsonValue',
     })
-    expect(
-      ((objectSchema.properties!.nested as JSONSchema4).properties!.meta as JSONSchema4)
-        .additionalProperties,
-    ).toStrictEqual({ $ref: '#/$defs/payload.JsonValue' })
+    const nestedBranches = (objectSchema.properties!.nested as JSONSchema4).allOf as JSONSchema4[]
+    expect((nestedBranches[0]!.properties!.meta as JSONSchema4).additionalProperties).toStrictEqual(
+      { $ref: '#/$defs/payload.JsonValue' },
+    )
+    expect(nestedBranches[1]!.additionalProperties).toStrictEqual({
+      $ref: '#/$defs/payload.JsonValue',
+    })
 
     const compiled = await compile(jsonSchema, 'Config', {
       bannerComment: '',
@@ -115,9 +118,11 @@ describe('transformStateSchema', () => {
     // The `nested` shape keeps its declared `meta` property, and its
     // open-ended values are JSON values too — an object without an
     // `additionalProperties` rule compiles with a `[k: string]: unknown`
-    // index, which would break the `_transforms` index signature.
+    // index, which would break the `_transforms` index signature. The index
+    // signature sits in its own intersection branch: in the same object
+    // type as the optional `meta`, it would be TS2411 under strict.
     expect(compiled).toMatch(
-      /nested\?: \{\s*meta\?: \{\s*\[k: string\]: JsonValue;?\s*\};?\s*\[k: string\]: JsonValue;?\s*\}/,
+      /nested\?: \{\s*meta\?: \{\s*\[k: string\]: JsonValue;?\s*\};?\s*\} & \{\s*\[k: string\]: JsonValue;?\s*\}/,
     )
   })
 
@@ -197,6 +202,119 @@ describe('transformStateSchema', () => {
     expect(compiled).toMatch(/blocked\?: never/)
     expect(compiled).toMatch(/itemsTrue\?: JsonValue\[\]/)
     expect(compiled).toMatch(/itemsFalse\?: never\[\]/)
+  })
+
+  it('should normalise nested open objects, typeless arrays, and tuple tails', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'media', fields: [], upload: true }],
+      upload: {
+        transformers: [
+          {
+            slug: 'test-transformer',
+            mimeTypes: ['image/*'],
+            transformDefinitions: [
+              {
+                key: 'nestedOpen',
+                schema: { type: 'object', properties: { text: { type: 'string' } } },
+              },
+              { key: 'arrayNoType', schema: { items: { type: 'object' } } },
+              {
+                key: 'tupleTail',
+                schema: { type: 'array', items: [{ type: 'string' }], additionalItems: {} },
+              },
+              {
+                key: 'tupleTailFalse',
+                schema: { type: 'array', items: [{ type: 'string' }], additionalItems: false },
+              },
+              {
+                key: 'tupleTailSchema',
+                schema: {
+                  type: 'array',
+                  items: [{ type: 'string' }],
+                  additionalItems: { type: 'object' },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const objectSchema = (
+      (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!.allOf as JSONSchema4[]
+    )[0]!
+    const props = objectSchema.properties!
+
+    // A nested open object with an optional declared property compiled to
+    // `{ text?: string; [k: string]: JsonValue }` in one object type, which
+    // is TS2411 under strict (see the allOf split for the outer object).
+    const nestedOpen = props.nestedOpen as JSONSchema4
+    expect(nestedOpen.allOf).toHaveLength(2)
+    // An array schema that omits `type` still generates an array type, so its
+    // items are rewritten like a typed array's.
+    expect((props.arrayNoType as JSONSchema4).items).toStrictEqual({
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/payload.JsonValue' },
+    })
+    // A tuple's permissive `additionalItems` tail generated `...unknown[]`;
+    // it maps to JsonValue, `false` stays, and a schema tail is rewritten.
+    expect((props.tupleTail as JSONSchema4).additionalItems).toStrictEqual({
+      $ref: '#/$defs/payload.JsonValue',
+    })
+    expect((props.tupleTailFalse as JSONSchema4).additionalItems).toBe(false)
+    expect((props.tupleTailSchema as JSONSchema4).additionalItems).toStrictEqual({
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/payload.JsonValue' },
+    })
+
+    const compiled = await compile(jsonSchema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    // Every generated value must compile under strict and be assignable to
+    // JsonValue — that is the serialisability the index signature promises.
+    const source = `${compiled}
+type AssertJsonValue<T extends JsonValue> = T
+type Transforms = NonNullable<UploadTransforms>
+type _nestedOpen = AssertJsonValue<NonNullable<Transforms['nestedOpen']>>
+type _arrayNoType = AssertJsonValue<NonNullable<Transforms['arrayNoType']>>
+type _tupleTail = AssertJsonValue<NonNullable<Transforms['tupleTail']>>
+type _tupleTailFalse = AssertJsonValue<NonNullable<Transforms['tupleTailFalse']>>
+type _tupleTailSchema = AssertJsonValue<NonNullable<Transforms['tupleTailSchema']>>
+`
+    const fileName = 'payload-types.ts'
+    const options: ts.CompilerOptions = {
+      exactOptionalPropertyTypes: false,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      noEmit: true,
+      skipLibCheck: true,
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+    }
+    const host = ts.createCompilerHost(options)
+    const getSourceFile = host.getSourceFile.bind(host)
+    host.getSourceFile = (name, languageVersion, onError, shouldCreateNewSourceFile) =>
+      name === fileName
+        ? ts.createSourceFile(name, source, languageVersion, true)
+        : getSourceFile(name, languageVersion, onError, shouldCreateNewSourceFile)
+    host.fileExists = (name) => name === fileName || ts.sys.fileExists(name)
+    host.readFile = (name) => (name === fileName ? source : ts.sys.readFile(name))
+
+    const program = ts.createProgram([fileName], options, host)
+    const diagnostics = ts
+      .getPreEmitDiagnostics(program)
+      .map(
+        (diagnostic) =>
+          `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`,
+      )
+
+    expect(diagnostics).toEqual([])
   })
 
   it('should compile under strict tsc without exactOptionalPropertyTypes (no TS2411)', async () => {

@@ -154,6 +154,9 @@ function toSerialisableValueSchema(schema: boolean | JSONSchema4): JSONSchema4 {
   }
 
   let next: JSONSchema4 = { ...schema }
+  // Whether the open-ended values end up typed as JsonValue by this rewrite
+  // (as opposed to a rule the schema declared itself).
+  let hasJsonValueAdditionalProperties = false
 
   const isObject =
     types.includes('object') ||
@@ -164,15 +167,14 @@ function toSerialisableValueSchema(schema: boolean | JSONSchema4): JSONSchema4 {
   if (isObject) {
     const additionalProperties = schema.additionalProperties
 
-    if (additionalProperties === true) {
-      next = { ...next, additionalProperties: jsonValueRef }
-    } else if (additionalProperties === undefined) {
+    if (additionalProperties === true || additionalProperties === undefined) {
       // An object without an `additionalProperties` rule compiles with a
       // `[k: string]: unknown` index signature, which is not assignable to
       // `JsonValue` — whether or not it declares `properties`. Type the
       // extra values as JSON values instead. (An object with declared
       // properties keeps them; only its open-ended values change.)
       next = { ...next, additionalProperties: jsonValueRef }
+      hasJsonValueAdditionalProperties = true
     } else if (typeof additionalProperties === 'object') {
       next = {
         ...next,
@@ -205,7 +207,9 @@ function toSerialisableValueSchema(schema: boolean | JSONSchema4): JSONSchema4 {
     }
   }
 
-  if (types.includes('array')) {
+  // An array schema that omits `type` still generates an array type, so
+  // dispatch on `items` being present too, not only on the declared type.
+  if (types.includes('array') || schema.items !== undefined) {
     // `items: true` accepts any value, like an omitted `items`, so it maps
     // to JsonValue too. `items: false` stays: it generates `never[]`,
     // which is assignable to the `_transforms` index signature.
@@ -219,6 +223,18 @@ function toSerialisableValueSchema(schema: boolean | JSONSchema4): JSONSchema4 {
     } else if (typeof next.items === 'object') {
       next = { ...next, items: toSerialisableValueSchema(next.items as JSONSchema4) }
     }
+
+    // A tuple's `additionalItems` tail is open-ended the same way: a
+    // permissive tail (`true` or `{}`) generated `...unknown[]`. Map it to
+    // JsonValue, recurse into a schema-valued tail, and keep `false`.
+    if ((next.additionalItems as unknown) === true) {
+      next = { ...next, additionalItems: jsonValueRef }
+    } else if (typeof next.additionalItems === 'object') {
+      next = {
+        ...next,
+        additionalItems: toSerialisableValueSchema(next.additionalItems as JSONSchema4),
+      }
+    }
   }
 
   for (const key of ['anyOf', 'oneOf', 'allOf'] as const) {
@@ -226,6 +242,26 @@ function toSerialisableValueSchema(schema: boolean | JSONSchema4): JSONSchema4 {
 
     if (Array.isArray(branches)) {
       next = { ...next, [key]: branches.map((branch) => toSerialisableValueSchema(branch)) }
+    }
+  }
+
+  if (
+    hasJsonValueAdditionalProperties &&
+    next.properties !== undefined &&
+    Object.keys(next.properties).length > 0
+  ) {
+    // Same split as the outer `_transforms` object, applied recursively:
+    // `{ text?: string; [k: string]: JsonValue }` in one object type is
+    // TS2411 under strict, because the optional property's type includes
+    // `undefined`, which JsonValue excludes. An intersection keeps the
+    // declared properties optional and the extra values JSON-typed.
+    const { additionalProperties: _additionalProperties, ...declared } = next
+
+    return {
+      allOf: [
+        { ...declared, additionalProperties: false },
+        { type: 'object', additionalProperties: jsonValueRef },
+      ],
     }
   }
 
