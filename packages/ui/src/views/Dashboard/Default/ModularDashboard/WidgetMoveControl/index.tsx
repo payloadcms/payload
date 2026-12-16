@@ -1,9 +1,8 @@
 'use client'
 
-import { Button } from '../../../../../elements/Button/index.js'
+import { MoreButton } from '../../../../../elements/MoreButton/index.js'
 import { Popup } from '../../../../../elements/Popup/index.js'
 import * as PopupList from '../../../../../elements/Popup/PopupButtonList/index.js'
-import { MoreIcon } from '../../../../../icons/More/index.js'
 import { useTranslation } from '../../../../../providers/Translation/index.js'
 
 export function WidgetMoveControl({
@@ -23,6 +22,10 @@ export function WidgetMoveControl({
 
   return (
     <Popup
+      button={
+        <MoreButton aria-label={`${t('general:move')} ${widgetLabel}`} buttonStyle="secondary" />
+      }
+      buttonType="custom"
       className="widget-wrapper__move-popup"
       onToggleClose={() => onOpenChange(false)}
       onToggleOpen={onOpenChange}
@@ -48,17 +51,6 @@ export function WidgetMoveControl({
             {t('general:moveDown')}
           </PopupList.Button>
         </PopupList.ButtonGroup>
-      )}
-      renderButton={({ active, onClick, onKeyDown, ...ariaProps }) => (
-        <Button
-          aria-label={`${t('general:move')} ${widgetLabel}`}
-          buttonStyle="secondary"
-          extraButtonProps={{ onKeyDown, ...ariaProps }}
-          icon={<MoreIcon />}
-          margin={false}
-          onClick={onClick}
-          selected={active}
-        />
       )}
       size="small"
       verticalAlign="bottom"

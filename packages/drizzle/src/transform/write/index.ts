@@ -55,7 +55,7 @@ export const transformForWrite = ({
     blocks: rowToInsert.blocks,
     blocksToDelete: rowToInsert.blocksToDelete,
     columnPrefix: '',
-    // Traversal rewrites row IDs and annotates nested groups for relational storage.
+    // Traversal rewrites public row IDs for relational storage.
     data: deepCopyObjectSimple(data),
     enableAtomicWrites,
     fieldPrefix: '',

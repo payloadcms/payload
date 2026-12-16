@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url'
 import { rollup } from 'rollup'
 import dts from 'rollup-plugin-dts'
 
-const require = createRequire(import.meta.url)
+// Generate against the workspace's Next.js version so the copy follows framework upgrades.
+const require = createRequire(new URL('../../../package.json', import.meta.url))
 const nextDir = path.dirname(require.resolve('next/package.json'))
 const { version } = require('next/package.json')
 const typesDir = path.join(nextDir, 'dist/lib/metadata/types')

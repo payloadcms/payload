@@ -1,6 +1,10 @@
-import { AuthenticationError } from 'payload'
+import type { CollectionBeforeChangeHook, CollectionBeforeDeleteHook } from 'payload'
+
+import { sentryPlugin } from '@payloadcms/plugin-sentry'
+import * as Sentry from '@sentry/nextjs'
+import { AuthenticationError, buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser, regularUser } from '../credentials.js'
@@ -22,11 +26,84 @@ import {
 import { relationsSlug } from './collections/Relations/index.js'
 import { transformSlug } from './collections/Transform/index.js'
 import { hooksUsersSlug } from './collections/Users/index.js'
-import { HooksConfig } from './config.js'
+import { afterInitPayloads, HooksConfig } from './config.js'
 import { dataHooksGlobalSlug } from './globals/Data/index.js'
 import { afterReadSlug, beforeValidateSlug, overrideAccessSlug } from './shared.js'
 
 test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
+  for (const overrideAccess of [false, true]) {
+    test(`should expose overrideAccess ${overrideAccess} to collection write hooks`, async ({
+      payload,
+    }) => {
+      const hooks = payload.collections[overrideAccessSlug].config.hooks
+      const beforeChange = hooks.beforeChange
+      const beforeDelete = hooks.beforeDelete
+      const changeHook = vi.fn<CollectionBeforeChangeHook>(({ data }) => data)
+      const deleteHook = vi.fn<CollectionBeforeDeleteHook>()
+      const createdIDs: (number | string)[] = []
+      hooks.beforeChange = [...beforeChange, changeHook]
+      hooks.beforeDelete = [...beforeDelete, deleteHook]
+
+      try {
+        const doc = await payload.create({
+          collection: overrideAccessSlug,
+          data: { title: 'Hook access flag' },
+          overrideAccess,
+        })
+        createdIDs.push(doc.id)
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.update({
+          id: doc.id,
+          collection: overrideAccessSlug,
+          data: { title: 'Updated by ID' },
+          overrideAccess,
+        })
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.update({
+          collection: overrideAccessSlug,
+          data: { title: 'Updated in bulk' },
+          overrideAccess,
+          where: { id: { equals: doc.id } },
+        })
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        const validation = await payload.validate({
+          collection: overrideAccessSlug,
+          data: { title: 'Validation candidate' },
+          overrideAccess,
+        })
+        expect(validation.valid).toBe(true)
+        expect(changeHook.mock.lastCall?.[0].operation).toBe('validate')
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.delete({ id: doc.id, collection: overrideAccessSlug, overrideAccess })
+        expect(deleteHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        const bulkDoc = await payload.create({
+          collection: overrideAccessSlug,
+          data: { title: 'Deleted in bulk' },
+          overrideAccess,
+        })
+        createdIDs.push(bulkDoc.id)
+        await payload.delete({
+          collection: overrideAccessSlug,
+          overrideAccess,
+          where: { id: { equals: bulkDoc.id } },
+        })
+        expect(deleteHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+      } finally {
+        hooks.beforeChange = beforeChange
+        hooks.beforeDelete = beforeDelete
+        await payload.delete({
+          collection: overrideAccessSlug,
+          where: { id: { in: createdIDs } },
+        })
+      }
+    })
+  }
+
   test.options.describe('transform actions', { db: 'mongo' }, () => {
     test('should create and not throw an error', async ({ payload }) => {
       // the collection has hooks that will cause an error if transform actions is not handled properly
@@ -540,7 +617,10 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
       expect(result.afterLoginHook).toStrictEqual(true)
     })
 
-    test('should call afterLogin hook on password reset', async ({ payload }) => {
+    test('should call afterLogin and pass the main save mode on password reset', async ({
+      payload,
+    }) => {
+      const draftCalls: (boolean | undefined)[] = []
       const resetUser = await payload.create({
         collection: hooksUsersSlug,
         data: {
@@ -565,6 +645,7 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
 
       const { user } = await payload.resetPassword({
         collection: hooksUsersSlug,
+        context: { resetPasswordDraftCalls: draftCalls },
         overrideAccess: true,
         data: {
           password: 'newPassword123',
@@ -574,6 +655,7 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
 
       expect(user).toBeDefined()
       expect(user.afterLoginHook).toStrictEqual(true)
+      expect(draftCalls).toEqual([false, false])
 
       const result = await payload.findByID({
         id: user.id,
@@ -744,6 +826,38 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
       expect(response.status).toEqual(418)
       expect(body).toEqual({ errors: [{ message: "I'm a teapot" }] })
     })
+  })
+
+  test.describe('config level after init hook', () => {
+    test('should run with the initialized Payload instance', ({ payload }) => {
+      expect(afterInitPayloads).toContain(payload)
+    })
+  })
+
+  test.describe('config level hooks with Sentry', () => {
+    test.for(['afterInit', 'afterHotReload'] as const)(
+      'should preserve %s hooks registered by an earlier plugin',
+      async (hookName, { payload }) => {
+        const hook = () => undefined
+
+        const config = await buildConfig({
+          db: payload.config.db,
+          plugins: [
+            (config) => ({
+              ...config,
+              hooks: {
+                ...config.hooks,
+                [hookName]: [hook],
+              },
+            }),
+            sentryPlugin({ Sentry }),
+          ],
+          secret: payload.config.secret,
+        })
+
+        expect(config.hooks[hookName]).toEqual([hook])
+      },
+    )
   })
 
   test.describe('beforeValidate', () => {

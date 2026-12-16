@@ -101,10 +101,9 @@ export const mergeCart = async (args: MergeCartArgs): Promise<CartOperationResul
 
   // Fetch the source (guest) cart with secret verification
   // Using overrideAccess: true here because we're manually verifying the secret in the where clause
-  const sourceCart = await payload.find({
+  const guestCart = await payload.findOne({
     collection: cartsSlug,
     depth: 0,
-    limit: 1,
     overrideAccess: true,
     req,
     where: {
@@ -112,15 +111,13 @@ export const mergeCart = async (args: MergeCartArgs): Promise<CartOperationResul
     },
   })
 
-  if (!sourceCart.docs || sourceCart.docs.length === 0) {
+  if (!guestCart) {
     return {
       cart: null,
       message: `Source cart with ID ${sourceCartID} not found or secret mismatch`,
       success: false,
     }
   }
-
-  const guestCart = sourceCart.docs[0]
 
   // Fetch the target (user's) cart
   const targetCart = await payload.findByID({

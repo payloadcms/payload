@@ -969,6 +969,13 @@ const posts = await sdk.findByID({
   locale: 'en',
 })
 
+// Find one operation, returns the first matching document or `null`
+// Pass `unique: true` to throw if more than one document matches
+const post = await sdk.findOne({
+  collection: 'posts',
+  where: { slug: { equals: 'hello-world' } },
+})
+
 // Auth login operation
 const result = await sdk.login({
   collection: 'users',

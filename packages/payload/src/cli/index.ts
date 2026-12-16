@@ -8,6 +8,8 @@ import { createCLIHelp } from './program/createHelp.js'
 import { loadCLICommands, validateCLICommandNames } from './program/loadCommands.js'
 import { normalizeHelpArguments } from './program/normalizeHelpArguments.js'
 import { registerCLICommand } from './program/registerCommand.js'
+import { registerCloudflareWorkersShim } from './runtime/cloudflareWorkers/index.js'
+import { waitForPendingWork } from './runtime/cloudflareWorkers/waitUntil.js'
 import { createCLIRuntime } from './runtime/createRuntime.js'
 import { loadEnv } from './runtime/loadEnv.js'
 import { isJSONOutput, withCLIOutputMode, withErrorHandling } from './runtime/output.js'
@@ -19,6 +21,7 @@ export const bin = withErrorHandling(async (): Promise<void> => {
   // /////////////////////////////////////
   loadEnv()
   process.env.DISABLE_PAYLOAD_HMR = 'true'
+  registerCloudflareWorkersShim()
 
   const isJSON = isJSONOutput()
   const shouldExit = await withCLIOutputMode({
@@ -43,8 +46,17 @@ const runCLI = async ({ isJSON }: { isJSON: boolean }): Promise<boolean> => {
   // Output help if no command was provided
   // /////////////////////////////////////
   if (process.argv.length === 2) {
-    writeToCLIStdout({ output: cli.helpInformation() })
-    return false
+    // Wait for the write, then exit like `payload --help` does, since loading the config
+    // may have started a local workerd for `cloudflare:workers` that would keep the process alive
+    await new Promise<void>((resolve) =>
+      writeToCLIStdout({
+        output: cli.helpInformation(),
+        write: (output) => process.stdout.write(output, () => resolve()),
+      }),
+    )
+    // The config may have passed work to `waitUntil` while it loaded
+    await waitForPendingWork()
+    return true
   }
 
   // /////////////////////////////////////
@@ -53,6 +65,8 @@ const runCLI = async ({ isJSON }: { isJSON: boolean }): Promise<boolean> => {
   await cli.parseAsync(normalizeHelpArguments({ args: process.argv, cli })).finally(async () => {
     // Cleanup runtime
     if (!runtime.isScheduled) {
+      // Before `destroy`, since the work may still use Payload or the bindings
+      await waitForPendingWork()
       await runtime.destroy()
     }
   })

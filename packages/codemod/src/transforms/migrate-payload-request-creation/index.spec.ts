@@ -212,7 +212,7 @@ try {
 
       project.createSourceFile(
         '/node_modules/payload/index.d.ts',
-        `type Payload = { id: string }; type RequestContext = Record<string, unknown>; type TypedLocale = string; type PayloadRequest = Record<string, unknown>; type User = string;\n${args.getText(actualHelper)}\nexport declare function createPayloadRequest(args: CreatePayloadRequestArgs): unknown`,
+        `type Payload = { id: string }; type RequestContext = Record<string, unknown>; type TypedLocale = string; type TypedFallbackLocale = false | TypedLocale | TypedLocale[]; type PayloadRequest = Record<string, unknown>; type User = string;\n${args.getText(actualHelper)}\nexport declare function createPayloadRequest(args: CreatePayloadRequestArgs): unknown`,
       )
       const file = project.createSourceFile('/output.ts', output)
 

@@ -12,13 +12,9 @@ import type {
 } from 'payload'
 
 import { BlobSASPermissions, generateBlobSASQueryParameters } from '@azure/storage-blob'
-import { resolveSignedURLKey } from '@payloadcms/plugin-cloud-storage/utilities'
+import { resolveReservedObject } from '@payloadcms/plugin-cloud-storage/utilities'
 import { APIError } from 'payload'
-import {
-  assertUploadInstructionsAccess,
-  getUploadStagingPath,
-  toReservedObject,
-} from 'payload/internal'
+import { assertUploadInstructionsAccess, getUploadStagingPath } from 'payload/internal'
 
 const MiB = 1024 * 1024
 const TiB = 1024 * 1024 * MiB
@@ -183,16 +179,14 @@ export const createSegmentedUpload = ({
         throw new APIError('Storage rejected the upload (ContainerNotFound).', 404)
       }
 
-      const object = toReservedObject(
-        await resolveSignedURLKey({
-          collectionPrefix,
-          collectionSlug,
-          docPrefix,
-          filename,
-          req,
-          useCompositePrefixes,
-        }),
-      )
+      const object = await resolveReservedObject({
+        collectionPrefix,
+        collectionSlug,
+        docPrefix,
+        filename,
+        req,
+        useCompositePrefixes,
+      })
 
       return { object, providerState: { contentType: mimeType } satisfies AzureProviderState }
     },

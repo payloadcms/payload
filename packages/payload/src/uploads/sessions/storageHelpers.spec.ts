@@ -148,4 +148,26 @@ describe('upload session storage helpers', () => {
     ).rejects.toThrow('part failed')
     expect(started).toEqual([1, 2])
   })
+
+  it('should reject only after the items that were running when one failed finish', async () => {
+    const finished: number[] = []
+
+    await expect(
+      mapWithConcurrency({
+        concurrency: 2,
+        items: [1, 2],
+        mapper: async (item) => {
+          if (item === 1) {
+            throw new Error('part failed')
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          finished.push(item)
+
+          return item
+        },
+      }),
+    ).rejects.toThrow('part failed')
+    expect(finished).toEqual([2])
+  })
 })

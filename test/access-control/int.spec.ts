@@ -1611,6 +1611,62 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
         expect(visibleResult.docs[0].id).toBe(postReference.id)
       })
 
+      test('should apply related collection access constraints to an all query on a join field', async ({
+        payload,
+        restClient,
+      }) => {
+        const postReference = await payload.create({
+          collection: postReferencesSlug,
+          data: {},
+          overrideAccess: true,
+        })
+
+        createdPostReferenceIDs.push(postReference.id)
+
+        const archivedPost = await payload.create({
+          collection: slug,
+          data: {
+            reference: postReference.id,
+            title: 'archived',
+          },
+          overrideAccess: true,
+        })
+
+        const publicPost = await payload.create({
+          collection: slug,
+          data: {
+            reference: postReference.id,
+            title: 'public',
+          },
+          overrideAccess: true,
+        })
+
+        createdPostIDs.push(archivedPost.id, publicPost.id)
+
+        const where = {
+          id: { equals: postReference.id },
+          'joinedPosts.title': { all: ['archived'] },
+        }
+
+        const visible = await payload.find({
+          collection: postReferencesSlug,
+          overrideAccess: true,
+          where,
+        })
+
+        // The public post passes the read constraint and the archived post the `all` query, so a
+        // reference only stays hidden when both are tested on the same joined post.
+        const hiddenResponse = await restClient.GET(`/${postReferencesSlug}`, {
+          auth: false,
+          query: { where },
+        })
+        const hiddenResult = await hiddenResponse.json()
+
+        expect(visible.docs.map(({ id }) => id)).toEqual([postReference.id])
+        expect(hiddenResponse.status).toBe(200)
+        expect(hiddenResult.docs).toHaveLength(0)
+      })
+
       test('should apply related collection access constraints to hasMany join field queries', async ({
         payload,
         restClient,

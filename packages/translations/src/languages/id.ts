@@ -297,7 +297,7 @@ export const idTranslations: DefaultTranslationsObject = {
     and: 'Dan',
     anotherUser: 'Pengguna lain',
     anotherUserTakenOver: 'Pengguna lain telah mengambil alih pengeditan dokumen ini.',
-    apiResponse: 'Respons API',
+    apiResponse: 'Respons API, hanya baca',
     applyChanges: 'Terapkan Perubahan',
     ascending: 'Naik',
     auto: 'Otomatis',
@@ -589,6 +589,7 @@ export const idTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Lokasi folder',
     goTo: 'Buka "{{name}}"',
+    invalidParent: 'Pilih dokumen induk lain. Pilihan ini akan membuat siklus.',
     itemsMovedTo: '{{title}} dipindahkan ke {{destination}}',
     itemsMovedToRoot: '{{title}} dipindahkan ke akar',
     moveTo: 'Pindahkan ke...',
@@ -660,6 +661,8 @@ export const idTranslations: DefaultTranslationsObject = {
     cropBottom: 'Pegangan pemotongan bawah',
     cropBottomLeft: 'Pegangan pemotongan kiri bawah',
     cropBottomRight: 'Pegangan pemotongan kanan bawah',
+    cropLargerThanImage:
+      'Area pangkas lebih besar dari gambar. Area pangkas berukuran {{cropWidth}} × {{cropHeight}} piksel, dan gambar berukuran {{imageWidth}} × {{imageHeight}} piksel.',
     cropLeft: 'Pegangan pemotongan kiri',
     cropRight: 'Pegangan pemotongan kanan',
     cropToolDescription:
@@ -671,6 +674,7 @@ export const idTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Seret dan lepas file',
     dragAndDropHere: 'atau seret dan lepas file di sini',
     editImage: 'Edit Gambar',
+    file: 'File',
     fileName: 'Nama File',
     fileSize: 'Ukuran File',
     filesToUpload: 'File untuk Diunggah',
@@ -700,6 +704,16 @@ export const idTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Atur titik fokus',
     sizes: 'Ukuran',
     sizesFor: 'Ukuran untuk {{label}}',
+    transformKeyNeedsStoredOriginal_one:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat pengunggahan. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, dan file asli tidak disimpan.',
+    transformKeyNeedsStoredOriginal_other:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat pengunggahan. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, dan file asli tidak disimpan.',
+    transformKeyNotAppliedAtRequest_one:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat pengunggahan. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, tetapi tidak menerapkan kunci ini pada saat permintaan.',
+    transformKeyNotAppliedAtRequest_other:
+      'Tidak ada transformer terkonfigurasi yang menerapkan kunci ini saat pengunggahan. {{owners}} membuat varian {{mimeType}} dari "{{collection}}" saat diminta, tetapi tidak menerapkan kunci ini pada saat permintaan.',
+    transformKeySkippedByCompleteStage:
+      'Transformer "{{completedTransformer}}" mengembalikan complete, sehingga transformer "{{skippedTransformer}}", yang menerapkan kunci ini, tidak dijalankan.',
     uploadFileMismatch: 'File yang dipilih tidak cocok dengan unggahan yang terputus.',
     uploadingFile: 'Mengunggah {{filename}}',
     uploadingFileProgress: 'Mengunggah {{filename}}: {{percent}}%',
@@ -777,9 +791,13 @@ export const idTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Sedang Dipublikasikan',
     currentlyViewing: 'Sedang melihat',
     currentPublishedVersion: 'Versi Terbitan Saat Ini',
+    deletedText: 'Teks yang dihapus',
     draft: 'Draf',
     draftHasPublishedVersion: 'Draf (memiliki versi yang dipublikasikan)',
     draftSavedSuccessfully: 'Draf berhasil disimpan.',
+    duplicateScheduledEvent:
+      'Acara ini sudah dijadwalkan pada waktu ini. Pilih waktu lain atau hapus acara yang sudah ada.',
+    endDeletedText: 'Akhir teks yang dihapus',
     lastSavedAgo: 'Disimpan {{distance}} yang lalu',
     modifiedOnly: 'Hanya yang diubah',
     moreVersions: 'Versi lainnya...',
@@ -807,6 +825,7 @@ export const idTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Pengembalian gagal. Tidak ada versi yang sebelumnya dipublikasikan ditemukan.',
     saveDraft: 'Simpan Draf',
+    scheduleAs: 'Jadwalkan sebagai',
     scheduledSuccessfully: 'Berhasil dijadwalkan.',
     schedulePublish: 'Jadwalkan Publikasi',
     selectLocales: 'Pilih lokal untuk ditampilkan',
@@ -828,6 +847,7 @@ export const idTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} versi ditemukan',
     versionID: 'ID Versi',
     versions: 'Versi',
+    versionsCount: '{{label}}, total {{count}}',
     viewingVersion: 'Melihat versi untuk {{entityLabel}} {{documentTitle}}',
     viewingVersionGlobal: 'Melihat versi untuk global {{entityLabel}}',
     viewingVersions: 'Melihat versi untuk {{entityLabel}} {{documentTitle}}',
