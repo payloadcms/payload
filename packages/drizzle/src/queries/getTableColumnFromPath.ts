@@ -316,6 +316,8 @@ export const getTableColumnFromPath = ({
           const blockJoin: BuildQueryJoinAliases[0] = {
             condition: and(...conditions),
             fansOut: true,
+            // a filter and a sort on this field use separate aliases, so sort per document
+            isOneToMany: true,
             table: blockTable,
           }
 
@@ -469,9 +471,10 @@ export const getTableColumnFromPath = ({
         if (field.hasMany) {
           const relationTableName = `${adapter.tableNameMap.get(toSnakeCase(field.collection))}${adapter.relationshipsSuffix}`
 
-          const existingTable = joins.find(
-            (e) => e.queryPath === `${constraintPath}${field.name}._rels`,
-          )
+          // See the hasMany text case: a shared block's owners need their own joins.
+          const existingTable = withinSharedBlockTable
+            ? undefined
+            : joins.find((e) => e.queryPath === `${constraintPath}${field.name}._rels`)
 
           const aliasRelationshipTable = (existingTable?.table ??
             getTableAlias({
@@ -525,9 +528,9 @@ export const getTableColumnFromPath = ({
           // parent to relationship join table
           const relationshipFields = relationshipConfig.flattenedFields
 
-          const existingMainTable = joins.find(
-            (e) => e.queryPath === `${constraintPath}${field.name}`,
-          )
+          const existingMainTable = withinSharedBlockTable
+            ? undefined
+            : joins.find((e) => e.queryPath === `${constraintPath}${field.name}`)
 
           const relationshipTable = (existingMainTable?.table ??
             getTableAlias({
@@ -567,9 +570,9 @@ export const getTableColumnFromPath = ({
           toSnakeCase(adapter.payload.collections[field.collection].config.slug),
         )
 
-        const existingTable = joins.find(
-          (e) => e.queryPath === `${constraintPath}${field.name}`,
-        )?.table
+        const existingTable = withinSharedBlockTable
+          ? undefined
+          : joins.find((e) => e.queryPath === `${constraintPath}${field.name}`)?.table
         const newAliasTable =
           existingTable || getTableAlias({ adapter, tableName: newTableName }).newAliasTable
 
@@ -738,7 +741,10 @@ export const getTableColumnFromPath = ({
           let relationshipFields: FlattenedField[]
           const relationTableName = `${rootTableName}${adapter.relationshipsSuffix}`
 
-          const existingJoin = joins.find((e) => e.queryPath === `${constraintPath}.${field.name}`)
+          // See the hasMany text case: a shared block's owners need their own joins.
+          const existingJoin = withinSharedBlockTable
+            ? undefined
+            : joins.find((e) => e.queryPath === `${constraintPath}.${field.name}`)
 
           let aliasRelationshipTable: PgTableWithColumns<any> | SQLiteTableWithColumns<any>
           let aliasRelationshipTableName: string
