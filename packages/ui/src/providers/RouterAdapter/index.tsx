@@ -7,6 +7,12 @@ export type RouterAdapterContextValue = {
   Link: React.ComponentType<LinkAdapterProps>
   params: Record<string, string | string[]>
   pathname: string
+  /**
+   * Set when the framework router already reloads route data on browser back/forward navigation.
+   * `RouteCache` then skips the refresh it runs on `popstate` to work around Next.js's client-side
+   * router cache.
+   */
+  revalidatesOnHistoryNavigation?: boolean
   router: RouterAdapterRouter
   searchParams: URLSearchParams
 }
