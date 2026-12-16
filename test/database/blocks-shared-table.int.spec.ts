@@ -348,7 +348,7 @@ test.suite('Blocks fields sharing a table', { config: './config.ts' }, () => {
     for (const [title, target] of [
       ['r1', red.id],
       ['r2', blue.id],
-    ]) {
+    ] as const) {
       await payload.create({
         collection: slug,
         data: { friends: [target], partner: target, title },
@@ -416,6 +416,7 @@ test.suite('Blocks fields sharing a table', { config: './config.ts' }, () => {
       where: { 'blocksAbove.text': { equals: 'x' } },
     })
 
-    expect(result.docs.map((doc) => doc.title)).toEqual(['a', 'c'])
+    // both sort on the filtered `x` row, so their order is a tie
+    expect(result.docs.map((doc) => doc.title).sort()).toEqual(['a', 'c'])
   })
 })

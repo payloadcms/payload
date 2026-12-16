@@ -297,13 +297,19 @@ export const getTableColumnFromPath = ({
           // Fields that allow the same block share one table, told apart by `_path`. Alias the
           // table per field and join on its `_path` so a query matches only this field's rows, and
           // two such fields can be combined with `and` / `or` without reusing the same alias.
-          const { newAliasTable: blockTable } = getTableAlias({ adapter, tableName: newTableName })
+          // Predicates and sorts on the same field reuse its alias, so they read the same rows.
+          const owner = aliasTable || adapter.tables[tableName]
+          const blockPath = `${constraintPath}${field.name}`
+          const blockQueryPath = `${getTableName(owner)}.${blockPath}.${newTableName}`
+          const existingBlockJoin = joins.find((e) => e.queryPath === blockQueryPath)
+          const blockTable = (existingBlockJoin?.table ??
+            getTableAlias({ adapter, tableName: newTableName })
+              .newAliasTable) as PgTableWithColumns<any>
 
           // Scope `_path` in the join, not the WHERE, so a field with no blocks still gets a null
           // row from the LEFT JOIN and matches `equals: null` / `exists: false`.
-          const blockPath = `${constraintPath}${field.name}`
           const conditions = [
-            eq((aliasTable || adapter.tables[tableName]).id, blockTable._parentID),
+            eq(owner.id, blockTable._parentID),
             blockPath.includes('%')
               ? like(blockTable._path, blockPath)
               : eq(blockTable._path, blockPath),
@@ -316,8 +322,7 @@ export const getTableColumnFromPath = ({
           const blockJoin: BuildQueryJoinAliases[0] = {
             condition: and(...conditions),
             fansOut: true,
-            // a filter and a sort on this field use separate aliases, so sort per document
-            isOneToMany: true,
+            queryPath: blockQueryPath,
             table: blockTable,
           }
 
@@ -359,7 +364,9 @@ export const getTableColumnFromPath = ({
           selectFields = { ...selectFields, ...blockSelectFields }
 
           const previousLength = joins.length
-          joins.push(blockJoin)
+          if (!existingBlockJoin) {
+            joins.push(blockJoin)
+          }
           // Append new joins AFTER the block join to prevent errors with missing FROM clause.
           if (newJoins.length > previousLength) {
             for (let i = previousLength; i < newJoins.length; i++) {
