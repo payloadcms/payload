@@ -10,7 +10,7 @@ const { internalFn } = vi.hoisted(() => ({ internalFn: vi.fn() }))
 vi.mock('./registry.js', () => ({ sharedServerFunctions: { 'form-state': internalFn } }))
 
 const customFn = vi.fn()
-const find = vi.fn()
+const findOne = vi.fn()
 const initAdminContext = vi.fn()
 const config = {} as SanitizedConfig
 const importMap = {}
@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   internalFn.mockReturnValue('internal result')
   customFn.mockReturnValue('custom result')
-  find.mockResolvedValue({ docs: [] })
+  findOne.mockResolvedValue(null)
   context = {
     cookies: new Map(),
     locale: { code: 'fr', label: 'French' },
@@ -31,7 +31,7 @@ beforeEach(() => {
       payload: {
         collections: { users: { config: { auth: {} } } },
         config: { admin: { user: 'users' } },
-        find,
+        findOne,
       },
       user: null,
     } as unknown as PayloadRequest,
@@ -68,28 +68,26 @@ it.each([
       'custom result',
     )
     expect(customFn).toHaveBeenCalledExactlyOnceWith({ ...context, importMap })
-    expect(find).not.toHaveBeenCalled()
+    expect(findOne).not.toHaveBeenCalled()
   },
 )
 
 it('should allow anonymous first-user setup when the admin collection is empty', async () => {
   expect(await dispatch({ args: setupArgs })).toBe('internal result')
-  expect(find).toHaveBeenCalledExactlyOnceWith({
+  expect(findOne).toHaveBeenCalledExactlyOnceWith({
     collection: 'users',
     depth: 0,
-    limit: 1,
     overrideAccess: true,
-    pagination: false,
   })
   expect(internalFn).toHaveBeenCalledExactlyOnceWith({ ...setupArgs, ...context, importMap })
 })
 
 it('should reject anonymous first-user setup when the admin collection has users', async () => {
-  find.mockResolvedValue({ docs: [{ id: 'existing-user' }] })
+  findOne.mockResolvedValue({ id: 'existing-user' })
 
   await expect(dispatch({ args: setupArgs })).rejects.toThrow(UnauthorizedError)
   expect(internalFn).not.toHaveBeenCalled()
-  expect(find).toHaveBeenCalledTimes(1)
+  expect(findOne).toHaveBeenCalledTimes(1)
 })
 
 it.each([false, undefined])(
@@ -100,7 +98,7 @@ it.each([false, undefined])(
 
     await expect(dispatch({ args: setupArgs })).rejects.toThrow(UnauthorizedError)
     expect(internalFn).not.toHaveBeenCalled()
-    expect(find).not.toHaveBeenCalled()
+    expect(findOne).not.toHaveBeenCalled()
   },
 )
 
@@ -122,7 +120,7 @@ it.each([
     await expect(dispatch({ args })).rejects.toThrow(UnauthorizedError)
     expect(internalFn).not.toHaveBeenCalled()
     expect(customFn).not.toHaveBeenCalled()
-    expect(find).not.toHaveBeenCalled()
+    expect(findOne).not.toHaveBeenCalled()
   },
 )
 
