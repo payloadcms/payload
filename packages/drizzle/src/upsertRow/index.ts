@@ -215,6 +215,19 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     tableName,
   })
 
+  if (updateOnlyWhere && 'binding' in adapter) {
+    // Inspect the actual write plan, including deletes and array appends. D1 can't
+    // undo a parent update if a subsequent statement fails.
+    const { row: _row, ...companions } = rowToInsert
+    if (
+      Object.values(companions).some((rows) =>
+        rows instanceof Set ? rows.size > 0 : Object.keys(rows).length > 0,
+      )
+    ) {
+      throw new Error('Filtered version updates across multiple tables require a transaction')
+    }
+  }
+
   if (customID) {
     rowToInsert.row.id = customID
   }
