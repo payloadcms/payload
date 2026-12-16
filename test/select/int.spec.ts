@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 import type {
+  ArrayBlocksSelect,
   ArraySelect,
   Config,
   DeepPost,
@@ -91,6 +92,52 @@ describe('Select', () => {
     it('exclude select `{ title: false }` returns relationship and has-many values', async () => {
       const res = await payload.findByID({
         collection: 'array-select',
+        id: docId,
+        depth: 0,
+        select: { title: false },
+      })
+
+      expect(res).toStrictEqual({
+        id: docId,
+        items: doc.items,
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt,
+      })
+    })
+  })
+
+  describe('Array selected as a whole returns tabled fields of nested blocks', () => {
+    let doc: ArrayBlocksSelect
+    let docId: number | string
+
+    beforeAll(async () => {
+      const rel = await payload.create({ collection: 'rels', data: { text: 'rel' } })
+
+      doc = await payload.create({
+        collection: 'array-blocks-select',
+        depth: 0,
+        data: {
+          title: 'Doc',
+          items: [{ content: [{ blockType: 'tagged', tags: ['a', 'b'], many: [rel.id] }] }],
+        },
+      })
+      docId = doc.id
+    })
+
+    it('include select `{ items: true }` returns has-many values inside blocks', async () => {
+      const res = await payload.findByID({
+        collection: 'array-blocks-select',
+        id: docId,
+        depth: 0,
+        select: { items: true },
+      })
+
+      expect(res).toStrictEqual({ id: docId, items: doc.items })
+    })
+
+    it('exclude select `{ title: false }` returns has-many values inside blocks', async () => {
+      const res = await payload.findByID({
+        collection: 'array-blocks-select',
         id: docId,
         depth: 0,
         select: { title: false },
