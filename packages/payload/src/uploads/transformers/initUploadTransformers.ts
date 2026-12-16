@@ -21,12 +21,15 @@ export async function initUploadTransformers({ config }: { config: Config }): Pr
     }
 
     let upload: Partial<SanitizedUploadConfig> = collection.upload
-    const { imageSizes = [], transformers = [] } = collection.upload
+    const { imageSizes = [], mimeTypes, transformers = [] } = collection.upload
 
     validateTransformers({ collectionSlug: collection.slug, transformers })
 
     validateImageSizes({ collectionSlug: collection.slug, imageSizes })
 
+    const allowedImageTypes = (mimeTypes?.length ? mimeTypes : ['image/*']).filter((pattern) =>
+      mimePatternsOverlap({ a: pattern, b: 'image/*' }),
+    )
     const registeredImageSizes = new Set<string>()
 
     for (const transformer of transformers) {
@@ -51,7 +54,11 @@ export async function initUploadTransformers({ config }: { config: Config }): Pr
         })
 
         if (
-          transformer.mimeTypes.some((pattern) => mimePatternsOverlap({ a: pattern, b: 'image/*' }))
+          transformer.mimeTypes.some(
+            (pattern) =>
+              mimePatternsOverlap({ a: pattern, b: 'image/*' }) &&
+              allowedImageTypes.some((allowed) => mimePatternsOverlap({ a: pattern, b: allowed })),
+          )
         ) {
           for (const { name } of registration.variants) {
             registeredImageSizes.add(name)
@@ -64,7 +71,7 @@ export async function initUploadTransformers({ config }: { config: Config }): Pr
 
     if (unregistered.length > 0) {
       throw new InvalidConfiguration(
-        `Collection "${collection.slug}" has unregistered \`upload.imageSizes\` entries ${unregistered.map(({ name }) => `"${name}"`).join(', ')}. Register them with a transformer that supports image MIME types.`,
+        `Collection "${collection.slug}" has unregistered \`upload.imageSizes\` entries ${unregistered.map(({ name }) => `"${name}"`).join(', ')}. Register them with a transformer that supports the image MIME types allowed by this collection.`,
       )
     }
 

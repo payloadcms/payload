@@ -1,3 +1,5 @@
+import type { PackageJsonFile } from '../../types.js'
+
 import { readFile } from 'node:fs/promises'
 import { Project } from 'ts-morph'
 import { describe, expect, it } from 'vitest'
@@ -7,13 +9,19 @@ import { migrateSharpToTransformer } from './index.js'
 
 const fixture = (name: string) => readFile(new URL(name, import.meta.url), 'utf8')
 
-async function transformFiles(files: Record<string, string>) {
+async function transformFiles({
+  files,
+  packageJsons = [],
+}: {
+  files: Record<string, string>
+  packageJsons?: PackageJsonFile[]
+}) {
   const project = new Project({ useInMemoryFileSystem: true })
   for (const [path, source] of Object.entries(files)) {
     project.createSourceFile(path, source)
   }
   const { filesChanged, notes = [] } = await migrateSharpToTransformer.apply({
-    packageJsons: [],
+    packageJsons,
     project,
   })
 
@@ -29,7 +37,7 @@ async function transformFiles(files: Record<string, string>) {
 async function expectManualReview({ input, note }: { input: string; note: string }) {
   const sources = { '/payload.config.ts': input }
 
-  expect(await transformFiles(sources)).toEqual({
+  expect(await transformFiles({ files: sources })).toEqual({
     filesChanged: [],
     notes: [expect.stringContaining(note)],
     sources,
@@ -50,7 +58,11 @@ describe('migrate-sharp-to-transformer', () => {
     const input = await fixture('no-match.input.ts')
     const sources = { '/unrelated.ts': input }
 
-    expect(await transformFiles(sources)).toEqual({ filesChanged: [], notes: [], sources })
+    expect(await transformFiles({ files: sources })).toEqual({
+      filesChanged: [],
+      notes: [],
+      sources,
+    })
   })
 
   it('leaves a custom global transformer and the other global upload options unchanged', async () => {
@@ -133,7 +145,10 @@ import { Media } from './collections/Media.js'
 export default buildConfig({ collections: [Media], sharp })
 `,
     }
-    const { filesChanged, sources } = await transformFiles(files)
+    const { filesChanged, sources } = await transformFiles({
+      files,
+      packageJsons: [{ data: {}, path: '/package.json' }],
+    })
 
     expect(sources['/collections/Media.ts']).toMatch(/import sharp from ['"]sharp['"]/)
     expect(sources['/collections/Media.ts']).toContain('sharpTransformer({ formatOptions, sharp })')
@@ -143,11 +158,13 @@ export default buildConfig({ collections: [Media], sharp })
     expect(sources['/payload.config.ts']).not.toContain('[Media], sharp')
     expect(sources['/payload.config.ts']).not.toContain("from 'sharp'")
     expect(filesChanged.sort()).toEqual(Object.keys(files))
-    expect((await transformFiles(sources)).filesChanged).toEqual([])
+    expect((await transformFiles({ files: sources })).filesChanged).toEqual([])
 
     const withReference = await transformFiles({
-      ...files,
-      '/payload.config.ts': `${files['/payload.config.ts']}export const version = sharp.versions.sharp\n`,
+      files: {
+        ...files,
+        '/payload.config.ts': `${files['/payload.config.ts']}export const version = sharp.versions.sharp\n`,
+      },
     })
     expect(withReference.sources['/payload.config.ts']).toContain("import sharp from 'sharp'")
   })
@@ -164,6 +181,64 @@ export default buildConfig({
     )
   })
 
+  it('leaves a collection with an upload assignment outside its declaration unchanged', async () => {
+    const input = `import { buildConfig } from 'payload'
+import sharp from 'sharp'
+const Media = { slug: 'media', fields: [], upload: { imageSizes: [{ name: 'thumb', width: 400 }] } }
+Media.upload = { imageSizes: [{ name: 'large', width: 800 }] }
+export default buildConfig({ collections: [Media], sharp })
+`
+
+    await expectManualReview({ input, note: 'other references' })
+  })
+
+  it('leaves a shared collection unchanged when one config uses it indirectly', async () => {
+    const sources = {
+      '/media.ts': "export const Media = { slug: 'media', fields: [], upload: true }",
+      '/first.ts': `import { buildConfig } from 'payload'
+import sharp from 'sharp'
+import { Media } from './media.js'
+export default buildConfig({ collections: [Media], sharp })
+`,
+      '/second.ts': `import { buildConfig } from 'payload'
+import { Media } from './media.js'
+const collections = [Media]
+export default buildConfig({ collections })
+`,
+    }
+
+    expect(await transformFiles({ files: sources })).toEqual({
+      filesChanged: [],
+      notes: [
+        expect.stringContaining('other references'),
+        expect.stringContaining('computed or indirect'),
+      ],
+      sources,
+    })
+  })
+
+  it('leaves a collection in a different package unchanged', async () => {
+    const sources = {
+      '/apps/site/payload.config.ts': `import { buildConfig } from 'payload'
+import sharp from 'sharp'
+import { Media } from '../../packages/content/media.js'
+export default buildConfig({ collections: [Media], sharp })
+`,
+      '/packages/content/media.ts':
+        "export const Media = { slug: 'media', fields: [], upload: true }",
+    }
+    const packageJsons = [
+      { data: { dependencies: { sharp: '^0.34.0' } }, path: '/apps/site/package.json' },
+      { data: {}, path: '/packages/content/package.json' },
+    ]
+
+    expect(await transformFiles({ files: sources, packageJsons })).toEqual({
+      filesChanged: [],
+      notes: [expect.stringContaining('different package')],
+      sources,
+    })
+  })
+
   it('leaves native sizes and plugin-provided transformers unchanged', async () => {
     const input = `import { buildConfig } from 'payload'
 export default buildConfig({
@@ -176,7 +251,11 @@ export default buildConfig({
 `
     const sources = { '/payload.config.ts': input }
 
-    expect(await transformFiles(sources)).toEqual({ filesChanged: [], notes: [], sources })
+    expect(await transformFiles({ files: sources })).toEqual({
+      filesChanged: [],
+      notes: [],
+      sources,
+    })
   })
 
   it('reports non-native size options when no Sharp dependency is configured', async () => {

@@ -58,7 +58,11 @@ export async function handleDynamicFileRequest({
   const resolvedDocument =
     historicalDocument ?? (await resolveUploadDocument({ collection, filename, prefix, req }))
 
-  if (!resolvedDocument) {
+  const requestedVariant = req.searchParams?.get(fileSelectionParams.requestTimeVariant)
+  if (
+    !resolvedDocument ||
+    (requestedVariant && resolvedDocument.variants?.[requestedVariant]?.filename !== filename)
+  ) {
     // There's no mimeType to plan a pipeline from, so both access modes must pass
     // before admitting the file doesn't exist — otherwise the status code would leak
     // file existence to an access function keyed on req.fileTransform.

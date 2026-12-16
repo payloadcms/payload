@@ -7,7 +7,6 @@ import path from 'path'
 import type { Collection, TypeWithID } from '../../collections/config/types.js'
 import type { PayloadHandler } from '../../config/types.js'
 import type { PayloadRequest } from '../../types/index.js'
-import type { ResolvedUploadDocument } from '../transformers/resolveUploadDocument.js'
 import type { FileHandlerOperation } from '../types.js'
 
 import { APIError } from '../../errors/APIError.js'
@@ -78,38 +77,46 @@ export const getFileHandler: PayloadHandler = async (req) => {
     return handleDynamicFileRequest({ collection, filename, isOriginal, prefix, req })
   }
 
-  const accessResult = (await checkFileAccess({
+  const accessResult = await checkFileAccess({
     collection,
     filename,
     prefix,
     req,
-  }))!
+  })
 
   if (accessResult instanceof Response) {
     return accessResult
   }
 
-  // Former transformers may have left entries that can only be built at request time. Check
-  // the saved file role after read access and before any handler can return stored bytes.
-  const current =
-    (accessResult as ResolvedUploadDocument | undefined) ??
-    (await resolveUploadDocument({
-      collection,
-      filename,
-      prefix,
-      req,
-      select: collection.config.versions
-        ? undefined
-        : {
-            _stored: true,
-            filename: true,
-            mimeType: true,
-            original: { filename: true },
-            ...(collection.config.upload.variants?.length ? { variants: true } : {}),
-          },
-    }))
+  // A size removed from the schema can no longer be matched by filename. A generated
+  // request-time URL must never fall through to storage as an unrelated static file.
+  if (req.searchParams?.has(fileSelectionParams.requestTimeVariant)) {
+    throw new NotFound(req.t)
+  }
 
-  if (collection.config.versions && !current) {
+  const { upload, versions } = collection.config
+  // An explicit local original needs no lookup when there are no other file roles to check.
+  // A plain filename can still refer to a saved crop that shares the original's name.
+  if (!accessResult && !versions && !upload.handlers?.length && !upload.variants?.length) {
+    if (
+      !isOriginal &&
+      (await req.payload.db.findOne({
+        collection: collection.config.slug,
+        req,
+        select: { id: true },
+        where: { and: [{ filename: { equals: filename } }, { _stored: { equals: false } }] },
+      }))
+    ) {
+      throw new NotFound(req.t)
+    }
+    return retrieveFileResponse({ collection, filename, isOriginal, prefix, req })
+  }
+
+  // Reuse the authorized document for storage handlers so they can resolve the object's
+  // prefix and key without looking the document up again.
+  const current =
+    accessResult ?? (await resolveUploadDocument({ collection, filename, prefix, req }))
+  if (versions && !current) {
     throw new NotFound(req.t)
   }
 
@@ -121,14 +128,7 @@ export const getFileHandler: PayloadHandler = async (req) => {
     throw new NotFound(req.t)
   }
 
-  return retrieveFileResponse({
-    collection,
-    doc: accessResult ?? (collection.config.versions ? current : undefined),
-    filename,
-    isOriginal,
-    prefix,
-    req,
-  })
+  return retrieveFileResponse({ collection, doc: current, filename, isOriginal, prefix, req })
 }
 
 /**

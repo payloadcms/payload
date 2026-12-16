@@ -37,11 +37,14 @@ describe('buildConfig', () => {
   }
   const buildMediaConfig = ({
     imageSizes = [card],
+    mimeTypes,
     transformers,
-  }: Pick<UploadConfig, 'imageSizes' | 'transformers'>) =>
+  }: Pick<UploadConfig, 'imageSizes' | 'mimeTypes' | 'transformers'>) =>
     buildConfig(
       makeConfig({
-        collections: [{ slug: 'media', fields: [], upload: { imageSizes, transformers } }],
+        collections: [
+          { slug: 'media', fields: [], upload: { imageSizes, mimeTypes, transformers } },
+        ],
       }),
     )
 
@@ -100,6 +103,36 @@ describe('buildConfig', () => {
       /media.*imageSizes.*card.*transformer/,
     )
   })
+
+  it.each([
+    { mimeTypes: ['image/png'], transformerMimeType: 'image/jpeg' },
+    { mimeTypes: ['video/*'], transformerMimeType: '*/*' },
+  ])(
+    'rejects an image size without an owner for allowed image MIME types (%#)',
+    async ({ mimeTypes, transformerMimeType }) => {
+      const transformer = { ...imageTransformer, mimeTypes: [transformerMimeType] }
+
+      await expect(buildMediaConfig({ mimeTypes, transformers: [transformer] })).rejects.toThrow(
+        /media.*imageSizes.*card.*transformer/,
+      )
+    },
+  )
+
+  it.each([
+    { mimeTypes: [] },
+    { mimeTypes: ['image/*'] },
+    { mimeTypes: ['image/jpeg'] },
+    { mimeTypes: ['*/*'] },
+  ])(
+    'accepts an image size with an owner for allowed image MIME types (%#)',
+    async ({ mimeTypes }) => {
+      const transformer = { ...imageTransformer, mimeTypes: ['image/jpeg'] }
+
+      const config = await buildMediaConfig({ mimeTypes, transformers: [transformer] })
+
+      expect(config.collections[0]?.upload.variants).toMatchObject([card])
+    },
+  )
 
   it('rejects metadata that conflicts with the collection size', async () => {
     const transformer: UploadTransformer = {

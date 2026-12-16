@@ -86,6 +86,18 @@ describe('createTransformFile', () => {
       expect(metadata.height).toBe(20)
     })
 
+    it('preserves JPEG density when withMetadata is the only adjustment', async () => {
+      const buffer = await makeImageBuffer({ height: 20, width: 20 })
+      const jpeg = await sharp(buffer).withMetadata({ density: 150 }).jpeg().toBuffer()
+      const file = new File([jpeg], 'photo.jpg', { type: 'image/jpeg' })
+
+      const result = await runMain({ file, sharpConfig: { withMetadata: true } })
+
+      expect(result.file).toBeInstanceOf(File)
+      const metadata = await sharp(await toBuffer(result.file!)).metadata()
+      expect(metadata.density).toBe(150)
+    })
+
     it.each([
       // Re-applied by default, so the 40x40 crop is resized down to 20x20.
       { expectedSize: 20, resizeOptions: { fit: 'cover' as const, height: 20, width: 20 } },

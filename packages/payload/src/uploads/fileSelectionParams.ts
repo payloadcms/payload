@@ -5,5 +5,6 @@
 export const fileSelectionParams = {
   original: 'original',
   prefix: 'prefix',
+  requestTimeVariant: 'payload-variant',
   version: 'version',
 } as const

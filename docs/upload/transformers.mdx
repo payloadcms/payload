@@ -421,7 +421,7 @@ const Media = {
 }
 ```
 
-At startup, Payload checks that a transformer whose `mimeTypes` include images registers each size name. For example, a transformer that declares only `video/*` cannot supply the `card` size for images. Payload calls `canTransform` when it processes an upload or request.
+At startup, Payload checks that each image size has a transformer that supports at least one image type the collection accepts. For example, a collection restricted to `image/png` cannot use a JPEG-only transformer for its `card` size. Payload calls `canTransform` when it processes an upload or request.
 
 For a name in `upload.imageSizes`, the registration can contain just the name and any `usesTransformKeys` that the provider needs. Payload takes `admin` and `generateImageName` from the collection's size. If the provider supplies either option, it must match the collection's value.
 
@@ -433,11 +433,13 @@ When upload processing does not store the sizes, their owner must participate in
 
 - `filename` is the main file's name with the size name added and the original's extension, for example `photo-card.png`, changed when another file already uses that name. `generateImageName` is not used, because the size's dimensions are not known.
 - `_stored` is `false`. `width`, `height`, `filesize`, and `mimeType` are `null`.
-- The size's URL uses Payload's file route and runs phase 1 from the original, even when the main file is stored or the storage adapter normally returns direct URLs. `handleRequest` gets the size's name as `variantName`.
+- The size's URL includes its name, for example `/api/media/file/photo-card.png?payload-variant=card`. Payload runs phase 1 from the original, even when the main file is stored or the storage adapter normally returns direct URLs. `handleRequest` gets the size's name as `variantName`.
 
 Each save of a new file writes these entries again. A client upload (`clientUploads`) is not downloaded in full only because such sizes are declared.
 
-Payload checks saved file metadata before it opens storage, including on collections with no transformers. On an unversioned collection, Payload reuses the document from read access when available and makes a lookup for the file fields otherwise. An identified current entry that requires request-time processing returns `404` if its collection has no transformers. When a variant name leaves the collection schema, its URL follows the collection's normal handling for an unmatched filename. The original remains available through its own URL when read access allows it.
+Use the URL from `doc.variants.card.url` and keep its query parameters. If you remove the size or its only transformer, the generated URL returns `404` before Payload opens storage. Older URLs that contain only a filename follow the collection's usual static file handling once the size leaves the schema.
+
+A saved crop can share its filename with the original. Payload checks the saved file metadata even after the last transformer is removed, so a request for the crop cannot return the original by mistake. Storage handlers reuse the document from this check. The original remains available through its own URL when read access allows it.
 
 Request-time sizes follow the same [saved-key rules](#applying-saved-_transforms-keys) as the main file, including the exception for unclaimed focal points and custom keys. When the saved keys can be applied only at request time, the owner of the sizes must also build them at request time. Otherwise the save fails before any file changes, and the error names each key that no stage can apply. For example, a `rotate` that only a request-time transformer applies cannot be saved on a collection whose sizes `sharpTransformer` stores.
 
@@ -725,7 +727,7 @@ export const Media: CollectionConfig = {
 }
 ```
 
-Set `crop` and `focalPoint` on the collection's upload config. Set `constructorOptions`, `formatOptions`, `resizeOptions`, `trimOptions`, and `withMetadata` directly on `sharpTransformer`. Use `sharpTransformer()` for the default processing options.
+Set `crop` and `focalPoint` on the collection's upload config. Set `constructorOptions`, `formatOptions`, `resizeOptions`, `trimOptions`, and `withMetadata` directly on `sharpTransformer`. Use `sharpTransformer()` for the default processing options. Setting `withMetadata` alone also runs Sharp on the main file.
 
 Sharp applies the saved crop to the main file and makes each variant from the retained original. Sharp uses the saved focal point for cover crops when the size has no explicit position. With an explicit position or a fit such as Sharp's `outside`, Sharp uses the configured resize mode and position. A focal point change regenerates the variants that use it. Payload exposes the generated files at `doc.variants.<name>`. Stages that process a variant use the MIME type of the variant's output. See [Using saved keys in variants](#using-saved-keys-in-variants).
 

@@ -77,39 +77,88 @@ describe('AST Integration Tests', () => {
     }
   })
 
-  it('keeps the original dependencies when the collection still needs an image provider', async () => {
-    const configPath = path.join(tempDir, 'payload.config.ts')
-    const manifestPath = path.join(tempDir, 'package.json')
-    const config = `import { buildConfig } from 'payload'
-import { sharpTransformer } from '@payloadcms/transformer-sharp'
-export default buildConfig({
-  collections: [{
-    slug: 'media',
-    fields: [],
-    upload: {
-      imageSizes: [{ name: 'thumbnail', width: 100 }],
-      transformers: [sharpTransformer(), otherTransformer()],
-    },
-  }],
-})
-`
-    const manifest = JSON.stringify({
-      dependencies: {
-        '@payloadcms/transformer-sharp': '4.0.0-beta.14',
-        payload: '4.0.0-beta.14',
-      },
-    })
-    fs.writeFileSync(configPath, config)
-    fs.writeFileSync(manifestPath, manifest)
+  const sharpImport = "import { sharpTransformer } from '@payloadcms/transformer-sharp'"
+  const mediaImport = "import { Media } from '../Media'"
+  const media =
+    "export const Media = { slug: 'media', fields: [], upload: { transformers: [sharpTransformer()] } }"
 
+  async function removeSharpFromProject({
+    collections = '[Media]',
+    configImports = mediaImport,
+    files = {},
+  }: {
+    collections?: string
+    configImports?: string
+    files?: Record<string, string>
+  }) {
+    const sources = {
+      'package.json': JSON.stringify({
+        dependencies: { '@payloadcms/transformer-sharp': '4.0.0-beta.14', sharp: '^0.34.0' },
+      }),
+      'src/payload.config.ts': `import { buildConfig } from 'payload'
+${configImports}
+export default buildConfig({ collections: ${collections} })
+`,
+      ...files,
+    }
+    fs.mkdirSync(path.join(tempDir, 'src'))
+    for (const [file, contents] of Object.entries(sources)) {
+      fs.writeFileSync(path.join(tempDir, file), contents)
+    }
     await configurePayloadConfig({
       dbType: 'sqlite',
       projectDirOrConfigPath: { projectDir: tempDir },
       sharp: false,
     })
+    const output: Record<string, string> = {}
+    for (const file of Object.keys(sources)) {
+      output[file] = fs.readFileSync(path.join(tempDir, file), 'utf-8')
+    }
+    return { output, sources }
+  }
 
-    expect(fs.readFileSync(manifestPath, 'utf-8')).toBe(manifest)
-    expect(fs.readFileSync(configPath, 'utf-8')).toBe(config)
+  it.each([
+    {
+      name: 'another potential size provider',
+      collections:
+        "[{ slug: 'media', upload: { imageSizes: [{ name: 'thumb', width: 100 }], transformers: [sharpTransformer(), otherTransformer()] } }]",
+      configImports: sharpImport,
+    },
+    {
+      name: 'an indirect Sharp stage',
+      files: {
+        'Media.ts': `${sharpImport}\nconst stage = sharpTransformer()\nexport const Media = { slug: 'media', upload: { transformers: [stage] } }`,
+      },
+    },
+    {
+      name: 'an unresolved collections list',
+      collections: 'getCollections(Media)',
+      files: { 'Media.ts': `${sharpImport}\n${media}` },
+    },
+    {
+      name: 'a Sharp require outside the config dependency tree',
+      collections: '[]',
+      configImports: '',
+      files: { 'image.cjs': "module.exports = require('sharp')" },
+    },
+  ])('keeps the project intact when it finds $name', async (fixture) => {
+    const { output, sources } = await removeSharpFromProject(fixture)
+    expect(output).toEqual(sources)
+  })
+
+  it('removes Sharp from a sibling collection and keeps unrelated stages with no sizes', async () => {
+    const { output } = await removeSharpFromProject({
+      files: {
+        'Media.ts': `${sharpImport}
+export const Media = {
+  slug: 'media',
+  upload: { imageSizes: [], transformers: [sharpTransformer(), otherTransformer()] },
+}`,
+      },
+    })
+    expect(output['Media.ts']).toContain('otherTransformer()')
+    expect(output['Media.ts']).not.toContain('sharpTransformer')
+    expect(output['package.json']).not.toContain('sharp')
   })
 
   it('removes Sharp from the blank template config and dependencies', async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { PayloadRequest } from '../../types/index.js'
 import type { UploadTransformer } from '../transformers/types.js'
+import type { SanitizedUploadConfig } from '../types.js'
 
 import { planUploadRebuild, resolveTransformKeyCoverage } from './planUpload.js'
 
@@ -11,6 +12,10 @@ const stage = (handledTransformKeys?: string[]): UploadTransformer => ({
   mimeTypes: ['text/*'],
   transformFile: vi.fn(),
 })
+
+// Planning only reads the collection's upload settings. No initialized Payload instance is needed.
+const mediaRequest = ({ upload }: { upload: Partial<SanitizedUploadConfig> }) =>
+  ({ payload: { collections: { media: { config: { upload } } } } }) as PayloadRequest
 
 const rotate = { rotate: { angle: 90 } }
 const watermark = { watermark: 'draft' }
@@ -75,9 +80,7 @@ describe('planUploadRebuild', () => {
       pipelineDoc: { _transforms: next },
       pipelineOriginalDoc: Object.freeze({ _transforms: next }),
       previousTransforms: undefined,
-      req: {
-        payload: { collections: { media: { config: { upload: { transformers } } } } },
-      } as unknown as PayloadRequest,
+      req: mediaRequest({ upload: { transformers } }),
       storedMimeType: 'text/markdown',
       ...args,
     })
@@ -115,23 +118,15 @@ describe('resolveTransformKeyCoverage', () => {
       pipelineDoc: doc,
       pipelineOriginalDoc: Object.freeze(doc),
       plan: { claims: new Map(), options: new Map(), pipeline: [] },
-      req: {
-        payload: {
-          collections: {
-            media: {
-              config: {
-                upload: {
-                  transformers: [sharpStage, pdfRequestStage],
-                  variantOwners: [
-                    { slug: 'sharp', mimeTypes: sharpStage.mimeTypes, variantNames: ['card'] },
-                  ],
-                  variants: [{ name: 'card' }],
-                },
-              },
-            },
-          },
+      req: mediaRequest({
+        upload: {
+          transformers: [sharpStage, pdfRequestStage],
+          variantOwners: [
+            { slug: 'sharp', mimeTypes: sharpStage.mimeTypes, variantNames: ['card'] },
+          ],
+          variants: [{ name: 'card' }],
         },
-      } as unknown as PayloadRequest,
+      }),
     })
 
     expect(result).toEqual({ isAppliedAtRequest: true })

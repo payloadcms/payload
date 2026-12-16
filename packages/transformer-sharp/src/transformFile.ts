@@ -4,6 +4,7 @@ import type { ResizeOptions, SharpOptions } from 'sharp'
 import type { SharpDependency, SharpTransformerOptions } from './types.js'
 
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
+import { hasSharpAdjustments } from './canTransformUpload.js'
 import { createSharpFromFile } from './createSharpFromFile.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
 import { probeImageFile } from './probeImage.js'
@@ -27,9 +28,6 @@ export function createTransformFile({
     const { constructorOptions, formatOptions, resizeOptions, trimOptions, withMetadata } = options
 
     const fileIsAnimatedType = ANIMATED_MIME_TYPES.includes(file.type)
-    const fileHasAdjustments = Boolean(
-      resizeOptions || formatOptions || trimOptions || constructorOptions,
-    )
     // The crop needs the file's size. A file that Sharp cannot read is not cropped.
     const originalDimensions = crop ? await probeImageFile({ file, sharpDependency }) : undefined
 
@@ -46,7 +44,7 @@ export function createTransformFile({
       })
     }
 
-    if (!fileIsAnimatedType && !fileHasAdjustments) {
+    if (!fileIsAnimatedType && !hasSharpAdjustments({ options })) {
       return { status: 'continue' }
     }
 

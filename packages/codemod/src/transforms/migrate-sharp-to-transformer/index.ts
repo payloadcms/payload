@@ -6,6 +6,7 @@ import type {
   SourceFile,
 } from 'ts-morph'
 
+import { dirname, normalize, parse } from 'node:path'
 import { Node, SymbolFlags, SyntaxKind, VariableDeclarationKind } from 'ts-morph'
 
 import type { Transform } from '../../types.js'
@@ -40,13 +41,17 @@ const SHARP_SIZE_OPTIONS = [
 
 type Property = PropertyAssignment | ShorthandPropertyAssignment
 
-function literalString(node?: Node): string | undefined {
+function literalString({ node }: { node?: Node }): string | undefined {
   if (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)) {
     return node.getLiteralValue()
   }
 }
 
-function propertiesOf(object: ObjectLiteralExpression): Map<string, Property> | undefined {
+function propertiesOf({
+  object,
+}: {
+  object: ObjectLiteralExpression
+}): Map<string, Property> | undefined {
   const properties = new Map<string, Property>()
   for (const property of object.getProperties()) {
     if (!Node.isPropertyAssignment(property) && !Node.isShorthandPropertyAssignment(property)) {
@@ -54,7 +59,9 @@ function propertiesOf(object: ObjectLiteralExpression): Map<string, Property> | 
     }
 
     const nameNode = property.getNameNode()
-    const name = Node.isIdentifier(nameNode) ? nameNode.getText() : literalString(nameNode)
+    const name = Node.isIdentifier(nameNode)
+      ? nameNode.getText()
+      : literalString({ node: nameNode })
     if (name === undefined || name === '__proto__' || properties.has(name)) {
       return undefined
     }
@@ -64,14 +71,14 @@ function propertiesOf(object: ObjectLiteralExpression): Map<string, Property> | 
   return properties
 }
 
-function valueOf(property?: Property): Node | undefined {
+function valueOf({ property }: { property?: Property }): Node | undefined {
   if (Node.isPropertyAssignment(property)) {
     return property.getInitializer()
   }
   return property?.getNameNode()
 }
 
-function valueDeclaration(node?: Node): Node | undefined {
+function valueDeclaration({ node }: { node?: Node }): Node | undefined {
   if (Node.isIdentifier(node)) {
     return (
       node.getParentIfKind(SyntaxKind.ShorthandPropertyAssignment)?.getValueSymbol() ??
@@ -80,7 +87,7 @@ function valueDeclaration(node?: Node): Node | undefined {
   }
 }
 
-function unwrap(expression?: Node): Node | undefined {
+function unwrap({ expression }: { expression?: Node }): Node | undefined {
   while (
     Node.isAsExpression(expression) ||
     Node.isParenthesizedExpression(expression) ||
@@ -91,8 +98,8 @@ function unwrap(expression?: Node): Node | undefined {
   return expression
 }
 
-function collectionObject(element: Node): ObjectLiteralExpression | undefined {
-  let expression = unwrap(element)
+function collectionObject({ element }: { element: Node }): ObjectLiteralExpression | undefined {
+  let expression = unwrap({ expression: element })
   if (Node.isIdentifier(expression)) {
     const symbol = expression.getSymbol()
     const declaration = (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations()[0]
@@ -100,13 +107,59 @@ function collectionObject(element: Node): ObjectLiteralExpression | undefined {
       Node.isVariableDeclaration(declaration) &&
       declaration.getVariableStatement()?.getDeclarationKind() === VariableDeclarationKind.Const
     ) {
-      expression = unwrap(declaration.getInitializer())
+      expression = unwrap({ expression: declaration.getInitializer() })
     } else if (Node.isExportAssignment(declaration)) {
-      expression = unwrap(declaration.getExpression())
+      expression = unwrap({ expression: declaration.getExpression() })
     }
   }
 
   return expression?.asKind(SyntaxKind.ObjectLiteralExpression)
+}
+
+function hasOtherCollectionReferences({ element }: { element: Node }): boolean {
+  const usage = unwrap({ expression: element })
+  if (!Node.isIdentifier(usage)) {
+    return false
+  }
+
+  const symbol = usage.getSymbol()
+  const declaration = (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations()[0]
+  const binding = declaration?.asKind(SyntaxKind.VariableDeclaration)?.getNameNode()
+  const references = (Node.isIdentifier(binding) ? binding : usage).findReferencesAsNodes()
+
+  // Import and export aliases, type queries, and slug reads do not change or reuse the upload config.
+  return references.some((reference) => {
+    if (reference === usage || reference === binding) {
+      return false
+    }
+    const parent = reference.getParent()
+    return !(
+      Node.isImportClause(parent) ||
+      Node.isImportSpecifier(parent) ||
+      Node.isExportSpecifier(parent) ||
+      Node.isExportAssignment(parent) ||
+      Node.isTypeQuery(parent) ||
+      (Node.isPropertyAccessExpression(parent) &&
+        parent.getExpression() === reference &&
+        parent.getName() === 'slug')
+    )
+  })
+}
+
+function packageDirectory({
+  file,
+  packageDirectories,
+}: {
+  file: SourceFile
+  packageDirectories: Set<string>
+}) {
+  const filePath = normalize(file.getFilePath())
+  const { root } = parse(filePath)
+  let directory = dirname(filePath)
+  while (directory !== root && !packageDirectories.has(directory)) {
+    directory = dirname(directory)
+  }
+  return packageDirectories.has(directory) ? directory : undefined
 }
 
 function namedImports({ name, file, module }: { file: SourceFile; module: string; name: string }) {
@@ -127,8 +180,8 @@ function bindingInScope({ name, node }: { name: string; node: Node }) {
     ?.getDeclarations()[0]
 }
 
-function defaultImport(node?: Node): ImportClause | undefined {
-  const declaration = valueDeclaration(node)
+function defaultImport({ node }: { node?: Node }): ImportClause | undefined {
+  const declaration = valueDeclaration({ node })
   if (
     Node.isImportClause(declaration) &&
     !declaration.isTypeOnly() &&
@@ -182,8 +235,8 @@ function readImageSizes({
   const overrides: string[] = []
   const seen = new Set<string>()
   for (const element of elements) {
-    const properties = propertiesOf(element)
-    const name = literalString(valueOf(properties?.get('name')))
+    const properties = propertiesOf({ object: element })
+    const name = literalString({ node: valueOf({ property: properties?.get('name') }) })
     if (!properties || !name) {
       return {
         issue: 'has computed image sizes or a spread. Give each size a literal name and options.',
@@ -196,7 +249,7 @@ function readImageSizes({
     }
     seen.add(name)
 
-    const fit = literalString(valueOf(properties.get('fit')))
+    const fit = literalString({ node: valueOf({ property: properties.get('fit') }) })
     const allowedFits = hasSharp ? SHARP_FITS : NATIVE_FITS
     const extra = [...properties].filter(
       ([key]) => !NATIVE_SIZE_OPTIONS.includes(key) && (key !== 'fit' || hasSharp),
@@ -238,16 +291,16 @@ function migrateConfig({
   collections,
   config,
   notes,
-  sharedCollections,
+  packageDirectories,
 }: {
   collections: Array<{ element: Node; object: ObjectLiteralExpression | undefined }>
   config: ObjectLiteralExpression
   notes: string[]
-  sharedCollections: Set<ObjectLiteralExpression>
+  packageDirectories: Set<string>
 }) {
   const file = config.getSourceFile()
   const issue = (message: string) => notes.push(`${file.getFilePath()}: ${message}`)
-  const properties = propertiesOf(config)
+  const properties = propertiesOf({ object: config })
   if (!properties) {
     issue(
       'The config has computed properties, duplicates, or a spread. Review its Sharp and upload options manually.',
@@ -255,8 +308,10 @@ function migrateConfig({
     return
   }
 
-  const globalUpload = valueOf(properties.get('upload'))?.asKind(SyntaxKind.ObjectLiteralExpression)
-  const globalUploadProperties = globalUpload && propertiesOf(globalUpload)
+  const globalUpload = valueOf({ property: properties.get('upload') })?.asKind(
+    SyntaxKind.ObjectLiteralExpression,
+  )
+  const globalUploadProperties = globalUpload && propertiesOf({ object: globalUpload })
   if (globalUploadProperties?.has('transformers')) {
     issue(
       'Move global `upload.transformers` to the relevant collections manually. Keep the other global upload options in place.',
@@ -271,8 +326,8 @@ function migrateConfig({
   }
 
   const sharp = properties.get('sharp')
-  const sharpValue = valueOf(sharp)
-  const sharpImport = defaultImport(sharpValue)
+  const sharpValue = valueOf({ property: sharp })
+  const sharpImport = defaultImport({ node: sharpValue })
   if (sharp && (!sharpValue || !sharpImport)) {
     issue(
       'The top-level `sharp` dependency is computed or indirect. Pass it to each collection transformer manually.',
@@ -280,7 +335,7 @@ function migrateConfig({
     return
   }
 
-  const collectionArray = valueOf(properties.get('collections'))?.asKind(
+  const collectionArray = valueOf({ property: properties.get('collections') })?.asKind(
     SyntaxKind.ArrayLiteralExpression,
   )
   if (!collectionArray && (sharp || properties.has('collections'))) {
@@ -291,6 +346,7 @@ function migrateConfig({
   }
 
   const changes: (() => void)[] = []
+  const configDirectory = packageDirectory({ file, packageDirectories })
   for (const { element, object: collection } of collections) {
     if (!collection) {
       issue(
@@ -299,8 +355,9 @@ function migrateConfig({
       return
     }
 
-    const collectionProperties = propertiesOf(collection)
-    const label = `Collection "${literalString(valueOf(collectionProperties?.get('slug'))) ?? element.getText()}"`
+    const collectionProperties = propertiesOf({ object: collection })
+    const slug = literalString({ node: valueOf({ property: collectionProperties?.get('slug') }) })
+    const label = `Collection "${slug ?? element.getText()}"`
     if (!collectionProperties) {
       issue(
         `${label} has computed properties, duplicates, or a spread. Review its upload options manually.`,
@@ -309,13 +366,21 @@ function migrateConfig({
     }
 
     const uploadProperty = collectionProperties.get('upload')
-    const uploadValue = valueOf(uploadProperty)
+    const uploadValue = valueOf({ property: uploadProperty })
+    const upload = uploadValue?.asKind(SyntaxKind.ObjectLiteralExpression)
+    const uploadProperties = upload && propertiesOf({ object: upload })
+    const moved = [...(uploadProperties ?? [])]
+      .filter(([name]) => SHARP_UPLOAD_OPTIONS.includes(name))
+      .map(([, property]) => property)
+    const hasSharp = Boolean(sharp || moved.length)
+    if (hasSharp && hasOtherCollectionReferences({ element })) {
+      issue(`${label} has other references. Review its transformer configuration manually.`)
+      return
+    }
     if (!uploadProperty || Node.isFalseLiteral(uploadValue)) {
       continue
     }
 
-    const upload = uploadValue?.asKind(SyntaxKind.ObjectLiteralExpression)
-    const uploadProperties = upload && propertiesOf(upload)
     if (
       !Node.isPropertyAssignment(uploadProperty) ||
       (!uploadProperties && !Node.isTrueLiteral(uploadValue))
@@ -326,10 +391,6 @@ function migrateConfig({
       return
     }
 
-    const moved = [...(uploadProperties ?? [])]
-      .filter(([name]) => SHARP_UPLOAD_OPTIONS.includes(name))
-      .map(([, property]) => property)
-    const hasSharp = Boolean(sharp || moved.length)
     if (uploadProperties?.has('transformers')) {
       if (!hasSharp) {
         continue
@@ -341,7 +402,9 @@ function migrateConfig({
     }
 
     const sizes = uploadProperties?.get('imageSizes')
-    const sizeConfig = sizes ? readImageSizes({ hasSharp, value: valueOf(sizes) }) : undefined
+    const sizeConfig = sizes
+      ? readImageSizes({ hasSharp, value: valueOf({ property: sizes }) })
+      : undefined
     if (sizeConfig && 'issue' in sizeConfig) {
       issue(`${label} ${sizeConfig.issue}`)
       return
@@ -349,14 +412,14 @@ function migrateConfig({
     if (!hasSharp) {
       continue
     }
-    if (sharedCollections.has(collection)) {
+    const collectionFile = collection.getSourceFile()
+    if (packageDirectory({ file: collectionFile, packageDirectories }) !== configDirectory) {
       issue(
-        `${label} is shared by multiple collection entries. Review its transformer configuration manually.`,
+        `${label} belongs to a different package. Add its Sharp transformer and dependencies manually.`,
       )
       return
     }
 
-    const collectionFile = collection.getSourceFile()
     const transformerImport = namedImports({
       name: TRANSFORMER_NAME,
       file: collectionFile,
@@ -472,12 +535,11 @@ function migrateConfig({
 
 export const migrateSharpToTransformer: Transform = {
   name: 'migrate-sharp-to-transformer',
-  apply: ({ project }) => {
+  apply: ({ packageJsons, project }) => {
     const notes: string[] = []
     const files = project.getSourceFiles()
     const original = files.map((file) => file.getFullText())
-    const seenCollections = new Set<ObjectLiteralExpression>()
-    const sharedCollections = new Set<ObjectLiteralExpression>()
+    const packageDirectories = new Set(packageJsons.map(({ path }) => dirname(normalize(path))))
     const sourceFiles = new Set(files)
     const configs = files.flatMap((file) => {
       const imports = namedImports({ name: 'buildConfig', file, module: 'payload' })
@@ -488,7 +550,7 @@ export const migrateSharpToTransformer: Transform = {
       return file
         .getDescendantsOfKind(SyntaxKind.CallExpression)
         .filter((call) => {
-          const declaration = valueDeclaration(call.getExpression())
+          const declaration = valueDeclaration({ node: call.getExpression() })
           return imports.some((specifier) => specifier === declaration)
         })
         .flatMap((call) => {
@@ -499,19 +561,16 @@ export const migrateSharpToTransformer: Transform = {
             )
             return []
           }
+          const property = propertiesOf({ object: config })?.get('collections')
           const collections =
-            valueOf(propertiesOf(config)?.get('collections'))
+            valueOf({ property })
               ?.asKind(SyntaxKind.ArrayLiteralExpression)
               ?.getElements()
               .map((element) => {
-                const object = collectionObject(element)
+                const object = collectionObject({ element })
                 if (!object || !sourceFiles.has(object.getSourceFile())) {
                   return { element, object: undefined }
                 }
-                if (seenCollections.has(object)) {
-                  sharedCollections.add(object)
-                }
-                seenCollections.add(object)
                 return { element, object }
               }) ?? []
 
@@ -520,7 +579,7 @@ export const migrateSharpToTransformer: Transform = {
     })
 
     for (const entry of configs) {
-      migrateConfig({ ...entry, notes, sharedCollections })
+      migrateConfig({ ...entry, notes, packageDirectories })
     }
     const filesChanged = files.flatMap((file, index) =>
       file.getFullText() === original[index] ? [] : [file.getFilePath()],

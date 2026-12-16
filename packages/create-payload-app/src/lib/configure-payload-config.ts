@@ -62,6 +62,10 @@ export async function configurePayloadConfig(args: {
         envVarName,
       },
       formatWithOxfmt: true,
+      projectDir:
+        'projectDir' in args.projectDirOrConfigPath
+          ? args.projectDirOrConfigPath.projectDir
+          : undefined,
       removeSharp: args.sharp === false,
       storage: args.storageAdapter,
       validateStructure: false,
