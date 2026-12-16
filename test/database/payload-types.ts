@@ -932,6 +932,7 @@ export interface CustomSchema {
   relationship?: (string | RelationA)[] | null;
   localizedRelationship?: (string | RelationA)[] | null;
   metadata?: {
+    tags?: ('a' | 'b' | 'c')[] | null;
     related?: (string | RelationA)[] | null;
   };
   localizedTexts?: string[] | null;
@@ -2127,6 +2128,7 @@ export interface CustomSchemaSelect<T extends boolean = true> {
   metadata?:
     | T
     | {
+        tags?: T;
         related?: T;
       };
   localizedTexts?: T;

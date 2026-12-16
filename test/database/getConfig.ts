@@ -758,6 +758,12 @@ export const getConfig: () => Partial<Config> = () => ({
           type: 'group',
           fields: [
             {
+              name: 'tags',
+              type: 'select',
+              hasMany: true,
+              options: ['a', 'b', 'c'],
+            },
+            {
               name: 'related',
               type: 'relationship',
               hasMany: true,

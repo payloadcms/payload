@@ -2785,6 +2785,280 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       })
     })
 
+    test.describe('partial localized updates', () => {
+      const documentIDs: (number | string)[] = []
+      const relationIDs: (number | string)[] = []
+      let english: number | string
+      let spanish: number | string
+      let id: number | string
+
+      async function createDocument({ payload }: { payload: Payload }) {
+        const document = await payload.db.create({
+          collection: customSchemaSlug,
+          data: {
+            blocks: [{ id: '000000000000000000000001', blockType: 'block-second', text: 'Keep' }],
+            localizedNumbers: { en: [1], es: [2] },
+            localizedRelationship: { en: [english], es: [spanish] },
+            localizedSelect: { en: ['a'], es: ['b'] },
+            localizedTexts: { en: ['English'], es: ['Spanish'] },
+            metadata: {
+              en: { related: [english], tags: ['a'] },
+              es: { related: [spanish], tags: ['b'] },
+            },
+            select: ['a', 'b'],
+          },
+        })
+
+        documentIDs.push(document.id)
+        return document.id
+      }
+
+      test.beforeEach(async ({ payload }) => {
+        const first = await payload.db.create({
+          collection: relationASlug,
+          data: { title: 'English' },
+        })
+
+        english = first.id
+        relationIDs.push(english)
+
+        const second = await payload.db.create({
+          collection: relationASlug,
+          data: { title: 'Spanish' },
+        })
+
+        spanish = second.id
+        relationIDs.push(spanish)
+        id = await createDocument({ payload })
+      })
+
+      test.afterEach(async ({ payload }) => {
+        await payload.db.deleteVersions({
+          collection: customSchemaSlug,
+          where: { parent: { in: documentIDs } },
+        })
+        await payload.db.deleteMany({
+          collection: customSchemaSlug,
+          where: { id: { in: documentIDs } },
+        })
+        await payload.db.deleteMany({
+          collection: relationASlug,
+          where: { id: { in: relationIDs } },
+        })
+        documentIDs.length = 0
+        relationIDs.length = 0
+      })
+
+      async function updateAndRead({
+        data,
+        payload,
+      }: {
+        data: Record<string, unknown>
+        payload: Payload
+      }) {
+        await payload.db.updateOne({ id, collection: customSchemaSlug, data, returning: false })
+
+        const stored = await payload.db.findOne<Record<string, unknown> & TypeWithID>({
+          collection: customSchemaSlug,
+          where: { id: { equals: id } },
+        })
+
+        assert(stored)
+        return stored
+      }
+
+      test('should leave omitted fields intact when clearing a non-localized select with null', async ({
+        payload,
+      }) => {
+        const updated = await updateAndRead({ payload, data: { select: null } })
+
+        expect(updated.select ?? []).toEqual([])
+        expect(updated.blocks).toMatchObject([{ blockType: 'block-second', text: 'Keep' }])
+        expect(updated.localizedNumbers).toMatchObject({ en: [1], es: [2] })
+        expect(updated.localizedRelationship).toMatchObject({ en: [english], es: [spanish] })
+        expect(updated.localizedSelect).toMatchObject({ en: ['a'], es: ['b'] })
+        expect(updated.localizedTexts).toMatchObject({ en: ['English'], es: ['Spanish'] })
+      })
+
+      test.for([{ value: null }, { value: [] }])(
+        'should preserve Spanish lists when clearing English lists with $value through the Local API',
+        async ({ value }, { payload }) => {
+          await payload.update({
+            id,
+            collection: customSchemaSlug,
+            data: {
+              localizedNumbers: value,
+              localizedRelationship: value,
+              localizedSelect: value,
+              localizedTexts: value,
+              metadata: { related: value, tags: value },
+            },
+            locale: 'en',
+            overrideAccess: true,
+          })
+
+          const read = ({ locale }: { locale: 'en' | 'es' }) =>
+            payload.findByID({
+              id,
+              collection: customSchemaSlug,
+              depth: 0,
+              fallbackLocale: false,
+              locale,
+              overrideAccess: true,
+            })
+
+          const cleared = await read({ locale: 'en' })
+
+          expect(cleared.localizedNumbers ?? []).toEqual([])
+          expect(cleared.localizedRelationship ?? []).toEqual([])
+          expect(cleared.localizedSelect ?? []).toEqual([])
+          expect(cleared.localizedTexts ?? []).toEqual([])
+          expect(cleared.metadata?.related ?? []).toEqual([])
+          expect(cleared.metadata?.tags ?? []).toEqual([])
+          expect(await read({ locale: 'es' })).toMatchObject({
+            localizedNumbers: [2],
+            localizedRelationship: [spanish],
+            localizedSelect: ['b'],
+            localizedTexts: ['Spanish'],
+            metadata: { related: [spanish], tags: ['b'] },
+          })
+        },
+      )
+
+      test('should preserve the other locale when pushing and removing a relationship', async ({
+        payload,
+      }) => {
+        const pushed = await updateAndRead({
+          payload,
+          data: { localizedRelationship: { en: { $push: spanish } } },
+        })
+
+        expect(pushed.localizedRelationship).toMatchObject({
+          en: [english, spanish],
+          es: [spanish],
+        })
+
+        const removed = await updateAndRead({
+          payload,
+          data: { localizedRelationship: { en: { $remove: spanish } } },
+        })
+
+        expect(removed.localizedRelationship).toMatchObject({ en: [english], es: [spanish] })
+      })
+
+      // Drizzle patches the supplied locales in child tables. MongoDB replaces the entire map.
+      test.options.describe('partial locale maps in db.updateOne', { db: 'drizzle' }, () => {
+        test('should replace only the supplied locales and paths on the selected parent', async ({
+          payload,
+        }) => {
+          const otherID = await createDocument({ payload })
+          const other = {
+            collection: customSchemaSlug,
+            where: { id: { equals: otherID } },
+          } as const
+          const original = await payload.db.findOne(other)
+
+          const updated = await updateAndRead({
+            payload,
+            data: {
+              localizedNumbers: { en: [3] },
+              localizedRelationship: { en: [] },
+              localizedSelect: { en: ['c'] },
+              localizedTexts: { en: ['Updated'] },
+              metadata: { es: { related: [english] } },
+            },
+          })
+
+          expect(updated.localizedRelationship).toEqual({ es: [spanish] })
+          expect(updated.localizedTexts).toEqual({ en: ['Updated'], es: ['Spanish'] })
+          expect(updated.localizedNumbers).toEqual({ en: [3], es: [2] })
+          expect(updated.localizedSelect).toEqual({ en: ['c'], es: ['b'] })
+          expect(updated.metadata).toMatchObject({
+            en: { related: [english], tags: ['a'] },
+            es: { related: [english], tags: ['b'] },
+          })
+          expect(await payload.db.findOne(other)).toEqual(original)
+        })
+
+        test.for([{ value: null }, { value: [] }])(
+          'should clear only the supplied locale with $value',
+          async ({ value }, { payload }) => {
+            const updated = await updateAndRead({
+              payload,
+              data: {
+                localizedNumbers: { en: value },
+                localizedRelationship: { en: value },
+                localizedSelect: { en: value },
+                localizedTexts: { en: value },
+                metadata: { en: { related: value, tags: value } },
+              },
+            })
+
+            expect(updated.localizedNumbers).toEqual({ es: [2] })
+            expect(updated.localizedRelationship).toEqual({ es: [spanish] })
+            expect(updated.localizedSelect).toEqual({ es: ['b'] })
+            expect(updated.localizedTexts).toEqual({ es: ['Spanish'] })
+            expect(updated.metadata).toMatchObject({
+              en: { related: [], tags: [] },
+              es: { related: [spanish], tags: ['b'] },
+            })
+          },
+        )
+
+        test('should ignore undefined locale values', async ({ payload }) => {
+          const updated = await updateAndRead({
+            payload,
+            data: {
+              localizedNumbers: { en: undefined },
+              localizedRelationship: { en: undefined },
+              localizedSelect: { en: undefined },
+              localizedTexts: { en: undefined },
+            },
+          })
+
+          expect(updated.localizedNumbers).toMatchObject({ en: [1], es: [2] })
+          expect(updated.localizedRelationship).toMatchObject({ en: [english], es: [spanish] })
+          expect(updated.localizedSelect).toMatchObject({ en: ['a'], es: ['b'] })
+          expect(updated.localizedTexts).toMatchObject({ en: ['English'], es: ['Spanish'] })
+        })
+
+        test('should apply different relationship operations per locale in a single update', async ({
+          payload,
+        }) => {
+          const updated = await updateAndRead({
+            payload,
+            data: { localizedRelationship: { en: { $push: spanish }, es: { $remove: spanish } } },
+          })
+
+          expect(updated.localizedRelationship).toEqual({ en: [english, spanish] })
+        })
+
+        test('should scope relationship pushes and removals to the inherited locale', async ({
+          payload,
+        }) => {
+          const pushed = await updateAndRead({
+            payload,
+            data: { metadata: { en: { related: { $push: spanish } } } },
+          })
+
+          expect(pushed.metadata).toMatchObject({
+            en: { related: [english, spanish] },
+            es: { related: [spanish] },
+          })
+
+          const removed = await updateAndRead({
+            payload,
+            data: { metadata: { en: { related: { $remove: spanish } } } },
+          })
+
+          expect(removed.metadata).toMatchObject({
+            en: { related: [english] },
+            es: { related: [spanish] },
+          })
+        })
+      })
+    })
+
     test('arrays should work with both long field names and dbName', async ({ payload }) => {
       const { id } = await payload.create({
         collection: 'aliases',
