@@ -377,16 +377,15 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/setup
+        with:
+          pnpm-run-install: false
 
-      - name: Configure Redis
-        run: |
-          echo "REDIS_URL=redis://127.0.0.1:6379" >> $GITHUB_ENV
-
-      - name: Start services
+      - name: Install dependencies and start services
         id: db
         uses: ./.github/actions/start-services
         with:
           database: ${{ matrix.database }}
+          install-dependencies: true
 
       - name: Integration Tests
         env:
@@ -395,6 +394,7 @@ jobs:
           POSTGRES_URL: ${{ steps.db.outputs.POSTGRES_URL }}
           MONGODB_URL: ${{ steps.db.outputs.MONGODB_URL }}
           MONGODB_ATLAS_URL: ${{ steps.db.outputs.MONGODB_ATLAS_URL }}
+          REDIS_URL: redis://127.0.0.1:6379
         # `matrix.exclude` skips files limited to other databases by `limitedFiles` in int.config.ts
         run: pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
 
