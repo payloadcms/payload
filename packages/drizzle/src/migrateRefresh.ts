@@ -35,9 +35,7 @@ export async function migrateRefresh(this: DrizzleAdapter) {
 
   const req = await createLocalReq({}, payload)
 
-  // Reverse order of migrations to rollback
-  existingMigrations.reverse()
-
+  // getMigrations already sorts by descending batch and then descending name.
   for (const migration of existingMigrations) {
     try {
       const migrationFile = migrationFiles.find((m) => m.name === migration.name)
