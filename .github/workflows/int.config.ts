@@ -39,5 +39,5 @@ createIntConfig({
   ],
   // Every D1 query goes through the workerd binding, so the same files take almost twice as long
   // as on SQLite.
-  shards: ({ db }) => (db === 'd1' ? 5 : 3),
+  shards: ({ db }) => (db === 'd1' ? 6 : 3),
 })
