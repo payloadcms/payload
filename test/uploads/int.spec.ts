@@ -2005,7 +2005,7 @@ describe('Collections - Uploads', () => {
     })
 
     describe('cookie filtering', () => {
-      it('should filter out payload cookies when externalFileHeaderFilter is not defined', async () => {
+      it('should not send cookies to an external URL when externalFileHeaderFilter is not defined', async () => {
         const testCookies = ['payload-token=123', 'other-cookie=456', 'payload-something=789'].join(
           '; ',
         )
@@ -2020,17 +2020,15 @@ describe('Collections - Uploads', () => {
           },
           req: {
             headers: new Headers({
+              authorization: 'JWT 123',
               cookie: testCookies,
             }),
           },
         })
 
         const [[, options]] = fetchSpy.mock.calls
-        const cookieHeader = options.headers.cookie
 
-        expect(cookieHeader).not.toContain('payload-token=123')
-        expect(cookieHeader).not.toContain('payload-something=789')
-        expect(cookieHeader).toContain('other-cookie=456')
+        expect(options.headers).toEqual({})
 
         fetchSpy.mockRestore()
       })
@@ -2127,7 +2125,7 @@ describe('Collections - Uploads', () => {
             uploadConfig: { skipSafeFetch: true },
           })
 
-          expect(receivedCookies).toEqual(['other-cookie=456'])
+          expect(receivedCookies).toEqual([''])
 
           req.payload.config.csrf = [requestOrigin]
           await getExternalFile({
@@ -2136,10 +2134,7 @@ describe('Collections - Uploads', () => {
             uploadConfig: { skipSafeFetch: true },
           })
 
-          expect(receivedCookies).toEqual([
-            'other-cookie=456',
-            'payload-token=123; other-cookie=456',
-          ])
+          expect(receivedCookies).toEqual(['', 'payload-token=123; other-cookie=456'])
         } finally {
           req.payload.config.cors = originalCORS
           req.payload.config.csrf = originalCSRF
@@ -2148,7 +2143,7 @@ describe('Collections - Uploads', () => {
         }
       })
 
-      it('should filter authentication cookies after a cross-origin redirect', async () => {
+      it('should not send cookies after a cross-origin redirect', async () => {
         const testCookies = ['payload-token=123', 'other-cookie=456', 'payload-something=789'].join(
           '; ',
         )
@@ -2193,9 +2188,7 @@ describe('Collections - Uploads', () => {
             uploadConfig: { skipSafeFetch: true },
           })
 
-          expect(redirectedCookie).not.toContain('payload-token=123')
-          expect(redirectedCookie).not.toContain('payload-something=789')
-          expect(redirectedCookie).toContain('other-cookie=456')
+          expect(redirectedCookie).toBe('')
           expect(configuredCookies).toHaveLength(2)
           expect(configuredCookies[1]).toContain('payload-token=123')
           expect(configuredCookies[1]).toContain('payload-something=789')
@@ -2209,27 +2202,27 @@ describe('Collections - Uploads', () => {
       it.each([
         {
           expectedURL: 'http://files.example.com/image.png',
-          receivesPayloadCookies: false,
+          receivesCookies: false,
           url: 'HTTP://files.example.com/image.png',
         },
         {
           expectedURL: 'https://app.example.com/image.png?size=large#preview',
-          receivesPayloadCookies: true,
+          receivesCookies: true,
           url: '/image.png?size=large#preview',
         },
         {
           expectedURL: 'https://app.example.com/assets/image.png',
-          receivesPayloadCookies: true,
+          receivesCookies: true,
           url: 'assets/image.png',
         },
         {
           expectedURL: 'https://files.example.com/image.png',
-          receivesPayloadCookies: false,
+          receivesCookies: false,
           url: '//files.example.com/image.png',
         },
       ])(
         'should normalize supported file URL $url',
-        async ({ expectedURL, receivesPayloadCookies, url }) => {
+        async ({ expectedURL, receivesCookies, url }) => {
           const fetchSpy = vitest.spyOn(global, 'fetch').mockResolvedValue(
             new Response(JSON.stringify({ ok: true }), {
               headers: { 'Content-Type': 'application/json' },
@@ -2253,10 +2246,10 @@ describe('Collections - Uploads', () => {
             })
 
             const [[requestedURL, options]] = fetchSpy.mock.calls
-            const cookieHeader = options.headers.cookie
             expect(requestedURL).toBe(expectedURL)
-            expect(cookieHeader.includes('payload-token=123')).toBe(receivesPayloadCookies)
-            expect(cookieHeader).toContain('other-cookie=456')
+            expect(options.headers.cookie).toBe(
+              receivesCookies ? 'payload-token=123; other-cookie=456' : undefined,
+            )
           } finally {
             req.payload.config.serverURL = originalServerURL
             fetchSpy.mockRestore()
