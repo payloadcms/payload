@@ -35,19 +35,29 @@ test.suite('migrations CLI', { config: './config.ts' }, () => {
           fs.mkdirSync(migrationDir, { recursive: true })
           // An older migration can arrive in a later batch when branches merge.
           for (const data of [
+            // Older refresh runs left these migrations without a batch.
+            { name: '000_legacy' },
             { name: '003_first', batch: 1 },
             { name: '001_second', batch: 2 },
             { name: '002_third', batch: 2 },
           ]) {
             fs.writeFileSync(
               path.join(migrationDir, `${data.name}.js`),
-              'export async function down() {}\nexport async function up() {}',
+              `export async function down() {}
+              export async function up({ db, payload }) {
+                await db.select().from(payload.db.tables.payload_migrations).limit(1)
+              }`,
             )
             await payload.create({ collection: 'payload-migrations', data, overrideAccess: true })
           }
 
           const result = await payload.db[command]()
-          expect(result?.rolledBack).toEqual(['002_third', '001_second', '003_first'])
+          expect(result?.rolledBack).toEqual(['002_third', '001_second', '003_first', '000_legacy'])
+          if (command === 'migrateRefresh') {
+            const down = await payload.db.migrateDown()
+            expect(down?.batch).toBe(1)
+            expect(down?.rolledBack).toEqual(['003_first', '002_third', '001_second', '000_legacy'])
+          }
         } finally {
           payload.db.migrationDir = originalDir
         }
