@@ -942,7 +942,8 @@ jobs:
     # Skip fork PRs, bot PRs and audit fix branches. This job assumes an AWS role, and a bot PR
     # runs dependency versions that no person has reviewed.
     if: >-
-      needs.changes.outputs.needs_tests == 'true'
+      github.repository == 'payloadcms/payload'
+      && needs.changes.outputs.needs_tests == 'true'
       && github.event.pull_request.head.repo.fork == false
       && github.event.pull_request.user.type != 'Bot'
       && !startsWith(github.head_ref, 'ci/audit-deps-fix-')
