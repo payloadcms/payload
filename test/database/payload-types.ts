@@ -70,6 +70,7 @@ export interface Config {
     'write-input': WriteInput;
     noTimeStamps: NoTimeStamp;
     categories: Category;
+    'wide-row': WideRow;
     simple: Simple;
     'draft-with-array': DraftWithArray;
     'simple-localized': SimpleLocalized;
@@ -110,6 +111,7 @@ export interface Config {
     'write-input': WriteInputSelect<false> | WriteInputSelect<true>;
     noTimeStamps: NoTimeStampsSelect<false> | NoTimeStampsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
+    'wide-row': WideRowSelect<false> | WideRowSelect<true>;
     simple: SimpleSelect<false> | SimpleSelect<true>;
     'draft-with-array': DraftWithArraySelect<false> | DraftWithArraySelect<true>;
     'simple-localized': SimpleLocalizedSelect<false> | SimpleLocalizedSelect<true>;
@@ -400,6 +402,125 @@ export interface CategoriesCustomId {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "wide-row".
+ */
+export interface WideRow {
+  id: string;
+  field0?: string | null;
+  field1?: string | null;
+  field2?: string | null;
+  field3?: string | null;
+  field4?: string | null;
+  field5?: string | null;
+  field6?: string | null;
+  field7?: string | null;
+  field8?: string | null;
+  field9?: string | null;
+  field10?: string | null;
+  field11?: string | null;
+  field12?: string | null;
+  field13?: string | null;
+  field14?: string | null;
+  field15?: string | null;
+  field16?: string | null;
+  field17?: string | null;
+  field18?: string | null;
+  field19?: string | null;
+  field20?: string | null;
+  field21?: string | null;
+  field22?: string | null;
+  field23?: string | null;
+  field24?: string | null;
+  field25?: string | null;
+  field26?: string | null;
+  field27?: string | null;
+  field28?: string | null;
+  field29?: string | null;
+  field30?: string | null;
+  field31?: string | null;
+  field32?: string | null;
+  field33?: string | null;
+  field34?: string | null;
+  field35?: string | null;
+  field36?: string | null;
+  field37?: string | null;
+  field38?: string | null;
+  field39?: string | null;
+  field40?: string | null;
+  field41?: string | null;
+  field42?: string | null;
+  field43?: string | null;
+  field44?: string | null;
+  field45?: string | null;
+  field46?: string | null;
+  field47?: string | null;
+  field48?: string | null;
+  field49?: string | null;
+  field50?: string | null;
+  field51?: string | null;
+  field52?: string | null;
+  field53?: string | null;
+  field54?: string | null;
+  field55?: string | null;
+  field56?: string | null;
+  field57?: string | null;
+  field58?: string | null;
+  field59?: string | null;
+  field60?: string | null;
+  field61?: string | null;
+  field62?: string | null;
+  field63?: string | null;
+  field64?: string | null;
+  field65?: string | null;
+  field66?: string | null;
+  field67?: string | null;
+  field68?: string | null;
+  field69?: string | null;
+  field70?: string | null;
+  field71?: string | null;
+  field72?: string | null;
+  field73?: string | null;
+  field74?: string | null;
+  field75?: string | null;
+  field76?: string | null;
+  field77?: string | null;
+  field78?: string | null;
+  field79?: string | null;
+  field80?: string | null;
+  field81?: string | null;
+  field82?: string | null;
+  field83?: string | null;
+  field84?: string | null;
+  field85?: string | null;
+  field86?: string | null;
+  field87?: string | null;
+  field88?: string | null;
+  field89?: string | null;
+  field90?: string | null;
+  field91?: string | null;
+  field92?: string | null;
+  active?: boolean | null;
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  score?: number | null;
+  items?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -902,6 +1023,10 @@ export interface PayloadLockedDocument {
         value: string | Category;
       } | null)
     | ({
+        relationTo: 'wide-row';
+        value: string | WideRow;
+      } | null)
+    | ({
         relationTo: 'simple';
         value: string | Simple;
       } | null)
@@ -1107,6 +1232,116 @@ export interface CategoriesSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "wide-row_select".
+ */
+export interface WideRowSelect<T extends boolean = true> {
+  field0?: T;
+  field1?: T;
+  field2?: T;
+  field3?: T;
+  field4?: T;
+  field5?: T;
+  field6?: T;
+  field7?: T;
+  field8?: T;
+  field9?: T;
+  field10?: T;
+  field11?: T;
+  field12?: T;
+  field13?: T;
+  field14?: T;
+  field15?: T;
+  field16?: T;
+  field17?: T;
+  field18?: T;
+  field19?: T;
+  field20?: T;
+  field21?: T;
+  field22?: T;
+  field23?: T;
+  field24?: T;
+  field25?: T;
+  field26?: T;
+  field27?: T;
+  field28?: T;
+  field29?: T;
+  field30?: T;
+  field31?: T;
+  field32?: T;
+  field33?: T;
+  field34?: T;
+  field35?: T;
+  field36?: T;
+  field37?: T;
+  field38?: T;
+  field39?: T;
+  field40?: T;
+  field41?: T;
+  field42?: T;
+  field43?: T;
+  field44?: T;
+  field45?: T;
+  field46?: T;
+  field47?: T;
+  field48?: T;
+  field49?: T;
+  field50?: T;
+  field51?: T;
+  field52?: T;
+  field53?: T;
+  field54?: T;
+  field55?: T;
+  field56?: T;
+  field57?: T;
+  field58?: T;
+  field59?: T;
+  field60?: T;
+  field61?: T;
+  field62?: T;
+  field63?: T;
+  field64?: T;
+  field65?: T;
+  field66?: T;
+  field67?: T;
+  field68?: T;
+  field69?: T;
+  field70?: T;
+  field71?: T;
+  field72?: T;
+  field73?: T;
+  field74?: T;
+  field75?: T;
+  field76?: T;
+  field77?: T;
+  field78?: T;
+  field79?: T;
+  field80?: T;
+  field81?: T;
+  field82?: T;
+  field83?: T;
+  field84?: T;
+  field85?: T;
+  field86?: T;
+  field87?: T;
+  field88?: T;
+  field89?: T;
+  field90?: T;
+  field91?: T;
+  field92?: T;
+  active?: T;
+  metadata?: T;
+  score?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
