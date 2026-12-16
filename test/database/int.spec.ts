@@ -4686,6 +4686,90 @@ describe('database', () => {
   })
 
   it(
+    'should update the matching version by where without inserting a version',
+    { db: 'drizzle' },
+    async () => {
+      const category = await payload.create({
+        collection: 'categories',
+        data: { title: 'Original' },
+        overrideAccess: true,
+      })
+      const where = { parent: { equals: category.id } }
+
+      try {
+        const { docs } = await payload.db.findVersions({ collection: 'categories', where })
+        assert(docs[0])
+        const id = docs[0].id
+        const updatedAt = '2021-01-01T00:00:00.000Z'
+
+        const updated = await payload.db.updateVersion({
+          collection: 'categories',
+          versionData: { updatedAt, version: {} },
+          where: { id: { equals: id } },
+        })
+        expect(updated).toMatchObject({ id, updatedAt, version: { title: 'Original' } })
+
+        await payload.db.updateVersion({
+          collection: 'categories',
+          returning: false,
+          versionData: { parent: category.id, version: { title: 'Changed' } },
+          where,
+        })
+
+        const missing = await payload.db.updateVersion({
+          collection: 'categories',
+          versionData: { parent: category.id, version: { title: 'Unexpected' } },
+          where: { and: [where, { 'version.title': { equals: 'Original' } }] },
+        })
+        expect(missing).toBeNull()
+
+        const versions = await payload.db.findVersions({ collection: 'categories', where })
+        expect(versions.docs).toMatchObject([{ id, version: { title: 'Changed' } }])
+      } finally {
+        await payload.db.deleteVersions({ collection: 'categories', where })
+        await payload.db.deleteMany({
+          collection: 'categories',
+          where: { id: { equals: category.id } },
+        })
+      }
+    },
+  )
+
+  it(
+    'should update the matching global version by where without inserting a version',
+    { db: 'drizzle' },
+    async () => {
+      const timestamp = new Date().toISOString()
+      const { id } = await payload.db.createGlobalVersion({
+        autosave: false,
+        createdAt: timestamp,
+        globalSlug: 'global',
+        updatedAt: timestamp,
+        versionData: { text: 'Original' },
+      })
+      const where = { id: { equals: id } }
+
+      try {
+        const updated = await payload.db.updateGlobalVersion({
+          global: 'global',
+          versionData: { version: { text: 'Changed' } },
+          where,
+        })
+        expect(updated).toMatchObject({ id, version: { text: 'Changed' } })
+
+        const missing = await payload.db.updateGlobalVersion({
+          global: 'global',
+          versionData: { version: { text: 'Unexpected' } },
+          where: { and: [where, { 'version.text': { equals: 'Original' } }] },
+        })
+        expect(missing).toBeNull()
+      } finally {
+        await payload.db.deleteVersions({ globalSlug: 'global', where })
+      }
+    },
+  )
+
+  it(
     'should create a document when upserting empty data and nothing matches',
     { db: 'drizzle' },
     async () => {
