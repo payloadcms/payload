@@ -46,6 +46,7 @@ export const prepareMerge = async ({
   branch,
   dryRun,
   incomingReq,
+  isScheduled,
   overrideAccess,
   payload,
   selected,
@@ -54,6 +55,7 @@ export const prepareMerge = async ({
   branch: string
   dryRun: boolean
   incomingReq?: PayloadRequest
+  isScheduled: boolean
   overrideAccess: boolean
   payload: Payload
   selected?: (number | string)[]
@@ -62,6 +64,13 @@ export const prepareMerge = async ({
   const req = incomingReq
     ? withoutBranch({ req: incomingReq })
     : await createPayloadRequest({ branch: false, payload, user })
+
+  // Local workers can inherit an Admin render where Next.js rejects revalidation.
+  // Only the isolated merge request should opt out. The caller's data loader is
+  // rebuilt from incomingReq and may be reused by subsequent jobs.
+  if (isScheduled && req.payloadAPI === 'local' && req.context.disableRevalidate === undefined) {
+    req.context.disableRevalidate = true
+  }
 
   if (user) {
     req.user = user

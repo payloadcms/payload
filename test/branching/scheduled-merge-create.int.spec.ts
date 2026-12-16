@@ -6,14 +6,24 @@ import { workUnitAsyncStorage } from 'next/dist/server/app-render/work-unit-asyn
 import { createPayloadRequest } from 'payload'
 import { expect, vi } from 'vitest'
 
+// eslint-disable-next-line payload/no-relative-monorepo-imports -- Exercise the website template hook directly.
+import { revalidateRedirects } from '../../templates/website/src/hooks/revalidateRedirects.js'
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
-import { branchChangesSlug, branchesSlug, branchMergesSlug, postsSlug } from './shared.js'
+import {
+  branchChangesSlug,
+  branchesSlug,
+  branchMergesSlug,
+  categoriesSlug,
+  postsSlug,
+  redirectsSlug,
+} from './shared.js'
 
 test.suite('Branching: scheduled merge of a new post', { config: './config.ts' }, () => {
   test.afterEach(() => {
     delete hookSpy.afterChange
+    delete hookSpy.redirectAfterChange
     vi.restoreAllMocks()
   })
 
@@ -56,6 +66,63 @@ test.suite('Branching: scheduled merge of a new post', { config: './config.ts' }
         where: { branch: { equals: branch.name } },
       }),
     ).toMatchObject({ totalDocs: 0 })
+  })
+
+  test('should merge a post and redirect together during an Admin render', async ({ payload }) => {
+    const { branch, job, post } = await schedulePost({ payload })
+    const redirect = await createRedirect({ branch: branch.name, payload })
+
+    installRevalidationHook({ phase: 'render' })
+    hookSpy.redirectAfterChange = vi.fn(revalidateRedirects)
+
+    await payload.jobs.runByID({ id: job.id, overrideAccess: true })
+
+    expect(hookSpy.redirectAfterChange).toHaveBeenCalled()
+    expect(
+      await payload.findByID({ id: post.id, collection: postsSlug, overrideAccess: true }),
+    ).toMatchObject({ title: 'Bread' })
+    expect(
+      await payload.findByID({ id: redirect.id, collection: redirectsSlug, overrideAccess: true }),
+    ).toMatchObject({ from: '/bread' })
+  })
+
+  test('should still revalidate redirects during an immediate merge', async ({ payload }) => {
+    const branch = 'immediate'
+
+    await payload.create({ collection: branchesSlug, data: { name: branch }, overrideAccess: true })
+    await createRedirect({ branch, payload })
+
+    const store = installRevalidationHook({ phase: 'action' })
+
+    hookSpy.redirectAfterChange = revalidateRedirects
+
+    await payload.branches.merge({ branch, overrideAccess: true })
+
+    expect(store.pendingRevalidatedTags).toContainEqual(
+      expect.objectContaining({ profile: 'max', tag: 'redirects' }),
+    )
+  })
+
+  test('should keep revalidation enabled for relationships loaded by the next job', async ({
+    payload,
+  }) => {
+    const category = await payload.create({
+      collection: categoriesSlug,
+      data: { name: 'Baking' } as RequiredDataFromCollectionSlug<typeof categoriesSlug>,
+      overrideAccess: true,
+    })
+    const { job } = await schedulePost({ category: category.id, payload })
+    const readJob = await payload.jobs.queue({ input: {}, overrideAccess: true, task: 'readPosts' })
+    const onCategoryRead = vi.fn()
+
+    // A callback prevents retry cloning from replacing the shared request's data loader.
+    const req = await createPayloadRequest({ context: { onCategoryRead }, payload })
+
+    await payload.jobs.runByID({ id: job.id, overrideAccess: true, req })
+    onCategoryRead.mockClear()
+    await payload.jobs.runByID({ id: readJob.id, overrideAccess: true, req })
+
+    expect(onCategoryRead).toHaveBeenCalledExactlyOnceWith(undefined)
   })
 
   test('should still revalidate the post when the jobs endpoint runs the merge', async ({
@@ -156,6 +223,7 @@ test.suite('Branching: scheduled merge of a new post', { config: './config.ts' }
 
 function installRevalidationHook({ phase }: { phase: 'action' | 'render' }) {
   const store = {
+    cacheLifeProfiles: { max: {} },
     incrementalCache: {},
     pendingRevalidatedTags: [],
     route: '/admin/[[...segments]]',
@@ -179,7 +247,24 @@ function installRevalidationHook({ phase }: { phase: 'action' | 'render' }) {
   return store
 }
 
-async function schedulePost({ payload }: { payload: Payload }) {
+async function createRedirect({ branch, payload }: { branch: string; payload: Payload }) {
+  return payload.create({
+    branch,
+    collection: redirectsSlug,
+    data: { from: '/bread', to: '/posts/bread' } as RequiredDataFromCollectionSlug<
+      typeof redirectsSlug
+    >,
+    overrideAccess: true,
+  })
+}
+
+async function schedulePost({
+  category,
+  payload,
+}: {
+  category?: number | string
+  payload: Payload
+}) {
   const user = (
     await payload.find({
       collection: 'users',
@@ -195,7 +280,7 @@ async function schedulePost({ payload }: { payload: Payload }) {
   const post = await payload.create({
     branch: branch.name,
     collection: postsSlug,
-    data: { title: 'Bread' } as RequiredDataFromCollectionSlug<typeof postsSlug>,
+    data: { category, title: 'Bread' } as RequiredDataFromCollectionSlug<typeof postsSlug>,
     overrideAccess: true,
   })
   const job = await payload.jobs.queue({

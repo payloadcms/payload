@@ -4,7 +4,7 @@ import type { MergeResult } from '../merge.js'
 
 import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { createIsolatedDeferredCleanupContext } from '../../utilities/transactionCallbacks.js'
-import { mergeBranch } from '../merge.js'
+import { runBranchMerge } from '../merge.js'
 import { branchesCollectionSlug } from '../types.js'
 
 export type ScheduleMergeTaskInput = {
@@ -138,22 +138,14 @@ export const getScheduleMergeTask = ({
     let result: MergeResult
 
     try {
-      // Local workers can inherit an Admin render's async context. Next.js rejects
-      // revalidation there. Use the website hooks' opt-out only for this merge,
-      // leaving HTTP runners and other jobs sharing the request untouched.
-      let mergeReq = req
-
-      if (req.payloadAPI === 'local' && req.context.disableRevalidate === undefined) {
-        mergeReq = isolateObjectProperty(req, 'context')
-        mergeReq.context = { ...req.context, disableRevalidate: true }
-      }
-
-      result = await mergeBranch(req.payload, {
+      result = await runBranchMerge({
         branch: input.branch,
         changes: input.changes?.length ? input.changes : undefined,
         closeBranch: Boolean(input.closeBranch),
+        isScheduled: true,
         overrideAccess: false,
-        req: mergeReq,
+        payload: req.payload,
+        req,
         user,
       })
 
