@@ -1,4 +1,4 @@
-import { createServerFunctionHandler } from '@payloadcms/ui/utilities/handleServerFunctions'
+import { createServerFunctionHandler } from '@payloadcms/ui/serverFunctions'
 
 import { initAdminContext } from '../utilities/initAdminContext.js'
 

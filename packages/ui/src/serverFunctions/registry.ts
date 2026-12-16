@@ -2,20 +2,20 @@ import type { ServerFunction } from 'payload'
 
 import { renderTabHandler } from '../elements/Nav/SidebarTabs/renderTabServerFn.js'
 import { _internal_renderFieldHandler } from '../forms/fieldSchemasToFormState/serverFunctions/renderFieldServerFn.js'
+import { buildFormStateHandler } from '../utilities/buildFormState.js'
+import { buildTableStateHandler } from '../utilities/buildTableState.js'
+import { copyDataFromLocaleHandler } from '../utilities/copyDataFromLocale.js'
+import {
+  getUpcomingScheduledPublishHandler,
+  schedulePublishHandler,
+} from '../utilities/schedulePublishHandler.js'
+import { slugifyHandler } from '../utilities/slugify.js'
+import { switchLanguageHandler } from '../utilities/switchLanguageHandler.js'
 import { getDefaultLayoutHandler, renderWidgetHandler } from '../views/Dashboard/serverFunctions.js'
 import { renderDocumentHandler } from '../views/Document/handleServerFunction.js'
 import { renderDocumentSlotsHandler } from '../views/Document/renderDocumentSlots.js'
 import { renderListHandler } from '../views/List/handleServerFunction.js'
 import { getActivityWidgetDocsHandler } from '../widgets/Activity/utils/getActivityWidgetDocs.js'
-import { buildFormStateHandler } from './buildFormState.js'
-import { buildTableStateHandler } from './buildTableState.js'
-import { copyDataFromLocaleHandler } from './copyDataFromLocale.js'
-import {
-  getUpcomingScheduledPublishHandler,
-  schedulePublishHandler,
-} from './schedulePublishHandler.js'
-import { slugifyHandler } from './slugify.js'
-import { switchLanguageHandler } from './switchLanguageHandler.js'
 
 /**
  * The complete, framework-agnostic set of Payload server functions.

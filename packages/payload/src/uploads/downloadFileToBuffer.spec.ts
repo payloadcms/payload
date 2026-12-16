@@ -34,7 +34,6 @@ const createRequest = ({
     }),
     payload: {
       config: {
-        cookiePrefix: 'payload',
         cors,
         csrf,
         serverURL,
@@ -73,7 +72,7 @@ describe('downloadFileToBuffer', () => {
     )
   })
 
-  test('should filter authentication cookies for an untrusted relative URL', async () => {
+  test('should not send cookies to an untrusted relative URL', async () => {
     const fetchMock = vitest.spyOn(global, 'fetch').mockResolvedValue(successfulResponse())
     const req = createRequest()
 
@@ -85,11 +84,10 @@ describe('downloadFileToBuffer', () => {
 
     const cookie = new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('cookie')
 
-    expect(cookie).not.toContain('payload-token=123')
-    expect(cookie).toContain('other-cookie=456')
+    expect(cookie).toBeNull()
   })
 
-  test('should filter authentication cookies for each cross-origin redirect', async () => {
+  test('should not send cookies on a cross-origin redirect', async () => {
     const fetchMock = vitest
       .spyOn(global, 'fetch')
       .mockResolvedValueOnce(
@@ -116,8 +114,7 @@ describe('downloadFileToBuffer', () => {
     const cookies = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get('cookie'))
 
     expect(cookies[0]).toContain('payload-token=123')
-    expect(cookies[1]).not.toContain('payload-token=123')
-    expect(cookies[1]).toContain('other-cookie=456')
+    expect(cookies[1]).toBeNull()
     expect(cookies[2]).toContain('payload-token=123')
   })
 

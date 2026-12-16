@@ -281,11 +281,16 @@ export const renderRoot = async ({
     req.server.redirect(adminRouteURL)
   }
 
+  const canCreateFirstUser =
+    currentRouteToCompare === createFirstUserRouteToCompare &&
+    !disableLocalStrategy &&
+    dbHasUser === false
+
   const clientConfig = getClientConfig({
     config,
     i18n: req.i18n,
     importMap,
-    user: viewType === 'createFirstUser' ? true : user,
+    user: canCreateFirstUser ? true : user,
   })
 
   await applyLocaleFiltering({ clientConfig, config, req })

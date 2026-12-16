@@ -5262,6 +5262,102 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         ).rejects.toThrow(Forbidden)
       })
 
+      const seedCollectionRestoreReadAccess = async ({
+        payload,
+      }: {
+        payload: Payload
+      }): Promise<{ docID: number | string; versionID: number | string }> => {
+        const doc = await payload.create({
+          collection: restoreAccessCollectionSlug,
+          data: { title: 'historical' },
+          overrideAccess: true,
+        })
+        createdCollectionDocIDs.push(doc.id)
+
+        await payload.update({
+          id: doc.id,
+          collection: restoreAccessCollectionSlug,
+          data: { title: 'current' },
+          overrideAccess: true,
+        })
+
+        const versions = await payload.findVersions({
+          collection: restoreAccessCollectionSlug,
+          limit: 100,
+          overrideAccess: true,
+          where: { parent: { equals: doc.id } },
+        })
+        const target = versions.docs.find((version) => version.version.title === 'historical')
+
+        return { docID: doc.id, versionID: target!.id }
+      }
+
+      test('should throw Forbidden when restoring a collection version without read-version access', async ({
+        payload,
+      }) => {
+        const { docID, versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        await expect(
+          payload.restoreVersion({
+            id: versionID,
+            collection: restoreAccessCollectionSlug,
+            // Allow the update so the read-version check is isolated.
+            context: { readVersionsMode: 'deny', restoreAccessMode: 'allow' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findByID({
+          id: docID,
+          collection: restoreAccessCollectionSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+        expect(current.title).toBe('current')
+      })
+
+      test('should throw Forbidden when collection read-version access filters out the selected version', async ({
+        payload,
+      }) => {
+        const { docID, versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        await expect(
+          payload.restoreVersion({
+            id: versionID,
+            collection: restoreAccessCollectionSlug,
+            // Allow the update so the read-version check is isolated.
+            context: { readVersionsMode: 'constrained', restoreAccessMode: 'allow' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findByID({
+          id: docID,
+          collection: restoreAccessCollectionSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+        expect(current.title).toBe('current')
+      })
+
+      test('should restore a collection version when read-version and update access allow it', async ({
+        payload,
+      }) => {
+        const { versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        const restored = await payload.restoreVersion({
+          id: versionID,
+          collection: restoreAccessCollectionSlug,
+          context: { restoreAccessMode: 'allow' },
+          overrideAccess: false,
+          user,
+        })
+
+        expect(restored.title).toBe('historical')
+      })
+
       test('should authorize the draft intent when restoring a published global as a draft', async ({
         payload,
         restClient,
