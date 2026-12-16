@@ -349,7 +349,7 @@ jobs:
         id: generate
         run: |
           matrix=$(node .github/workflows/int.config.ts)
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   # Doesn't wait for `build`: int tests run from source, since package exports point at `src`.
   # Files marked `needsBuild` in int.config.ts run in `tests-int-needs-build` instead.
@@ -454,7 +454,7 @@ jobs:
         id: generate
         run: |
           matrix=$(node .github/workflows/e2e.config.ts)
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   # Prepare prod test environment once, shared by all E2E shards
   e2e-prep:
@@ -857,7 +857,7 @@ jobs:
       - name: Build Template
         run: |
           pnpm run script:pack --all --dest templates/${{ matrix.template }}
-          pnpm run script:build-template-with-local-pkgs ${{ matrix.template }} $DB_CONNECTION
+          pnpm run script:build-template-with-local-pkgs ${{ matrix.template }} ${DB_CONNECTION:+"$DB_CONNECTION"}
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
           DB_CONNECTION: ${{ steps.db.outputs.POSTGRES_URL || steps.db.outputs.MONGODB_URL }}
@@ -1072,7 +1072,7 @@ jobs:
 
       - name: Wait for Content API to be ready
         run: |
-          for i in $(seq 1 60); do
+          for _ in {1..60}; do
             if curl -sf http://localhost:8080/health > /dev/null; then
               echo "Content API is ready"
               exit 0
