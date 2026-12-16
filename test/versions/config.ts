@@ -111,6 +111,22 @@ export default buildConfigWithDefaults({
       VersionsDisabledGlobal,
     ],
     indexSortableFields: true,
+    jobs: {
+      jobsCollectionOverrides: ({ defaultJobsCollection }) => ({
+        ...defaultJobsCollection,
+        hooks: {
+          ...defaultJobsCollection.hooks,
+          beforeOperation: [
+            ...(defaultJobsCollection.hooks?.beforeOperation ?? []),
+            ({ operation, req }) => {
+              if (operation === 'delete' && req.headers.get('x-fail-job-deletion')) {
+                throw new Error('Could not delete job')
+              }
+            },
+          ],
+        },
+      }),
+    },
     localization: {
       defaultLocale: 'en',
       locales: [

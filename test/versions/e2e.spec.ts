@@ -2420,6 +2420,65 @@ describe('Versions', () => {
       await expect(rows).toHaveCount(0)
     })
 
+    test('should report a failed scheduled publish cancellation without refreshing the list', async ({
+      page: schedulePage,
+    }) => {
+      const post = await payload.create({
+        collection: draftCollectionSlug,
+        data: { description: 'Scheduled post', title: 'Scheduled post' },
+        overrideAccess: true,
+      })
+      const job = await payload.create({
+        collection: 'payload-jobs',
+        data: {
+          input: {
+            type: 'publish',
+            doc: { relationTo: draftCollectionSlug, value: String(post.id) },
+          },
+          taskSlug: 'schedulePublish',
+          waitUntil: '2050-02-21T00:00:00.000Z',
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        await schedulePage.goto(url.edit(post.id))
+        await waitForFormReady(schedulePage)
+        await schedulePage.locator('#schedule-publish-button').click()
+        const row = schedulePage.locator('.schedule-publish__upcoming tbody tr')
+        const deleteButton = row.getByRole('button', { name: 'Delete' })
+
+        await expect(deleteButton).toBeVisible()
+        await schedulePage.setExtraHTTPHeaders({ 'x-fail-job-deletion': 'true' })
+        await assertNetworkRequests(
+          schedulePage,
+          url.edit(post.id),
+          async () => {
+            await deleteButton.press('Enter')
+            await expect(schedulePage.locator('.toast-error')).toHaveText('An error has occurred.')
+          },
+          {
+            allowedNumberOfRequests: 0,
+            requestFilter: (request) =>
+              Boolean(request.postData()?.includes('get-upcoming-scheduled-publish')),
+            timeout: 1000,
+          },
+        )
+
+        await expect(schedulePage.locator('.toast-success')).toHaveCount(0)
+        await expect(row).toHaveCount(1)
+        await expect(deleteButton).toBeFocused()
+        await expect
+          .poll(() =>
+            payload.findByID({ id: job.id, collection: 'payload-jobs', overrideAccess: true }),
+          )
+          .toMatchObject({ id: job.id })
+      } finally {
+        await payload.delete({ id: job.id, collection: 'payload-jobs', overrideAccess: true })
+        await payload.delete({ id: post.id, collection: draftCollectionSlug, overrideAccess: true })
+      }
+    })
+
     test('should schedule publish', async () => {
       await page.goto(url.create)
       await page.locator('#field-title').fill('scheduled publish')
