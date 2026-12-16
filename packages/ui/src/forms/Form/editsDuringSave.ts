@@ -3,11 +3,11 @@ import type { FormState } from 'payload'
 
 import { dequal } from 'dequal/lite' // lite: no need for Map and Set support
 
+import { createRowPathMapper } from './createRowPathMapper.js'
+
 /**
- * The paths whose value or rows changed since `snapshot`, such as edits made while a save sent its
- * file. A field with rows that holds an edit, or whose rows changed, counts as edited with every
- * path below it, so its rows stay together in the order the user left them. The file itself is
- * never included: the save that sent it owns it.
+ * An edit to a row's contents belongs to that row alone. Keep the full subtree only if
+ * the editor changed the row order or membership. The save owns the uploaded file.
  */
 export const getPathsEditedSince = ({
   current,
@@ -18,8 +18,7 @@ export const getPathsEditedSince = ({
 }): Set<string> => {
   const edited = new Set<string>()
   const paths = new Set([...Object.keys(current), ...Object.keys(snapshot)])
-  const hasRows = (path: string) =>
-    Array.isArray(current[path]?.rows) || Array.isArray(snapshot[path]?.rows)
+  const pathsWithEditedRows = new Set<string>()
 
   for (const path of paths) {
     if (path === 'file') {
@@ -29,25 +28,10 @@ export const getPathsEditedSince = ({
     const now = current[path]
     const before = snapshot[path]
 
-    if (
-      !dequal(getRowIdentity(now?.rows), getRowIdentity(before?.rows)) ||
-      !dequal(now?.value, before?.value)
-    ) {
+    if (!dequal(getRowIdentity(now?.rows), getRowIdentity(before?.rows))) {
+      pathsWithEditedRows.add(path)
+    } else if (!dequal(now?.value, before?.value)) {
       edited.add(path)
-    }
-  }
-
-  const pathsWithEditedRows = new Set<string>()
-
-  for (const path of edited) {
-    const segments = path.split('.')
-
-    for (let length = segments.length; length > 0; length--) {
-      const ancestor = segments.slice(0, length).join('.')
-
-      if (hasRows(ancestor)) {
-        pathsWithEditedRows.add(ancestor)
-      }
     }
   }
 
@@ -67,7 +51,7 @@ const getRowIdentity = (rows: FormState[string]['rows']) =>
   rows?.map(({ id, blockType }) => [id, blockType])
 
 type HeldEdits = {
-  /** Field state of each edited path; a path missing here was removed by the edit. */
+  /** Edited fields and the row identities needed to locate them after the redirect. */
   fields: FormState
   paths: Set<string>
 }
@@ -104,13 +88,15 @@ export const holdEditsForCreatedDocument = ({
 
   const key = getHeldEditsKey({ id, collectionSlug })
   const edits: HeldEdits = {
-    fields: Object.fromEntries(Object.entries(current).filter(([path]) => paths.has(path))),
+    fields: Object.fromEntries(
+      Object.entries(current).filter(([path, field]) => paths.has(path) || field.rows),
+    ),
     paths,
   }
 
   heldEdits.set(key, edits)
 
-  // A form that never loads, e.g. a drawer that closed on save, must not get them on a later visit.
+  // A form that never loads, e.g. an interrupted redirect, must not get them on a later visit.
   setTimeout(() => {
     if (heldEdits.get(key) === edits) {
       heldEdits.delete(key)
@@ -151,8 +137,18 @@ export const takeHeldEdits = ({
 export const applyHeldEdits = ({ edits, state }: { edits: HeldEdits; state: FormState }) => {
   const nextState = { ...state }
 
-  for (const path of edits.paths) {
-    const editedField = edits.fields[path]
+  const incomingPathFor = createRowPathMapper({
+    editedPaths: edits.paths,
+    incomingState: state,
+    previousState: edits.fields,
+  })
+
+  for (const previousPath of edits.paths) {
+    const path = incomingPathFor(previousPath)
+    if (path === undefined) {
+      continue
+    }
+    const editedField = edits.fields[previousPath]
 
     if (!editedField) {
       delete nextState[path]

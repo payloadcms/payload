@@ -620,11 +620,14 @@ export const useFormSubmission = ({
             activeSaveUploadRef.current = saveUpload
             activeUploadToastRef.current = uploadToast
 
-            // The document data is final once the file starts sending, and the save keeps going
-            // after leaving the page, so the form counts as unmodified until it ends: only edits
-            // made since then are unsaved changes. Fields stay editable meanwhile, except where
-            // autosave would send them; Save and the file stay locked.
-            if (isDocumentForm && disableFormWhileProcessing && submissionType !== 'autosave') {
+            // Only later edits are unsaved once a document page starts sending its file.
+            // A drawer can close on success with no successor form to receive those edits.
+            if (
+              !drawerSlug &&
+              isDocumentForm &&
+              disableFormWhileProcessing &&
+              submissionType !== 'autosave'
+            ) {
               isUnmodifiedWhileSending = true
               setIsModified(false)
 
@@ -937,9 +940,9 @@ export const useFormSubmission = ({
               try {
                 await refreshFormState({
                   type: 'afterSave',
-                  acceptValues: true,
+                  acceptValues,
                   isCurrent: () => !requestContext.isQueueReset(),
-                  keepEditsSince: editSnapshot,
+                  keepEditsSince: acceptValues ? editSnapshot : undefined,
                   refreshPermissions: context?.getDocPermissions !== false,
                   savedDocument: json?.doc ?? json?.result,
                 })

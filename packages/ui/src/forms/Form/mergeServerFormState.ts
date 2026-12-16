@@ -3,101 +3,66 @@ import type { FormState } from 'payload'
 
 import { dequal } from 'dequal/lite' // lite: no need for Map and Set support
 
+import { createRowPathMapper } from './createRowPathMapper.js'
+
 type Args = {
-  /** `true` accepts every server value; a function accepts the values of the paths it returns `true` for. */
-  acceptValues?: ((path: string) => boolean) | boolean
+  acceptValues?: boolean
   currentState?: FormState
+  /** Local paths edited since the save started, before mapping rows to their saved positions. */
+  editedPaths?: Set<string>
   incomingState: FormState
 }
 
-/**
- * Merges server metadata while preserving existing local values and rows by default.
- * Set `acceptValues` to `true` to accept server values and row structure; callers must reject stale responses first.
- * Pass a function to accept them only for some paths, e.g. those not edited while a save ran.
- */
+/** Merge server metadata, optionally accepting saved values except for intervening edits. */
 export const mergeServerFormState = ({
   acceptValues,
   currentState: previousState = {},
+  editedPaths,
   incomingState,
 }: Args): FormState => {
-  const currentState: FormState = acceptValues === true ? {} : previousState
-  const acceptsValueAt = (path: string) =>
-    acceptValues === true || (typeof acceptValues === 'function' && acceptValues(path))
-  // A path the function rejects keeps its local state, and so does everything below it, even what
-  // the server reports as added: a row removed locally would otherwise come back.
+  const currentState: FormState = acceptValues ? {} : previousState
+  const localPaths = new Set<string>()
+
+  if (acceptValues) {
+    const incomingPathFor = createRowPathMapper({ editedPaths, incomingState, previousState })
+
+    for (const [path, field] of Object.entries(previousState)) {
+      const incomingPath = incomingPathFor(path)
+
+      // No matching row means the server removed it. Drop its fields too, so
+      // the next save cannot accidentally resubmit them.
+      if (incomingPath !== undefined) {
+        currentState[incomingPath] = field
+
+        if (editedPaths?.has(path)) {
+          localPaths.add(incomingPath)
+        }
+      }
+    }
+  }
+
+  // A locally removed row must stay removed even if the server marks it as added.
   const keepsLocalStateAt = (path: string) => {
-    if (typeof acceptValues !== 'function') {
+    if (!localPaths.size) {
       return false
     }
 
     const segments = path.split('.')
 
-    return segments.some((_, index) => !acceptValues(segments.slice(0, index + 1).join('.')))
-  }
-
-  // Keep local fields attached to row IDs when authoritative responses change their paths.
-  if (acceptValues === true) {
-    const incomingRowIndexesByPath = new Map<string, Map<string, number>>()
-
-    for (const [path, field] of Object.entries(previousState)) {
-      const segments = path.split('.')
-      const incomingSegments = [...segments]
-      let shouldKeepField = true
-
-      for (const [index, segment] of segments.entries()) {
-        if (index === 0 || !/^\d+$/.test(segment)) {
-          continue
-        }
-
-        const currentArrayPath = segments.slice(0, index).join('.')
-        const incomingArrayPath = incomingSegments.slice(0, index).join('.')
-        const incomingRows = incomingState[incomingArrayPath]?.rows
-
-        if (!Array.isArray(incomingRows)) {
-          continue
-        }
-
-        const currentRow = previousState[currentArrayPath]?.rows?.[Number(segment)]
-
-        if (!currentRow) {
-          shouldKeepField = false
-          break
-        }
-
-        let incomingRowIndexes = incomingRowIndexesByPath.get(incomingArrayPath)
-
-        if (!incomingRowIndexes) {
-          incomingRowIndexes = new Map(incomingRows.map((row, rowIndex) => [row.id, rowIndex]))
-          incomingRowIndexesByPath.set(incomingArrayPath, incomingRowIndexes)
-        }
-
-        const incomingRowIndex = incomingRowIndexes.get(currentRow.id)
-
-        if (
-          incomingRowIndex === undefined ||
-          incomingRows[incomingRowIndex]?.blockType !== currentRow.blockType
-        ) {
-          shouldKeepField = false
-          break
-        }
-
-        incomingSegments[index] = String(incomingRowIndex)
-      }
-
-      if (shouldKeepField) {
-        currentState[incomingSegments.join('.')] = field
-      }
-    }
+    return segments.some((_, index) => localPaths.has(segments.slice(0, index + 1).join('.')))
   }
 
   const newState = { ...currentState }
 
   for (const [path, incomingField] of Object.entries(incomingState || {})) {
-    if ((!(path in previousState) && !incomingField.addedByServer) || keepsLocalStateAt(path)) {
+    if (
+      (!(path in previousState) && !(path in currentState) && !incomingField.addedByServer) ||
+      keepsLocalStateAt(path)
+    ) {
       continue
     }
 
-    const shouldAcceptValue = incomingField.addedByServer || acceptsValueAt(path)
+    const shouldAcceptValue = incomingField.addedByServer || acceptValues
 
     let sanitizedIncomingField = incomingField
 
@@ -121,7 +86,7 @@ export const mergeServerFormState = ({
       newState[path].activeTab = currentState[path].activeTab
     }
 
-    if (acceptsValueAt(path) && incomingField.passesCondition === false) {
+    if (acceptValues && incomingField.passesCondition === false) {
       delete newState[path].customComponents
       delete newState[path].lastRenderedPath
     }
@@ -136,7 +101,7 @@ export const mergeServerFormState = ({
 
     // Metadata refreshes preserve local row structure; authoritative merges accept server rows.
     if (Array.isArray(incomingField.rows) && path in currentState) {
-      if (acceptsValueAt(path)) {
+      if (acceptValues) {
         const currentRowsByID = new Map(currentState[path]?.rows?.map((row) => [row.id, row]))
 
         newState[path].rows = incomingField.rows.map((serverRow) => {
@@ -186,7 +151,7 @@ export const mergeServerFormState = ({
       if ('value' in incomingField) {
         const rowCount = newState[path].rows.length
 
-        if (!acceptsValueAt(path)) {
+        if (!acceptValues) {
           newState[path].value =
             rowCount === 0 && currentState[path]?.value === null ? null : rowCount
         }
@@ -215,23 +180,6 @@ export const mergeServerFormState = ({
     // Strip away the `addedByServer` property from the client
     // This will prevent it from being passed back to the server
     delete newState[path].addedByServer
-  }
-
-  // Accepting the server's rows for a field accepts what lies below it too: a row the server
-  // removed must not leave its fields behind, or the next save would send that row again. A
-  // locally edited field keeps its rows, so only accepted ones are checked.
-  if (typeof acceptValues === 'function') {
-    for (const [path, incomingField] of Object.entries(incomingState || {})) {
-      if (!Array.isArray(incomingField.rows) || !(path in newState) || keepsLocalStateAt(path)) {
-        continue
-      }
-
-      for (const nestedPath of Object.keys(newState)) {
-        if (nestedPath.startsWith(`${path}.`) && !(nestedPath in incomingState)) {
-          delete newState[nestedPath]
-        }
-      }
-    }
   }
 
   // Return the original object reference if the state is unchanged

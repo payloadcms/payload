@@ -223,8 +223,9 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
         : undefined
 
       const newState = mergeServerFormState({
-        acceptValues: editedPaths ? (path) => !editedPaths.has(path) : acceptValues,
+        acceptValues,
         currentState: state || {},
+        editedPaths,
         incomingState: serverState,
       })
 

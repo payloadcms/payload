@@ -1006,7 +1006,19 @@ describe('Uploads', () => {
       await page
         .locator('[id^=doc-drawer_media_1_] .file-manager input[type="file"]')
         .setInputFiles(path.resolve(dirname, './image.png'))
-      await page.locator('[id^=doc-drawer_media_1_] button#action-save').click()
+      const drawer = page.locator('[id^=doc-drawer_media_1_]')
+      const stopThrottling = await throttleUploads({ bytesPerSecond: 20 * 1024, page })
+
+      try {
+        await drawer.locator('button#action-save').click()
+        await expect(page.locator('.payload-toast-container')).toContainText(
+          /Uploading image\.png: \d+%/,
+        )
+        // The create drawer closes on success with no form to receive later edits.
+        await expect(drawer.locator('input[name="alt"]')).toBeDisabled()
+      } finally {
+        await stopThrottling()
+      }
       await expect(page.locator('.payload-toast-container .toast-success')).toContainText(
         'successfully',
       )
@@ -1360,14 +1372,14 @@ describe('Uploads', () => {
 
     const doc = await payload.create({
       collection: uploadWithRowsSlug,
-      data: { notes: [{ text: 'Keep me' }, { text: 'Second' }], title: 'Before' },
+      data: { notes: [{ text: 'First' }, { text: 'Second' }], title: 'Before' },
       filePath: path.resolve(dirname, './image.png'),
     })
     const uploadWithRowsURL = new AdminUrlUtil(serverURL, uploadWithRowsSlug)
 
     await gotoAndWaitForForm(page, uploadWithRowsURL.edit(doc.id))
     // A beforeChange hook removes this row while the save runs.
-    await page.locator('#field-notes__1__text').fill('Dropped by hook')
+    await page.locator('#field-notes__0__text').fill('Dropped by hook')
     await page.locator('.file-toolbar__filename-btn').click()
     await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
     await page.setInputFiles(
@@ -1382,6 +1394,8 @@ describe('Uploads', () => {
       await expect(page.locator('.payload-toast-container')).toContainText(
         /Uploading ios-image\.jpeg: \d+%/,
       )
+      // Editing the remaining row must follow its ID when it moves to the first position.
+      await page.locator('#field-notes__1__text').fill('Edited sibling')
       await page.locator('#field-title').fill('Edited while uploading')
     } finally {
       await stopThrottling()
@@ -1391,10 +1405,10 @@ describe('Uploads', () => {
       timeout: POLL_TOPASS_TIMEOUT,
     })
     await expect(page.locator('#field-notes .array-field__row')).toHaveCount(1)
-    await expect(page.locator('#field-notes__0__text')).toHaveValue('Keep me')
+    await expect(page.locator('#field-notes__0__text')).toHaveValue('Edited sibling')
     await expect(page.locator('#field-title')).toHaveValue('Edited while uploading')
 
-    // The next save sends the title edit, without the row the server removed.
+    // The next save sends both edits, without the row the server removed.
     await closeAllToasts(page)
 
     const saveResponse = page.waitForResponse(
@@ -1409,7 +1423,7 @@ describe('Uploads', () => {
     const saved = await payload.findByID({ collection: uploadWithRowsSlug, id: doc.id })
 
     expect(saved.title).toBe('Edited while uploading')
-    expect(saved.notes?.map(({ text }) => text)).toEqual(['Keep me'])
+    expect(saved.notes?.map(({ text }) => text)).toEqual(['Edited sibling'])
 
     await payload.delete({ collection: uploadWithRowsSlug, id: doc.id })
   })
