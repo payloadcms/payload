@@ -54,6 +54,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
   req,
   select,
   tableName,
+  updateOnlyWhere,
   upsertTarget,
   where,
 }: Args): Promise<null | T> => {
@@ -217,7 +218,20 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
 
   // First, we insert the main row
   try {
-    if (operation === 'update') {
+    if (updateOnlyWhere) {
+      const table = adapter.tables[tableName]
+      // Even a companion-only write must match and lock the parent before changing its rows.
+      const row = rowToInsert.row
+      ;[insertedRow] = await (db as LibSQLDatabase)
+        .update(table)
+        .set(Object.keys(row).length ? row : { id: table.id })
+        .where(updateOnlyWhere)
+        .returning({ id: table.id })
+
+      if (!insertedRow) {
+        return null
+      }
+    } else if (operation === 'update') {
       const target = upsertTarget || adapter.tables[tableName].id
 
       // Check if we only have relationship operations and no main row data to update
