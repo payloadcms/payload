@@ -530,9 +530,9 @@ if (args[0] === 'api') {
   assert.deepEqual(
     reports.map(({ name, video, commitOid }) => [name, video, commitOid]),
     [
-      ['PR Demo - New', 'fix', commit],
-      ['PR Demo - Previous', null, commit],
-      ['PR Demo - New', 'bug', null],
+      ['PR Demo - After', 'fix', commit],
+      ['PR Demo - Before', null, commit],
+      ['PR Demo - After', 'bug', null],
     ],
   )
   assert.equal(reports[1].body, reports[0].body)
@@ -548,7 +548,7 @@ if (args[0] === 'api') {
   const pinned = await history()
   assert.deepEqual(
     pinned.map((r) => r.name),
-    ['PR Demo - Previous', 'PR Demo - New', 'PR Demo - New'],
+    ['PR Demo - Before', 'PR Demo - After', 'PR Demo - After'],
   )
   assert.match(pinned[0].body, /Original/)
   run(...demo, after, '--rotate')

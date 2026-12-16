@@ -29,9 +29,9 @@ node .agents/skills/record-pr-demo/scripts/publish-artifact.mjs \
   --manifest "$MANIFEST" --description "$DESCRIPTION"
 ```
 
-The first recording creates `PR Demo - New`. Each subsequent update copies the existing New report and commit to `PR Demo - Previous` before replacing New. GitHub reuses the original video URL. If publishing fails between writes, retry the same command after checking the reports. Avoid concurrent updates.
+The first recording creates `PR Demo - After`. Each subsequent update copies the existing After report and commit to `PR Demo - Before` before replacing After. GitHub reuses the original video URL. If publishing fails between writes, retry the same command after checking the reports. Avoid concurrent updates.
 
-For a bug fix, pass the fix as the main manifest and add `--before "$BUG_MANIFEST" --before-description "$BUG_DESCRIPTION"` to pin the approved bug in Previous. Later updates need only the fix. Supply a new approved before recording to replace the baseline, or add `--rotate` on the next distinct recording to resume rotation when requested.
+For a bug fix, pass the fix as the main manifest and add `--before "$BUG_MANIFEST" --before-description "$BUG_DESCRIPTION"` to pin the approved bug in Before. Later updates need only the fix. Supply a new approved before recording to replace the baseline, or add `--rotate` on the next distinct recording to resume rotation when requested.
 
 To reuse an already approved video from one of your own artifacts on this PR, use `--pr "$PR_URL" --from-artifact NUMBER` in place of the recording arguments. Verify its body, video URL and commit first. To migrate two demos into empty slots, run this once for the older demo and then for the newer one. The source artifacts remain intact.
 

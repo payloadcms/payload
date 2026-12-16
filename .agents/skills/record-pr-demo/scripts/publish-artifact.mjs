@@ -9,8 +9,8 @@ import { parseArgs } from 'node:util'
 
 import { verifyCandidateManifest } from './prepare-demo.mjs'
 
-const currentName = 'PR Demo - New'
-const previousName = 'PR Demo - Previous'
+const afterName = 'PR Demo - After'
+const beforeName = 'PR Demo - Before'
 const attachment = /^https:\/\/github\.com\/user-attachments\/assets\/[\da-f-]+$/m
 const pinned = '<!-- record-pr-demo: pinned baseline -->'
 
@@ -60,8 +60,8 @@ try {
       'name,number,creator,body,commitOid',
     ]),
   ).filter((report) => report.creator?.login === login)
-  const current = reports.find((report) => report.name === currentName)
-  const previous = reports.find((report) => report.name === previousName)
+  const current = reports.find((report) => report.name === afterName)
+  const previous = reports.find((report) => report.name === beforeName)
 
   // Verify both recordings before changing either report.
   const next = from
@@ -79,13 +79,13 @@ try {
       baseline: true,
     })
     if (!matches({ existing: previous, report: baseline }))
-      publish({ name: previousName, report: baseline })
+      publish({ name: beforeName, report: baseline })
   } else if (current && changed && (values.rotate || !previous?.body.includes(pinned))) {
     // Copy the published Markdown so GitHub reuses the attachment and its original commit.
     if (!matches({ existing: previous, report: current }))
-      publish({ name: previousName, report: current })
+      publish({ name: beforeName, report: current })
   }
-  if (changed) publish({ name: currentName, report: next })
+  if (changed) publish({ name: afterName, report: next })
 } finally {
   await rm(directory, { recursive: true, force: true })
 }

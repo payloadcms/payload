@@ -52,8 +52,8 @@ Set `presentation.accessibility: true` when keyboard commands are part of the ev
    [Review recording script](/absolute/path/to/payload-pr-demo-feature.scenario.mjs)
    ```
 
-7. State the destination (PR description by default, or the requested PR artifact or comment). For artifacts, show the proposed title and descriptions alongside the videos. Explain that New moves to Previous on update unless a bug baseline is pinned. For a follow-up to a pinned bug demo, record only the fix unless the user wants a new baseline. Stop and ask the user to approve, reject, or request another take. Do not call `gh`, open an upload UI, or otherwise upload the file yet.
-8. Only after explicit approval of that recording, read [publishing.md](references/publishing.md) and verify the reviewed manifest. Default to `body`, appending a final `## Preview` section to the preserved PR description. When explicitly requested, use `artifact` for GitHub’s `PR Demo - New` and `PR Demo - Previous` or `comment` for a PR comment.
+7. State the destination (PR description by default, or the requested PR artifact or comment). For artifacts, show the proposed title and descriptions alongside the videos. Explain that After moves to Before on update unless a bug baseline is pinned. For a follow-up to a pinned bug demo, record only the fix unless the user wants a new baseline. Stop and ask the user to approve, reject, or request another take. Do not call `gh`, open an upload UI, or otherwise upload the file yet.
+8. Only after explicit approval of that recording, read [publishing.md](references/publishing.md) and verify the reviewed manifest. Default to `body`, appending a final `## Preview` section to the preserved PR description. When explicitly requested, use `artifact` for GitHub’s `PR Demo - After` and `PR Demo - Before` or `comment` for a PR comment.
 9. Verify the PR renders the uploaded video, then remove temporary scenarios, plans, raw recordings, and temporary fixture changes. Preserve the approved MP4 and its script snapshot until the upload is confirmed.
 
 ## Completion criteria
