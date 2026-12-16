@@ -255,10 +255,10 @@ export type UploadConfig = {
    * context identifies the destination for the current request, including each redirect hop.
    * `isSameOrigin` is true only when that destination matches a trusted origin established for a
    * relative file URL.
-   * If using this option, you should handle the removal of any sensitive cookies
-   * (like payload-prefixed cookies) to prevent leaking session information to external
-   * services. By default, Payload automatically filters out payload-prefixed cookies
-   * when this option is NOT defined.
+   * If using this option, return only the headers an untrusted host needs. Remove `cookie`,
+   * `authorization` and any other credentials, from Payload or any other auth system. By
+   * default, when this option is NOT defined, Payload sends the request's cookies only to a
+   * trusted origin and sends no cookies to any other host. Absolute file URLs are never trusted.
    *
    * Useful for adding custom headers to fetch from external providers.
    * @default undefined

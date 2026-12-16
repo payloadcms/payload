@@ -107,6 +107,25 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
   })
 
   test.describe('access control', () => {
+    test('should restrict job statistics reads for admin users', async ({ payload }) => {
+      expect(user.collection).toBe(payload.config.admin.user)
+      await expect(
+        payload.findGlobal({ slug: 'payload-jobs-stats', overrideAccess: false, user }),
+      ).rejects.toThrow(Forbidden)
+    })
+
+    test('should restrict job statistics updates for admin users', async ({ payload }) => {
+      expect(user.collection).toBe(payload.config.admin.user)
+      await expect(
+        payload.updateGlobal({
+          slug: 'payload-jobs-stats',
+          data: { stats: {} },
+          overrideAccess: false,
+          user,
+        }),
+      ).rejects.toThrow(Forbidden)
+    })
+
     test('should deny raw job creation when access control is enabled', async ({ payload }) => {
       const req = await createPayloadRequest({ payload, user })
 

@@ -116,6 +116,7 @@ export type LexicalNodes_9CC91930 =
       | 'regression2'
       | 'hooks'
       | 'auth-collection'
+      | 'owned-documents'
       | 'read-restricted'
       | 'differentiated-trash'
       | 'restricted-trash'
@@ -182,6 +183,7 @@ export type LexicalNodes_A61051A9 =
       | 'regression2'
       | 'hooks'
       | 'auth-collection'
+      | 'owned-documents'
       | 'read-restricted'
       | 'differentiated-trash'
       | 'restricted-trash'
@@ -202,6 +204,79 @@ export type LexicalNodes_A61051A9 =
   | SerializedListNode<LexicalNodes_A61051A9>
   | SerializedListItemNode<LexicalNodes_A61051A9>
   | SerializedHeadingNode<LexicalNodes_A61051A9>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_1DC64322".
+ */
+export type LexicalNodes_1DC64322 =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_1DC64322>
+  | SerializedBlockNode<OwnerNote>
+  | SerializedHorizontalRuleNode
+  | {
+      type: 'upload';
+      /**
+       * @deprecated
+       * Lexical's internal serialization version for this node type.
+       */
+      version?: number;
+      [k: string]: unknown;
+    }
+  | SerializedQuoteNode<LexicalNodes_1DC64322>
+  | SerializedRelationshipNode<
+      | 'users'
+      | 'public-users'
+      | 'posts'
+      | 'post-references'
+      | 'unrestricted'
+      | 'relation-restricted'
+      | 'sort-default-restricted'
+      | 'fully-restricted'
+      | 'read-only-collection'
+      | 'user-restricted-collection'
+      | 'can-create-not-update-collection'
+      | 'restricted-versions'
+      | 'restricted-versions-admin-panel'
+      | 'sibling-data'
+      | 'rely-on-request-headers'
+      | 'doc-level-access'
+      | 'hidden-fields'
+      | 'hidden-access'
+      | 'hidden-access-count'
+      | 'fields-and-top-access'
+      | 'inherited-read-versions'
+      | 'inherited-read-versions-virtual-related'
+      | 'inherited-read-versions-virtual'
+      | 'blocks-field-access'
+      | 'disabled'
+      | 'rich-text'
+      | 'regression1'
+      | 'regression2'
+      | 'hooks'
+      | 'auth-collection'
+      | 'owned-documents'
+      | 'read-restricted'
+      | 'differentiated-trash'
+      | 'restricted-trash'
+      | 'field-restricted-update-based-on-data'
+      | 'where-cache-same'
+      | 'where-cache-unique'
+      | 'async-parent'
+      | 'access-relation-parent'
+      | 'access-relation-child'
+      | 'self-referential'
+      | 'payload-kv'
+      | 'payload-locked-documents'
+      | 'payload-preferences'
+      | 'payload-migrations'
+    >
+  | SerializedAutoLinkNode<LexicalNodes_1DC64322, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_1DC64322, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_1DC64322>
+  | SerializedListItemNode<LexicalNodes_1DC64322>
+  | SerializedHeadingNode<LexicalNodes_1DC64322>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -255,6 +330,7 @@ export interface Config {
     regression2: Regression2;
     hooks: Hook;
     'auth-collection': AuthCollection;
+    'owned-documents': OwnedDocument;
     'read-restricted': ReadRestricted;
     'differentiated-trash': DifferentiatedTrash;
     'restricted-trash': RestrictedTrash;
@@ -316,6 +392,7 @@ export interface Config {
     regression2: Regression2Select<false> | Regression2Select<true>;
     hooks: HooksSelect<false> | HooksSelect<true>;
     'auth-collection': AuthCollectionSelect<false> | AuthCollectionSelect<true>;
+    'owned-documents': OwnedDocumentsSelect<false> | OwnedDocumentsSelect<true>;
     'read-restricted': ReadRestrictedSelect<false> | ReadRestrictedSelect<true>;
     'differentiated-trash': DifferentiatedTrashSelect<false> | DifferentiatedTrashSelect<true>;
     'restricted-trash': RestrictedTrashSelect<false> | RestrictedTrashSelect<true>;
@@ -1506,6 +1583,14 @@ export interface BlocksFieldAccess {
     tabReadOnlyBlocks?: TestBlock3[] | null;
     tabReadOnlyBlockRefs?: Titleblock[] | null;
   };
+  blockTypeRows?: (LockedValueBlock | OpenValueBlock)[] | null;
+  arrayRowsWithBlockType?:
+    | {
+        blockType?: string | null;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?:
     | ({
         relationTo: 'users';
@@ -1605,6 +1690,26 @@ export interface TestBlock3 {
   id?: string | null;
   blockName?: string | null;
   blockType: 'testBlock3';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LockedValueBlock".
+ */
+export interface LockedValueBlock {
+  value?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'lockedValueBlock';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "OpenValueBlock".
+ */
+export interface OpenValueBlock {
+  value?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'openValueBlock';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1844,6 +1949,56 @@ export interface Hook {
   cannotMutateRequired: string;
   cannotMutateNotRequired?: string | null;
   canMutate?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null)
+    | ({
+        relationTo: 'public-users';
+        value: string | PublicUser;
+      } | null)
+    | ({
+        relationTo: 'auth-collection';
+        value: string | AuthCollection;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null)
+    | ({
+        relationTo: 'public-users';
+        value: string | PublicUser;
+      } | null)
+    | ({
+        relationTo: 'auth-collection';
+        value: string | AuthCollection;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owned-documents".
+ */
+export interface OwnedDocument {
+  id: string;
+  owner?: string | null;
+  ownerNotes?: string | null;
+  details?: {
+    ownerNotes?: string | null;
+  };
+  content?: LexicalRichText<LexicalNodes_1DC64322> | null;
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   createdBy?:
     | ({
         relationTo: 'users';
@@ -2451,6 +2606,10 @@ export interface PayloadLockedDocument {
         value: string | AuthCollection;
       } | null)
     | ({
+        relationTo: 'owned-documents';
+        value: string | OwnedDocument;
+      } | null)
+    | ({
         relationTo: 'read-restricted';
         value: string | ReadRestricted;
       } | null)
@@ -3053,6 +3212,31 @@ export interface BlocksFieldAccessSelect<T extends boolean = true> {
             };
         tabReadOnlyBlockRefs?: T | {};
       };
+  blockTypeRows?:
+    | T
+    | {
+        lockedValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+        openValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  arrayRowsWithBlockType?:
+    | T
+    | {
+        blockType?: T;
+        value?: T;
+        id?: T;
+      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -3242,6 +3426,25 @@ export interface AuthCollectionSelect<T extends boolean = true> {
         type?: T;
         metadata?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owned-documents_select".
+ */
+export interface OwnedDocumentsSelect<T extends boolean = true> {
+  owner?: T;
+  ownerNotes?: T;
+  details?:
+    | T
+    | {
+        ownerNotes?: T;
+      };
+  content?: T;
+  metadata?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3902,6 +4105,7 @@ export interface CollectionQueryWidget {
       | 'regression2'
       | 'hooks'
       | 'auth-collection'
+      | 'owned-documents'
       | 'read-restricted'
       | 'differentiated-trash'
       | 'restricted-trash'
@@ -3965,6 +4169,7 @@ export interface ActivityWidget {
           | 'regression2'
           | 'hooks'
           | 'auth-collection'
+          | 'owned-documents'
           | 'read-restricted'
           | 'differentiated-trash'
           | 'restricted-trash'
@@ -4011,6 +4216,16 @@ export interface LexicalLinkFields_0A7E9EC0 {
   } | null;
   newTab: boolean;
   description?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "OwnerNote".
+ */
+export interface OwnerNote {
+  id: string;
+  blockType: 'ownerNote';
+  ownerNotes?: string | null;
+  blockName?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

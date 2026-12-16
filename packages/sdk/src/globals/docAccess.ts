@@ -4,6 +4,8 @@ import type { DeepPartial } from 'ts-essentials'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromGlobalSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type DocAccessGlobalOptions<T extends PayloadTypesShape, TSlug extends GlobalSlug<T>> = {
   /**
    * Data to evaluate access against, for access functions that read `data`.
@@ -24,7 +26,7 @@ export async function docAccessGlobal<T extends PayloadTypesShape, TSlug extends
     init,
     json: options.data ?? {},
     method: 'POST',
-    path: `/globals/${options.slug}/access`,
+    path: `/globals/${encodePathSegment({ segment: options.slug })}/access`,
   })
 
   return response.json()
