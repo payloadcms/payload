@@ -13,7 +13,7 @@ import { isolateBranchState } from './resolveBranch.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 
 type Entity = { fields: Field[]; hasLocalizedFields: boolean }
-const requiresEditorInspection = new WeakMap<Entity, boolean>()
+const editorLocalization = new WeakMap<Entity, 'dynamic' | 'mixed' | 'static'>()
 
 /** Use the same locales for access checks, validation, and writes to main. */
 export async function getCollectionMergeLocales({
@@ -35,14 +35,14 @@ export async function getCollectionMergeLocales({
     operation: write.operation,
     req,
   })
-  // A dynamic editor can expose different fields for each request locale. Keep its configured writes.
-  if (
-    !locales ||
-    write.operation === 'create' ||
-    write.trashState ||
-    requiresEditorInspection.get(collection) ||
-    locales.length === 1
-  ) {
+  if (!locales || write.operation === 'create' || write.trashState || locales.length === 1) {
+    return locales
+  }
+
+  // A dynamic editor can expose different fields for each request locale.
+  const hasDynamicEditor = editorLocalization.get(collection) !== 'static'
+  const isLocalizedPublish = write.operation === 'publish' && hasLocalizeStatusEnabled(collection)
+  if (hasDynamicEditor && !isLocalizedPublish) {
     return locales
   }
 
@@ -51,7 +51,6 @@ export async function getCollectionMergeLocales({
     return
   }
 
-  const isLocalizedPublish = write.operation === 'publish' && hasLocalizeStatusEnabled(collection)
   const hasTranslation = ({
     document,
     locale,
@@ -76,18 +75,16 @@ export async function getCollectionMergeLocales({
     })
   }
 
-  // A branch may have both stored translations and separate drafts. Never publish
-  // an absent translation, as that would copy main's latest draft into its row.
+  // A branch may have both stored translations and separate drafts.
   const sourceLocales = locales.filter(
     (locale) =>
       hasTranslation({ document: write.data, locale }) ||
       (latestDraft && hasTranslation({ document: latestDraft, locale })),
   )
-  if (isLocalizedPublish || sourceLocales.length === locales.length) {
+  if (sourceLocales.length === locales.length || (isLocalizedPublish && !hasDynamicEditor)) {
     return sourceLocales
   }
 
-  // Include translations on main so that clearing the last value in a locale still runs validation.
   const main = await getLatestCollectionVersion({
     id: docID,
     config: collection,
@@ -101,6 +98,15 @@ export async function getCollectionMergeLocales({
     req,
   })
   const storedLocales = new Set(sourceLocales)
+  if (isLocalizedPublish) {
+    // Keep empty editor locales, but never publish a translation found only on
+    // main. An empty update would copy main's latest draft into the live row.
+    return locales.filter(
+      (locale) => storedLocales.has(locale) || !main || !hasTranslation({ document: main, locale }),
+    )
+  }
+
+  // Include translations on main so that clearing the last value in a locale still runs validation.
   const writeLocales = locales.filter(
     (locale) => storedLocales.has(locale) || (main && hasTranslation({ document: main, locale })),
   )
@@ -135,12 +141,18 @@ export function getLocalizedMergeLocales({
     return localization.localeCodes
   }
 
-  let shouldInspectEditor = requiresEditorInspection.get(entity)
-  if (shouldInspectEditor === undefined) {
-    shouldInspectEditor = getLocalizationSource({ blocks, fields: entity.fields }) === 'dynamic'
-    requiresEditorInspection.set(entity, shouldInspectEditor)
+  let mode = editorLocalization.get(entity)
+  if (!mode) {
+    const schema = { blocks, fields: entity.fields }
+    if (getLocalizationSource({ ...schema, onlyDynamicEditors: true }) === 'dynamic') {
+      mode = getLocalizationSource(schema) === 'dynamic' ? 'dynamic' : 'mixed'
+    } else {
+      mode = 'static'
+    }
+    editorLocalization.set(entity, mode)
   }
-  if (!shouldInspectEditor) {
+  // Only a dynamic editor without any static localized fields can be entirely shared.
+  if (mode !== 'dynamic') {
     return localization.localeCodes
   }
 

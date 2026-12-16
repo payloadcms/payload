@@ -1,6 +1,6 @@
 import type { CollectionConfig, Field, GlobalConfig, PayloadRequest } from 'payload'
 
-import { headerGlobalSlug, postsSlug } from '../shared.js'
+import { headerGlobalSlug, localizedSlug, pagesSlug, postsSlug } from '../shared.js'
 
 const sharedEditor: Field = {
   name: 'content',
@@ -26,6 +26,19 @@ export const SharedEditorPosts: CollectionConfig = {
   slug: postsSlug,
   fields: [{ name: 'title', type: 'text' }, sharedEditor],
   hooks: { afterChange: [recordWriteLocale] },
+}
+
+export const LocalizedEditorPosts: CollectionConfig = {
+  ...SharedEditorPosts,
+  slug: localizedSlug,
+  fields: [{ name: 'title', type: 'text', localized: true }, { ...sharedEditor }],
+}
+
+export const LocalizedEditorPages: CollectionConfig = {
+  ...LocalizedEditorPosts,
+  slug: pagesSlug,
+  fields: [{ ...sharedEditor }, { name: 'title', type: 'text', localized: true }],
+  versions: { drafts: true },
 }
 
 export const SharedEditorHeader: GlobalConfig = {
