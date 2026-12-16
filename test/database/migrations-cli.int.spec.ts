@@ -24,6 +24,37 @@ test.suite('migrations CLI', { config: './config.ts' }, () => {
     removeFiles(migrationDir)
   })
 
+  for (const command of ['migrateReset', 'migrateRefresh'] as const) {
+    test.options(
+      `${command} should roll back by descending batch and then descending name`,
+      { db: 'drizzle' },
+      async ({ payload }) => {
+        const originalDir = payload.db.migrationDir
+        payload.db.migrationDir = migrationDir
+        try {
+          fs.mkdirSync(migrationDir, { recursive: true })
+          // An older migration can arrive in a later batch when branches merge.
+          for (const data of [
+            { name: '003_first', batch: 1 },
+            { name: '001_second', batch: 2 },
+            { name: '002_third', batch: 2 },
+          ]) {
+            fs.writeFileSync(
+              path.join(migrationDir, `${data.name}.js`),
+              'export async function down() {}\nexport async function up() {}',
+            )
+            await payload.create({ collection: 'payload-migrations', data, overrideAccess: true })
+          }
+
+          const result = await payload.db[command]()
+          expect(result?.rolledBack).toEqual(['002_third', '001_second', '003_first'])
+        } finally {
+          payload.db.migrationDir = originalDir
+        }
+      },
+    )
+  }
+
   test('should create migration from external file path via CLI (plugin predefined migration)', async ({
     cli,
   }) => {
