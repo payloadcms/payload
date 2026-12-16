@@ -4953,6 +4953,54 @@ describe('database', () => {
     expect(createdAt).toBeLessThan(new Date(result.updatedAt as string).getTime())
   })
 
+  it('should keep path conditions alongside and and or groups in the same where object', async () => {
+    const category = await payload.create({
+      collection: 'categories',
+      data: { title: 'grouped' },
+    })
+
+    const docA = await payload.create({
+      collection: postsSlug,
+      data: { title: 'group a' },
+    })
+    const docB = await payload.create({
+      collection: postsSlug,
+      data: { title: 'group b' },
+    })
+    const docC = await payload.create({
+      collection: postsSlug,
+      data: { category: category.id, title: 'group c' },
+    })
+
+    const findIDs = async (where: Where) =>
+      (await payload.find({ collection: postsSlug, sort: 'title', where })).docs.map(({ id }) => id)
+
+    const likeThenAnd = await findIDs({
+      title: { like: 'group a' },
+      and: [{ id: { in: [docA.id, docC.id] } }],
+    })
+
+    const existsThenOr = await findIDs({
+      category: { exists: false },
+      or: [{ id: { equals: docA.id } }, { id: { equals: docC.id } }],
+    })
+
+    const orThenExists = await findIDs({
+      or: [{ id: { equals: docA.id } }, { id: { equals: docB.id } }, { id: { equals: docC.id } }],
+      category: { exists: false },
+    })
+
+    expect(likeThenAnd).toStrictEqual([docA.id])
+    expect(existsThenOr).toStrictEqual([docA.id])
+    expect(orThenExists).toStrictEqual([docA.id, docB.id])
+
+    await payload.delete({
+      collection: postsSlug,
+      where: { id: { in: [docA.id, docB.id, docC.id] } },
+    })
+    await payload.delete({ id: category.id, collection: 'categories' })
+  })
+
   it('should group where conditions with AND', async () => {
     // create 2 docs
     await payload.create({
