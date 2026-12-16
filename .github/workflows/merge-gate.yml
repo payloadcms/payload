@@ -4,9 +4,9 @@ name: merge-gate
 # merge without a human review. Community PRs, features and PRs that change the public API still
 # need a maintainer approval.
 #
-# pull_request_target runs this file from the base branch, so a PR can't change its own check. The
-# App key and the OpenAI key live in the `merge-gate` environment, which only main and 3.x can use,
-# so a workflow on another branch can't approve PRs.
+# pull_request_target runs this file from main, also for PRs into 3.x, so a PR can't change its own
+# check. The App key and the OpenAI key live in the `merge-gate` environment, which only main and
+# 3.x can use, so a workflow on another branch can't approve PRs.
 
 on:
   pull_request_target:
@@ -105,6 +105,10 @@ jobs:
             exit 1
           fi
           echo "sha=$merge_base" >> "$GITHUB_OUTPUT"
+          # The versioning guide only exists on main
+          if [ "$BASE_REF" != main ]; then
+            git fetch --no-tags --depth=1 origin "+refs/heads/main:refs/remotes/origin/main"
+          fi
 
       # Codex loads project instructions and config from the checkout, which the PR can edit. The
       # diff still shows changes to them, because it comes from git and not from these files.
@@ -130,7 +134,7 @@ jobs:
           prompt: |
             You are checking a pull request to payloadcms/payload, an open source headless CMS. A maintainer must approve every PR that changes Payload's public API, and you decide whether this one does.
 
-            Run `git diff ${{ steps.merge-base.outputs.sha }} HEAD` to see the changes. Read any file in the repository for context, but don't run code from it. Run `git show ${{ steps.merge-base.outputs.sha }}:docs/migration-guide/versioning.mdx` to read what users can rely on. Use that version and not the one in the checkout, because the PR may change it.
+            Run `git diff ${{ steps.merge-base.outputs.sha }} HEAD` to see the changes. Read any file in the repository for context, but don't run code from it. Run `git show origin/main:docs/migration-guide/versioning.mdx` to read what users can rely on. Use that version and not the one in the checkout, because the PR may change it.
 
             The public API includes:
             - Exports from the entry points listed in the "exports" field of a package.json, including their TypeScript types
@@ -142,7 +146,7 @@ jobs:
             - Generated database schemas, when an existing config would need a migration
             - Documented CSS variables
 
-            Any addition, removal, rename or behavior change to these counts, including new optional options and new exports.
+            Any addition, removal, rename or behavior change to these counts, including new optional options and new exports. Changes that the versioning guide's Exceptions section allows in any release don't count, like bug fixes, generated indexes and dependency upgrades.
 
             These are not public API: payload/internal, anything marked @internal or @experimental, undocumented exports and subpaths, imports from dist/, admin UI markup and class names, error messages, logs, translation strings, tests, docs, examples, templates and monorepo tooling.
 
@@ -286,6 +290,10 @@ jobs:
 
               if (/^feat[(!:]/.test(pullRequest.title)) {
                 return { needsApproval: true, reason: 'It is a feature.' }
+              }
+
+              if (/^\w+(\([^)]*\))?!:/.test(pullRequest.title)) {
+                return { needsApproval: true, reason: 'It is marked as a breaking change.' }
               }
 
               // Changes to this workflow only take effect after merging, so they would weaken the
