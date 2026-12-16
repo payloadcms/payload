@@ -297,10 +297,12 @@ export const getTableColumnFromPath = ({
           // Fields that allow the same block share one table, told apart by `_path`. Alias the
           // table per field and join on its `_path` so a query matches only this field's rows, and
           // two such fields can be combined with `and` / `or` without reusing the same alias.
-          // Predicates and sorts on the same field reuse its alias, so they read the same rows.
+          // Predicates and sorts on the same field and locale reuse its alias, so they read the
+          // same rows.
           const owner = aliasTable || adapter.tables[tableName]
           const blockPath = `${constraintPath}${field.name}`
-          const blockQueryPath = `${getTableName(owner)}.${blockPath}.${newTableName}`
+          const blockLocale = isFieldLocalized ? `:${locale}` : ''
+          const blockQueryPath = `${getTableName(owner)}.${blockPath}.${newTableName}${blockLocale}`
           const existingBlockJoin = joins.find((e) => e.queryPath === blockQueryPath)
           const blockTable = (existingBlockJoin?.table ??
             getTableAlias({ adapter, tableName: newTableName })
