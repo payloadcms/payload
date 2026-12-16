@@ -1259,6 +1259,8 @@ export interface UniqueField {
 export interface BlocksSameTable {
   id: string;
   title?: string | null;
+  label?: string | null;
+  tags?: string[] | null;
   blocksAbove?: SharedCallout[] | null;
   blocksBelow?: SharedCallout[] | null;
   nested?: NestedCallout[] | null;
@@ -1287,6 +1289,7 @@ export interface SharedCallout {
       }[]
     | null;
   colors?: ('red' | 'blue')[] | null;
+  target?: (string | null) | BlocksSameTable;
   id?: string | null;
   blockName?: string | null;
   blockType: 'sharedCallout';
@@ -2422,6 +2425,8 @@ export interface UniqueFieldsSelect<T extends boolean = true> {
  */
 export interface BlocksSameTableSelect<T extends boolean = true> {
   title?: T;
+  label?: T;
+  tags?: T;
   blocksAbove?:
     | T
     | {
@@ -2437,6 +2442,7 @@ export interface BlocksSameTableSelect<T extends boolean = true> {
                     id?: T;
                   };
               colors?: T;
+              target?: T;
               id?: T;
               blockName?: T;
             };
@@ -2456,6 +2462,7 @@ export interface BlocksSameTableSelect<T extends boolean = true> {
                     id?: T;
                   };
               colors?: T;
+              target?: T;
               id?: T;
               blockName?: T;
             };

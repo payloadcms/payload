@@ -44,6 +44,8 @@ const sharedCalloutBlock: Block = {
     { name: 'localizedText', type: 'text', localized: true },
     { name: 'items', type: 'array', fields: [{ name: 'title', type: 'text' }] },
     { name: 'colors', type: 'select', hasMany: true, options: ['red', 'blue'] },
+    // The target's localized and hasMany fields must stay bound to this field's target too.
+    { name: 'target', type: 'relationship', relationTo: 'blocks-same-table' },
   ],
 }
 
@@ -1208,6 +1210,8 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'title',
           type: 'text',
         },
+        { name: 'label', type: 'text', localized: true },
+        { name: 'tags', type: 'text', hasMany: true },
         {
           name: 'blocksAbove',
           type: 'blocks',

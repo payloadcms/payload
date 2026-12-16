@@ -277,4 +277,55 @@ test.suite('Blocks fields sharing a table', { config: './config.ts' }, () => {
       findTitles(payload, { 'nested.target.blocksAbove.text': { equals: 'x' } }),
     ).resolves.toEqual(['match'])
   })
+
+  test.options(
+    'resolves localized and hasMany fields of a relationship in each of two blocks fields',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      const red = await payload.create({
+        collection: slug,
+        data: { label: 'x', tags: ['red'], title: 'red' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      const blue = await payload.create({
+        collection: slug,
+        data: { label: 'y', tags: ['blue'], title: 'blue' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      for (const [title, below] of [
+        ['match', blue.id],
+        ['decoy', red.id],
+      ]) {
+        await payload.create({
+          collection: slug,
+          data: {
+            blocksAbove: [{ blockType: 'sharedCallout', target: red.id }],
+            blocksBelow: [{ blockType: 'sharedCallout', target: below }],
+            title,
+          },
+          overrideAccess: true,
+        })
+      }
+
+      await expect(
+        findTitles(payload, {
+          and: [
+            { 'blocksAbove.target.label': { equals: 'x' } },
+            { 'blocksBelow.target.label': { equals: 'y' } },
+          ],
+        }),
+      ).resolves.toEqual(['match'])
+      await expect(
+        findTitles(payload, {
+          and: [
+            { 'blocksAbove.target.tags': { equals: 'red' } },
+            { 'blocksBelow.target.tags': { equals: 'blue' } },
+          ],
+        }),
+      ).resolves.toEqual(['match'])
+    },
+  )
 })
