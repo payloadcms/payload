@@ -179,7 +179,7 @@ export const HierarchyProvider: React.FC<HierarchyProviderProps> = ({ children }
       await setPreference(preferenceKey, {
         expandedNodes: Array.from(data.expanded ?? currentExpanded),
         selectedFilters: data.filters ?? currentFilters,
-      })
+      }).catch(() => undefined)
     },
     500,
   )

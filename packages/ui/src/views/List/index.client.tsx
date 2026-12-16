@@ -1,15 +1,14 @@
 'use client'
 
-import type { CollectionPreferences, ListViewClientProps } from 'payload'
+import type { ListViewClientProps } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import { formatAdminURL, formatFilesize } from 'payload/shared'
 import React, { useEffect, useId, useRef, useState } from 'react'
 
-import type { DocumentLayout } from '../../elements/LayoutToggle/index.js'
-
 import { Button } from '../../elements/Button/index.js'
 import { LayoutToggle } from '../../elements/LayoutToggle/index.js'
+import { useDocumentLayout } from '../../elements/LayoutToggle/useDocumentLayout.js'
 import { ListControls } from '../../elements/ListControls/index.js'
 import { useListDrawerContext } from '../../elements/ListDrawer/Provider.js'
 import { ListWhereBuilder } from '../../elements/ListWhereBuilder/index.js'
@@ -25,8 +24,6 @@ import { useControllableState } from '../../hooks/useControllableState.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { DocumentSelectionProvider } from '../../providers/DocumentSelection/index.js'
 import { useListQuery } from '../../providers/ListQuery/index.js'
-import { usePreferences } from '../../providers/Preferences/index.js'
-import { useRouter } from '../../providers/RouterAdapter/index.js'
 import { SelectionProvider } from '../../providers/Selection/index.js'
 import { TableColumnsProvider } from '../../providers/TableColumns/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
@@ -57,7 +54,6 @@ export function DefaultListView(props: ListViewClientProps) {
     disableBulkDelete,
     disableBulkEdit,
     disableQueryPresets,
-    documentLayout,
     documentURLs,
     enableRowSelections,
     groupedData,
@@ -80,11 +76,9 @@ export function DefaultListView(props: ListViewClientProps) {
   const wherePanelID = `list-controls-where-${instanceID}`
 
   const [Table] = useControllableState(InitialTable)
-  const [layout, setLayout] = useState<DocumentLayout>(documentLayout ?? 'table')
+  const { handleLayoutChange, layout } = useDocumentLayout(props)
 
   const { allowCreate, createNewDrawerSlug, isInDrawer } = useListDrawerContext()
-  const { setPreference } = usePreferences()
-  const router = useRouter()
 
   const hasCreatePermission =
     allowCreate !== undefined
@@ -129,17 +123,6 @@ export function DefaultListView(props: ListViewClientProps) {
   const { openModal } = useModal()
 
   const collectionConfig = getEntityConfig({ collectionSlug })
-
-  const handleLayoutChange = async (nextLayout: DocumentLayout) => {
-    const preferencesKey = `collection-${collectionSlug}`
-
-    setLayout(nextLayout)
-    await setPreference<CollectionPreferences>(preferencesKey, (preferences) => ({
-      ...(preferences ?? {}),
-      documentLayout: nextLayout,
-    }))
-    router.refresh()
-  }
 
   const { labels, upload } = collectionConfig
 

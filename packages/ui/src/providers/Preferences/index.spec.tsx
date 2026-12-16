@@ -5,20 +5,20 @@ import { PreferencesProvider, usePreferences } from './index.js'
 
 vi.stubGlobal('process', { env: {} })
 
-const mocks = vi.hoisted(() => ({ post: vi.fn() }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 
 vi.mock('../Auth/index.js', () => ({ useAuth: () => ({ user: { id: 'user' } }) }))
 vi.mock('../Config/index.js', () => ({
   useConfig: () => ({ config: { routes: { api: '/api' } } }),
 }))
 vi.mock('../Translation/index.js', () => ({ useTranslation: () => ({ i18n: { language: 'en' } }) }))
-vi.mock('../../utilities/api.js', () => ({ requests: { post: mocks.post } }))
+vi.mock('../../utilities/api.js', () => ({ requests: mocks }))
 
 test('should keep all merged callers pending until the shared write completes', async () => {
   let preferences: ReturnType<typeof usePreferences>
   let finishWrite: () => void
-  const persisted = new Promise<void>((resolve) => {
-    finishWrite = resolve
+  const persisted = new Promise<Response>((resolve) => {
+    finishWrite = () => resolve(new Response(null))
   })
 
   mocks.post.mockReset().mockReturnValue(persisted)
@@ -86,8 +86,8 @@ test('should reject all merged callers when persistence fails', async () => {
 test('should await an identical value while its write is in progress', async () => {
   let preferences: ReturnType<typeof usePreferences>
   let finishWrite: () => void
-  const persisted = new Promise<void>((resolve) => {
-    finishWrite = resolve
+  const persisted = new Promise<Response>((resolve) => {
+    finishWrite = () => resolve(new Response(null))
   })
 
   mocks.post.mockReset().mockReturnValue(persisted)
@@ -164,8 +164,8 @@ test.each([{ selected: true }, 'grid'])(
   async (value) => {
     let preferences: ReturnType<typeof usePreferences>
     let finishWrite: () => void
-    const persisted = new Promise<void>((resolve) => {
-      finishWrite = resolve
+    const persisted = new Promise<Response>((resolve) => {
+      finishWrite = () => resolve(new Response(null))
     })
 
     mocks.post.mockReset().mockReturnValue(persisted)
@@ -238,11 +238,11 @@ test('should ignore stale hydration until all queued merged writes finish', asyn
   let preferences: ReturnType<typeof usePreferences>
   let finishFirstWrite: () => void
   let finishSecondWrite: () => void
-  const firstWrite = new Promise<void>((resolve) => {
-    finishFirstWrite = resolve
+  const firstWrite = new Promise<Response>((resolve) => {
+    finishFirstWrite = () => resolve(new Response(null))
   })
-  const secondWrite = new Promise<void>((resolve) => {
-    finishSecondWrite = resolve
+  const secondWrite = new Promise<Response>((resolve) => {
+    finishSecondWrite = () => resolve(new Response(null))
   })
 
   mocks.post.mockReset().mockReturnValueOnce(firstWrite).mockReturnValueOnce(secondWrite)
@@ -288,11 +288,11 @@ test.each([false, true])(
   async (isNested) => {
     let preferences: ReturnType<typeof usePreferences>
     let finishFirstWrite: () => void
-    const firstWrite = new Promise<void>((resolve) => {
-      finishFirstWrite = resolve
+    const firstWrite = new Promise<Response>((resolve) => {
+      finishFirstWrite = () => resolve(new Response(null))
     })
 
-    mocks.post.mockReset().mockReturnValueOnce(firstWrite).mockResolvedValue(undefined)
+    mocks.post.mockReset().mockReturnValueOnce(firstWrite).mockResolvedValue(new Response(null))
 
     function Consumer() {
       preferences = usePreferences()
@@ -339,3 +339,85 @@ test.each([false, true])(
     expect(await preferences!.getPreference(key)).toEqual(expected)
   },
 )
+
+test.each(['direct', 'merged', 'updater'])(
+  'should reject a failed %s HTTP write and retry the same layout',
+  async (mode) => {
+    const preferences = await renderPreferences()
+    const key = 'collection-posts'
+    const previous = { documentLayout: 'table' }
+    const next = { documentLayout: 'grid' }
+
+    preferences.syncPreference(key, previous)
+    mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: previous }))
+    mocks.post
+      .mockReset()
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    const write =
+      mode === 'updater'
+        ? preferences.setPreference(key, () => next)
+        : preferences.setPreference(key, next, mode === 'merged')
+
+    await expect(write).rejects.toThrow('500')
+    await preferences.setPreference(key, next, true)
+    expect(mocks.get).toHaveBeenCalledOnce()
+    expect(mocks.post).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(mocks.post.mock.calls[1][1].body).value).toEqual(next)
+    expect(await preferences.getPreference(key)).toEqual(next)
+  },
+)
+
+test.each(['table', 'grid'])(
+  'should keep a newer %s preference when an older grid write fails',
+  async (layout) => {
+    const preferences = await renderPreferences()
+    const firstResponse = Promise.withResolvers<Response>()
+
+    mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: null }))
+    mocks.post
+      .mockReset()
+      .mockReturnValueOnce(firstResponse.promise)
+      .mockResolvedValueOnce(new Response(null))
+
+    const first = preferences.setPreference('view', 'grid')
+
+    await preferences.setPreference('view', layout)
+    firstResponse.resolve(new Response(null, { status: 500 }))
+    await expect(first).rejects.toThrow('500')
+    expect(await preferences.getPreference('view')).toBe(layout)
+    expect(mocks.get).not.toHaveBeenCalled()
+  },
+)
+
+test('should accept a refreshed preference after a failed write', async () => {
+  const preferences = await renderPreferences()
+  const saved = { documentLayout: 'table' }
+
+  mocks.post.mockReset().mockResolvedValueOnce(new Response(null, { status: 403 }))
+  mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: saved }))
+
+  await expect(
+    preferences.setPreference('collection-posts', { documentLayout: 'grid' }),
+  ).rejects.toThrow('403')
+  await preferences.setPreference('collection-posts', saved, true)
+  expect(mocks.post).toHaveBeenCalledOnce()
+})
+
+async function renderPreferences() {
+  let preferences: ReturnType<typeof usePreferences>
+
+  function Consumer() {
+    preferences = usePreferences()
+    return null
+  }
+
+  await render(
+    <PreferencesProvider>
+      <Consumer />
+    </PreferencesProvider>,
+  )
+
+  return preferences!
+}

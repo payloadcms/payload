@@ -119,14 +119,14 @@ describe('List View', () => {
 
     adminRoutes = getRoutes({ customAdminRoutes })
 
-    user = await payload.login({
+    ;({ user } = await payload.login({
       collection: 'users',
       data: {
         email: devUser.email,
         password: devUser.password,
       },
       overrideAccess: true,
-    })
+    }))
   })
 
   beforeEach(async () => {
@@ -2372,7 +2372,11 @@ describe('List View', () => {
           page.getByRole('link', { name: String(customLinkDoc.id), exact: true }),
         ).toHaveAttribute('href', '/custom-destination')
       } finally {
-        await page.getByRole('radio', { name: 'Table' }).check()
+        await deletePreferences({
+          key: `collection-${formatDocURLCollectionSlug}`,
+          payload,
+          user,
+        })
       }
     })
 
@@ -2415,9 +2419,11 @@ describe('List View', () => {
         if (!page.isClosed() && (await drawer.isVisible())) {
           await drawer.locator('.list-drawer__header .close-modal-button').click()
         }
-        if (!page.isClosed()) {
-          await page.getByRole('radio', { name: 'Table' }).check()
-        }
+        await deletePreferences({
+          key: `collection-${formatDocURLCollectionSlug}`,
+          payload,
+          user,
+        })
       }
     })
 
@@ -2463,6 +2469,45 @@ describe('List View', () => {
   })
 
   describe('default layout', () => {
+    test('should let the user retry a failed layout preference', async ({ page: listPage }) => {
+      const preferenceURL = formatAdminURL({
+        apiRoute: '/api',
+        path: `/payload-preferences/collection-${postsCollectionSlug}`,
+        serverURL,
+      })
+      const grid = listPage.getByRole('radio', { name: 'Grid' })
+      const table = listPage.getByRole('radio', { name: 'Table' })
+
+      await listPage.goto(postsUrl.list)
+      await expect(table).toBeChecked()
+
+      await listPage.route(preferenceURL, (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ json: {}, status: 500 })
+          : route.continue(),
+      )
+
+      await grid.press('Space')
+      await expect(listPage.locator('.toast-error')).toHaveText('Failed to save layout.')
+      await expect(table).toBeChecked()
+      await expect(grid).toBeFocused()
+
+      await listPage.unroute(preferenceURL)
+      const saved = listPage.waitForResponse(
+        (response) =>
+          response.url() === preferenceURL &&
+          response.request().method() === 'POST' &&
+          response.ok(),
+      )
+
+      await grid.press('Space')
+      await saved
+      await listPage.reload()
+      await expect(grid).toBeChecked()
+      await expect(listPage.locator('.document-card')).toHaveCount(2)
+      await expect.poll(() => listPage.pageErrors()).toEqual([])
+    })
+
     test('should default upload collections to grid layout', async () => {
       await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
 

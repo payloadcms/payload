@@ -42,8 +42,8 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const foldersTabButton = page.locator('button[title="Folders"]')
-      const settingsTabButton = page.locator('button[title="Settings"]')
+      const foldersTabButton = page.getByRole('tab', { name: 'Folders' })
+      const settingsTabButton = page.getByRole('tab', { name: 'Settings' })
 
       await expect(foldersTabButton).toBeVisible()
       await expect(settingsTabButton).toBeVisible()
@@ -54,13 +54,31 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const customTabButton = page.locator('button[title="Folders"]').first()
+      const customTabButton = page.getByRole('tab', { name: 'Folders' })
 
       await customTabButton.click()
 
       const customTabContent = page.locator('text=Example folders tab content.')
 
       await expect(customTabContent).toBeVisible()
+    })
+
+    test('should keep switching tabs when the sidebar preference fails to save', async ({
+      page: sidebarPage,
+    }) => {
+      const preferenceURL = '**/payload-preferences/nav-sidebar-active-tab'
+
+      await sidebarPage.goto(adminUrl.admin)
+      await openNav(sidebarPage)
+      await sidebarPage.route(preferenceURL, (route) => route.fulfill({ json: {}, status: 500 }))
+      const failed = sidebarPage.waitForResponse(preferenceURL)
+
+      await sidebarPage.getByRole('tab', { name: 'Folders' }).click()
+      await failed
+      await expect(sidebarPage.getByText('Example folders tab content.')).toBeVisible()
+      await sidebarPage.getByRole('tab', { name: 'Collections' }).click()
+      await expect(sidebarPage.locator('#nav-posts')).toBeVisible()
+      await expect.poll(() => sidebarPage.pageErrors()).toEqual([])
     })
 
     test('should persist active tab in preferences', async () => {
@@ -68,17 +86,22 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const customTabButton = page.locator('button[title="Folders"]').first()
+      const customTabButton = page.getByRole('tab', { name: 'Folders' })
+
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/payload-preferences/nav-sidebar-active-tab') && response.ok(),
+      )
 
       await customTabButton.click()
-
+      await saved
       await page.reload()
       await openNav(page)
 
       const customTabContent = page.locator('text=Example folders tab content.')
 
       await expect(customTabContent).toBeVisible()
-      await expect(customTabButton).toHaveClass(/sidebar-tabs__tab--active/)
+      await expect(customTabButton).toHaveAttribute('aria-selected', 'true')
     })
 
     test('should render default nav tab', async () => {
@@ -86,7 +109,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const defaultNavButton = page.locator('button[title="Collections"]')
+      const defaultNavButton = page.getByRole('tab', { name: 'Collections' })
 
       await expect(defaultNavButton).toBeVisible()
     })
@@ -96,7 +119,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const defaultNavButton = page.locator('button[title="Collections"]')
+      const defaultNavButton = page.getByRole('tab', { name: 'Collections' })
 
       await defaultNavButton.click()
 

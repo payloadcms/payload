@@ -57,7 +57,7 @@ export const DefaultListViewTabs: React.FC<DefaultListViewTabsProps> = ({
           ...(preferences ?? {}),
           listViewType,
         }),
-      )
+      ).catch(() => undefined)
     }
 
     let path: `/${string}` = `/collections/${collectionConfig.slug}?view=all`

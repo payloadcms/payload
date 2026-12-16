@@ -74,7 +74,7 @@ const CollapsibleFieldComponent: React.FC<CollapsibleFieldClientProps> = (props)
                   },
                 },
               }),
-        })
+        }).catch(() => undefined)
       }
     },
     [preferencesKey, fieldPreferencesKey, getPreference, setPreference, path],
