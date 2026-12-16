@@ -18,6 +18,7 @@ export type OnCancel = () => void
 export type ConfirmationModalProps = {
   'aria-describedby'?: string
   body: React.ReactNode
+  cancelButtonRef?: ComponentProps<typeof DialogCancel>['ref']
   cancelLabel?: string
   className?: string
   closeOnEsc?: boolean
@@ -35,6 +36,7 @@ export function ConfirmationModal(props: ConfirmationModalProps) {
   const {
     'aria-describedby': ariaDescribedBy,
     body,
+    cancelButtonRef,
     cancelLabel,
     className,
     closeOnEsc,
@@ -64,7 +66,7 @@ export function ConfirmationModal(props: ConfirmationModalProps) {
         </div>
       </DialogBody>
       <DialogFooter>
-        <DialogCancel label={cancelLabel} onClick={onCancel} />
+        <DialogCancel label={cancelLabel} onClick={onCancel} ref={cancelButtonRef} />
         <DialogConfirm label={confirmLabel} loadingLabel={confirmingLabel} onClick={onConfirm} />
       </DialogFooter>
     </DialogModal>

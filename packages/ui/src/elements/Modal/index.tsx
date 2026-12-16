@@ -73,25 +73,27 @@ export const Modal: React.FC<ComponentProps<typeof FacelessModal>> = (props) => 
     return () => observer.disconnect()
   }, [containerRef, isOpen, modalID, slug, ariaLabel, ariaLabelledBy])
 
+  const restoreFocusToModalOpener: ComponentProps<typeof FacelessModal>['onClose'] = (event) => {
+    // Native return focus cannot restore a popup control that was hidden or removed.
+    const target = popupFocusTargetsRef.current.find(
+      (element) =>
+        element.isConnected &&
+        !isWithinInertTree({ element }) &&
+        !element.matches(':disabled') &&
+        element.getClientRects().length > 0 &&
+        getComputedStyle(element).visibility !== 'hidden',
+    )
+
+    target?.focus({ preventScroll: true })
+    onClose?.(event)
+  }
+
   return (
     <FacelessModal
       {...props}
       data-payload-modal-slug={slug}
       id={modalID}
-      onClose={(event) => {
-        // Native return focus cannot restore a popup control that was hidden or removed.
-        const target = popupFocusTargetsRef.current.find(
-          (element) =>
-            element.isConnected &&
-            !isWithinInertTree({ element }) &&
-            !element.matches(':disabled') &&
-            element.getClientRects().length > 0 &&
-            getComputedStyle(element).visibility !== 'hidden',
-        )
-
-        target?.focus({ preventScroll: true })
-        onClose?.(event)
-      }}
+      onClose={restoreFocusToModalOpener}
     />
   )
 }

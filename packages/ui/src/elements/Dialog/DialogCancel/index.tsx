@@ -9,9 +9,10 @@ import { useDialogContext } from '../context.js'
 export type DialogCancelProps = {
   readonly label?: string
   readonly onClick?: () => void
+  readonly ref?: React.RefObject<HTMLButtonElement | null>
 }
 
-export const DialogCancel: React.FC<DialogCancelProps> = ({ label, onClick }) => {
+export const DialogCancel: React.FC<DialogCancelProps> = ({ label, onClick, ref }) => {
   const { slug, isConfirming } = useDialogContext()
   const { closeModal } = useModal()
   const { t } = useTranslation()
@@ -32,6 +33,7 @@ export const DialogCancel: React.FC<DialogCancelProps> = ({ label, onClick }) =>
       id={`${slug}-cancel`}
       margin={false}
       onClick={handleClick}
+      ref={ref}
       size="medium"
     >
       {label ?? t('general:cancel')}

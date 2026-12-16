@@ -4,7 +4,7 @@ import type { SanitizedCollectionConfig } from 'payload'
 import { useModal } from '@faceless-ui/modal'
 import { getTranslation } from '@payloadcms/translations'
 import { formatAdminURL } from 'payload/shared'
-import React, { Fragment, useCallback, useState } from 'react'
+import React, { Fragment, useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import type { DocumentDrawerContextType } from '../DocumentDrawer/Provider.js'
@@ -68,8 +68,10 @@ export const DeleteDocument: React.FC<Props> = (props) => {
 
   const modalSlug = `delete-${id}`
   const descriptionID = `${modalSlug}-description`
-  const focusCancel = useCallback((dialog: HTMLDialogElement) => {
-    dialog.querySelector<HTMLButtonElement>('[data-dialog-action="cancel"]')?.focus()
+  const cancelButtonRef = useRef<HTMLButtonElement>(null)
+
+  const focusCancel = useCallback(() => {
+    cancelButtonRef.current?.focus()
   }, [])
 
   const [deletePermanently, setDeletePermanently] = useState(false)
@@ -217,6 +219,7 @@ export const DeleteDocument: React.FC<Props> = (props) => {
               )}
             </Fragment>
           }
+          cancelButtonRef={cancelButtonRef}
           className={baseClass}
           confirmingLabel={t('general:deleting')}
           heading={t('general:confirmDeletion')}

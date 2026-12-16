@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { ModalContainer, ModalProvider } from '@faceless-ui/modal'
+import { ModalContainer, ModalProvider, useModal } from '@faceless-ui/modal'
+import { createRef } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -9,6 +10,7 @@ import {
   expectFocus,
   PopupTestRoot,
 } from '../../../../../test/__helpers/components/PopupTestRoot/index.js'
+import { ConfirmationModal } from '../../elements/ConfirmationModal/index.js'
 import { Modal } from '../../elements/Modal/index.js'
 import { Popup, PopupList } from '../../elements/Popup/index.js'
 import {
@@ -116,6 +118,49 @@ function runPopupFocusTests({ isShadowRoot }: { isShadowRoot: boolean }) {
   function Root({ children }: { children: ReactNode }) {
     return <PopupTestRoot isShadowRoot={isShadowRoot}>{children}</PopupTestRoot>
   }
+
+  test('should expose the cancel button ref for initial focus on open', async () => {
+    const cancelButtonRef = createRef<HTMLButtonElement>()
+
+    function Confirmation() {
+      const { openModal } = useModal()
+
+      return (
+        <>
+          <button onClick={() => openModal('ref-confirmation')} type="button">
+            Open confirmation
+          </button>
+          <ConfirmationModal
+            body="Confirm this action."
+            cancelButtonRef={cancelButtonRef}
+            cancelLabel="Cancel action"
+            confirmLabel="Confirm action"
+            heading="Ref confirmation"
+            modalSlug="ref-confirmation"
+            onConfirm={() => {}}
+            onOpen={() => cancelButtonRef.current?.focus()}
+          />
+        </>
+      )
+    }
+
+    const screen = await render(
+      <PayloadModalProvider>
+        <Confirmation />
+        <ModalContainer />
+      </PayloadModalProvider>,
+      { wrapper: Root },
+    )
+    const trigger = screen.getByRole('button', { name: 'Open confirmation', exact: true })
+
+    await trigger.click()
+    const cancel = screen.getByRole('button', { name: 'Cancel action', exact: true })
+
+    await expect.poll(() => cancelButtonRef.current).toBe(cancel.element())
+    await expectFocus({ locator: cancel })
+    await cancel.click()
+    await expectFocus({ locator: trigger })
+  })
 
   test('should remember the action and parent menu triggers for focus restoration', async () => {
     let targets: readonly HTMLElement[] = []

@@ -14,7 +14,7 @@ catalogs:
       version: 4.6.7
 
 overrides:
-  '@faceless-ui/modal': file:./test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz
+  '@faceless-ui/modal': file:./test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz
   '@types/request>form-data': ^2.5.6
   amazon-cognito-identity-js>js-cookie: ^3.0.7
   copyfiles: 2.4.1
@@ -1115,8 +1115,8 @@ importers:
   packages/plugin-import-export:
     dependencies:
       '@faceless-ui/modal':
-        specifier: file:../../test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz
-        version: file:test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:../../test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz
+        version: file:test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@payloadcms/translations':
         specifier: workspace:*
         version: link:../translations
@@ -1295,8 +1295,8 @@ importers:
   packages/richtext-lexical:
     dependencies:
       '@faceless-ui/modal':
-        specifier: file:../../test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz
-        version: file:test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:../../test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz
+        version: file:test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@faceless-ui/scroll-info':
         specifier: 2.0.0
         version: 2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1646,8 +1646,8 @@ importers:
         specifier: 3.2.2
         version: 3.2.2(react@19.3.1)
       '@faceless-ui/modal':
-        specifier: file:../../test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz
-        version: file:test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:../../test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz
+        version: file:test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@faceless-ui/scroll-info':
         specifier: 2.0.0
         version: 2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4813,8 +4813,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@faceless-ui/modal@file:test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz':
-    resolution: {integrity: sha512-rU8peoJu4MEedjUcmyJ/bh4g7uBzvCfQtHRSwu15wPy5zpmR2dVhkH3NnQ3l2IA1nDl4L+UqopQfJAid25vvKg==, tarball: file:test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz}
+  '@faceless-ui/modal@file:test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz':
+    resolution: {integrity: sha512-nIiWOibHijY0Zw/zWFca+MSpOD5dGVPf0ED/hhbTfZOImjFw/nzURX0sJDVG6exsPLjZ1mC5M/xEF9sQHrMUMA==, tarball: file:test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz}
     version: 3.0.2
     peerDependencies:
       react: 19.3.1
@@ -17848,7 +17848,7 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 1.8.0
 
-  '@faceless-ui/modal@file:test/a11y/fixtures/faceless-ui-modal-native-dialog-6fe4d41.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@faceless-ui/modal@file:test/a11y/fixtures/faceless-ui-modal-native-dialog-11dcdad.tgz(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       body-scroll-lock: 4.0.0-beta.0
       react: 19.3.1
