@@ -9,8 +9,8 @@
     display: flex;
     align-items: center;
     padding-inline-start: calc(
-      var(--tree-indent-level) * var(--tree-indent) +
-        var(--tree-gutter, calc(var(--spacer-1) * 0)) + var(--tree-content-offset)
+      var(--tree-indent-level) * var(--tree-indent) + var(--tree-gutter, 0px) +
+        var(--tree-content-offset)
     );
 
     &[data-layout='connected'] {
@@ -46,15 +46,6 @@
       }
     }
 
-    > a {
-      display: flex;
-      align-items: center;
-      padding-block: var(--spacer-2);
-      padding-inline: 0;
-      min-height: calc(var(--spacer-4) * 2);
-      flex: 1;
-    }
-
     > .tree-row__toggle-slot {
       display: flex;
       align-items: center;
@@ -67,10 +58,12 @@
   }
 
   .tree-row__default-toggle.btn {
-    inline-size: calc(var(--spacer-4) - var(--spacer-1));
-    block-size: calc(var(--spacer-4) - var(--spacer-1));
-    min-inline-size: calc(var(--spacer-4) - var(--spacer-1));
-    min-block-size: calc(var(--spacer-4) - var(--spacer-1));
+    --tree-default-toggle-size: var(--tree-toggle-width, calc(var(--spacer-4) - var(--spacer-1)));
+
+    inline-size: var(--tree-default-toggle-size);
+    block-size: var(--tree-default-toggle-size);
+    min-inline-size: var(--tree-default-toggle-size);
+    min-block-size: var(--tree-default-toggle-size);
     padding: 0;
     border-radius: var(--radius-medium);
   }
