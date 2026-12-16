@@ -4686,6 +4686,58 @@ describe('database', () => {
   })
 
   it(
+    'should roll back replacing version rows by where when insertion fails',
+    { db: 'drizzle' },
+    async () => {
+      const collection = 'draft-with-array'
+      const parent = await payload.create({
+        collection,
+        data: { items: [{ text1: 'original' }] },
+        overrideAccess: true,
+      })
+      const where = { parent: { equals: parent.id } }
+
+      try {
+        const { docs } = await payload.db.findVersions({ collection, where })
+        assert(docs[0])
+        const id = docs[0].id
+        const insert = vi
+          .spyOn(payload.db, 'insert')
+          .mockRejectedValueOnce(new Error('Insert failed'))
+        try {
+          await expect(
+            payload.db.updateVersion({
+              collection,
+              versionData: {
+                version: { items: [{ id: '000000000000000000000099', text1: 'replacement' }] },
+              },
+              where: { id: { equals: id } },
+            }),
+          ).rejects.toThrow('Insert failed')
+        } finally {
+          insert.mockRestore()
+        }
+
+        const versions = await payload.db.findVersions({ collection, where })
+        expect(versions.docs).toMatchObject([{ id, version: { items: [{ text1: 'original' }] } }])
+
+        // The joined row must still match when the parent is updated.
+        const update = () =>
+          payload.db.updateVersion({
+            collection,
+            versionData: { version: { items: [] } },
+            where: { and: [where, { 'version.items.text1': { equals: 'original' } }] },
+          })
+        await expect(update()).resolves.toMatchObject({ id, version: { items: [] } })
+        await expect(update()).resolves.toBeNull()
+      } finally {
+        await payload.db.deleteVersions({ collection, where })
+        await payload.db.deleteMany({ collection, where: { id: { equals: parent.id } } })
+      }
+    },
+  )
+
+  it(
     'should update the matching version by where without inserting a version',
     { db: 'drizzle' },
     async () => {
