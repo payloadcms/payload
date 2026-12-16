@@ -317,8 +317,8 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
       // The write first reads an access-filtered document. A first write then creates the
       // shadow, records its change and verifies that pair. Later writes reuse the resolved
       // branch row identity. These reads keep denied or inconsistent writes from changing state.
-      // Each branch write also checks for a pending merge job.
-    }).toMatchObject({ first: 8, later: 4 })
+      // Check pending jobs before hooks and again before the database write.
+    }).toMatchObject({ first: 9, later: 5 })
   })
 
   test('should charge a known amount for create, delete and global writes', async () => {
@@ -367,8 +367,8 @@ test.suite('Branching query cost', { config: './config.ts', resetBetweenTests: f
       // hooks, because hooks can add references before the delete reaches the adapter. The
       // tombstone shares the delete operation's transaction instead of opening its own.
       // A branch global update also checks that the caller can read the target branch.
-      // Each branch write also checks for a pending merge job.
-    }).toMatchObject({ create: 3, delete: 8, global: 3 })
+      // Check pending jobs before hooks and again before the database write.
+    }).toMatchObject({ create: 4, delete: 9, global: 4 })
 
     // A human-readable table of the numbers above; the assertions are what actually guards them.
     fs.writeFileSync(

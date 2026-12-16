@@ -1,7 +1,9 @@
 import type { PayloadRequest } from '../types/index.js'
 
 import { APIError } from '../errors/index.js'
+import { assertBranchWritable } from './assertBranchWritable.js'
 import { resolveBranch } from './resolveBranch.js'
+import { resolveBranchReadState } from './resolveBranchQuery.js'
 import { MAIN_BRANCH } from './types.js'
 
 export type BranchMergeWrite = {
@@ -45,7 +47,13 @@ export const runBranchMergeWriteGuard = async ({
   globalSlug,
   req,
 }: BranchMergeWrite): Promise<void> => {
-  if (resolveBranch({ req: req }) !== MAIN_BRANCH) {
+  if (resolveBranch({ req }) !== MAIN_BRANCH) {
+    const { branch, useBranching } = resolveBranchReadState({ collectionSlug, globalSlug, req })
+
+    if (useBranching) {
+      await assertBranchWritable({ branch, req, shouldCheckCommitted: true })
+    }
+
     return
   }
 

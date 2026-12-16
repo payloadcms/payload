@@ -17,7 +17,6 @@ type BranchState = {
   branchRow?: null | Record<string, unknown>
   /** Canonical IDs tombstoned on this branch, keyed by collection slug. */
   deleted: Map<string, (number | string)[]>
-  hasPendingMerge?: Promise<boolean>
   /** Canonical shadowed document IDs, keyed by collection slug. */
   manifest: Map<string, (number | string)[]>
   manifestLoaded: boolean
@@ -337,37 +336,23 @@ export const loadBranchRow = async ({
   return row
 }
 
-/** Share one job lookup across the parallel permission checks for a branch. */
+/** A schedule can change between operations on the same request. */
 export const hasPendingBranchMerge = async ({
   branch,
   req,
-  shouldRefresh = false,
 }: {
   branch: string
   req: PayloadRequest
-  shouldRefresh?: boolean
 }): Promise<boolean> => {
-  const state = req.context?.[stateKey] as BranchState | undefined
+  const pending = await req.payload.db.findOne({
+    branch: false,
+    collection: 'payload-jobs',
+    req,
+    select: { id: true },
+    where: buildPendingBranchMergeWhere({ branch }),
+  })
 
-  if (!shouldRefresh && state?.branch === branch && state.hasPendingMerge) {
-    return state.hasPendingMerge
-  }
-
-  const pending = req.payload.db
-    .findOne({
-      branch: false,
-      collection: 'payload-jobs',
-      req,
-      select: { id: true },
-      where: buildPendingBranchMergeWhere({ branch }),
-    })
-    .then(Boolean)
-
-  if (state?.branch === branch) {
-    state.hasPendingMerge = pending
-  }
-
-  return pending
+  return Boolean(pending)
 }
 
 /** Replaces the memoized branch row after something changed it. */

@@ -7,6 +7,7 @@ import {
   clearTransactionCommitCallbacks,
   clearTransactionRollbackCallbacks,
   runTransactionCommitCallbacks,
+  runTransactionCommitChecks,
 } from './transactionCallbacks.js'
 
 export const isUnknownTransactionCommitResult = (error: unknown): boolean => {
@@ -38,6 +39,7 @@ export async function commitTransaction(
   const resolvedTransactionID = await transactionID!
 
   try {
+    await runTransactionCommitChecks({ req, transactionID: resolvedTransactionID })
     await payload.db.commitTransaction(resolvedTransactionID)
   } catch (error) {
     if (isUnknownTransactionCommitResult(error)) {

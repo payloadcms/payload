@@ -15,6 +15,7 @@ import type { ScheduledMerge } from './ScheduledMerges/index.js'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { BranchChanges, SetDocumentStepNav } from '../../exports/client/index.js'
+import { hasActiveMergeLease } from '../../utilities/buildUpcomingMergeWhere.js'
 import { filterReadableBranchChanges } from './filterReadableBranchChanges.js'
 import './index.css'
 
@@ -134,7 +135,7 @@ export async function BranchChangesView(props: DocumentViewServerProps) {
         waitUntil?: string
       }
 
-      if (!row.waitUntil || job.processingUntil) {
+      if (hasActiveMergeLease({ processingUntil: job.processingUntil })) {
         return acc
       }
 

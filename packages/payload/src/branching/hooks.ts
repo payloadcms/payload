@@ -50,8 +50,6 @@ export const recordBranchCreate: CollectionAfterChangeHook = async ({
     return doc
   }
 
-  await assertBranchWritable({ branch, req })
-
   await req.payload.create({
     collection: branchChangesCollectionSlug,
     data: {
@@ -98,7 +96,7 @@ export const assertBranchWritableBeforeCollectionWrite: CollectionBeforeOperatio
     return args
   }
 
-  await assertBranchWritable({ branch, req, shouldRefresh: true })
+  await assertBranchWritable({ branch, req })
 
   return args
 }
@@ -125,7 +123,7 @@ export const assertBranchWritableBeforeGlobalWrite: GlobalBeforeOperationHook = 
     return args
   }
 
-  await assertBranchWritable({ branch, req, shouldRefresh: true })
+  await assertBranchWritable({ branch, req })
 
   return args
 }

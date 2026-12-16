@@ -32,7 +32,7 @@ export type ScheduledMerge = {
   id: string
   /** True when the schedule named no selection, so it takes whatever is pending. */
   isEverything: boolean
-  waitUntil: string
+  waitUntil?: string
 }
 
 const formatWhen = (value: string) =>
@@ -102,7 +102,9 @@ export const ScheduledMerges: React.FC<{
     <React.Fragment>
       <div className={`${baseClass}__banner`}>
         <span className={`${baseClass}__banner-text`}>
-          {t('branching:scheduledToMergeOn', { date: formatWhen(soonest.waitUntil) })}
+          {soonest.waitUntil
+            ? t('branching:scheduledToMergeOn', { date: formatWhen(soonest.waitUntil) })
+            : t('branching:scheduledToMerge')}
         </span>
         <span className={`${baseClass}__banner-actions`}>
           {schedules.length > 1 && (
@@ -120,7 +122,9 @@ export const ScheduledMerges: React.FC<{
         {schedules.map((schedule) => (
           <section className={`${baseClass}__schedule`} key={schedule.id}>
             <header className={`${baseClass}__schedule-header`}>
-              <h4 className={`${baseClass}__when`}>{formatWhen(schedule.waitUntil)}</h4>
+              <h4 className={`${baseClass}__when`}>
+                {schedule.waitUntil ? formatWhen(schedule.waitUntil) : t('general:noDateSelected')}
+              </h4>
               <span className={`${baseClass}__meta`}>
                 {schedule.isEverything
                   ? t('branching:scheduleWillApplyAll', { count: schedule.changes.length })
@@ -151,7 +155,9 @@ export const ScheduledMerges: React.FC<{
               <li className={`${baseClass}__manage-row`} key={schedule.id}>
                 <div className={`${baseClass}__manage-details`}>
                   <span className={`${baseClass}__manage-when`}>
-                    {formatWhen(schedule.waitUntil)}
+                    {schedule.waitUntil
+                      ? formatWhen(schedule.waitUntil)
+                      : t('general:noDateSelected')}
                   </span>
                   <span className={`${baseClass}__meta`}>
                     {schedule.isEverything

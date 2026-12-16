@@ -35,7 +35,7 @@ export type BranchMergeSummary = {
 
 export type UpcomingBranchMerge = {
   id: number | string
-  waitUntil: string
+  waitUntil?: string
 }
 
 /**
@@ -151,7 +151,7 @@ export const getUpcomingBranchMergesHandler: ServerFunction<
           ? job.waitUntil.toISOString()
           : undefined
 
-    if (hasValidID && waitUntil) {
+    if (hasValidID) {
       upcomingMerges.push({ id: job.id, waitUntil })
     }
 
@@ -308,13 +308,7 @@ export const buildScheduledMergeCancellationWhere = ({
   branchName: string
   jobID: number | string
 }): Where => ({
-  and: [
-    { id: { equals: jobID } },
-    { taskSlug: { equals: 'scheduleMerge' } },
-    { completedAt: { exists: false } },
-    { processingUntil: { exists: false } },
-    { 'input.branch': { equals: branchName } },
-  ],
+  and: [{ id: { equals: jobID } }, buildUpcomingMergeWhere({ branchName })],
 })
 
 /**

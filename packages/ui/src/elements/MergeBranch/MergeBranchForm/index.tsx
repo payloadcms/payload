@@ -108,10 +108,12 @@ export const MergeBranchForm: React.FC<{
                 {upcoming.map((event) => (
                   <li className={`${baseClass}__upcoming-row`} key={String(event.id)}>
                     <span>
-                      {new Date(event.waitUntil).toLocaleString(undefined, {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
+                      {event.waitUntil
+                        ? new Date(event.waitUntil).toLocaleString(undefined, {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })
+                        : t('general:noDateSelected')}
                     </span>
                     <Button
                       buttonStyle="ghost"

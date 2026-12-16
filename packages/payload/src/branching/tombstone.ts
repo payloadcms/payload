@@ -327,7 +327,7 @@ export const resolveBranchDelete = async ({
 
   // A delete is a write like any other, and a closed branch takes none. Consume the operation
   // markers first so a failed validation cannot affect another delete on the same request.
-  await assertBranchWritable({ branch, req: req as PayloadRequest })
+  await assertBranchWritable({ branch, req: req as PayloadRequest, shouldCheckCommitted: true })
 
   const concurrentDelete = requestContext?.[concurrentBranchDeleteContextKey] as
     | ConcurrentBranchDelete

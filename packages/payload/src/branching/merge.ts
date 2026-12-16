@@ -4,14 +4,19 @@ import type { BlockedChange } from './preflight.js'
 import type { MergeableChange, MergeProgress, MergeWarning } from './types.js'
 import type { BranchMergeValidationError } from './validation.js'
 
+import { Forbidden } from '../errors/Forbidden.js'
 import { scheduleAfterTransactionRollback } from '../utilities/transactionCallbacks.js'
 import { assertBranchUpdateAccess } from './assertBranchUpdateAccess.js'
 import { discardBranchChanges } from './discard.js'
-import { beginBranchMerge, restoreBranchAfterMerge } from './merge/branchMergeStatus.js'
+import {
+  beginBranchMerge,
+  createBranchStatusRequest,
+  restoreBranchAfterMerge,
+} from './merge/branchMergeStatus.js'
 import { executeMerge, unknownMergeCommitResultContextKey } from './merge/executeMerge.js'
 import { prepareMerge, revalidatePreparedMerge } from './merge/prepareMerge.js'
 import { retryFailedCleanups } from './merge/retryFailedCleanups.js'
-import { refreshBranchState } from './resolveBranch.js'
+import { hasPendingBranchMerge, refreshBranchState } from './resolveBranch.js'
 import { branchChangesCollectionSlug, branchesCollectionSlug } from './types.js'
 
 export type MergeResult = {
@@ -125,6 +130,15 @@ const applyBranchMerge = async ({
   await beginBranchMerge({ branchDocID: branchDoc.id, payload, req })
 
   try {
+    // A job may have committed during preflight. Once the branch is merging,
+    // new schedules are refused, so this check also covers cleanup retries.
+    if (
+      !isScheduled &&
+      (await hasPendingBranchMerge({ branch, req: createBranchStatusRequest({ req }) }))
+    ) {
+      throw new Forbidden(req.t)
+    }
+
     if (retryableCleanups.length) {
       const cleanupRetry = await retryFailedCleanups({ branch, payload, req, selected })
       const retryableChangeIDs = new Set(retryableCleanups.map(({ changeID }) => String(changeID)))

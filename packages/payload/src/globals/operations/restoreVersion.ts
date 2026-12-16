@@ -4,6 +4,7 @@ import type { SanitizedGlobalConfig } from '../config/types.js'
 import { executeAccess } from '../../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../../auth/types.js'
 import { assertBranchReadable } from '../../branching/assertBranchReadable.js'
+import { assertBranchWritable } from '../../branching/assertBranchWritable.js'
 import { recordBranchGlobalChange, resolveBranchGlobalWrite } from '../../branching/globals.js'
 import { assertBranchMergeValidationWriteAllowed } from '../../branching/mergeWriteGuard.js'
 import { branchField, MAIN_BRANCH } from '../../branching/types.js'
@@ -177,6 +178,10 @@ export const restoreVersionOperation = async <T extends JsonObject = any>(
       req,
     })
     const writeBranch = resolveBranchGlobalWrite({ globalSlug: globalConfig.slug, req })
+
+    if (writeBranch) {
+      await assertBranchWritable({ branch: writeBranch, req, shouldCheckCommitted: true })
+    }
 
     let result = rawVersion.version
 

@@ -1497,14 +1497,18 @@ test.describe('Branching', () => {
       await deleteScheduledJobs()
     })
 
-    async function createPostAndScheduleMerge() {
+    async function createScheduledPost() {
       await switchBranch({ name: branchName, page })
       await gotoAndWaitForForm(page, withCurrentBranch({ page, href: postsURL.create }))
       await page.locator('#field-title').fill('Scheduled post')
       await saveDocAndAssert(page)
       await expect(page).not.toHaveURL(/\/create/)
 
-      const editURL = page.url()
+      return page.url()
+    }
+
+    async function createPostAndScheduleMerge() {
+      const editURL = await createScheduledPost()
 
       await gotoBranchView()
       await openMergeModal()
@@ -1541,6 +1545,29 @@ test.describe('Branching', () => {
       await page.goto(editURL)
       await expect(page.locator('#field-title')).toBeEditable()
       await expect(page.locator('#action-save')).toBeVisible()
+    })
+
+    test('should let a keyboard user find and cancel a merge without a date', async () => {
+      await createScheduledPost()
+      await payload.create({
+        collection: 'payload-jobs',
+        data: { input: { branch: branchName }, taskSlug: 'scheduleMerge' },
+        overrideAccess: true,
+      })
+
+      await gotoBranchView()
+      await expect(page.locator('.scheduled-merges__banner')).toContainText('Scheduled to merge')
+      await page.getByRole('button', { name: 'Schedule another merge' }).press('Enter')
+      await expect(page.locator('.merge-branch-modal__upcoming-row')).toContainText(
+        'No date selected',
+      )
+      await page.keyboard.press('Escape')
+
+      await page.getByRole('button', { name: 'Manage', exact: true }).press('Enter')
+      await expect(page.locator('.scheduled-merges__manage-row')).toContainText('No date selected')
+      await page.getByRole('button', { name: 'Cancel merge' }).press('Enter')
+      await expect(page.locator('.scheduled-merges__banner')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Merge changes' })).toBeEnabled()
     })
 
     test('should render every schedule on a branch', async () => {

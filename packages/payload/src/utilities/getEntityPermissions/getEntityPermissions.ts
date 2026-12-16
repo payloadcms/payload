@@ -39,6 +39,7 @@ type Args<TEntityType extends 'collection' | 'global'> = {
   data?: JsonObject
   entity: TEntityType extends 'collection' ? SanitizedCollectionConfig : SanitizedGlobalConfig
   entityType: TEntityType
+  isBranchScheduled?: boolean
   /**
    * Operations to check access for
    */
@@ -152,7 +153,7 @@ export async function getEntityPermissions<TEntityType extends 'collection' | 'g
   const isScheduled =
     useBranching &&
     operations.some((operation) => branchWriteOperations.includes(operation)) &&
-    (await hasPendingBranchMerge({ branch, req }))
+    (args.isBranchScheduled ?? (await hasPendingBranchMerge({ branch, req })))
 
   // Phase 1: Resolve all access functions to get where queries
   const accessResults: {
