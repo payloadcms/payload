@@ -6,7 +6,7 @@ import { status as httpStatus } from 'http-status'
 import type { LabelFunction, StaticLabel } from '../config/types.js'
 import type { PayloadRequest } from '../types/index.js'
 
-import { APIError } from './APIError.js'
+import { APIError, errorClassId } from './APIError.js'
 
 /** @deprecated Use `instanceof ValidationError` instead of name comparison. */
 export const ValidationErrorName = 'ValidationError'
@@ -24,6 +24,8 @@ export class ValidationError extends APIError<{
   errors: ValidationFieldError[]
   global?: string
 }> {
+  static override readonly [errorClassId] = 'ValidationError'
+
   constructor(
     results: {
       collection?: string

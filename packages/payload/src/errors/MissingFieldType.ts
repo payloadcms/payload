@@ -1,9 +1,11 @@
 import type { Field } from '../fields/config/types.js'
 
 import { fieldAffectsData } from '../fields/config/types.js'
-import { APIError } from './APIError.js'
+import { APIError, errorClassId } from './APIError.js'
 
 export class MissingFieldType extends APIError {
+  static override readonly [errorClassId] = 'MissingFieldType'
+
   constructor(field: Field) {
     super(
       `Field${
