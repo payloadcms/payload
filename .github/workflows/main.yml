@@ -640,7 +640,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    name: Accessibility [${{ matrix.framework }}]
+    name: Accessibility [${{ matrix.framework }}] (${{ matrix.shard }})
     runs-on: ubuntu-26.04
     needs: [changes, build]
     if: needs.changes.outputs.needs_a11y == 'true'
@@ -649,7 +649,9 @@ jobs:
       fail-fast: false
       matrix:
         framework: [next, tanstack-start]
+        shard: [editing, other]
     env:
+      A11Y_SHARD: ${{ matrix.shard }}
       PAYLOAD_FRAMEWORK: ${{ matrix.framework }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -693,9 +695,16 @@ jobs:
 
       - name: Accessibility tests
         id: a11y_tests
-        run: pnpm test:e2e:prod:server:run a11y --workers=1 --grep-invert="@visual"
+        # Playwright groups tests with beforeAll hooks, so native sharding puts all admin workflows together.
+        run: |
+          editing='Document editing|Complex fields|Relationships and drawers|Media management'
+          if [[ "$A11Y_SHARD" == editing ]]; then
+            pnpm test:e2e:prod:server:run a11y --workers=1 --grep="$editing" --grep-invert="@visual"
+          else
+            pnpm test:e2e:prod:server:run a11y --workers=1 --grep-invert="@visual|$editing"
+          fi
         env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: results_a11y_${{ matrix.framework }}_1.json
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results_a11y_${{ matrix.framework }}_${{ matrix.shard }}.json
           A11Y_REPORT_PATH: ${{ github.workspace }}/test/test-results/a11y-summary.md
           A11Y_MATCHED_FILES: ${{ needs.changes.outputs.a11y_files }}
           NEXT_TELEMETRY_DISABLED: 1
@@ -705,7 +714,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: test-results-a11y_${{ matrix.framework }}_${{ github.run_attempt }}
+          name: test-results-a11y_${{ matrix.framework }}_${{ matrix.shard }}_${{ github.run_attempt }}
           path: test/test-results/
           if-no-files-found: ignore
           retention-days: 7
@@ -722,7 +731,7 @@ jobs:
         if: always()
         continue-on-error: true
         with:
-          name: a11y-summary-${{ matrix.framework }}-${{ github.run_attempt }}
+          name: a11y-summary-${{ matrix.framework }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: test/test-results/a11y-summary.md
           if-no-files-found: warn
           retention-days: 7
