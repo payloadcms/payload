@@ -34,6 +34,35 @@ describe('getLocalizationSource', () => {
     }
 
     expect(getLocalizationSource({ fields: [field] })).toBe(false)
+    expect(getLocalizationSource({ fields: [field], onlyDynamicEditors: true })).toBe(false)
+  })
+
+  it('should find a dynamic editor inside a referenced block without changing inline localization', () => {
+    const fields: Field[] = [
+      { name: 'title', type: 'text', localized: true },
+      { name: 'layout', type: 'blocks', blocks: ['wrapper'] },
+    ]
+    const blocks: Block[] = [
+      {
+        slug: 'wrapper',
+        fields: [
+          { name: 'children', type: 'blocks', blocks: ['wrapper'] },
+          {
+            name: 'content',
+            type: 'richText',
+            editor: {
+              CellComponent: 'TestCell',
+              FieldComponent: 'TestField',
+              getStoredSubFields: () => [],
+              validate: () => true,
+            },
+          },
+        ],
+      },
+    ]
+
+    expect(getLocalizationSource({ blocks, fields })).toBe('inline')
+    expect(getLocalizationSource({ blocks, fields, onlyDynamicEditors: true })).toBe('dynamic')
   })
 
   it('should inspect a shared inline block only once', () => {
