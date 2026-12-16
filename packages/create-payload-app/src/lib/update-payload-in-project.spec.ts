@@ -701,6 +701,9 @@ describe('Payload project updates', () => {
     expect(
       fse.readFileSync(path.join(appDetails.routesDir, '_payload/server.functions.ts'), 'utf8'),
     ).toBe('fresh server functions\n')
+    expect(await resolveImportMapFilePath({ rootDir: projectDir })).toBe(
+      path.join(appDetails.routesDir, '_payload/importMap.js'),
+    )
     for (const [filePath, content] of before) {
       expect(fse.readFileSync(filePath, 'utf8')).toBe(content)
     }
