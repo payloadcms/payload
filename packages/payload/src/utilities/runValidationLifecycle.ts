@@ -121,6 +121,7 @@ export async function runValidationLifecycle(
               draft: undefined,
               operation: validationOperation,
               originalDoc,
+              overrideAccess,
               req,
             })) || data
         }

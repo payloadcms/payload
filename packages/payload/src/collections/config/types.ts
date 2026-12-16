@@ -56,6 +56,7 @@ import type {
   Sort,
   TransformCollectionWithSelect,
   Where,
+  WithGenerateFrontendURL,
   WithSelectFn,
 } from '../../types/index.js'
 import type { SanitizedUploadConfig, UploadConfig } from '../../uploads/types.js'
@@ -71,6 +72,16 @@ import type {
 
 export type DataFromCollectionSlug<TSlug extends CollectionSlug> =
   TypedCollection[string extends CollectionSlug ? CollectionSlug : TSlug]
+
+export type GenerateCollectionFrontendURL<TSlug extends CollectionSlug = any> = (args: {
+  collection: SanitizedCollectionConfig
+  /**
+   * Partial because it may not include every field: populated docs only have the fields selected
+   * by `defaultPopulate`, and previews pass the unsaved form state.
+   */
+  doc: IsAny<TSlug> extends true ? any : Partial<DataFromCollectionSlug<TSlug>>
+  req: PayloadRequest
+}) => null | Promise<null | string | undefined> | string | undefined
 
 /**
  * The ID type of a given collection (e.g. `string` or `number`), taken from its generated type.
@@ -219,6 +230,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
    * `undefined` on 'create' operation
    */
   originalDoc?: T
+  /** Whether access control is bypassed for this operation. */
+  overrideAccess?: boolean
   req: PayloadRequest
 }) => any
 
@@ -276,6 +289,8 @@ export type BeforeDeleteHook = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   id: number | string
+  /** Whether access control is bypassed for this operation. */
+  overrideAccess?: boolean
   req: PayloadRequest
 }) => any
 
@@ -372,9 +387,6 @@ export type EnableFoldersOptions = {
  */
 export type FoldersConfig = {
   admin?: {
-    components?: {
-      Icon?: PayloadComponent
-    }
     injectSidebarTab?: boolean
     treeLimit?: number
     useHeaderButton?: boolean
@@ -455,7 +467,7 @@ export type CollectionAdminOptions = {
        */
       Upload?: CustomUpload
     } & SharedEditViewComponents
-    /** Custom icon for this collection. Used as a placeholder on Grid cards without thumbnails. */
+    /** Custom icon for this collection. Used on Grid cards without thumbnails and in hierarchy views. */
     Icon?: PayloadComponent
     listMenuItems?: CustomComponent[]
     views?: {
@@ -822,7 +834,8 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
       : SelectFromCollectionSlug<TSlug>
   >,
   'select'
->
+> &
+  WithGenerateFrontendURL<GenerateCollectionFrontendURL<TSlug>>
 
 export type SanitizedJoin = {
   /**

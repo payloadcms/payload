@@ -51,6 +51,7 @@ import {
   getDocumentLockState,
 } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasScheduledPublishEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -266,6 +267,7 @@ export const deleteOperation = async <
             id: doc.id,
             collection: collectionConfig,
             context: req.context,
+            overrideAccess,
             req,
           })
         }
@@ -293,10 +295,13 @@ export const deleteOperation = async <
       deletedFilesByID.set(documentID, candidates)
 
       if (candidates.length) {
-        const identity = JSON.stringify([collectionConfig.slug, String(documentID)])
+        const docKey = generateDocumentKey({
+          id: documentID,
+          collectionSlug: collectionConfig.slug,
+        })
 
-        managedDeletedUploads.add(identity)
-        markedManagedDeletes.add(identity)
+        managedDeletedUploads.add(docKey)
+        markedManagedDeletes.add(docKey)
       }
     }
 
@@ -569,7 +574,7 @@ export const deleteOperation = async <
     // afterRead - Fields, afterRead - Collection, afterDelete - Collection
     // /////////////////////////////////////
 
-    const runAfterDeleteWork = async (doc: Doc): Promise<ResultDoc> => {
+    const runAfterDeleteWork = async ({ doc }: { doc: Doc }): Promise<ResultDoc> => {
       let result = await afterRead({
         collection: collectionConfig,
         context: req.context,
@@ -762,9 +767,9 @@ export const deleteOperation = async <
           req,
         })
 
-        const result = await runAfterDeleteWork(
-          isDeletingFromBranch ? (finalBranchDeleteOutcome.doc as Doc) : doc,
-        )
+        const result = await runAfterDeleteWork({
+          doc: isDeletingFromBranch ? (finalBranchDeleteOutcome.doc as Doc) : doc,
+        })
 
         if (docCleanupScope) {
           await flushDeferredCleanupScope({ req, scope: docCleanupScope })
@@ -1057,7 +1062,7 @@ export const deleteOperation = async <
             : entry.doc
 
           try {
-            results[entry.index] = await runAfterDeleteWork(resultDocument)
+            results[entry.index] = await runAfterDeleteWork({ doc: resultDocument })
           } catch (error) {
             if (hasCallerTransaction) {
               throw error
@@ -1100,7 +1105,7 @@ export const deleteOperation = async <
 
             return {
               entry,
-              result: await runAfterDeleteWork(resultDocument),
+              result: await runAfterDeleteWork({ doc: resultDocument }),
               status: 'fulfilled' as const,
             }
           } catch (error) {
@@ -1204,8 +1209,8 @@ export const deleteOperation = async <
     const managedDeletedUploads = args.req.context?._payloadManagedDeletedUploads as
       | Set<string>
       | undefined
-    for (const identity of markedManagedDeletes) {
-      managedDeletedUploads?.delete(identity)
+    for (const docKey of markedManagedDeletes) {
+      managedDeletedUploads?.delete(docKey)
     }
     if (managedDeletedUploads?.size === 0) {
       delete args.req.context._payloadManagedDeletedUploads

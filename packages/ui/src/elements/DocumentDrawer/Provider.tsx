@@ -2,6 +2,8 @@ import type { ClientCollectionConfig, Data, FormState, TypeWithID } from 'payloa
 
 import { createContext, use } from 'react'
 
+import { FieldRendererContext } from '../../forms/RenderFields/context.js'
+
 export type DocumentDrawerContextProps = {
   readonly clearDoc?: () => void
   readonly drawerSlug: string
@@ -42,7 +44,10 @@ export const DocumentDrawerContextProvider: React.FC<
   } & DocumentDrawerContextProps
 > = ({ children, ...rest }) => {
   return (
-    <DocumentDrawerCallbacksContext value={{ ...rest }}>{children}</DocumentDrawerCallbacksContext>
+    <DocumentDrawerCallbacksContext value={{ ...rest }}>
+      {/* A drawer renders its own document, independent of the form that opened it. */}
+      <FieldRendererContext value={undefined}>{children}</FieldRendererContext>
+    </DocumentDrawerCallbacksContext>
   )
 }
 

@@ -87,6 +87,7 @@ async function main() {
         'mongodb-memory-server',
         '@swc/core',
         'bufferutil',
+        'workerd',
       ],
       overrides: fileSpecByPackageName,
     }),

@@ -32,6 +32,7 @@ import type {
   FieldOperation,
   FieldPermissions,
   FieldServerProps,
+  GenerateCollectionFrontendURL,
   GeneratedTypes,
   GlobalAfterChangeHook,
   GlobalBeforeChangeHook,
@@ -1016,6 +1017,33 @@ describe('Types testing', () => {
           overrideAccess: true,
         }),
       ).type.toBe<Promise<Omit<Post, 'title'>>>()
+    })
+  })
+
+  describe('generateFrontendURL', () => {
+    test('should type doc from the collection slug', () => {
+      expect(payload.generateFrontendURL).type.toBeCallableWith({
+        collection: 'posts',
+        doc: { title: 'Title' },
+      })
+      expect(payload.generateFrontendURL).type.not.toBeCallableWith({
+        collection: 'posts',
+        doc: { title: 1 },
+      })
+    })
+
+    test('should type doc from the global slug', () => {
+      expect(payload.generateFrontendURL).type.toBeCallableWith({ doc: {}, global: 'menu' })
+      expect(payload.generateFrontendURL).type.not.toBeCallableWith({
+        doc: { text: 1 },
+        global: 'menu',
+      })
+    })
+
+    test('should pass a partial doc to the config function', () => {
+      expect<Parameters<GenerateCollectionFrontendURL<'posts'>>[0]['doc']>().type.toBe<
+        Partial<Post>
+      >()
     })
   })
 

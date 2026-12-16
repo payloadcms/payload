@@ -17,7 +17,9 @@ import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
 import { useBranchParam } from '../../../providers/Branch/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useHierarchy } from '../../../providers/Hierarchy/index.js'
+import { useLocale } from '../../../providers/Locale/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
+import { CollectionIcon } from '../../CollectionIcon/index.js'
 import { DialogBody, DialogHeader, DialogModal } from '../../Dialog/index.js'
 import { useDocumentDrawer } from '../../DocumentDrawer/index.js'
 import { DrawerDepthProvider } from '../../Drawer/index.js'
@@ -60,6 +62,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
   useAsTitle,
 }: { ref?: React.RefObject<HierarchyModalContentRef | null> } & HierarchyModalContentProps) {
   const { i18n, t } = useTranslation()
+  const locale = useLocale()?.code
   // NOTE: Do NOT use useModal() here - it causes re-renders when any modal state changes
   // Use closeModal prop instead which already handles closing the modal
   const {
@@ -104,6 +107,7 @@ export const HierarchyModalContent = function HierarchyModalContent({
         branch,
         collectionSlug: hierarchyCollectionSlug,
         itemId,
+        locale,
         parentFieldName: parentFieldName_internal,
         serverURL,
         useAsTitle: useAsTitle || 'id',
@@ -219,7 +223,11 @@ export const HierarchyModalContent = function HierarchyModalContent({
       <HierarchyModalFooter
         confirmLabel={confirmLabel || t('general:confirm')}
         destinationPath={destinationPath}
-        Icon={Icon}
+        Icon={
+          Icon ?? (
+            <CollectionIcon collectionSlug={hierarchyCollectionSlug} placement="move-drawer" />
+          )
+        }
         isBusy={isBusy}
         isConfirmDisabled={
           !hasMany && (!hasSelectedDestination || selectionCount === 0 || isDestinationUnchanged)

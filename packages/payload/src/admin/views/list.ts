@@ -83,8 +83,6 @@ export type ListViewServerProps = ListViewClientProps & ListViewServerPropsOnly
 export type ListViewClientProps = {
   baseFilter?: Where
   beforeActions?: React.ReactNode[]
-  /** Resolved icon for document cards without thumbnails. */
-  collectionIcon?: React.ReactNode
   collectionSlug: SanitizedCollectionConfig['slug']
   columnState: Column[]
   /**
@@ -106,10 +104,6 @@ export type ListViewClientProps = {
    * Hierarchy data used by the hierarchy list view.
    */
   hierarchyData?: HierarchyViewData
-  /**
-   * Resolved full-size icon component for hierarchy collections (used in drawer subheader)
-   */
-  HierarchyIcon?: React.ReactNode
   /**
    * @deprecated
    */

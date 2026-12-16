@@ -39,6 +39,7 @@ import type { SQLiteRaw } from 'drizzle-orm/sqlite-core/query-builders/raw'
 import type { QueryResult } from 'pg'
 
 import type { DrizzleResolvedOperator, Operators } from './queries/operatorMap.js'
+import type { convertPathToJSONTraversal } from './sqlite/createJSONQuery/convertPathToJSONTraversal.js'
 
 export type PostgresDB = NodePgDatabase<Record<string, unknown>>
 
@@ -446,7 +447,7 @@ export type DrizzleQueryConfig = {
 export interface DrizzleAdapter extends BaseDatabaseAdapter {
   blocksAsJSON?: boolean
   blocksToJsonMigrator?: BlocksToJsonMigrator
-  convertPathToJSONTraversal?: (incomingSegments: string[]) => string
+  convertPathToJSONTraversal?: typeof convertPathToJSONTraversal
   countDistinct: CountDistinct
   createJSONQuery: (args: CreateJSONQueryArgs) => string
   defaultDrizzleSnapshot: Record<string, unknown>

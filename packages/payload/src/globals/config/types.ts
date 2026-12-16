@@ -30,6 +30,7 @@ import type {
   PayloadRequest,
   SelectIncludeType,
   Where,
+  WithGenerateFrontendURL,
   WithSelectFn,
 } from '../../types/index.js'
 import type { IncomingGlobalVersions, SanitizedGlobalVersions } from '../../versions/types.js'
@@ -37,6 +38,13 @@ import type { IncomingGlobalVersions, SanitizedGlobalVersions } from '../../vers
 export type DataFromGlobalSlug<TSlug extends GlobalSlug> = TypedGlobal[TSlug]
 
 export type SelectFromGlobalSlug<TSlug extends GlobalSlug> = TypedGlobalSelect[TSlug]
+
+export type GenerateGlobalFrontendURL<TSlug extends GlobalSlug = any> = (args: {
+  /** Partial because previews pass the unsaved form state. */
+  doc: IsAny<TSlug> extends true ? any : Partial<DataFromGlobalSlug<TSlug>>
+  global: SanitizedGlobalConfig
+  req: PayloadRequest
+}) => null | Promise<null | string | undefined> | string | undefined
 
 export type GlobalAccess<TData = any> = {
   read?: Access<TData>
@@ -298,7 +306,8 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
       : SelectFromGlobalSlug<TSlug>
   >,
   'select'
->
+> &
+  WithGenerateFrontendURL<GenerateGlobalFrontendURL<TSlug>>
 
 export interface SanitizedGlobalConfig
   extends

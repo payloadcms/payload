@@ -49,6 +49,7 @@ import { getNameFromDrizzleTable } from '../utilities/getNameFromDrizzleTable.js
 import { isValidStringID } from '../utilities/isValidStringID.js'
 import { DistinctSymbol, isRawConstraint } from '../utilities/rawConstraint.js'
 import { buildAndOrConditions } from './buildAndOrConditions.js'
+import { buildJSONStringEquals } from './buildJSONStringEquals.js'
 import { buildOperatorConstraint } from './buildOperatorConstraint.js'
 import { getTableAlias } from './getTableAlias.js'
 import { getBranchTableCondition, getTableColumnFromPath } from './getTableColumnFromPath.js'
@@ -308,6 +309,18 @@ export function parseParams({
                   Array.isArray(pathSegments) &&
                   pathSegments.length > 1
                 ) {
+                  if (field.type === 'json' && operator === 'equals' && typeof val === 'string') {
+                    constraints.push(
+                      buildJSONStringEquals({
+                        adapter,
+                        column: resolvedColumn,
+                        pathSegments,
+                        value: val,
+                      }),
+                    )
+                    break
+                  }
+
                   if (adapter.name === 'postgres') {
                     const constraint = adapter.createJSONQuery({
                       column: rawColumn || table[columnName],

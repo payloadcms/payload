@@ -36,6 +36,7 @@ export type ServerOnlyRootProperties = keyof Pick<
   | 'jobs'
   | 'kv'
   | 'llmInstructions'
+  | 'localAPI'
   | 'logger'
   | 'onInit'
   | 'plugins'
@@ -108,6 +109,7 @@ export const serverOnlyConfigProperties: readonly Partial<ServerOnlyRootProperti
   'logger',
   'kv',
   'llmInstructions',
+  'localAPI',
   'queryPresets',
   'storage',
   'upload',

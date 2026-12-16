@@ -19,6 +19,7 @@ export type ServerOnlyGlobalProperties = keyof Pick<
   | 'endpoints'
   | 'fields'
   | 'flattenedFields'
+  | 'generateFrontendURL'
   | 'hasLocalizedFields'
   | 'hooks'
   | 'llmInstructions'
@@ -49,6 +50,7 @@ const serverOnlyProperties: Partial<ServerOnlyGlobalProperties>[] = [
   'endpoints',
   'custom',
   'flattenedFields',
+  'generateFrontendURL',
   'hasLocalizedFields',
   'select',
   // `admin` is handled separately

@@ -105,7 +105,6 @@ export const sanitizeHierarchyCollection = (
   const slugify =
     collectionConfig.hierarchy.slugify ?? ((text: string) => defaultSlugify(text) ?? '')
   const treeLimit = collectionConfig.hierarchy.admin?.treeLimit ?? DEFAULT_HIERARCHY_TREE_LIMIT
-  const iconComponent = collectionConfig.hierarchy.admin?.components?.Icon
 
   const slugField = collectionConfig.hierarchy.slugField
 
@@ -144,9 +143,6 @@ export const sanitizeHierarchyCollection = (
 
   ;(collectionConfig as unknown as { hierarchy: SanitizedHierarchyConfig }).hierarchy = {
     admin: {
-      components: {
-        Icon: iconComponent || '@payloadcms/ui#DiagramIcon',
-      },
       injectSidebarTab,
       treeLimit,
       useHeaderButton,

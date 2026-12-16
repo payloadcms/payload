@@ -50,7 +50,6 @@ export function DefaultListView(props: ListViewClientProps) {
     beforeActions,
     BeforeList,
     BeforeListTable,
-    collectionIcon,
     collectionSlug,
     columnState,
     currentHierarchyItem,
@@ -409,7 +408,6 @@ export function DefaultListView(props: ListViewClientProps) {
               ) : docs?.length > 0 ? (
                 shouldRenderGrid && isDataGrouped ? (
                   <GroupedDocumentGrid
-                    collectionIcon={collectionIcon}
                     collectionSlug={collectionSlug}
                     documentURLs={documentURLs}
                     enableRowSelections={enableRowSelections}
@@ -420,7 +418,6 @@ export function DefaultListView(props: ListViewClientProps) {
                 ) : shouldRenderGrid ? (
                   <DocumentGrid
                     adminRoute={adminRoute}
-                    collectionIcon={collectionIcon}
                     collectionLabel={collectionLabel}
                     collectionSlug={collectionSlug}
                     docs={docs}

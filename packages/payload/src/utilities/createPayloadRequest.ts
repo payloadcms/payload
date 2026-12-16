@@ -1,4 +1,4 @@
-import type { Payload, RequestContext, TypedLocale, User } from '../index.js'
+import type { Payload, RequestContext, TypedFallbackLocale, User } from '../index.js'
 import type { PayloadRequest } from '../types/index.js'
 
 import { peekResolvedBranch, resetBranchState } from '../branching/resolveBranch.js'
@@ -102,7 +102,7 @@ export type CreatePayloadRequestArgs = {
   branch?: false | string
   context?: RequestContext
   depth?: number
-  fallbackLocale?: false | TypedLocale
+  fallbackLocale?: TypedFallbackLocale
   locale?: string
   payload: Payload
   req?: Partial<PayloadRequest>

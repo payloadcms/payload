@@ -357,6 +357,7 @@ export const createOperation = async <
             draft: isSavingDraft,
             operation: 'create',
             originalDoc: publicationHookDoc,
+            overrideAccess,
             req,
           })) || data
       }

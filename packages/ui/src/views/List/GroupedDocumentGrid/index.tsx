@@ -14,7 +14,6 @@ import { GroupByHeader } from '../GroupByHeader/index.js'
 import './index.css'
 
 type GroupedDocumentGridProps = {
-  readonly collectionIcon?: React.ReactNode
   readonly collectionSlug: string
   readonly documentURLs?: Record<string, null | string>
   readonly enableRowSelections?: boolean
@@ -24,7 +23,6 @@ type GroupedDocumentGridProps = {
 }
 
 export const GroupedDocumentGrid: React.FC<GroupedDocumentGridProps> = ({
-  collectionIcon,
   collectionSlug,
   documentURLs,
   enableRowSelections,
@@ -66,7 +64,6 @@ export const GroupedDocumentGrid: React.FC<GroupedDocumentGridProps> = ({
         <TableSection.Content>
           <DocumentGrid
             adminRoute={adminRoute}
-            collectionIcon={collectionIcon}
             collectionLabel={heading}
             collectionSlug={collectionSlug}
             docs={data.docs}

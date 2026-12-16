@@ -38,10 +38,6 @@ export function iterateCollections({
     addToImportMap(collection.admin?.components?.Description)
     addToImportMap(collection.admin?.components?.Icon)
 
-    if (collection.hierarchy) {
-      addToImportMap(collection.hierarchy.admin.components.Icon)
-    }
-
     addToImportMap(collection.admin?.components?.edit?.beforeDocumentControls)
     addToImportMap(collection.admin?.components?.edit?.BeforeDocumentMeta)
     addToImportMap(collection.admin?.components?.edit?.editMenuItems)
@@ -55,6 +51,10 @@ export function iterateCollections({
 
     if (collection.upload?.admin?.components?.controls) {
       addToImportMap(collection.upload?.admin?.components?.controls)
+    }
+
+    if (collection.upload?.admin?.components?.toolbarActions) {
+      addToImportMap(collection.upload.admin.components.toolbarActions)
     }
 
     const filePreview = collection.upload?.admin?.components?.filePreview

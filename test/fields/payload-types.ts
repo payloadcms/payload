@@ -1758,6 +1758,18 @@ export interface GroupField {
   deeplyNestedGroup?: {
     insideNestedUnnamedGroup?: string | null;
   };
+  /**
+   * Static group description
+   */
+  groupWithStaticDescription?: {
+    text?: string | null;
+  };
+  groupWithFunctionDescription?: {
+    text?: string | null;
+  };
+  groupWithEmptyDescription?: {
+    text?: string | null;
+  };
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -4158,6 +4170,21 @@ export interface GroupFieldsSelect<T extends boolean = true> {
     | T
     | {
         insideNestedUnnamedGroup?: T;
+      };
+  groupWithStaticDescription?:
+    | T
+    | {
+        text?: T;
+      };
+  groupWithFunctionDescription?:
+    | T
+    | {
+        text?: T;
+      };
+  groupWithEmptyDescription?:
+    | T
+    | {
+        text?: T;
       };
   createdBy?: T;
   updatedBy?: T;
