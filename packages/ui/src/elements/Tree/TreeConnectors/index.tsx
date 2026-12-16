@@ -1,6 +1,6 @@
 import type React from 'react'
 
-import type { TreeItemVariant, TreePosition } from '../types.js'
+import type { TreePosition, TreeRowVariant } from '../types.js'
 
 import { getTreeConnectorSegments } from '../getTreeConnectorSegments.js'
 import './index.css'
@@ -14,7 +14,7 @@ export function TreeConnectors({
   hasChildren?: boolean
   isExpanded?: boolean
   position: TreePosition
-  variant?: TreeItemVariant
+  variant?: TreeRowVariant
 }) {
   const segments = getTreeConnectorSegments({ hasChildren, isExpanded, position, variant })
 

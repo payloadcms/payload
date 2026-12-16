@@ -5,4 +5,6 @@ export type TreePosition = {
   isLastSibling: boolean
 }
 
-export type TreeItemVariant = 'continuation' | 'default' | 'group'
+export type TreeRowLayout = 'connected' | 'floating'
+
+export type TreeRowVariant = 'continuation' | 'default' | 'group'

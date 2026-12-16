@@ -192,6 +192,10 @@ export default buildConfigWithDefaults({
             Component: '/components/views/SearchParamsView/index.js#SearchParamsView',
             path: searchParamsViewPath,
           },
+          TreeRowTest: {
+            Component: '/components/views/TreeRow/index.js#TreeRowTest',
+            path: '/tree-row',
+          },
           TooltipShowcase: {
             Component: '/components/views/TooltipShowcase/index.js#TooltipShowcase',
             path: '/tooltip-showcase',

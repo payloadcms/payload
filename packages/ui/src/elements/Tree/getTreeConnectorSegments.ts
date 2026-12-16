@@ -1,4 +1,4 @@
-import type { TreeItemVariant, TreePosition } from './types.js'
+import type { TreePosition, TreeRowVariant } from './types.js'
 
 export function getTreeConnectorSegments({
   hasChildren = false,
@@ -9,7 +9,7 @@ export function getTreeConnectorSegments({
   hasChildren?: boolean
   isExpanded?: boolean
   position: TreePosition
-  variant?: TreeItemVariant
+  variant?: TreeRowVariant
 }) {
   const shouldConnectChildren = hasChildren && isExpanded && !position.isLastRendered
   const isGroup = variant === 'group'

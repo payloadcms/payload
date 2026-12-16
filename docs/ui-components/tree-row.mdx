@@ -1,0 +1,76 @@
+---
+title: TreeRow
+label: TreeRow
+order: 300
+desc: Render an indented row with an expandable branch toggle and optional connector lines.
+keywords: ui, components, tree, hierarchy, disclosure
+---
+
+`TreeRow` is a presentation primitive for one row of a hierarchy. The consumer supplies its content, depth or connector position, expansion state, and child rows. It can be used inside a list or the document cell of a table.
+
+```tsx
+import { TreeRow } from '@payloadcms/ui'
+
+;<TreeRow
+  depth={depth}
+  hasChildren
+  isExpanded={isExpanded}
+  layout="floating"
+  onToggle={() => setIsExpanded((value) => !value)}
+  toggleLabel={toggleLabel}
+>
+  {documentTitle}
+</TreeRow>
+```
+
+The default disclosure control uses Payload's `Button` with a chevron. Setting `isPending` shows a spinner after a short delay while an expanded branch loads. Pending state does not disable the toggle; the consumer controls whether it can be activated.
+
+## Custom toggle
+
+`renderToggle` receives `TreeRowToggleProps`, using the names and types expected by Payload's `Button`:
+
+```tsx
+import { Button, TreeRow } from '@payloadcms/ui'
+
+;<TreeRow
+  {...treeRowProps}
+  renderToggle={(buttonProps) => (
+    <Button {...buttonProps} buttonStyle="secondary" margin={false} />
+  )}
+/>
+```
+
+The props include `onClick`, `type`, `aria-label`, `aria-expanded`, `extraButtonProps` for `aria-disabled`, and an `icon` containing the current chevron or pending spinner. Forward them to preserve the toggle's behavior and accessible name. A custom component using this contract must render a native button.
+
+`TreeRow` reserves a fixed toggle slot on branch rows, so changing the button's appearance does not shift the row content. The slot defaults to `var(--spacer-3)` wide with a minimum height of `var(--spacer-4)`. Buttons are centered in the slot. Reserve more space for every row by setting the inherited CSS variable on the surrounding tree:
+
+```css
+.my-tree {
+  --tree-toggle-width: var(--spacer-5);
+}
+```
+
+The indentation step and connector positions adjust with the slot width. The component does not clip an oversized button.
+
+`TreeRow` positions the toggle separately from its appearance. The default button's sizing class is not applied to custom toggles. Setting `Button.loading` separately would also disable it, which differs from `TreeRow.isPending`.
+
+## Structure and connectors
+
+`layout` chooses the row presentation:
+
+- `"connected"` (the default) renders connector lines, reserves their inset, and uses compact leaf spacing. Pass `position` with `indent`, `ancestorContinues`, `isLastRendered`, and `isLastSibling` for the visible rows and use a positioned row container to anchor the lines. The `continuation` and `group` variants adjust the connector layout.
+- `"floating"` omits connector lines and their inset, and reserves the same toggle slot on leaves and branches to align icons and content. Pass only `depth` for positioning; connector metadata is not needed. This suits modal previews and other lists without branch connectors.
+
+`hideConnectors` hides the shared lines in a connected layout without changing its spacing. Disclosure, loading feedback, and custom toggles work in both layouts.
+
+`TreeConnectors` is internal to `TreeRow` and is not a public export.
+
+`TreeRow` does not add a `tree` role or tree-widget arrow-key handling. Use suitable list or table semantics around the rows. Labels, collection columns, selection, data fetching, and expanding or hiding child rows remain the consumer's responsibility.
+
+## Loading more children
+
+Append a `TreeRow` with `variant="continuation"` after the loaded children of a branch. Give it the same nesting depth as those children and render a load-more button as its content. The connected layout extends the connector arm for the continuation; the floating layout retains its normal content alignment.
+
+For connected layouts, include the continuation when calculating sibling positions: the last loaded child is not the last sibling while the continuation is present. Set the continuation's `isLastSibling` to `true`, and set `isLastRendered` only if it is also the final visible row of the whole tree.
+
+The consumer owns pagination and the button's loading state. Keep existing children visible while loading, append the next page, and remove the continuation when the branch has no more results. If removing the focused button, move focus to the first newly loaded item. `TreeRow.isPending` exposes the row's busy state; a consumer-supplied button controls its own spinner and disabled state.

@@ -7,13 +7,17 @@
 
     > span {
       position: absolute;
-      inset-inline-start: calc(var(--tree-indent-level) * var(--tree-indent));
+      inset-inline-start: calc(
+        var(--tree-indent-level) * var(--tree-indent) + var(--tree-connector-offset)
+      );
       border-inline-start: var(--stroke-width-small) solid var(--color-border);
     }
 
     .tree-connectors__ancestor {
       inset-block: 0;
-      inset-inline-start: calc(var(--tree-ancestor-level) * var(--tree-indent));
+      inset-inline-start: calc(
+        var(--tree-ancestor-level) * var(--tree-indent) + var(--tree-connector-offset)
+      );
       border-inline-start-style: dashed;
       opacity: var(--tree-ghost-line-opacity, 1);
 
@@ -43,8 +47,10 @@
     }
 
     .tree-connectors__stem {
-      inset-block: calc(50% + var(--spacer-3)) 0;
-      inset-inline-start: calc((var(--tree-indent-level) + 1) * var(--tree-indent));
+      inset-block: calc(50% + var(--tree-toggle-slot-height) / 2 + var(--spacer-1)) 0;
+      inset-inline-start: calc(
+        var(--tree-indent-level) * var(--tree-indent) + var(--tree-toggle-center)
+      );
     }
   }
 }

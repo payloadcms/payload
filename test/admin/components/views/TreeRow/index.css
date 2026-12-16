@@ -1,0 +1,26 @@
+@layer payload-default {
+  .tree-row-test {
+    padding: var(--spacer-6);
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    label {
+      display: inline-flex;
+      gap: var(--spacer-1);
+      margin-inline-end: var(--spacer-3);
+    }
+  }
+
+  .tree-row-test__row {
+    position: relative;
+    min-block-size: calc(var(--spacer-4) * 2);
+
+    > .tree-row {
+      min-block-size: calc(var(--spacer-4) * 2);
+    }
+  }
+}
