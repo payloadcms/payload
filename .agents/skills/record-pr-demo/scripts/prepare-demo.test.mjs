@@ -451,7 +451,7 @@ test('should accept a11y overrides and reject invalid modes', () => {
   )
 })
 
-test('artifact CLI publishes only verified takes and pins the clean After revision', async () => {
+test('artifact CLI rotates verified demos, preserves pinned baselines and reuses uploads', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'pr-demo-cli-'))
   testDirectories.push(directory)
   const log = path.join(directory, 'published.json')
@@ -461,11 +461,22 @@ test('artifact CLI publishes only verified takes and pins the clean After revisi
     `#!/usr/bin/env node
 const fs = require('node:fs')
 const args = process.argv.slice(2)
-const videos = args.filter((_, i) => args[i-1] === '--attach')
-fs.writeFileSync(process.env.LOG, JSON.stringify({
-  args, body: fs.readFileSync('report.md', 'utf8'),
-  videos: videos.map(file => fs.readFileSync(file, 'utf8')),
-}))
+const value = flag => args[args.indexOf(flag) + 1]
+const log = process.env.LOG
+const reports = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log)) : []
+if (args[0] === 'api') {
+  console.log('author')
+} else if (args[1] === 'list' && value('--commit') === 'all') {
+  console.log(JSON.stringify(reports.slice().reverse()))
+} else if (args[1] === 'publish') {
+  const name = value('--name')
+  let body = value('--body')
+  const video = args.includes('--attach') ? fs.readFileSync(value('--attach'), 'utf8') : null
+  if (video) body = body.replace('![](./' + value('--attach') + ')', 'https://github.com/user-attachments/assets/' + (video === 'bug' ? 'abc' : 'def'))
+  const number = reports.length + 1
+  reports.push({name, body, video, number, creator: {login:'author'}, commitOid: value('--commit') || null})
+  fs.writeFileSync(log, JSON.stringify(reports))
+} else process.exit(1)
 `,
   )
   await chmod(gh, 0o755)
@@ -498,10 +509,6 @@ fs.writeFileSync(process.env.LOG, JSON.stringify({
         fileURLToPath(new URL('./publish-artifact.mjs', import.meta.url)),
         '--pr',
         'https://github.com/example/repo/pull/1',
-        '--title',
-        'Navigation',
-        '--description',
-        'Result',
         ...args,
       ],
       {
@@ -509,17 +516,43 @@ fs.writeFileSync(process.env.LOG, JSON.stringify({
         env: { ...process.env, LOG: log, PATH: directory + path.delimiter + process.env.PATH },
       },
     )
-  const pair = ['--manifest', after, '--before', before, '--before-description', 'Original']
-  const result = publish(...pair)
-  assert.equal(result.status, 0, result.stderr)
-  const report = JSON.parse(await readFile(log, 'utf8'))
-  assert.deepEqual(report.videos, ['bug', 'fix'])
-  assert.match(report.body, /Before.*Original.*before\.mp4.*After.*Result.*after\.mp4/s)
-  assert.deepEqual(report.args.slice(-2), ['--commit', commit])
-  assert.equal(publish('--manifest', before).status, 0)
-  const single = JSON.parse(await readFile(log, 'utf8'))
-  assert.deepEqual(single.args.slice(-2), ['--commit', ''])
-  assert.deepEqual(single.videos, ['bug'])
+  const run = (...args) => {
+    const result = publish(...args)
+    assert.equal(result.status, 0, result.stderr)
+  }
+  const history = async () => JSON.parse(await readFile(log, 'utf8'))
+  const demo = ['--title', 'Navigation', '--description', 'Result', '--manifest']
+  const pair = [...demo, after, '--before', before, '--before-description', 'Original']
+  run(...demo, after)
+  run(...demo, before)
+  run(...demo, before)
+  const reports = await history()
+  assert.deepEqual(
+    reports.map(({ name, video, commitOid }) => [name, video, commitOid]),
+    [
+      ['PR Demo - New', 'fix', commit],
+      ['PR Demo - Previous', null, commit],
+      ['PR Demo - New', 'bug', null],
+    ],
+  )
+  assert.equal(reports[1].body, reports[0].body)
+  run('--from-artifact', '1')
+  assert.deepEqual(
+    (await history()).slice(3).map((r) => r.body),
+    [reports[2].body, reports[0].body],
+  )
+  await rm(log)
+  run(...pair)
+  run(...pair)
+  run(...demo, before)
+  const pinned = await history()
+  assert.deepEqual(
+    pinned.map((r) => r.name),
+    ['PR Demo - Previous', 'PR Demo - New', 'PR Demo - New'],
+  )
+  assert.match(pinned[0].body, /Original/)
+  run(...demo, after, '--rotate')
+  assert.equal((await history())[3].body, pinned[2].body)
   await rm(log)
   await writeFile(path.join(directory, 'fix.mp4'), 'bad')
   assert.match(publish(...pair).stderr, /does not match the reviewed candidate/)

@@ -19,26 +19,27 @@ Confirm `gh auth status` succeeds. For body and comment uploads only, check that
 
 Use the [GitHub PR artifacts preview](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) with repository write access and the [CLI extension](https://github.com/github/gh-pr-artifact). Check `gh pr-artifact publish --help` for attachment and commit support. Install with `gh extension install github/gh-pr-artifact` if needed. If publishing is unavailable, report the blocker and keep the files. Never silently switch destinations.
 
-Use the reviewed presentation title and a short description of each visible result. Pass the feature or fix manifest as `--manifest`. For a single demo omit both before options.
+### Update a demo
+
+Use the reviewed presentation title and a short description of the visible result. Publish from the same GitHub account each time. Leave the PR body and comments untouched.
 
 ```bash
 node .agents/skills/record-pr-demo/scripts/publish-artifact.mjs \
   --pr "$PR_URL" --title "$TITLE" \
-  --manifest "$AFTER_MANIFEST" --description "$AFTER_DESCRIPTION" \
-  --before "$BEFORE_MANIFEST" --before-description "$BEFORE_DESCRIPTION"
+  --manifest "$MANIFEST" --description "$DESCRIPTION"
 ```
 
-This verifies every take and publishes one Markdown artifact named `pr-demo`. Reusing that name updates your artifact, so include all videos intended for the new version. Leave the PR body and comments untouched.
+The first recording creates `PR Demo - New`. Each subsequent update copies the existing New report and commit to `PR Demo - Previous` before replacing New. GitHub reuses the original video URL. If publishing fails between writes, retry the same command after checking the reports. Avoid concurrent updates.
 
-Check that the recorded checkout actually served the demo. The feature or After take determines the commit. A clean checkout at the same commit before and after capture pins that revision, even if the PR has moved on. Dirty, changing or unknown source (including older manifests) uses `--commit ''` to avoid claiming the current PR head. If the recorded revision is stale, disclose this before publishing.
+For a bug fix, pass the fix as the main manifest and add `--before "$BUG_MANIFEST" --before-description "$BUG_DESCRIPTION"` to pin the approved bug in Previous. Later updates need only the fix. Supply a new approved before recording to replace the baseline, or add `--rotate` on the next distinct recording to resume rotation when requested.
 
-Open the returned artifact in the PR's Artifacts tab. Check its commit association, captions, order and playback of every video. Return its link to the user.
+To reuse an already approved video from one of your own artifacts on this PR, use `--pr "$PR_URL" --from-artifact NUMBER` in place of the recording arguments. Verify its body, video URL and commit first. To migrate two demos into empty slots, run this once for the older demo and then for the newer one. The source artifacts remain intact.
 
-### Compare demos across commits
+### Verify both reports
 
-Publish each approved revision under the same name from the same GitHub account. Use a separate take for each revision. Reserve `--before` for two videos that reviewers should see together in one report.
+Check that the recorded checkout actually served the demo. Each recording keeps its own commit if the checkout was clean at the same revision before and after capture. Dirty, changing or unknown source uses `--commit ''`. Disclose stale revisions before publishing.
 
-To find the demo associated with an earlier commit, run `gh pr-artifact list "$PR_URL" --commit "$RECORDED_SHA"` and check the commit on the result. The list can include unassociated artifacts as fallbacks. Use `gh pr-artifact view "$PR_URL" "$NUMBER"` for edit history and add `--version "$VERSION"` to inspect a specific version. Editing the commit association also creates a version, so version numbers can differ from the number of recordings.
+Use `gh pr-artifact list "$PR_URL" --commit all` to include older commits. Open each affected report in the Artifacts tab and check its commit, description and playback. Return both links when available. GitHub can mark an earlier recording Outdated. Use `gh pr-artifact view "$PR_URL" "$NUMBER" --version "$VERSION"` for history.
 
 ## Append to the PR description by default
 
