@@ -530,13 +530,26 @@ jobs:
           pnpm-restore-cache: false
           restore-build: true
 
-      - name: Download prepared test environment
+      # A stalled artifact transfer can consume most of the job timeout.
+      - &download-prepared
+        name: Download prepared test environment
+        id: download
+        timeout-minutes: 4
+        continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
+        with: &prepared-artifact
           name: e2e-prep-${{ github.sha }}
           path: .
 
-      - name: Extract prepared test environment
+      - &retry-download
+        name: Retry prepared environment download
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: *prepared-artifact
+
+      - &extract-prepared
+        name: Extract prepared test environment
         shell: bash
         run: |
           if [ ! -f e2e-prep.tar.zst ]; then
@@ -647,17 +660,9 @@ jobs:
           pnpm-restore-cache: false
           restore-build: true
 
-      - name: Download prepared test environment
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: e2e-prep-${{ github.sha }}
-          path: .
-
-      - name: Extract prepared test environment
-        shell: bash
-        run: |
-          tar --zstd -xf e2e-prep.tar.zst
-          rm e2e-prep.tar.zst
+      - *download-prepared
+      - *retry-download
+      - *extract-prepared
 
       - name: Start services
         uses: ./.github/actions/start-services
