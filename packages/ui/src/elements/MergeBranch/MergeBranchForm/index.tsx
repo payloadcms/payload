@@ -4,7 +4,6 @@ import React from 'react'
 
 import type { UpcomingBranchMerge } from '../../../utilities/scheduleMergeHandler.js'
 import type { SummarizableChange } from '../../ChangeSummary/index.js'
-import type { MergeTarget } from '../context.js'
 import type { MergeMode } from '../types.js'
 
 import { CheckboxInput } from '../../../fields/Checkbox/Input.js'
@@ -23,32 +22,34 @@ export const MergeBranchForm: React.FC<{
   closeBranch: boolean
   dismiss: () => void
   isMerging: boolean
+  isScheduled: boolean
   isScheduling: boolean
   mode: MergeMode
   onCancelScheduledMerge: (deleteID: number | string) => Promise<void>
   onCloseBranchChange: () => void
   onModeChange: (mode: MergeMode) => void
   onScheduledForChange: (date?: Date) => void
+  reviewURL?: string
   scheduledFor?: Date
   summary: string
   summaryChanges: null | SummarizableChange[]
-  target: MergeTarget
   upcoming: UpcomingBranchMerge[]
 }> = ({
   canCloseBranch,
   closeBranch,
   dismiss,
   isMerging,
+  isScheduled,
   isScheduling,
   mode,
   onCancelScheduledMerge,
   onCloseBranchChange,
   onModeChange,
   onScheduledForChange,
+  reviewURL,
   scheduledFor,
   summary,
   summaryChanges,
-  target,
   upcoming,
 }) => {
   const { t } = useTranslation()
@@ -65,8 +66,8 @@ export const MergeBranchForm: React.FC<{
         <p className={`${baseClass}__summary`}>{summary}</p>
         {summaryChanges && <ChangeSummary changes={summaryChanges} showOperations />}
 
-        {target.reviewURL && !isMerging && (
-          <Link className={`${baseClass}__review`} href={target.reviewURL} onClick={dismiss}>
+        {reviewURL && !isMerging && (
+          <Link className={`${baseClass}__review`} href={reviewURL} onClick={dismiss}>
             {t('branching:mergeOnlySelected')}
           </Link>
         )}
@@ -81,7 +82,7 @@ export const MergeBranchForm: React.FC<{
             onChange={() => onModeChange(option.value)}
             option={option}
             path="merge-mode"
-            readOnly={isMerging || (target.isScheduled && option.value === 'now')}
+            readOnly={isMerging || (isScheduled && option.value === 'now')}
           />
         ))}
       </div>

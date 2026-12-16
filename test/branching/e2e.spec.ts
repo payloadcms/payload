@@ -1589,14 +1589,38 @@ test.describe('Branching', () => {
       await deleteScheduledJobs()
     })
 
-    test('should restore branch actions after canceling the last job in the scheduling dialog', async () => {
+    test('should enable Merge now in the open dialog only after canceling the last scheduled merge', async () => {
       await createPostAndScheduleMerge()
+      await payload.create({
+        collection: 'payload-jobs',
+        data: {
+          input: { branch: branchName },
+          taskSlug: 'scheduleMerge',
+          waitUntil: new Date('2031-01-31').toISOString(),
+        },
+        overrideAccess: true,
+      })
       await page.getByRole('button', { name: 'Schedule another merge' }).click()
 
       const dialog = page.locator('.merge-branch-modal')
+      const mergeNow = dialog.getByRole('radio', { name: 'Merge now' })
+      const schedules = dialog.locator('.merge-branch-modal__upcoming-row')
 
-      await dialog.locator('.merge-branch-modal__upcoming-cancel').click()
-      await expect(dialog.locator('.merge-branch-modal__upcoming')).toBeHidden()
+      await expect(schedules).toHaveCount(2)
+      await schedules.first().getByRole('button', { name: 'Cancel' }).click()
+      await expect(schedules).toHaveCount(1)
+      await expect(mergeNow).toBeDisabled()
+
+      const cancelLast = schedules.getByRole('button', { name: 'Cancel' })
+
+      await expect(cancelLast).toBeEnabled()
+      await cancelLast.press('Enter')
+      await expect(schedules).toHaveCount(0)
+      await expect(mergeNow).toBeEnabled()
+      await expect(dialog.getByRole('radio', { name: 'Schedule merge' })).toBeChecked()
+      await mergeNow.press('Space')
+      await expect(mergeNow).toBeChecked()
+      await expect(dialog.getByRole('button', { exact: true, name: 'Merge' })).toBeEnabled()
       await page.keyboard.press('Escape')
       await expect(page.locator('.scheduled-merges__banner')).toBeHidden()
       await expect(page.getByRole('button', { name: 'Merge changes' })).toBeEnabled()
