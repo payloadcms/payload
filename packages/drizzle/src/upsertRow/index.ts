@@ -32,8 +32,6 @@ import { shouldUseOptimizedUpsertRow } from './shouldUseOptimizedUpsertRow.js'
  * If `id` is provided, it will update the row with that ID.
  * If `where` is provided, it will update the row that matches the `where`
  * If neither `id` nor `where` is provided, it will create a new row.
- *
- * adapter function replaces the entire row and does not support partial updates.
  */
 export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>({
   id,
@@ -44,6 +42,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
   fields,
   globalSlug,
   ignoreResult,
+  isRestoringVersion,
   // TODO:
   // When we support joins for write operations (create/update) - pass collectionSlug to the buildFindManyArgs
   // Make a new argument in upsertRow.ts and pass the slug from every operation.
@@ -64,7 +63,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
   markWrite(adapter)
 
   let insertedRow: Record<string, unknown> = { id }
-  if (id && shouldUseOptimizedUpsertRow({ data, fields })) {
+  if (id && !isRestoringVersion && shouldUseOptimizedUpsertRow({ data, fields })) {
     try {
       const transformedForWrite = transformForWrite({
         adapter,
@@ -353,6 +352,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         adapter,
         appends: rowToInsert.arraysToPush,
         db,
+        isRestoringVersion,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
         parentID: insertedRow.id,
@@ -565,6 +565,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         adapter,
         appends: rowToInsert.arraysToPush,
         db,
+        isRestoringVersion,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
         parentID: insertedRow.id,
@@ -597,6 +598,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         adapter,
         appends: rowToInsert.arraysToPush,
         db,
+        isRestoringVersion,
         localeColumnName: 'locale',
         parentColumnName: 'parent',
         parentID: insertedRow.id,
@@ -668,24 +670,29 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       // Replacing array or block rows already deletes their selections through the foreign key.
       if (operation === 'update' && parentTableName === tableName) {
         const scopes = rowToInsert.selectsToDelete[selectTableName] ?? []
-        if (scopes.length) {
-          const locales = scopes.map(({ locale }) => {
-            if (locale === undefined) {
-              return selectTable.locale ? isNull(selectTable.locale) : undefined
-            }
-            if (!selectTable.locale) {
+        if (isRestoringVersion || scopes.length) {
+          const parent = eq(selectTable.parent, insertedRow.id)
+          let where = parent
+          if (!isRestoringVersion) {
+            const locales = scopes.filter((locale) => locale !== undefined)
+            if (locales.length && !selectTable.locale) {
               throw new Error(
-                `Could not limit the select replacement for table "${selectTableName}" to locale "${locale}".`,
+                `Could not limit the select replacement for table "${selectTableName}" to locale "${locales[0]}".`,
               )
             }
-            return eq(selectTable.locale, locale)
-          })
+            if (selectTable.locale) {
+              // The D1 adapter binds the entire locale list as one JSON parameter.
+              where = and(
+                parent,
+                or(
+                  locales.length ? adapter.operators.in(selectTable.locale, locales) : undefined,
+                  scopes.includes(undefined) ? isNull(selectTable.locale) : undefined,
+                ),
+              )!
+            }
+          }
 
-          await adapter.deleteWhere({
-            db,
-            tableName: selectTableName,
-            where: and(eq(selectTable.parent, insertedRow.id), or(...locales)),
-          })
+          await adapter.deleteWhere({ db, tableName: selectTableName, where })
         }
       }
 

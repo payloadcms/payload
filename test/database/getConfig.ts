@@ -8,6 +8,7 @@ import path from 'path'
 import { WriteInput } from './collections/WriteInput/index.js'
 import { seed } from './seed.js'
 import {
+  customGlobalSlug,
   customIDsSlug,
   customSchemaSlug,
   defaultValuesSlug,
@@ -1447,9 +1448,16 @@ export const getConfig: () => Partial<Config> = () => ({
       versions: false,
     },
     {
-      slug: 'global',
+      slug: customGlobalSlug,
       dbName: 'customGlobal',
       fields: [
+        {
+          name: 'choices',
+          type: 'select',
+          hasMany: true,
+          localized: true,
+          options: ['a', 'b'],
+        },
         {
           name: 'text',
           type: 'text',

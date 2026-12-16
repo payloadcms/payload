@@ -40,6 +40,7 @@ import { test } from '../__helpers/int/vitest.js'
 import { removeFiles } from '../__helpers/shared/removeFiles.js'
 import { devUser } from '../credentials.js'
 import {
+  customGlobalSlug,
   customIDsSlug,
   customSchemaSlug,
   defaultValuesSlug,
@@ -2785,11 +2786,42 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       })
     })
 
+    test('should remove selections added after a global version was saved', async ({ payload }) => {
+      const options = { slug: customGlobalSlug, overrideAccess: true } as const
+
+      try {
+        await payload.updateGlobal({ ...options, data: { choices: [] }, locale: 'en' })
+        const {
+          docs: [version],
+        } = await payload.findGlobalVersions(options)
+
+        assert(version)
+        const changed = await payload.updateGlobal({
+          ...options,
+          data: { choices: ['b'] },
+          locale: 'es',
+        })
+
+        expect(changed.choices).toEqual(['b'])
+        await payload.restoreGlobalVersion({ ...options, id: version.id })
+
+        const restored = await payload.findGlobal({
+          ...options,
+          fallbackLocale: false,
+          locale: 'es',
+        })
+
+        expect(restored.choices ?? []).toEqual([])
+      } finally {
+        await payload.db.deleteVersions({ globalSlug: customGlobalSlug, where: {} })
+      }
+    })
+
     test.describe('partial localized updates', () => {
       const documentIDs: (number | string)[] = []
       const relationIDs: (number | string)[] = []
-      let english: number | string
-      let spanish: number | string
+      let english: DataFromCollectionSlug<typeof relationASlug>['id']
+      let spanish: DataFromCollectionSlug<typeof relationASlug>['id']
       let id: number | string
 
       async function createDocument({ payload }: { payload: Payload }) {
@@ -2814,16 +2846,18 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       }
 
       test.beforeEach(async ({ payload }) => {
-        const first = await payload.db.create({
+        const first = await payload.create({
           collection: relationASlug,
+          overrideAccess: true,
           data: { title: 'English' },
         })
 
         english = first.id
         relationIDs.push(english)
 
-        const second = await payload.db.create({
+        const second = await payload.create({
           collection: relationASlug,
+          overrideAccess: true,
           data: { title: 'Spanish' },
         })
 
@@ -2866,6 +2900,85 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         assert(stored)
         return stored
       }
+
+      test('should remove locales added after a collection version was saved', async ({
+        payload,
+      }) => {
+        const options = { collection: customSchemaSlug, depth: 0, overrideAccess: true } as const
+        const original = await payload.create({
+          ...options,
+          data: {
+            localizedNumbers: [1],
+            localizedRelationship: [english],
+            localizedSelect: ['a'],
+            localizedTexts: ['English'],
+          },
+          locale: 'en',
+        })
+
+        documentIDs.push(original.id)
+        const read = () => payload.findByID({ ...options, id: original.id, locale: 'all' })
+        const snapshot = await read()
+
+        const {
+          docs: [version],
+        } = await payload.findVersions({
+          ...options,
+          where: { parent: { equals: original.id } },
+        })
+
+        assert(version)
+        const changed = await payload.update({
+          ...options,
+          id: original.id,
+          data: {
+            localizedNumbers: [2],
+            localizedRelationship: [spanish],
+            localizedSelect: ['b'],
+            localizedTexts: ['Spanish'],
+          },
+          locale: 'es',
+        })
+
+        expect(changed).toMatchObject({
+          localizedNumbers: [2],
+          localizedRelationship: [spanish],
+          localizedSelect: ['b'],
+          localizedTexts: ['Spanish'],
+        })
+        await payload.restoreVersion({ ...options, id: version.id })
+
+        const restored = await read()
+
+        expect(restored.localizedNumbers).toEqual(snapshot.localizedNumbers)
+        expect(restored.localizedRelationship).toEqual(snapshot.localizedRelationship)
+        expect(restored.localizedSelect).toEqual(snapshot.localizedSelect)
+        expect(restored.localizedTexts).toEqual(snapshot.localizedTexts)
+      })
+
+      test.options(
+        'should clear large locale maps within D1 query limits',
+        { db: (adapter) => adapter === 'd1' },
+        async ({ payload }) => {
+          // Exercise a 100-locale adapter write without expanding the entire suite's locale config.
+          const clears = Object.fromEntries(Array.from({ length: 99 }, (_, i) => [`extra${i}`, []]))
+          clears.en = []
+          const updated = await updateAndRead({
+            payload,
+            data: {
+              localizedNumbers: clears,
+              localizedRelationship: clears,
+              localizedSelect: clears,
+              localizedTexts: clears,
+            },
+          })
+
+          expect(updated.localizedNumbers).toEqual({ es: [2] })
+          expect(updated.localizedRelationship).toEqual({ es: [spanish] })
+          expect(updated.localizedSelect).toEqual({ es: ['b'] })
+          expect(updated.localizedTexts).toEqual({ es: ['Spanish'] })
+        },
+      )
 
       test('should leave omitted fields intact when clearing a non-localized select with null', async ({
         payload,
@@ -6648,6 +6761,33 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         es: 'Algun texto 2 localizado',
       })
     })
+
+    test.options(
+      'should stay within D1 query limits when clearing 49 locales alongside a localized array append',
+      { db: (adapter) => adapter === 'd1' },
+      async ({ payload }) => {
+        const post = await payload.db.create({ collection: postsSlug, data: { title: 'Append' } })
+
+        try {
+          const updated = await payload.db.updateOne({
+            id: post.id,
+            collection: postsSlug,
+            data: {
+              arrayWithIDsLocalized: {
+                en: { $push: { id: '000000000000000000000001', text: 'New' } },
+              },
+              localizedPolymorphicRelations: Object.fromEntries(
+                Array.from({ length: 49 }, (_, i) => [`extra${i}`, []]),
+              ),
+            },
+          })
+
+          expect(updated).toMatchObject({ arrayWithIDsLocalized: { en: [{ text: 'New' }] } })
+        } finally {
+          await payload.db.deleteOne({ collection: postsSlug, where: { id: { equals: post.id } } })
+        }
+      },
+    )
 
     test('should allow atomic array updates using $push with single value, localized array', async ({
       payload,

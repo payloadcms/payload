@@ -354,6 +354,7 @@ export const restoreVersionOperation = async <
           id: parentDocID,
           collection: collectionConfig.slug,
           data: result,
+          isRestoringVersion: true,
           req: reqWithValidationLocale,
         })
       }

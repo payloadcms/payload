@@ -80,7 +80,7 @@ export type RowToInsert = {
     [tableName: string]: Record<string, unknown>[]
   }
   selectsToDelete: {
-    [tableName: string]: { locale?: string }[]
+    [tableName: string]: (string | undefined)[]
   }
   texts: Record<string, unknown>[]
   textsToDelete: TextToDelete[]

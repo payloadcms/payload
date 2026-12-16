@@ -378,6 +378,25 @@ export const traverseFields = ({
         valuesByLocale = [[withinArrayOrBlockLocale, fieldData]]
       }
 
+      if (field.type === 'select') {
+        const selectTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)!
+        // An empty locale map still identifies the table to clear on a version restore.
+        const rows = (selects[selectTableName] ??= [])
+        for (const [locale, value] of valuesByLocale) {
+          if (value !== null && !Array.isArray(value)) {
+            continue
+          }
+          if (selectsToDelete) {
+            const deletes = (selectsToDelete[selectTableName] ??= [])
+            deletes.push(locale)
+          }
+          for (const row of transformSelects({ data: value, locale })) {
+            rows.push(row)
+          }
+        }
+        return
+      }
+
       for (const [locale, value] of valuesByLocale) {
         const baseRow = { locale, path: `${path || ''}${field.name}` }
 
@@ -394,20 +413,6 @@ export const traverseFields = ({
         }
 
         if (value !== null && !Array.isArray(value)) {
-          continue
-        }
-
-        if (field.type === 'select') {
-          const selectTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)!
-          const rows = (selects[selectTableName] ??= [])
-
-          if (selectsToDelete) {
-            const deletes = (selectsToDelete[selectTableName] ??= [])
-            deletes.push({ locale })
-          }
-          if (Array.isArray(value)) {
-            selects[selectTableName] = rows.concat(transformSelects({ data: value, locale }))
-          }
           continue
         }
 

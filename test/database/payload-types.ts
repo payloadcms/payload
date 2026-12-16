@@ -2686,6 +2686,7 @@ export interface Header {
  */
 export interface Global {
   id: string;
+  choices?: ('a' | 'b')[] | null;
   text?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -2861,6 +2862,7 @@ export interface HeaderSelect<T extends boolean = true> {
  * via the `definition` "global_select".
  */
 export interface GlobalSelect<T extends boolean = true> {
+  choices?: T;
   text?: T;
   createdBy?: T;
   updatedBy?: T;
