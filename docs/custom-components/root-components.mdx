@@ -420,10 +420,10 @@ export default buildConfig({
 
 The following options are available:
 
-| Option  | Description                                                                                                                                                     |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `items` | The tabs to add. Each tab needs a `slug` and `components.Content` and `components.Icon`. You can also set a `label` and `disabled`.                             |
-| `order` | Tab slugs in the order to show them. Tabs that are not in the list come after the listed tabs, in their default order. Payload ignores slugs that match no tab. |
+| Option  | Description                                                                                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `items` | The tabs to add. Each tab needs a `slug` and `components.Content` and `components.Icon`. You can also set a `label` and `disabled`. The slug `collections` is reserved.        |
+| `order` | Tab slugs in the order to show them. Tabs that are not in the list come after the listed tabs, in their default order. Payload throws an error for a slug that matches no tab. |
 
 The first tab is active until the user selects a different tab. Payload saves the user's selection in their preferences.
 

@@ -39,6 +39,7 @@ export {
   generateKeyBetween,
   generateNKeysBetween,
 } from '../config/orderable/fractional-indexing.js'
+export { COLLECTIONS_SIDEBAR_TAB_SLUG } from '../config/sidebarTabs.js'
 export { isUserMenuSettingsGroup, serverProps } from '../config/types.js'
 export { combineQueries } from '../database/combineQueries.js'
 export { isNestedRelationshipQuery } from '../database/isNestedRelationshipQuery.js'

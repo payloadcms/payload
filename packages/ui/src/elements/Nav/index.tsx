@@ -1,6 +1,7 @@
 import type { PayloadRequest, ServerProps } from 'payload'
 
 import { EntityType } from 'payload'
+import { COLLECTIONS_SIDEBAR_TAB_SLUG } from 'payload/shared'
 import React from 'react'
 
 import type { EntityToGroup } from '../../utilities/groupNavItems.js'
@@ -18,7 +19,6 @@ import {
 import { AlignJustifiedIcon } from '../../icons/AlignJustified/index.js'
 import { groupNavItems } from '../../utilities/groupNavItems.js'
 import { RenderServerComponent } from '../RenderServerComponent/index.js'
-import { COLLECTIONS_TAB_SLUG } from './SidebarTabs/constants.js'
 import { SidebarTabs } from './SidebarTabs/index.js'
 import { sortSidebarTabs } from './SidebarTabs/sortSidebarTabs.js'
 import './index.css'
@@ -196,7 +196,7 @@ export const DefaultNav: React.FC<NavProps> = async (props) => {
     order: sidebarTabsConfig?.order,
     tabs: [
       {
-        slug: COLLECTIONS_TAB_SLUG,
+        slug: COLLECTIONS_SIDEBAR_TAB_SLUG,
         components: {
           Content: (
             <>
