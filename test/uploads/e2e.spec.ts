@@ -1070,6 +1070,69 @@ describe('Uploads', () => {
     })
   })
 
+  test('should save a reopened document after its background upload', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+    const doc = await payload.create({
+      collection: mediaSlug,
+      data: { alt: 'Original' },
+      filePath: path.resolve(dirname, './image.png'),
+    })
+    await page.goto(audioURL.list)
+    await page.goto(mediaURL.list)
+    await gotoAndWaitForForm(page, mediaURL.edit(doc.id))
+    await page.locator('#field-alt').fill('Background edit')
+    await page.locator('.file-toolbar__filename-btn').click()
+    await page.locator('.popup-button-list__button', { hasText: 'Replace file' }).click()
+    await page.setInputFiles(
+      '.file-manager input[type="file"]',
+      path.join(dirname, 'ios-image.jpeg'),
+    )
+
+    // Keep the first PATCH in flight while the editor returns to the same document.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 90 * 1024, page })
+    const nextSave = () =>
+      page.waitForRequest(
+        (request) =>
+          request.method() === 'PATCH' &&
+          new URL(request.url()).pathname.endsWith(`/${mediaSlug}/${doc.id}`),
+      )
+    try {
+      const first = nextSave()
+      await page.click('#action-save')
+      const firstRequest = await first
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      await page.locator('#nav-audio').click()
+      await expect(page).toHaveURL(/\/collections\/audio(\?|$)/)
+      await page.locator('#nav-media').click()
+      await page.locator(`a[href$="/collections/media/${doc.id}"]`).first().click()
+      await waitForFormReady(page)
+      await expect(page.locator('#field-alt')).toHaveValue('Original')
+      await page.locator('#field-alt').fill('Newer edit')
+      await expect(page.locator('.payload-toast-container')).toContainText(
+        /Uploading ios-image\.jpeg: \d+%/,
+      )
+      const firstResponse = firstRequest.response()
+      const second = nextSave()
+      await page.click('#action-save')
+      // The second request must not start until the background write has completed.
+      const firstEvent = await Promise.race([
+        firstResponse.then(() => 'response'),
+        second.then(() => 'request'),
+      ])
+      const secondResponse = await (await second).response()
+      expect(firstEvent).toBe('response')
+      expect(secondResponse?.ok()).toBe(true)
+      await expect
+        .poll(() => payload.findByID({ collection: mediaSlug, id: doc.id }))
+        .toMatchObject({ alt: 'Newer edit', filename: expect.stringMatching(/^ios-image/) })
+    } finally {
+      await stopThrottling()
+      await payload.delete({ collection: mediaSlug, id: doc.id })
+    }
+  })
+
   test('should finish saving a file after leaving the page while it uploads', async () => {
     const countUploads = async () =>
       (
