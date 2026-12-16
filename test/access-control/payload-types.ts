@@ -1583,6 +1583,14 @@ export interface BlocksFieldAccess {
     tabReadOnlyBlocks?: TestBlock3[] | null;
     tabReadOnlyBlockRefs?: Titleblock[] | null;
   };
+  blockTypeRows?: (LockedValueBlock | OpenValueBlock)[] | null;
+  arrayRowsWithBlockType?:
+    | {
+        blockType?: string | null;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?:
     | ({
         relationTo: 'users';
@@ -1682,6 +1690,26 @@ export interface TestBlock3 {
   id?: string | null;
   blockName?: string | null;
   blockType: 'testBlock3';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LockedValueBlock".
+ */
+export interface LockedValueBlock {
+  value?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'lockedValueBlock';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "OpenValueBlock".
+ */
+export interface OpenValueBlock {
+  value?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'openValueBlock';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3183,6 +3211,31 @@ export interface BlocksFieldAccessSelect<T extends boolean = true> {
                   };
             };
         tabReadOnlyBlockRefs?: T | {};
+      };
+  blockTypeRows?:
+    | T
+    | {
+        lockedValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+        openValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  arrayRowsWithBlockType?:
+    | T
+    | {
+        blockType?: T;
+        value?: T;
+        id?: T;
       };
   createdBy?: T;
   updatedBy?: T;

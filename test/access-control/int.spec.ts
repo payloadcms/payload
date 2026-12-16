@@ -209,6 +209,77 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
           expect(stored.rows?.[0]?.children?.[0]?.code).toBe('stored')
         })
       }
+
+      test('should not use values stored under a different block type as protected field fallbacks', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: blocksFieldAccessSlug,
+          data: {
+            blockTypeRows: [{ blockType: 'lockedValueBlock', value: 'stored' }],
+            title: 'original',
+          },
+        })
+
+        const rowID = doc.blockTypeRows![0]!.id
+
+        createdIDs.push(doc.id)
+
+        await payload.update({
+          id: doc.id,
+          collection: blocksFieldAccessSlug,
+          data: { blockTypeRows: [{ id: rowID, blockType: 'openValueBlock', value: 'changed' }] },
+          overrideAccess: false,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: blocksFieldAccessSlug,
+          data: { blockTypeRows: [{ id: rowID, blockType: 'lockedValueBlock' }] },
+          overrideAccess: false,
+        })
+
+        const stored = await payload.findByID({
+          id: doc.id,
+          collection: blocksFieldAccessSlug,
+        })
+
+        expect(stored.blockTypeRows?.[0]?.blockType).toBe('lockedValueBlock')
+        expect(stored.blockTypeRows?.[0]?.value ?? null).toBeNull()
+      })
+
+      test('should keep stored protected values when an array row field named blockType changes', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: blocksFieldAccessSlug,
+          data: {
+            arrayRowsWithBlockType: [{ blockType: 'first', value: 'stored' }],
+            title: 'original',
+          },
+        })
+
+        const rowID = doc.arrayRowsWithBlockType![0]!.id
+
+        createdIDs.push(doc.id)
+
+        await payload.update({
+          id: doc.id,
+          collection: blocksFieldAccessSlug,
+          data: { arrayRowsWithBlockType: [{ id: rowID, blockType: 'second' }] },
+          overrideAccess: false,
+        })
+
+        const stored = await payload.findByID({
+          id: doc.id,
+          collection: blocksFieldAccessSlug,
+        })
+
+        expect(stored.arrayRowsWithBlockType?.[0]).toMatchObject({
+          blockType: 'second',
+          value: 'stored',
+        })
+      })
     })
 
     test('should not affect hidden fields when patching data', async ({ payload }) => {
