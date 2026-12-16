@@ -154,15 +154,30 @@ function toSerialisableValueSchema(schema: boolean | JSONSchema4): JSONSchema4 {
   }
 
   let next: JSONSchema4 = { ...schema }
+
+  if (types.length > 0 && !types.includes('object')) {
+    // Object-only keywords would otherwise compile to an object
+    // intersection (`{ text?: string; [k: string]: unknown } & (string |
+    // null)`) even though the declared type excludes objects.
+    delete next.properties
+    delete next.patternProperties
+    delete next.additionalProperties
+    delete next.required
+  }
   // Whether the open-ended values end up typed as JsonValue by this rewrite
   // (as opposed to a rule the schema declared itself).
   let hasJsonValueAdditionalProperties = false
 
+  // `properties` and friends only constrain object values, so they imply an
+  // object schema only when no explicit `type` excludes objects. A schema
+  // such as `{ type: ['string', 'null'], properties: {...} }` never accepts
+  // an object at runtime and must not gain an object alternative here.
   const isObject =
     types.includes('object') ||
-    schema.properties !== undefined ||
-    schema.patternProperties !== undefined ||
-    schema.additionalProperties !== undefined
+    (types.length === 0 &&
+      (schema.properties !== undefined ||
+        schema.patternProperties !== undefined ||
+        schema.additionalProperties !== undefined))
 
   if (isObject) {
     const additionalProperties = schema.additionalProperties
@@ -275,20 +290,35 @@ function toSerialisableValueSchema(schema: boolean | JSONSchema4): JSONSchema4 {
       return objectBranch
     }
 
+    // Keep each alternative's own constraints (`enum`, array bounds, string
+    // and number rules) instead of widening it to the bare type.
+    const constraintKeys: Record<string, readonly (keyof JSONSchema4)[]> = {
+      array: ['items', 'additionalItems', 'minItems', 'maxItems', 'uniqueItems'],
+      integer: ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'],
+      number: ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'],
+      string: ['pattern', 'minLength', 'maxLength', 'format'],
+    }
+
     return {
       anyOf: [
         objectBranch,
-        ...nonObjectTypes.map((type): JSONSchema4 =>
-          type === 'array'
-            ? {
-                type,
-                ...(next.items !== undefined ? { items: next.items } : {}),
-                ...(next.additionalItems !== undefined
-                  ? { additionalItems: next.additionalItems }
-                  : {}),
-              }
-            : { type },
-        ),
+        ...nonObjectTypes.map((type): JSONSchema4 => {
+          const branch: JSONSchema4 = { type }
+
+          if (next.enum !== undefined) {
+            branch.enum = next.enum
+          }
+          if (next.const !== undefined) {
+            branch.const = next.const
+          }
+          for (const key of constraintKeys[type] ?? []) {
+            if (next[key] !== undefined) {
+              Object.assign(branch, { [key]: next[key] })
+            }
+          }
+
+          return branch
+        }),
       ],
     }
   }

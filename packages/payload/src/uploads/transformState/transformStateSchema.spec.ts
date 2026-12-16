@@ -429,4 +429,81 @@ type _tupleTailSchema = AssertJsonValue<NonNullable<Transforms['tupleTailSchema'
     expect(compiled).toMatch(/caption\?:[\s\S]*?\| null/)
   })
 
+  it('should not add an excluded object alternative and should keep non-object constraints', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'media', fields: [], upload: true }],
+      upload: {
+        transformers: [
+          {
+            slug: 'test-transformer',
+            mimeTypes: ['image/*'],
+            transformDefinitions: [
+              {
+                key: 'label',
+                schema: {
+                  type: ['string', 'null'],
+                  properties: { text: { type: 'string' } },
+                },
+              },
+              {
+                key: 'mode',
+                schema: {
+                  type: ['object', 'string'],
+                  properties: { text: { type: 'string' } },
+                  enum: ['draft', 'published'],
+                },
+              },
+              {
+                key: 'tags',
+                schema: {
+                  type: ['object', 'array'],
+                  properties: { text: { type: 'string' } },
+                  items: { type: 'string' },
+                  minItems: 1,
+                  maxItems: 3,
+                },
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const objectSchema = (
+      (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!.allOf as JSONSchema4[]
+    )[0]!
+    const props = objectSchema.properties!
+
+    // An explicit type that excludes objects must not gain an object
+    // alternative just because `properties` is present.
+    const label = props.label as JSONSchema4
+    expect(label.anyOf).toBeUndefined()
+    expect(label.type).toStrictEqual(['string', 'null'])
+
+    // Constraints on the non-object alternatives survive the split.
+    const mode = props.mode as JSONSchema4
+    expect((mode.anyOf as JSONSchema4[])[1]).toStrictEqual({
+      type: 'string',
+      enum: ['draft', 'published'],
+    })
+    const tags = props.tags as JSONSchema4
+    expect((tags.anyOf as JSONSchema4[])[1]).toStrictEqual({
+      type: 'array',
+      items: { type: 'string' },
+      minItems: 1,
+      maxItems: 3,
+    })
+
+    const compiled = await compile(jsonSchema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    expect(compiled).toMatch(/label\?: string \| null/)
+    expect(compiled).toMatch(/'draft' \| 'published'/)
+  })
 })
