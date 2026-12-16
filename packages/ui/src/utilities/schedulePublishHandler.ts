@@ -105,7 +105,7 @@ export const schedulePublishHandler: ServerFunction<SchedulePublishHandlerArgs> 
 
   try {
     if (deleteID) {
-      await payload.delete({
+      const { docs, errors } = await payload.delete({
         collection: 'payload-jobs',
         overrideAccess: true,
         req,
@@ -113,6 +113,10 @@ export const schedulePublishHandler: ServerFunction<SchedulePublishHandlerArgs> 
           and: [{ id: { equals: deleteID } }, { taskSlug: { equals: 'schedulePublish' } }],
         },
       })
+
+      if (errors.length > 0 || docs.length === 0) {
+        return { error: i18n.t('error:unspecific') }
+      }
 
       return { message: i18n.t('general:success') }
     }

@@ -127,6 +127,7 @@ export const ScheduleDrawer: React.FC<Props> = ({
     async (id: number | string) => {
       try {
         const result = await schedulePublish({
+          cancellationErrorMessage: t('error:unspecific'),
           deleteID: id,
         })
 
@@ -144,7 +145,7 @@ export const ScheduleDrawer: React.FC<Props> = ({
         toast.success(t('general:deletedSuccessfully'))
       } catch (err) {
         console.error(err)
-        toast.error(err.message)
+        toast.error(t('error:unspecific'))
       }
     },
     [fetchUpcoming, schedulePublish, t],
