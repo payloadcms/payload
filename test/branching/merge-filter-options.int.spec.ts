@@ -71,10 +71,12 @@ const prepareTranslatedRelationship = async ({
     data: { ...validData, title: 'Eligible target' },
     user,
   })
+  const publication =
+    collection === nativeDraftValidationSlug ? { _status: 'published' as const } : {}
   const dependent = await payload.create({
     branch,
     collection,
-    data: { ...validData, _status: 'published' },
+    data: { ...validData, ...publication },
     locale: 'en',
     user,
   })
@@ -82,7 +84,7 @@ const prepareTranslatedRelationship = async ({
     id: dependent.id,
     branch,
     collection,
-    data: { ...validData, _status: 'published', items: null, layout: null, related: target.id },
+    data: { ...validData, ...publication, items: null, layout: null, related: target.id },
     locale: 'fr',
     user,
   })

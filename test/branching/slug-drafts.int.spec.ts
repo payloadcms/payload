@@ -2,7 +2,7 @@ import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 
 import { mkdtemp, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { slugDraftsSlug } from './shared.js'
@@ -70,87 +70,256 @@ test.suite('Branching: unique fields in drafts', { config: './config.ts' }, () =
     })
   }
 
-  test.options(
-    'should replace a stale global slug index before autosaving a published page on a branch',
-    { db: 'mongo' },
-    async ({ payload }) => {
-      const doc = await payload.create({
-        collection: slugDraftsSlug,
-        data: { _status: 'published', slug: 'legacy-published-page', title: 'Published page' },
-        locale: 'en',
-        overrideAccess: true,
-      })
-      const adapter = payload.db as MongooseAdapter
-      const model = adapter.collections[slugDraftsSlug]!
-      const indexName = 'legacy_slug_unique'
-      const originalMigrationDir = adapter.migrationDir
-      const migrationDir = await mkdtemp(
-        path.resolve(process.cwd(), 'packages/db-mongodb/.tmp-branching-migration-'),
-      )
-
-      const autosave = () =>
-        payload.update({
-          id: doc.id,
-          autosave: true,
-          branch: 'Halloween Updates',
+  for (const indexPath of ['slug', 'slug.en']) {
+    test.options(
+      `should replace a stale unique index on ${indexPath} before autosaving a published page on a branch`,
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const doc = await payload.create({
           collection: slugDraftsSlug,
-          data: { slug: 'legacy-published-page', title: 'Branch edit' },
-          draft: true,
+          data: { _status: 'published', slug: 'legacy-published-page', title: 'Published page' },
           locale: 'en',
           overrideAccess: true,
         })
-
-      try {
-        await model.collection.createIndex(
-          { slug: 1 },
-          { name: indexName, sparse: true, unique: true },
+        const adapter = payload.db as MongooseAdapter
+        const model = adapter.collections[slugDraftsSlug]!
+        const indexName = 'legacy_slug_unique'
+        const originalMigrationDir = adapter.migrationDir
+        const migrationDir = await mkdtemp(
+          path.resolve(process.cwd(), 'packages/db-mongodb/.tmp-branching-migration-'),
         )
 
-        await expect(autosave()).rejects.toMatchObject({
-          data: {
+        const autosave = () =>
+          payload.update({
+            id: doc.id,
+            autosave: true,
+            branch: 'Halloween Updates',
             collection: slugDraftsSlug,
-            errors: [{ message: 'Value must be unique', path: 'slug' }],
-          },
-        })
+            data: { slug: 'legacy-published-page', title: 'Branch edit' },
+            draft: true,
+            locale: 'en',
+            overrideAccess: true,
+          })
 
-        adapter.migrationDir = migrationDir
+        try {
+          await model.collection.createIndex(
+            { [indexPath]: 1 },
+            { name: indexName, sparse: true, unique: true },
+          )
 
-        await adapter.createMigration({
-          file: '@payloadcms/db-mongodb/branching',
-          migrationName: 'sync_native_slug_indexes',
-          payload,
-        })
-        await adapter.migrate()
+          await expect(autosave()).rejects.toMatchObject({
+            data: {
+              collection: slugDraftsSlug,
+              errors: [{ message: 'Value must be unique', path: 'slug' }],
+            },
+          })
 
-        const updated = await autosave()
+          adapter.migrationDir = migrationDir
 
-        expect(updated).toMatchObject({
-          id: doc.id,
-          slug: 'legacy-published-page',
-          title: 'Branch edit',
-        })
+          await adapter.createMigration({
+            file: '@payloadcms/db-mongodb/branching',
+            migrationName: 'sync_native_slug_indexes',
+            payload,
+          })
+          await adapter.migrate()
 
-        const main = await payload.findByID({
-          id: doc.id,
-          branch: 'main',
-          collection: slugDraftsSlug,
-          locale: 'en',
-          overrideAccess: true,
-        })
+          const updated = await autosave()
 
-        expect(main).toMatchObject({ _status: 'published', title: 'Published page' })
-      } finally {
-        adapter.migrationDir = originalMigrationDir
-        await rm(migrationDir, { force: true, recursive: true })
+          expect(updated).toMatchObject({
+            id: doc.id,
+            slug: 'legacy-published-page',
+            title: 'Branch edit',
+          })
 
-        const indexes = await model.collection.indexes()
+          const main = await payload.findByID({
+            id: doc.id,
+            branch: 'main',
+            collection: slugDraftsSlug,
+            locale: 'en',
+            overrideAccess: true,
+          })
 
-        if (indexes.some(({ name }) => name === indexName)) {
-          await model.collection.dropIndex(indexName)
+          expect(main).toMatchObject({ _status: 'published', title: 'Published page' })
+        } finally {
+          adapter.migrationDir = originalMigrationDir
+          await rm(migrationDir, { force: true, recursive: true })
+
+          const indexes = await model.collection.indexes()
+
+          if (indexes.some(({ name }) => name === indexName)) {
+            await model.collection.dropIndex(indexName)
+          }
         }
-      }
-    },
-  )
+      },
+    )
+  }
+
+  for (const locale of ['en', 'es'] as const) {
+    test(`should publish a branch edit in ${locale} when the other locale is untranslated`, async ({
+      payload,
+    }) => {
+      const branch = 'Halloween Updates'
+      const collection = slugDraftsSlug
+      const page = await payload.create({
+        branch: 'main',
+        collection,
+        data: { _status: 'published', title: 'Original page' },
+        locale,
+        overrideAccess: true,
+      })
+      const localizedPage = { id: page.id, collection, locale, overrideAccess: true } as const
+
+      await payload.update({
+        ...localizedPage,
+        branch,
+        data: { slug: page.slug, title: 'Revised page' },
+        draft: true,
+      })
+      await payload.update({ ...localizedPage, branch, data: { _status: 'published' } })
+
+      const read = { ...localizedPage, locale: 'all', fallbackLocale: false } as const
+      const source = await payload.findByID({ ...read, branch, draft: true })
+      const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess: true })
+      expect(preview).toMatchObject({ canMerge: true, validationErrors: [] })
+
+      const result = await payload.branches.merge({ branch, overrideAccess: true })
+      expect(result.merged).toHaveLength(1)
+
+      const published = await payload.findByID({
+        ...localizedPage,
+        branch: 'main',
+        fallbackLocale: false,
+      })
+      expect(published).toMatchObject({
+        _status: 'published',
+        slug: 'original-page',
+        title: 'Revised page',
+      })
+      const merged = await payload.findByID({ ...read, branch: 'main', draft: true })
+      expect(merged.slug).toEqual(source.slug)
+      expect(merged.title).toEqual(source.title)
+      expect(merged._status).toEqual(source._status)
+    })
+  }
+
+  for (const origin of ['main', 'Halloween Updates']) {
+    test(`should merge sequential localized publishes and drafts for a page created on ${origin}`, async ({
+      payload,
+    }) => {
+      const branch = 'Halloween Updates'
+      const collection = slugDraftsSlug
+      const options = { collection, overrideAccess: true } as const
+      const { id } = await payload.create({
+        ...options,
+        branch: origin,
+        data: { _status: 'published', title: 'Original English' },
+        locale: 'en',
+      })
+      const edit = { ...options, id, branch }
+
+      await payload.update({
+        ...edit,
+        data: { _status: 'published', slug: 'spanish-live', title: 'Spanish publication' },
+        locale: 'es',
+      })
+      await payload.update({
+        ...edit,
+        data: { slug: 'spanish-draft', title: '' },
+        draft: true,
+        locale: 'es',
+      })
+      await payload.update({
+        ...edit,
+        data: { _status: 'published', slug: 'english-live', title: 'Revised English' },
+        locale: 'en',
+      })
+
+      const read = { ...options, id, fallbackLocale: false, locale: 'all' } as const
+      const latest = await payload.findByID({ ...read, branch, draft: true })
+      expect(latest).toMatchObject({
+        _status: { en: 'published', es: 'draft' },
+        slug: { en: 'english-live', es: 'spanish-draft' },
+        title: { en: 'Revised English', es: '' },
+      })
+
+      const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess: true })
+      expect(preview).toMatchObject({ canMerge: true, validationErrors: [] })
+      const merged = await payload.branches.merge({ branch, overrideAccess: true })
+      expect(merged.merged).toHaveLength(1)
+
+      const main = await payload.findByID({ ...read, branch: 'main', draft: true })
+      expect(main._status).toEqual(latest._status)
+      expect(main.title).toEqual(latest.title)
+      expect(main.slug).toEqual(latest.slug)
+    })
+  }
+
+  test('should reject a localized slug claimed by a different page on main', async ({
+    payload,
+  }) => {
+    const branch = 'Halloween Updates'
+    const options = { collection: slugDraftsSlug, locale: 'es', overrideAccess: true } as const
+    const source = await payload.create({
+      ...options,
+      branch,
+      data: { _status: 'published', slug: 'compartido', title: 'Branch page' },
+    })
+    const other = await payload.create({
+      ...options,
+      branch: 'main',
+      data: { _status: 'published', slug: 'compartido', title: 'Main page' },
+    })
+
+    const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess: true })
+    expect(preview).toMatchObject({
+      canMerge: false,
+      validationErrors: [
+        { docID: source.id, locale: 'es', message: 'Value must be unique', path: 'data.slug' },
+      ],
+    })
+
+    // Projects can supply their own preflight. The database must still enforce the slug on main.
+    const validate = vi
+      .spyOn(payload.config.branching, 'validate')
+      .mockReturnValue({ errors: [], valid: true })
+    try {
+      await expect(payload.branches.merge({ branch, overrideAccess: true })).rejects.toMatchObject({
+        data: {
+          errors: expect.arrayContaining([
+            expect.objectContaining({
+              message: 'Value must be unique',
+              path: 'slug',
+            }),
+          ]),
+        },
+      })
+    } finally {
+      validate.mockRestore()
+    }
+    const retained = await payload.findByID({ ...options, id: source.id, branch, draft: true })
+    expect(retained).toMatchObject({
+      _status: 'published',
+      slug: 'compartido',
+      title: 'Branch page',
+    })
+    const main = await payload.findByID({ ...options, id: other.id, branch: 'main' })
+    expect(main).toMatchObject({ slug: 'compartido', title: 'Main page' })
+
+    await payload.update({
+      ...options,
+      id: other.id,
+      branch: 'main',
+      data: { _status: 'published', slug: 'otra-pagina' },
+    })
+    const retry = await payload.branches.merge({ branch, overrideAccess: true })
+    expect(retry.merged).toHaveLength(1)
+    const promoted = await payload.findByID({ ...options, id: source.id, branch: 'main' })
+    expect(promoted).toMatchObject({
+      _status: 'published',
+      slug: 'compartido',
+      title: 'Branch page',
+    })
+  })
 
   test('should autosave a published main page on a branch without conflicting with its slug', async ({
     payload,
