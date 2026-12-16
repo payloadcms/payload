@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import type {
+  ArrayBlocksSelect,
   ArraySelect,
   Config,
   DeepPost,
@@ -86,6 +87,63 @@ test.suite('Select', { config: './config.ts', resetBetweenTests: false }, () => 
     }) => {
       const res = await payload.findByID({
         collection: 'array-select',
+        id: docId,
+        depth: 0,
+        overrideAccess: true,
+        select: { title: false },
+      })
+
+      expect(res).toStrictEqual({
+        id: docId,
+        items: doc.items,
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt,
+      })
+    })
+  })
+
+  test.describe('Array selected as a whole returns tabled fields of nested blocks', () => {
+    let doc: ArrayBlocksSelect
+    let docId: number | string
+
+    test.beforeAll(async ({ payloadInstance: payload }) => {
+      const rel = await payload.create({
+        collection: 'rels',
+        data: { text: 'rel' },
+        overrideAccess: true,
+      })
+
+      doc = await payload.create({
+        collection: 'array-blocks-select',
+        depth: 0,
+        overrideAccess: true,
+        data: {
+          title: 'Doc',
+          items: [{ content: [{ blockType: 'tagged', tags: ['a', 'b'], many: [rel.id] }] }],
+        },
+      })
+      docId = doc.id
+    })
+
+    test('include select `{ items: true }` returns has-many values inside blocks', async ({
+      payload,
+    }) => {
+      const res = await payload.findByID({
+        collection: 'array-blocks-select',
+        id: docId,
+        depth: 0,
+        overrideAccess: true,
+        select: { items: true },
+      })
+
+      expect(res).toStrictEqual({ id: docId, items: doc.items })
+    })
+
+    test('exclude select `{ title: false }` returns has-many values inside blocks', async ({
+      payload,
+    }) => {
+      const res = await payload.findByID({
+        collection: 'array-blocks-select',
         id: docId,
         depth: 0,
         overrideAccess: true,

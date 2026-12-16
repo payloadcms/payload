@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'path'
 
 import { devUser } from '../credentials.js'
+import { ArrayBlocksSelectCollection } from './collections/ArrayBlocksSelect/index.js'
 import { ArraySelectCollection } from './collections/ArraySelect/index.js'
 import { CustomID } from './collections/CustomID/index.js'
 import { DeepPostsCollection } from './collections/DeepPosts/index.js'
@@ -32,6 +33,7 @@ export const getConfig: () => Partial<Config> = () => ({
     VersionedPostsCollection,
     DeepPostsCollection,
     ArraySelectCollection,
+    ArrayBlocksSelectCollection,
     Pages,
     Points,
     ForceSelect,
