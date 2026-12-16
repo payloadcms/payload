@@ -6,23 +6,26 @@ import type { EffectiveOperation, EffectiveWrite } from './effectiveOperations.j
 import { cloneValidationData } from '../utilities/cloneValidationRequest.js'
 import { getLocaleValue, hasLocalizedEditorFields } from '../utilities/flattenDataByLocale.js'
 import { getLocalizationSource } from '../utilities/getLocalizationSource.js'
+import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { traverseFields } from '../utilities/traverseFields.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 
 type Entity = { fields: Field[]; hasLocalizedFields: boolean }
-const requiresEditorInspection = new WeakMap<Entity, boolean>()
+const editorLocalization = new WeakMap<Entity, 'dynamic' | 'mixed' | 'static'>()
 
 /** Use the same locales for access checks, validation, and writes to main. */
 export async function getCollectionMergeLocales({
   collection,
   docID,
+  latestDraft,
   req,
   write,
 }: {
   collection: SanitizedCollectionConfig
   docID: number | string
+  latestDraft?: EffectiveWrite['data']
   req: PayloadRequest
   write: EffectiveWrite
 }): Promise<string[] | undefined> {
@@ -32,14 +35,7 @@ export async function getCollectionMergeLocales({
     operation: write.operation,
     req,
   })
-  // A dynamic editor can expose different fields for each request locale. Keep its configured writes.
-  if (
-    !locales ||
-    write.operation === 'create' ||
-    write.trashState ||
-    requiresEditorInspection.get(collection) ||
-    locales.length === 1
-  ) {
+  if (!locales || write.operation === 'create' || write.trashState || locales.length === 1) {
     return locales
   }
 
@@ -48,25 +44,67 @@ export async function getCollectionMergeLocales({
     return
   }
 
-  const hasTranslation = ({ document, locale }: { document: JsonObject; locale: string }) => {
+  const isLocalizedPublish = write.operation === 'publish' && hasLocalizeStatusEnabled(collection)
+  // Dynamic-only collections have already been checked by getLocalizedMergeLocales.
+  const mode = editorLocalization.get(collection)
+  let needsAllLocales = mode === 'dynamic'
+  const shouldCheckEditor = () => mode === 'mixed' && !needsAllLocales
+
+  const getLocaleScope = ({
+    document,
+    locale,
+  }: {
+    document: EffectiveWrite['data']
+    locale: string
+  }) => {
+    const data = cloneValidationData({ data: document, deferPropertyCopies: true })
+
+    // MongoDB can default an empty locale to draft. That alone requires no write to main.
+    if (isLocalizedPublish && getLocaleValue({ locale, value: data._status }) === 'draft') {
+      delete data._status
+    }
+
     const localeReq = isolateBranchState({ req })
     localeReq.locale = locale
-    return hasLocalizedStoredFields({
-      data: cloneValidationData({ data: document, deferPropertyCopies: true }),
+    return getStoredLocaleScope({
+      checkDynamicEditors: shouldCheckEditor(),
+      data,
       fields: collection.fields,
       locale,
       req: localeReq,
     })
   }
 
-  const sourceLocales = new Set(
-    locales.filter((locale) => hasTranslation({ document: write.data, locale })),
-  )
-  if (sourceLocales.size === locales.length) {
-    return locales
+  const translatedLocales = new Set<string>()
+  const collectLocales = ({ document }: { document: EffectiveWrite['data'] }) => {
+    for (const locale of locales) {
+      if (needsAllLocales && !isLocalizedPublish) {
+        return
+      }
+      // The draft or main can expose a dynamic field absent from the branch row.
+      if (translatedLocales.has(locale) && !shouldCheckEditor()) {
+        continue
+      }
+      const scope = getLocaleScope({ document, locale })
+      needsAllLocales ||= scope.hasDynamicFields
+      if (scope.hasTranslation) {
+        translatedLocales.add(locale)
+      }
+    }
   }
 
-  // Include translations on main so that clearing the last value in a locale still runs validation.
+  // A branch may have both stored translations and separate drafts.
+  collectLocales({ document: write.data })
+  if (latestDraft) {
+    collectLocales({ document: latestDraft })
+  }
+  if (translatedLocales.size === locales.length || (needsAllLocales && !isLocalizedPublish)) {
+    return locales
+  }
+  if (isLocalizedPublish && !needsAllLocales) {
+    return locales.filter((locale) => translatedLocales.has(locale))
+  }
+
   const main = await getLatestCollectionVersion({
     id: docID,
     config: collection,
@@ -79,12 +117,29 @@ export async function getCollectionMergeLocales({
     },
     req,
   })
-  const writeLocales = locales.filter(
-    (locale) => sourceLocales.has(locale) || (main && hasTranslation({ document: main, locale })),
-  )
+  if (isLocalizedPublish) {
+    // Keep empty editor locales, but never publish a translation found only on
+    // main. An empty update would copy main's latest draft into the live row.
+    return locales.filter(
+      (locale) =>
+        translatedLocales.has(locale) ||
+        !main ||
+        !getLocaleScope({ document: main, locale }).hasTranslation,
+    )
+  }
 
+  // Include translations on main so that clearing the last value in a locale still runs validation.
+  if (main) {
+    collectLocales({ document: main })
+  }
+
+  if (needsAllLocales) {
+    return locales
+  }
   // A document with only shared values still needs one update.
-  return writeLocales.length ? writeLocales : [localization.defaultLocale]
+  return translatedLocales.size
+    ? locales.filter((locale) => translatedLocales.has(locale))
+    : [localization.defaultLocale]
 }
 
 /** A reader without a static schema can expose either shared or localized fields for this document. */
@@ -117,12 +172,18 @@ export function getLocalizedMergeLocales({
     return localization.localeCodes
   }
 
-  let shouldInspectEditor = requiresEditorInspection.get(entity)
-  if (shouldInspectEditor === undefined) {
-    shouldInspectEditor = getLocalizationSource({ blocks, fields: entity.fields }) === 'dynamic'
-    requiresEditorInspection.set(entity, shouldInspectEditor)
+  let mode = editorLocalization.get(entity)
+  if (!mode) {
+    const schema = { blocks, fields: entity.fields }
+    if (getLocalizationSource({ ...schema, onlyDynamicEditors: true }) === 'dynamic') {
+      mode = getLocalizationSource(schema) === 'dynamic' ? 'dynamic' : 'mixed'
+    } else {
+      mode = 'static'
+    }
+    editorLocalization.set(entity, mode)
   }
-  if (!shouldInspectEditor) {
+  // Only a dynamic editor without any static localized fields can be entirely shared.
+  if (mode !== 'dynamic') {
     return localization.localeCodes
   }
 
@@ -130,67 +191,94 @@ export function getLocalizedMergeLocales({
     const localeReq = isolateBranchState({ req })
     localeReq.locale = locale
     if (
-      hasLocalizedStoredFields({
+      getStoredLocaleScope({
         data: cloneValidationData({ data, deferPropertyCopies: true }),
         fields: entity.fields,
         req: localeReq,
-      })
+      }).hasTranslation
     ) {
       return localization.localeCodes
     }
   }
 }
 
-function hasLocalizedStoredFields({
+/** A dynamic editor can expose localized fields even when this locale has no stored value. */
+function getStoredLocaleScope({
+  checkDynamicEditors = false,
   data,
   fields,
   locale,
   req,
 }: {
+  checkDynamicEditors?: boolean
   data: JsonObject
   fields: Field[]
   locale?: string
   req: PayloadRequest
-}): boolean {
-  let hasLocalizedFields = false
-  traverseFields({
-    callback: ({ field, parentIsLocalized, ref }) => {
-      if (hasLocalizedFields) {
-        return true
-      }
-      if (parentIsLocalized) {
-        return
-      }
-      if ('localized' in field && field.localized && 'name' in field) {
-        if (locale === undefined) {
-          hasLocalizedFields = true
-          return true
+}) {
+  let hasDynamicFields = false
+  let hasTranslation = false
+
+  function inspect({
+    data,
+    fields,
+    isDynamic,
+  }: {
+    data: JsonObject
+    fields: Field[]
+    isDynamic: boolean
+  }) {
+    traverseFields({
+      callback: ({ field, next, parentIsLocalized, ref }) => {
+        if (parentIsLocalized) {
+          return
         }
-        const value = getLocaleValue({ locale, value: (ref as JsonObject)[field.name] })
-        // MongoDB can default _status to draft even when a locale has no translated content.
-        hasLocalizedFields = value != null && !(field.name === '_status' && value === 'draft')
-      } else if (
-        field.type === 'richText' &&
-        typeof field.editor === 'object' &&
-        field.editor.getStoredSubFields &&
-        hasLocalizedEditorFields({ config: req.payload.config, editor: field.editor })
-      ) {
-        const value = (ref as JsonObject)[field.name]
-        if (value) {
-          for (const node of field.editor.getStoredSubFields({ req, value })) {
-            if (hasLocalizedStoredFields({ data: node.data, fields: node.fields, locale, req })) {
-              hasLocalizedFields = true
-              break
+        if ('localized' in field && field.localized && 'name' in field) {
+          hasDynamicFields ||= isDynamic
+          if (locale === undefined) {
+            hasTranslation = true
+            return true
+          }
+          const value = getLocaleValue({ locale, value: (ref as JsonObject)[field.name] })
+          // Drizzle fills missing hasMany values with empty arrays, including untranslated locales.
+          const isEmptyList =
+            'hasMany' in field && field.hasMany && Array.isArray(value) && value.length === 0
+          // MongoDB can default _status to draft even when a locale has no translated content.
+          const isDefaultDraft = field.name === '_status' && value === 'draft'
+          hasTranslation ||= value != null && !isEmptyList && !isDefaultDraft
+          // Children of localized containers share their parent's locale.
+          if (field.type !== 'tab') {
+            next?.()
+          }
+        } else if (
+          field.type === 'richText' &&
+          typeof field.editor === 'object' &&
+          field.editor.getStoredSubFields &&
+          hasLocalizedEditorFields({ config: req.payload.config, editor: field.editor })
+        ) {
+          const value = (ref as JsonObject)[field.name]
+          if (value) {
+            for (const node of field.editor.getStoredSubFields({ req, value })) {
+              inspect({
+                data: node.data,
+                fields: node.fields,
+                isDynamic: isDynamic || !field.editor.getSubFieldSchemas,
+              })
+              if (hasTranslation && (!checkDynamicEditors || hasDynamicFields)) {
+                return true
+              }
             }
           }
         }
-      }
-      return hasLocalizedFields
-    },
-    config: req.payload.config,
-    fields,
-    fillEmpty: false,
-    ref: data,
-  })
-  return hasLocalizedFields
+        return hasTranslation && (!checkDynamicEditors || hasDynamicFields)
+      },
+      config: req.payload.config,
+      fields,
+      fillEmpty: false,
+      ref: data,
+    })
+  }
+
+  inspect({ data, fields, isDynamic: false })
+  return { hasDynamicFields, hasTranslation }
 }

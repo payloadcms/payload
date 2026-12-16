@@ -80,13 +80,6 @@ export const readLocalizedBranchWrite = async ({
     return null
   }
 
-  // Inspect the stored locale map before afterRead flattens it. Reading a
-  // missing translation otherwise produces a document containing shared fields.
-  const status = storedDocument._status
-  if (status && typeof status === 'object' && !Object.hasOwn(status, locale)) {
-    return null
-  }
-
   return afterRead({
     collection: collectionConfig,
     context: branchReq.context,

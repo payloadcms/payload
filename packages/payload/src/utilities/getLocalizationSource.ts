@@ -37,10 +37,13 @@ export function configureEntityLocalization({
 export function getLocalizationSource({
   blocks,
   fields,
+  onlyDynamicEditors = false,
   unresolvedEditors,
 }: {
   blocks?: Block[]
   fields: Field[]
+  /** Look through localized fields and references for editors without a static schema. */
+  onlyDynamicEditors?: boolean
   unresolvedEditors?: RichTextField[]
 }): 'dynamic' | 'inline' | 'referenced' | false {
   const references = new Set<RichTextAdapter | string>()
@@ -54,7 +57,7 @@ export function getLocalizationSource({
   }
 
   function hasLocalizedField(field: Field | Tab): boolean {
-    if ('localized' in field && field.localized) {
+    if (!onlyDynamicEditors && 'localized' in field && field.localized) {
       return true
     }
     if ('fields' in field) {
@@ -106,6 +109,9 @@ export function getLocalizationSource({
     } else {
       // An adapter can expose stored fields whose schema is only known from a node.
       if (!reference.getSubFieldSchemas) {
+        if (onlyDynamicEditors) {
+          return 'dynamic'
+        }
         hasDynamicEditor = true
         continue
       }
