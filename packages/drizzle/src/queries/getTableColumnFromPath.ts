@@ -559,6 +559,7 @@ export const getTableColumnFromPath = ({
             selectLocale,
             tableName: relationshipTableName,
             value,
+            withinSharedBlockTable,
           })
         }
 
@@ -651,6 +652,7 @@ export const getTableColumnFromPath = ({
           selectFields,
           tableName: newTableName,
           value,
+          withinSharedBlockTable,
         })
 
         break
@@ -667,7 +669,11 @@ export const getTableColumnFromPath = ({
           }
           newTableName = `${rootTableName}_${tableType}`
 
-          const existingTable = joins.find((e) => e.queryPath === fieldStoragePath)
+          // In a shared block the same storage path can belong to different owners (for example
+          // through a relationship hop), so each lookup gets its own join.
+          const existingTable = withinSharedBlockTable
+            ? undefined
+            : joins.find((e) => e.queryPath === fieldStoragePath)
 
           const table = (existingTable?.table ??
             getTableAlias({ adapter, tableName: newTableName })
@@ -958,6 +964,7 @@ export const getTableColumnFromPath = ({
             selectLocale,
             tableName: newTableName,
             value,
+            withinSharedBlockTable,
           })
         } else if (
           pathSegments.length > 1 &&
@@ -1023,6 +1030,7 @@ export const getTableColumnFromPath = ({
             selectFields,
             tableName: newTableName,
             value,
+            withinSharedBlockTable,
           })
         }
 
