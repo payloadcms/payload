@@ -1,6 +1,12 @@
 import type { DocumentSubViewTypes, ViewTypes } from 'payload'
 
-export function getDocumentViewInfo(segments: string[]): {
+export function getDocumentViewInfo({
+  referencesEnabled,
+  segments,
+}: {
+  referencesEnabled?: boolean
+  segments: string[]
+}): {
   documentSubViewType?: DocumentSubViewTypes
   viewType: ViewTypes
 } {
@@ -19,6 +25,8 @@ export function getDocumentViewInfo(segments: string[]): {
         documentSubViewType: 'versions',
         viewType: 'document',
       }
+    } else if (referencesEnabled && tabSegment === 'references') {
+      return { documentSubViewType: 'references', viewType: 'document' }
     } else if (tabSegment === 'api') {
       return {
         documentSubViewType: 'api',

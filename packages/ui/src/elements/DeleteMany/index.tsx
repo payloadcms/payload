@@ -14,8 +14,10 @@ import { useLocale } from '../../providers/Locale/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
+import { Button } from '../Button/index.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
 import { ListSelectionButton } from '../ListSelection/index.js'
+import { ReferenceWarningBanner } from '../ReferenceWarning/index.js'
 import { Translation } from '../Translation/index.js'
 
 type AfterDeleteResult = {
@@ -45,6 +47,7 @@ export type DeleteManyProps = {
    * When multiple DeleteMany components are rendered on the page, this will differentiate them.
    */
   modalPrefix?: string
+  renderTrigger?: (open: () => void) => React.ReactNode
   /**
    * Optionally pass a search string to filter the documents to be deleted.
    *
@@ -87,6 +90,7 @@ export function DeleteMany({
   hasDeletePermission = false,
   hasTrashPermission = false,
   modalPrefix,
+  renderTrigger,
   search,
   selections,
   trash,
@@ -98,23 +102,70 @@ export function DeleteMany({
   const {
     config: {
       collections,
-      routes: { api },
+      routes: { admin, api },
     },
   } = useConfig()
 
   const currentLocale = useLocale()
   const locale = currentLocale?.code
   const { i18n } = useTranslation()
-  const { openModal } = useModal()
+  const { modalState, openModal } = useModal()
 
   const [deletePermanently, setDeletePermanently] = React.useState(false)
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`
 
+  const [review, setReview] = React.useState<{
+    pending: Record<string, (number | string)[]>
+    result: AfterDeleteResult
+  }>()
+  const visibleReview = React.useMemo(() => {
+    const next = review && Object.entries(review.pending)[0]
+    return next && { ids: next[1].slice(0, 50), relationTo: next[0] }
+  }, [review])
+  const partialResult = React.useRef<AfterDeleteResult | undefined>(undefined)
+  const isOpen = Boolean(modalState[confirmManyDeleteDrawerSlug]?.isOpen)
+  React.useEffect(() => {
+    if (!isOpen && partialResult.current) {
+      const result = partialResult.current
+      partialResult.current = undefined
+      afterDelete?.(result)
+    }
+  }, [afterDelete, isOpen, review])
+
+  const hasTrackedCollection = Object.keys(selections).some(
+    (slug) => collections.find((collection) => collection.slug === slug)?.references,
+  )
+  const focusTrapOptions = React.useMemo(
+    () => ({
+      initialFocus: () => document.getElementById(`${confirmManyDeleteDrawerSlug}-cancel`) ?? false,
+    }),
+    [confirmManyDeleteDrawerSlug],
+  )
+
   const handleDelete = React.useCallback(async () => {
     const deletingOneCollection = Object.keys(selections).length === 1
-    const result: AfterDeleteResult = {}
+    const result: AfterDeleteResult = { ...review?.result }
+    const pending: Record<string, (number | string)[]> = {}
+    const batches: { all?: boolean; ids?: (number | string)[]; relationTo: string }[] = []
+    if (review && visibleReview) {
+      Object.assign(pending, review.pending)
+      const remaining = review.pending[visibleReview.relationTo]!.slice(visibleReview.ids.length)
+      if (remaining.length) {
+        pending[visibleReview.relationTo] = remaining
+      } else {
+        delete pending[visibleReview.relationTo]
+      }
+      batches.push(visibleReview)
+    } else {
+      batches.push(
+        ...Object.entries(selections).map(([relationTo, selection]) => ({
+          ...selection,
+          relationTo,
+        })),
+      )
+    }
 
-    for (const [relationTo, { all, ids = [] }] of Object.entries(selections)) {
+    for (const { all, ids = [], relationTo } of batches) {
       const collectionConfig = collections.find(({ slug }) => slug === relationTo)
 
       if (collectionConfig) {
@@ -156,13 +207,17 @@ export function DeleteMany({
           apiRoute: api,
           path: `/${relationTo}${qs.stringify(
             {
+              confirmReferenceIDs: review ? ids : undefined,
               limit: 0,
               locale,
               select: {},
               where: mergeListSearchAndWhere({
                 collectionConfig,
                 search,
-                where: whereConstraint,
+                where:
+                  review && deletingOneCollection && where
+                    ? { and: [where, whereConstraint] }
+                    : whereConstraint,
               }),
               ...(viewType === 'trash' ? { trash: true } : {}),
             },
@@ -198,7 +253,7 @@ export function DeleteMany({
           const { plural, singular } = collectionConfig.labels
           const json = await deleteManyResponse.json()
 
-          const deletedDocs = json?.docs.length || 0
+          const deletedDocs = json?.docs?.length || 0
           const successLabel = deletedDocs > 1 ? plural : singular
 
           if (deleteManyResponse.status < 400 || deletedDocs > 0) {
@@ -223,16 +278,24 @@ export function DeleteMany({
             )
           }
 
-          if (json?.errors.length > 0) {
+          const errors = (json.errors ?? []).filter((error) => {
+            if (error.code === 'REFERENCE_CONFIRMATION_REQUIRED') {
+              ;(pending[relationTo] ??= []).push(error.id)
+              return false
+            }
+            return true
+          })
+          if (errors.length) {
             toast.error(json.message, {
-              description: json.errors.map((error) => error.message).join('\n'),
+              description: errors.map((error) => error.message).join('\n'),
             })
           }
 
+          const previous = result[relationTo]
           result[relationTo] = {
-            deletedCount: deletedDocs,
-            errors: json?.errors || null,
-            ids: json?.docs.map((doc) => doc.id) || [],
+            deletedCount: (previous?.deletedCount ?? 0) + deletedDocs,
+            errors: [...(previous?.errors ?? []), ...errors],
+            ids: [...(previous?.ids ?? []), ...(json.docs ?? []).map((doc) => doc.id)],
             totalCount: json.totalDocs,
           }
 
@@ -255,10 +318,20 @@ export function DeleteMany({
       }
     }
 
+    if (Object.keys(pending).length) {
+      partialResult.current = result
+      setReview({ pending, result })
+      return false
+    }
+
+    partialResult.current = undefined
+    setReview(undefined)
     if (typeof afterDelete === 'function') {
       afterDelete(result)
     }
   }, [
+    review,
+    visibleReview,
     selections,
     afterDelete,
     collections,
@@ -307,17 +380,24 @@ export function DeleteMany({
     },
   )
 
+  const open = () => {
+    setReview(undefined)
+    openModal(confirmManyDeleteDrawerSlug)
+  }
+
   return (
     <React.Fragment>
-      <ListSelectionButton
-        aria-label={t('general:delete')}
-        className="delete-documents__toggle"
-        onClick={() => {
-          openModal(confirmManyDeleteDrawerSlug)
-        }}
-      >
-        {t('general:delete')}
-      </ListSelectionButton>
+      {renderTrigger ? (
+        renderTrigger(open)
+      ) : (
+        <ListSelectionButton
+          aria-label={t('general:delete')}
+          className="delete-documents__toggle"
+          onClick={open}
+        >
+          {t('general:delete')}
+        </ListSelectionButton>
+      )}
       <ConfirmationModal
         body={
           <React.Fragment>
@@ -343,21 +423,59 @@ export function DeleteMany({
                 t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
               )}
             </p>
-            {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (
-              <CheckboxInput
-                checked={deletePermanently}
-                id="delete-forever"
-                label={t('general:deletePermanently')}
-                name="delete-forever"
-                onToggle={(e) => setDeletePermanently(e.target.checked)}
-              />
+            {visibleReview && (
+              <>
+                <ReferenceWarningBanner />
+                <ul className="reference-warning__targets">
+                  {visibleReview.ids.map((id) => (
+                    <li key={id}>
+                      <Button
+                        buttonStyle="secondary"
+                        el="link"
+                        margin={false}
+                        to={formatAdminURL({
+                          adminRoute: admin,
+                          path: `/collections/${visibleReview.relationTo}/${viewType === 'trash' ? 'trash/' : ''}${encodeURIComponent(id)}/references`,
+                        })}
+                      >
+                        {Object.keys(selections).length > 1
+                          ? `${visibleReview.relationTo} / ${id}`
+                          : id}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
+            {!review &&
+              trash &&
+              hasTrashPermission &&
+              hasDeletePermission &&
+              viewType !== 'trash' && (
+                <CheckboxInput
+                  checked={deletePermanently}
+                  id="delete-forever"
+                  label={t('general:deletePermanently')}
+                  name="delete-forever"
+                  onToggle={(e) => setDeletePermanently(e.target.checked)}
+                />
+              )}
           </React.Fragment>
         }
+        confirmButtonStyle={hasTrackedCollection ? 'secondary' : undefined}
         confirmingLabel={t('general:deleting')}
+        confirmLabel={
+          review
+            ? t('general:continueAnyway')
+            : hasTrackedCollection
+              ? t('general:referenceSafeSubset')
+              : undefined
+        }
+        focusTrapOptions={hasTrackedCollection ? focusTrapOptions : undefined}
         heading={t('general:confirmDeletion')}
         modalSlug={confirmManyDeleteDrawerSlug}
         onConfirm={handleDelete}
+        role={hasTrackedCollection ? 'alertdialog' : undefined}
       />
     </React.Fragment>
   )

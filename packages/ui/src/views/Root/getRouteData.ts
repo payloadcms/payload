@@ -280,7 +280,10 @@ export const getRouteData = ({
           templateClassName = `collection-default-edit`
           templateType = 'default'
 
-          const viewInfo = getDocumentViewInfo([segmentFive, segmentSix])
+          const viewInfo = getDocumentViewInfo({
+            referencesEnabled: collectionConfig.references,
+            segments: [segmentFive, segmentSix],
+          })
           viewType = viewInfo.viewType
           documentSubViewType = viewInfo.documentSubViewType
 
@@ -335,7 +338,10 @@ export const getRouteData = ({
             templateClassName = `collection-default-edit`
             templateType = 'default'
 
-            const viewInfo = getDocumentViewInfo([segmentFour, segmentFive])
+            const viewInfo = getDocumentViewInfo({
+              referencesEnabled: collectionConfig.references,
+              segments: [segmentFour, segmentFive],
+            })
             viewType = viewInfo.viewType
             documentSubViewType = viewInfo.documentSubViewType
 
@@ -379,7 +385,7 @@ export const getRouteData = ({
           templateClassName = `global-edit`
           templateType = 'default'
 
-          const viewInfo = getDocumentViewInfo([segmentThree, segmentFour])
+          const viewInfo = getDocumentViewInfo({ segments: [segmentThree, segmentFour] })
           viewType = viewInfo.viewType
           documentSubViewType = viewInfo.documentSubViewType
 

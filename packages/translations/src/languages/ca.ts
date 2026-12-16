@@ -331,6 +331,7 @@ export const caTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Aixo eliminarà els índexs existents i reindexarà els documents de totes les col·leccions.',
     confirmRestoration: 'Confirmeu la restauració',
+    continueAnyway: 'Continua igualment',
     copied: 'Copiat',
     copy: 'Copiar',
     copyField: 'Copiar camp',
@@ -466,6 +467,7 @@ export const caTranslations: DefaultTranslationsObject = {
     notShownInTable: 'No es mostra a la taula',
     noUpcomingEventsScheduled: 'No hi ha esdeveniments programats.',
     noValue: 'No hi ha cap valor',
+    noVisibleReferences: 'No hi ha cap ús visible per a vós.',
     of: 'de',
     only: 'Nomes',
     open: 'Obert',
@@ -489,6 +491,14 @@ export const caTranslations: DefaultTranslationsObject = {
     presets: 'Predefinits',
     previous: 'Previ',
     previousPage: 'Pàgina anterior de la taula',
+    referenceIndexIncomplete:
+      'Pot ser que alguns usos no apareguin fins que acabi la indexació de les referències.',
+    referenceLocations_one: '{{count}} ubicació',
+    referenceLocations_other: '{{count}} ubicacions',
+    references: 'Referències',
+    referenceSafeSubset: 'Continua amb els documents que no necessiten confirmació',
+    referenceWarning:
+      'Aquesta acció pot afectar el contingut que utilitza aquest document. Reviseu-ne els usos abans de continuar.',
     reindex: 'Reindexa',
     reindexingAll: 'Reindexa tots el {{collections}}.',
     reloadDocument: 'Recarrega el document',
@@ -582,6 +592,7 @@ export const caTranslations: DefaultTranslationsObject = {
     value: 'Valor',
     viewing: 'Visualització',
     viewReadOnly: 'Veure només de lectura',
+    viewUses: 'Mostra els usos',
     welcome: 'Benvingut',
     where: 'On',
     yes: 'Sí',

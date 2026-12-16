@@ -19,6 +19,10 @@ import { hasWhereAccessResult } from '../../auth/types.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { APIError, Forbidden, NotFound } from '../../errors/index.js'
 import { type CollectionSlug, deepCopyObjectSimple, type FindOptions } from '../../index.js'
+import {
+  hasIndexedReferences,
+  requireReferenceConfirmation,
+} from '../../references/confirmation.js'
 import { runCloudFileUpdate } from '../../uploads/fileVersioning/cloudStorage.js'
 import {
   abortFileOperationScope,
@@ -57,6 +61,7 @@ import { updateDocument } from './utilities/update.js'
 export type Arguments<TSlug extends CollectionSlug> = {
   autosave?: boolean
   collection: Collection
+  confirmReferences?: boolean
   data: DeepPartial<RequiredDataFromCollectionSlug<TSlug>>
   depth?: number
   disableTransaction?: boolean
@@ -229,10 +234,15 @@ export const updateByIDOperation = async <
       'deletedAt' in data &&
       data.deletedAt != null
 
+    const hasReferences =
+      isTrashAttempt && collectionConfig.references
+        ? await hasIndexedReferences({ id, collection: collectionConfig, req })
+        : undefined
+
     if (isTrashAttempt && !overrideAccess) {
       // Pass data so access function can check data.deletedAt to know it's a trash attempt
       const deleteAccessResult = await executeAccess(
-        { id, slug: collectionConfig.slug, data, req },
+        { id, slug: collectionConfig.slug, data, hasReferences, req },
         collectionConfig.access.delete,
       )
       fullWhere = combineQueries(fullWhere, deleteAccessResult)
@@ -270,6 +280,10 @@ export const updateByIDOperation = async <
     }
     if (!docWithLocales) {
       throw new NotFound(req.t)
+    }
+
+    if (hasReferences !== undefined) {
+      await requireReferenceConfirmation({ confirmed: args.confirmReferences, hasReferences, req })
     }
 
     const storedDocWithLocales = docWithLocales

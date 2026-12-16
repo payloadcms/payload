@@ -8,6 +8,7 @@ import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { Forbidden, NotFound } from '../../errors/index.js'
 import { afterChange } from '../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
+import { synchronizeReferences } from '../../references/synchronize.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
@@ -192,6 +193,8 @@ export const restoreVersionOperation = async <T extends JsonObject = any>(
       ...result,
       globalType: globalConfig.slug,
     }
+
+    await synchronizeReferences({ req, sourceSlug: globalConfig.slug, sourceType: 'global' })
 
     // /////////////////////////////////////
     // afterRead - Fields

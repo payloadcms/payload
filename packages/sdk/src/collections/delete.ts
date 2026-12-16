@@ -50,6 +50,8 @@ export type DeleteByIDOptions<
   TSlug extends CollectionSlug<T>,
   TSelect extends SelectFromCollectionSlug<T, TSlug>,
 > = {
+  /** Dismiss the reference warning for this document. */
+  confirmReferences?: boolean
   /**
    * The ID of the document to delete.
    */
@@ -63,6 +65,8 @@ export type DeleteManyOptions<
   TSlug extends CollectionSlug<T>,
   TSelect extends SelectFromCollectionSlug<T, TSlug>,
 > = {
+  /** IDs whose reference warnings the caller reviewed. */
+  confirmReferenceIDs?: (number | string)[]
   id?: never
   /**
    * A filter [query](https://payloadcms.com/docs/queries/overview)

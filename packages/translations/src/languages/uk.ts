@@ -326,6 +326,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Це видалить наявні індекси та перебудує індекси документів у всіх колекціях.',
     confirmRestoration: 'Підтвердіть відновлення',
+    continueAnyway: 'Усе одно продовжити',
     copied: 'Скопійовано',
     copy: 'Скопіювати',
     copyField: 'Копіювати поле',
@@ -459,6 +460,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Не відображається в таблиці',
     noUpcomingEventsScheduled: 'Не заплановано жодних майбутніх подій.',
     noValue: 'Немає значення',
+    noVisibleReferences: 'Немає доступних для перегляду місць використання.',
     of: 'з',
     only: 'Лише',
     open: 'Відкрити',
@@ -481,6 +483,14 @@ export const ukTranslations: DefaultTranslationsObject = {
     presets: 'Попередньо налаштовані параметри',
     previous: 'Попередній',
     previousPage: 'Попередня сторінка таблиці',
+    referenceIndexIncomplete:
+      'Деякі місця використання можуть не відображатися до завершення індексування посилань.',
+    referenceLocations_one: '{{count}} місце',
+    referenceLocations_other: 'Кількість місць: {{count}}',
+    references: 'Посилання',
+    referenceSafeSubset: 'Продовжити з документами, які не потребують підтвердження',
+    referenceWarning:
+      'Ця дія може вплинути на вміст, у якому використовується цей документ. Перш ніж продовжити, перегляньте місця використання.',
     reindex: 'Повторне індексування',
     reindexingAll: 'Перебудова індексів для всіх {{collections}}.',
     reloadDocument: 'Перезавантажити документ',
@@ -573,6 +583,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     value: 'Значення',
     viewing: 'Перегляд',
     viewReadOnly: 'Перегляд тільки для читання',
+    viewUses: 'Переглянути місця використання',
     welcome: 'Вітаю',
     where: 'Де',
     yes: 'Так',

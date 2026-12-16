@@ -11,10 +11,13 @@ import { deleteOperation } from '../operations/delete.js'
 export const deleteHandler: PayloadHandler = async (req) => {
   const collection = getRequestCollection(req)
 
-  const { depth, overrideLock, populate, select, trash, where } = parseParams(req.query)
+  const { confirmReferenceIDs, depth, overrideLock, populate, select, trash, where } = parseParams(
+    req.query,
+  )
 
   const result = await deleteOperation({
     collection,
+    confirmReferenceIDs,
     depth,
     overrideLock: overrideLock ?? false,
     populate,
@@ -74,7 +77,9 @@ export const deleteHandler: PayloadHandler = async (req) => {
     },
     {
       headers,
-      status: httpStatus.BAD_REQUEST,
+      status: result.errors.some((error) => error.code === 'REFERENCE_CONFIRMATION_REQUIRED')
+        ? httpStatus.CONFLICT
+        : httpStatus.BAD_REQUEST,
     },
   )
 }

@@ -24,6 +24,7 @@ import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../fields/hooks/beforeValidate/index.js'
 import { deepCopyObjectSimple } from '../../index.js'
+import { synchronizeReferences } from '../../references/synchronize.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { checkDocumentLockStatus } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
@@ -575,6 +576,8 @@ export const updateOperation = async <
         delete resultWithLocales['globalType']
       }
     }
+
+    await synchronizeReferences({ req, sourceSlug: globalConfig.slug, sourceType: 'global' })
 
     // /////////////////////////////////////
     // afterRead - Fields

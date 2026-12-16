@@ -327,6 +327,7 @@ export const isTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Þetta mun eyða núverandi leitargrunn og endursetja leitargrunn fyrir færslur í öllum söfnum.',
     confirmRestoration: 'Staðfesta endurheimtu',
+    continueAnyway: 'Halda samt áfram',
     copied: 'Afritað',
     copy: 'Afrita',
     copyField: 'Afrita svæði',
@@ -459,6 +460,7 @@ export const isTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Ekki sýnt í töflu',
     noUpcomingEventsScheduled: 'Engir komandi viðburðir áætlaðir.',
     noValue: 'Ekkert gildi',
+    noVisibleReferences: 'Engin notkun er sýnileg þér.',
     of: 'af',
     only: 'Aðeins',
     open: 'Opna',
@@ -481,6 +483,14 @@ export const isTranslations: DefaultTranslationsObject = {
     presets: 'Forsnið',
     previous: 'Fyrri',
     previousPage: 'Fyrri síða töflu',
+    referenceIndexIncomplete:
+      'Suma notkunarstaði gæti vantað þar til skráningu tilvísana er lokið.',
+    referenceLocations_one: '{{count}} staður',
+    referenceLocations_other: 'Fjöldi staða: {{count}}',
+    references: 'Tilvísanir',
+    referenceSafeSubset: 'Halda áfram með skjöl sem þarfnast ekki staðfestingar',
+    referenceWarning:
+      'Þessi aðgerð getur haft áhrif á efni sem notar þetta skjal. Skoðaðu hvar skjalið er notað áður en þú heldur áfram.',
     reindex: 'Endursetja leitargrunn',
     reindexingAll: 'Endursetja leitargrunn fyrir allar {{collections}}.',
     reloadDocument: 'Endurhlaða skjal',
@@ -575,6 +585,7 @@ export const isTranslations: DefaultTranslationsObject = {
     value: 'Gildi',
     viewing: 'Skoða',
     viewReadOnly: 'Skoða sem skrifvarið',
+    viewUses: 'Skoða notkun',
     welcome: 'Velkomin',
     where: 'Hvar',
     yes: 'Já',

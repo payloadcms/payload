@@ -332,6 +332,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Это удалит существующие индексы и переиндексирует документы во всех коллекциях.',
     confirmRestoration: 'Подтвердите восстановление',
+    continueAnyway: 'Всё равно продолжить',
     copied: 'Скопировано',
     copy: 'Скопировать',
     copyField: 'Копировать поле',
@@ -467,6 +468,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Не отображается в таблице',
     noUpcomingEventsScheduled: 'Нет запланированных предстоящих событий.',
     noValue: 'Нет значения',
+    noVisibleReferences: 'Нет доступных для просмотра мест использования.',
     of: 'из',
     only: 'Только',
     open: 'Открыть',
@@ -489,6 +491,14 @@ export const ruTranslations: DefaultTranslationsObject = {
     presets: 'Предустановки',
     previous: 'Предыдущий',
     previousPage: 'Предыдущая страница таблицы',
+    referenceIndexIncomplete:
+      'До завершения индексации ссылок некоторые места использования могут не отображаться.',
+    referenceLocations_one: '{{count}} место',
+    referenceLocations_other: 'Количество мест: {{count}}',
+    references: 'Ссылки',
+    referenceSafeSubset: 'Продолжить с документами, которые не требуют подтверждения',
+    referenceWarning:
+      'Это действие может повлиять на содержимое, в котором используется этот документ. Перед продолжением проверьте места использования.',
     reindex: 'Переиндексировать',
     reindexingAll: 'Переиндексирование всех {{collections}}.',
     reloadDocument: 'Перезагрузить документ',
@@ -583,6 +593,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     value: 'Значение',
     viewing: 'Просмотр',
     viewReadOnly: 'Просмотр только для чтения',
+    viewUses: 'Посмотреть места использования',
     welcome: 'Добро пожаловать',
     where: 'Где',
     yes: 'Да',

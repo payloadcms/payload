@@ -39,8 +39,9 @@ import { abortAndIgnore } from '../../utilities/abortAndIgnore.js'
 import { getFilesFromClipboard } from '../../utilities/getFilesFromClipboard.js'
 import { normalizeRelationshipValue } from '../../utilities/normalizeRelationshipValue.js'
 import { fieldBaseClass } from '../shared/index.js'
-import { UploadComponentHasMany } from './HasMany/index.js'
+import { getUploadRowIDs } from './getUploadRowIDs.js'
 import './index.css'
+import { UploadComponentHasMany } from './HasMany/index.js'
 import { UploadComponentHasOne } from './HasOne/index.js'
 
 export const baseClass = 'upload'
@@ -749,8 +750,17 @@ export function UploadInput(props: UploadInputProps) {
                 />
               ) : (
                 <div className={`${baseClass}__loadingRows`}>
-                  {value.map((id) => (
-                    <ShimmerEffect height="40px" key={typeof id === 'object' ? id.value : id} />
+                  {getUploadRowIDs({
+                    rows: value.map((item) =>
+                      typeof item === 'object'
+                        ? { id: item.value, collection: item.relationTo }
+                        : {
+                            id: item,
+                            collection: typeof relationTo === 'string' ? relationTo : undefined,
+                          },
+                    ),
+                  }).map((rowID) => (
+                    <ShimmerEffect height="40px" key={rowID} />
                   ))}
                 </div>
               )}

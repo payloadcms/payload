@@ -36,6 +36,7 @@ import { getPreferencesCollection, preferencesCollectionSlug } from '../preferen
 import { getQueryPresetsConfig, queryPresetsCollectionSlug } from '../query-presets/config.js'
 import { getDefaultJobsCollection, jobsCollectionSlug } from '../queues/config/collection.js'
 import { getJobStatsGlobal } from '../queues/config/global.js'
+import { getReferencesCollection, referencesCollectionSlug } from '../references/collection.js'
 import {
   stagedUploadEndpoints,
   uploadInstructionsEndpoint,
@@ -586,6 +587,25 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
     config.jobs.tasks?.some((task) => task.concurrency) ||
     config.jobs.workflows?.some((workflow) => workflow.concurrency),
   )
+
+  if (config.collections!.some(({ references }) => references)) {
+    if (collectionSlugs.has(referencesCollectionSlug)) {
+      throw new DuplicateCollection('slug', referencesCollectionSlug)
+    }
+    config.collections!.push(
+      sanitizeCollection(
+        config as unknown as Config,
+        getReferencesCollection({
+          collections: [...collectionSlugs].filter(
+            (slug) => slug !== config.kv?.kvCollection?.slug,
+          ),
+          globals: config.globals!.map(({ slug }) => slug),
+        }),
+        richTextSanitizers,
+        validRelationships,
+      ),
+    )
+  }
 
   // Need to add default jobs collection before locked documents collections
   if (config.jobs.enabled) {
