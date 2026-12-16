@@ -10,6 +10,8 @@ import type {
 import type { PayloadSDK } from '../index.js'
 import type { DataFromCollectionSlug, PopulateType } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type FindVersionByIDOptions<
   T extends PayloadTypesShape,
   TSlug extends CollectionSlug<T>,
@@ -77,7 +79,7 @@ export async function findVersionByID<
       args: options,
       init,
       method: 'GET',
-      path: `/${options.collection}/versions/${options.id}`,
+      path: `/${encodePathSegment({ segment: options.collection })}/versions/${encodePathSegment({ segment: options.id })}`,
     })
 
     return response.json()

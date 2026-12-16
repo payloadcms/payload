@@ -10,6 +10,7 @@ import { ensureCompilationIsDone, initPageConsoleErrorCatch } from '../__helpers
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
+import { editor, pagesSlug, sectionSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -150,5 +151,88 @@ describe('Nested Docs Plugin', () => {
       await page.goto(url.edit(childID))
       await expect(page.locator(slugClass).nth(0)).toHaveValue('child-updated-draft')
     })
+  })
+})
+
+describe('Editor breadcrumbs', () => {
+  let app: Awaited<ReturnType<typeof initPayloadE2ENoConfig<Config>>>
+  const pageIDs: string[] = []
+  let guide: PayloadPage
+  let chapter: PayloadPage
+
+  test.beforeAll(async () => {
+    app = await initPayloadE2ENoConfig<Config>({ dirname })
+  })
+
+  async function createPage({
+    slug,
+    parent,
+    title,
+  }: {
+    parent?: string
+    slug: string
+    title: string
+  }) {
+    const doc = await app.payload.create({
+      collection: pagesSlug,
+      data: { slug, _status: 'published', parent, title },
+    })
+    pageIDs.push(doc.id)
+    return doc
+  }
+
+  test.beforeEach(async ({ page }) => {
+    const section = await createPage({ slug: sectionSlug, title: 'Handbook' })
+    guide = await createPage({ slug: 'guide', parent: section.id, title: 'Guide' })
+    chapter = await createPage({ slug: 'chapter', parent: guide.id, title: 'Chapter' })
+
+    const login = await page.request.post(app.serverURL + '/api/users/login', { data: editor })
+    await expect(login).toBeOK()
+  })
+
+  test.afterEach(async () => {
+    for (const id of pageIDs.splice(0).reverse()) {
+      await app.payload.delete({ id, collection: pagesSlug })
+    }
+  })
+
+  async function renamePage({ id, page, title }: { id: string; page: Page; title: string }) {
+    await page.goto(new AdminUrlUtil(app.serverURL, pagesSlug).edit(id))
+    await page.locator('#field-title').fill(title)
+    await page.locator('#action-save').click()
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully')
+  }
+
+  async function readTrail(id: string) {
+    const { docs } = await app.payload.find({
+      collection: pagesSlug,
+      depth: 0,
+      where: { id: { equals: id } },
+    })
+    return docs[0]?.breadcrumbs
+  }
+
+  test('should save the readable trail when editing a child', async ({ page }) => {
+    const [, guideRow, chapterRow] = (await readTrail(chapter.id))!
+    await renamePage({ id: chapter.id, page, title: 'Revised chapter' })
+    await expect
+      .poll(() => readTrail(chapter.id))
+      .toEqual([
+        { id: guideRow?.id, doc: guide.id, label: 'Guide', url: '/guide' },
+        { id: chapterRow?.id, doc: chapter.id, label: 'Revised chapter', url: '/guide/chapter' },
+      ])
+  })
+
+  test('should refresh the readable child trail when renaming its parent', async ({ page }) => {
+    const topic = await createPage({ slug: 'topic', parent: chapter.id, title: 'Topic' })
+    const [, guideRow, chapterRow, topicRow] = (await readTrail(topic.id))!
+    await renamePage({ id: chapter.id, page, title: 'Revised chapter' })
+    await expect
+      .poll(() => readTrail(topic.id))
+      .toEqual([
+        { id: guideRow?.id, doc: guide.id, label: 'Guide', url: '/guide' },
+        { id: chapterRow?.id, doc: chapter.id, label: 'Revised chapter', url: '/guide/chapter' },
+        { id: topicRow?.id, doc: topic.id, label: 'Topic', url: '/guide/chapter/topic' },
+      ])
   })
 })
