@@ -175,6 +175,19 @@ export const getConfig: () => Partial<Config> = () => ({
       versions: { drafts: true },
     },
     {
+      slug: 'wide-row',
+      authorship: false,
+      fields: [
+        // Leave room for the joined array in D1’s 100-column result limit.
+        ...Array.from({ length: 93 }, (_, i): TextField => ({ name: `field${i}`, type: 'text' })),
+        { name: 'active', type: 'checkbox' },
+        { name: 'metadata', type: 'json' },
+        { name: 'score', type: 'number' },
+        { name: 'items', type: 'array', fields: [{ name: 'label', type: 'text' }] },
+      ],
+      versions: false,
+    },
+    {
       slug: 'simple',
       // Disabled: authorship adds a `_rels` field that defeats the single-call `RETURNING`
       // fast path this collection's postgres-logs benchmark measures.
