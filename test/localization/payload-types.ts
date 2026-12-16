@@ -86,6 +86,7 @@ export type LexicalNodes_A61051A9 =
       | 'nested-arrays'
       | 'nested-field-tables'
       | 'localized-drafts'
+      | 'localized-field-access'
       | 'localized-query-targets'
       | 'localized-query-references'
       | 'localized-date-fields'
@@ -148,6 +149,7 @@ export interface Config {
     'nested-arrays': NestedArray;
     'nested-field-tables': NestedFieldTable;
     'localized-drafts': LocalizedDraft;
+    'localized-field-access': LocalizedFieldAccess;
     'localized-query-targets': LocalizedQueryTarget;
     'localized-query-references': LocalizedQueryReference;
     'localized-date-fields': LocalizedDateField;
@@ -187,6 +189,7 @@ export interface Config {
     'nested-arrays': NestedArraysSelect<false> | NestedArraysSelect<true>;
     'nested-field-tables': NestedFieldTablesSelect<false> | NestedFieldTablesSelect<true>;
     'localized-drafts': LocalizedDraftsSelect<false> | LocalizedDraftsSelect<true>;
+    'localized-field-access': LocalizedFieldAccessSelect<false> | LocalizedFieldAccessSelect<true>;
     'localized-query-targets': LocalizedQueryTargetsSelect<false> | LocalizedQueryTargetsSelect<true>;
     'localized-query-references': LocalizedQueryReferencesSelect<false> | LocalizedQueryReferencesSelect<true>;
     'localized-date-fields': LocalizedDateFieldsSelect<false> | LocalizedDateFieldsSelect<true>;
@@ -574,6 +577,25 @@ export interface LocalizedDraft {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-field-access".
+ */
+export interface LocalizedFieldAccess {
+  id: string;
+  title?: string | null;
+  notes?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1438,6 +1460,10 @@ export interface PayloadLockedDocument {
         value: string | LocalizedDraft;
       } | null)
     | ({
+        relationTo: 'localized-field-access';
+        value: string | LocalizedFieldAccess;
+      } | null)
+    | ({
         relationTo: 'localized-query-targets';
         value: string | LocalizedQueryTarget;
       } | null)
@@ -1768,6 +1794,18 @@ export interface LocalizedDraftsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-field-access_select".
+ */
+export interface LocalizedFieldAccessSelect<T extends boolean = true> {
+  title?: T;
+  notes?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2964,6 +3002,7 @@ export interface CollectionQueryWidget {
       | 'nested-arrays'
       | 'nested-field-tables'
       | 'localized-drafts'
+      | 'localized-field-access'
       | 'localized-query-targets'
       | 'localized-query-references'
       | 'localized-date-fields'
@@ -3018,6 +3057,7 @@ export interface ActivityWidget {
           | 'nested-arrays'
           | 'nested-field-tables'
           | 'localized-drafts'
+          | 'localized-field-access'
           | 'localized-query-targets'
           | 'localized-query-references'
           | 'localized-date-fields'
