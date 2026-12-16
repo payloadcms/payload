@@ -1,4 +1,4 @@
-import { type Field, type FieldState, type ServerFunction, UnauthorizedError } from 'payload'
+import type { Field, FieldState, ServerFunction } from 'payload'
 
 import { getClientConfig } from '../../../utilities/getClientConfig.js'
 import { getClientSchemaMap } from '../../../utilities/getClientSchemaMap.js'
@@ -46,10 +46,6 @@ export const _internal_renderFieldHandler: ServerFunction<
   Promise<RenderFieldServerFnReturnType>
   // eslint-disable-next-line @typescript-eslint/require-await
 > = async ({ name, hidden, initialValue, label, path, req, schemaPath, user }) => {
-  if (!req.user) {
-    throw new UnauthorizedError()
-  }
-
   const [entityType, entitySlug, ...fieldPath] = schemaPath.split('.')
 
   const schemaMap = getSchemaMap({

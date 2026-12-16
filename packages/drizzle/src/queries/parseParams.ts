@@ -123,7 +123,8 @@ export function parseParams({
             where: condition,
           })
           if (builtConditions.length > 0) {
-            result = conditionOperator(...builtConditions)
+            // A where object can hold both `and` and `or` groups, so every group must constrain the result
+            constraints.push(conditionOperator(...builtConditions))
           }
         } else {
           // It's a path - and there can be multiple comparisons on a single path.
@@ -702,14 +703,7 @@ export function parseParams({
     }
   }
   if (constraints.length > 0) {
-    if (result) {
-      result = and(result, ...constraints)
-    } else {
-      result = and(...constraints)
-    }
-  }
-  if (constraints.length === 1 && !result) {
-    ;[result] = constraints
+    result = and(...constraints)
   }
 
   return result

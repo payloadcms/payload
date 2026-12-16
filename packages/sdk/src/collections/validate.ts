@@ -4,6 +4,8 @@ import type { DeepPartial } from 'ts-essentials'
 import type { PayloadSDK } from '../index.js'
 import type { RequiredDataFromCollectionSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type ValidationLocaleOption<T extends PayloadTypesShape> =
   | 'all'
   | readonly [TypedLocale<T>, ...TypedLocale<T>[]]
@@ -54,7 +56,7 @@ export async function validate<T extends PayloadTypesShape, TSlug extends Collec
     init,
     json: options.data ?? {},
     method: 'POST',
-    path: `/${options.collection}${options.id === undefined ? '' : `/${encodeURIComponent(String(options.id))}`}/validate`,
+    path: `/${encodePathSegment({ segment: options.collection })}${options.id === undefined ? '' : `/${encodePathSegment({ segment: options.id })}`}/validate`,
   })
 
   return response.json()
