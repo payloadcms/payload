@@ -133,9 +133,11 @@ function runPopupFocusTests({ isShadowRoot }: { isShadowRoot: boolean }) {
       { wrapper: Root },
     )
     const background = screen.getByRole('button', { name: 'Background action' })
-    const modalAction = screen.getByRole('button', { name: 'Modal action' })
+    const modal = screen.getByRole('dialog', { name: 'Non-trapping modal' })
+    const modalAction = modal.getByRole('button', { name: 'Modal action' })
 
     await expect.element(modalAction).toBeVisible()
+    await expect.element(modal).toHaveAttribute('aria-modal', 'false')
     await expect.element(background).toBeVisible()
     await modalAction.click()
     await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
@@ -162,15 +164,19 @@ function runPopupFocusTests({ isShadowRoot }: { isShadowRoot: boolean }) {
 
     const screen = await render(<Fixture />, { wrapper: Root })
     const background = screen.getByTestId('background-action')
+    const modal = screen.getByRole('dialog', { name: 'Changing focus trap' })
 
     await expect.poll(() => background.element().inert).toBe(true)
     await expect.element(background).toHaveAttribute('aria-hidden', 'true')
+    await expect.element(modal).toHaveAttribute('aria-modal', 'true')
     await screen.rerender(<Fixture shouldTrapFocus={false} />)
     await expect.poll(() => background.element().inert).toBe(false)
     await expect.element(background).toHaveAttribute('aria-hidden', 'false')
+    await expect.element(modal).toHaveAttribute('aria-modal', 'false')
     await screen.rerender(<Fixture />)
     await expect.poll(() => background.element().inert).toBe(true)
     await expect.element(background).toHaveAttribute('aria-hidden', 'true')
+    await expect.element(modal).toHaveAttribute('aria-modal', 'true')
   })
 
   test('should remember the action and parent menu triggers for focus restoration', async () => {
