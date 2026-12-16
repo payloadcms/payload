@@ -74,7 +74,7 @@ Returns a `Promise<void>` that resolves when the save succeeds. The promise reje
 
 ## Example
 
-This color picker adds a color to the displayed history only after the server saves it. If a save fails, the user can select the same color again to retry.
+Pick red twice and you'll see it only once in your history. If the first save fails, the second click tries again.
 
 ```tsx
 'use client'

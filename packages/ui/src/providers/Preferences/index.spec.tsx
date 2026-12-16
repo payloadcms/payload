@@ -5,9 +5,13 @@ import { PreferencesProvider, usePreferences } from './index.js'
 
 vi.stubGlobal('process', { env: {} })
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  useAuth: vi.fn<() => { user: null | { id: string } }>(() => ({ user: { id: 'user' } })),
+}))
 
-vi.mock('../Auth/index.js', () => ({ useAuth: () => ({ user: { id: 'user' } }) }))
+vi.mock('../Auth/index.js', () => ({ useAuth: mocks.useAuth }))
 vi.mock('../Config/index.js', () => ({
   useConfig: () => ({ config: { routes: { api: '/api' } } }),
 }))
@@ -497,6 +501,189 @@ test('should allow a first update when the server confirms the preference is mis
   await preferences.setPreference('collection-posts', updater)
   expect(updater).toHaveBeenCalledWith(null)
   expect(mocks.post).toHaveBeenCalledOnce()
+})
+
+test('should base a queued updater on the earlier save while a later replacement is pending', async () => {
+  const preferences = await renderPreferences()
+  const key = 'collection-posts'
+  const table = { documentLayout: 'table', limit: 10 }
+  const firstResponse = Promise.withResolvers<Response>()
+  const gridResponse = Promise.withResolvers<Response>()
+
+  mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: table }))
+  mocks.post
+    .mockReset()
+    .mockReturnValueOnce(firstResponse.promise)
+    .mockReturnValueOnce(gridResponse.promise)
+    .mockResolvedValueOnce(new Response(null))
+
+  const first = preferences.setPreference(key, table)
+  const update = preferences.setPreference(key, (current) => ({ ...current, limit: 20 }))
+  const grid = preferences.setPreference(key, { ...table, documentLayout: 'grid' })
+
+  firstResponse.resolve(new Response(null))
+  await Promise.all([first, update])
+  gridResponse.resolve(new Response(null, { status: 500 }))
+  await expect(grid).rejects.toThrow('500')
+  expect(JSON.parse(mocks.post.mock.calls[2][1].body).value).toEqual({ ...table, limit: 20 })
+})
+
+test('should reject a duplicate layout change even if a queued limit change succeeds', async () => {
+  const preferences = await renderPreferences()
+  const key = 'collection-posts'
+  const table = { documentLayout: 'table', limit: 10 }
+  const grid = { documentLayout: 'grid' }
+  const response = Promise.withResolvers<Response>()
+
+  preferences.syncPreference(key, table)
+  mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: table }))
+  mocks.post.mockReset().mockReturnValueOnce(response.promise).mockResolvedValue(new Response(null))
+
+  const first = preferences.setPreference(key, grid, true)
+
+  await vi.waitFor(() => expect(mocks.post).toHaveBeenCalledOnce())
+  const limit = preferences.setPreference(key, { limit: 20 }, true)
+
+  await vi.waitFor(async () =>
+    expect(await preferences.getPreference(key)).toEqual({ ...grid, limit: 20 }),
+  )
+  const duplicate = preferences.setPreference(key, grid, true)
+  const results = Promise.allSettled([first, limit, duplicate])
+
+  response.resolve(new Response(null, { status: 500 }))
+  expect(await results).toMatchObject([
+    { status: 'rejected' },
+    { status: 'fulfilled' },
+    { status: 'rejected' },
+  ])
+  expect(mocks.post).toHaveBeenCalledTimes(2)
+  expect(JSON.parse(mocks.post.mock.calls[1][1].body).value).toEqual({ ...table, limit: 20 })
+})
+
+test('should share an immediate HTTP failure with an identical merged caller', async () => {
+  const preferences = await renderPreferences()
+
+  mocks.post.mockReset().mockResolvedValue(new Response(null, { status: 500 }))
+  const first = preferences.setPreference('view', 'grid')
+  const duplicate = preferences.setPreference('view', 'grid', true)
+
+  expect(await Promise.allSettled([first, duplicate])).toMatchObject([
+    { status: 'rejected' },
+    { status: 'rejected' },
+  ])
+  expect(mocks.post).toHaveBeenCalledOnce()
+})
+
+test('should keep the last collapsed rows when a field is reverted in the same batch', async () => {
+  const preferences = await renderPreferences()
+  const key = 'collection-posts-1'
+  const expanded = { fields: { items: { collapsed: [] } } }
+
+  preferences.syncPreference(key, expanded)
+  mocks.post.mockReset().mockResolvedValue(new Response(null))
+
+  const collapse = preferences.setPreference(key, { fields: { items: { collapsed: ['1'] } } }, true)
+  const expand = preferences.setPreference(key, expanded, true)
+
+  await Promise.all([collapse, expand])
+  expect(await preferences.getPreference(key)).toEqual(expanded)
+  expect(mocks.post).not.toHaveBeenCalled()
+})
+
+test('should preserve a successful read when a concurrent direct save fails', async () => {
+  const preferences = await renderPreferences()
+  const key = 'collection-posts'
+  const saved = { documentLayout: 'table', limit: 10 }
+  const read = Promise.withResolvers<Response>()
+
+  mocks.get.mockReset().mockReturnValueOnce(read.promise)
+  mocks.post
+    .mockReset()
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+    .mockResolvedValueOnce(new Response(null))
+
+  const update = preferences.setPreference(key, (current) => ({
+    ...current,
+    documentLayout: 'grid',
+  }))
+
+  await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledOnce())
+  await expect(preferences.setPreference(key, saved)).rejects.toThrow('500')
+  read.resolve(Response.json({ value: saved }))
+  await update
+  expect(JSON.parse(mocks.post.mock.calls[1][1].body).value).toEqual({
+    ...saved,
+    documentLayout: 'grid',
+  })
+})
+
+test('should share a queued merge failure after a later direct save completes', async () => {
+  const preferences = await renderPreferences()
+  const key = 'collection-posts'
+  const table = { documentLayout: 'table' }
+  const grid = { documentLayout: 'grid' }
+  const response = Promise.withResolvers<Response>()
+
+  preferences.syncPreference(key, table)
+  mocks.post
+    .mockReset()
+    .mockReturnValueOnce(response.promise)
+    .mockResolvedValueOnce(new Response(null))
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+
+  const first = preferences.setPreference(key, () => table)
+
+  await vi.waitFor(() => expect(mocks.post).toHaveBeenCalledOnce())
+  const queued = preferences.setPreference(key, grid, true)
+
+  await vi.waitFor(async () => expect(await preferences.getPreference(key)).toEqual(grid))
+  await preferences.setPreference(key, table)
+  const duplicate = preferences.setPreference(key, grid, true)
+  const results = Promise.allSettled([queued, duplicate])
+
+  response.resolve(new Response(null))
+  await first
+  expect(await results).toMatchObject([{ status: 'rejected' }, { status: 'rejected' }])
+  expect(mocks.post).toHaveBeenCalledTimes(3)
+})
+
+test('should discard queued field changes when another user signs in', async () => {
+  let preferences: ReturnType<typeof usePreferences>
+  const key = 'collection-posts-1'
+  const firstResponse = Promise.withResolvers<Response>()
+  const changes = { fields: { items: { collapsed: ['1'] } } }
+
+  function Consumer() {
+    preferences = usePreferences()
+    return null
+  }
+
+  const provider = () => (
+    <PreferencesProvider>
+      <Consumer />
+    </PreferencesProvider>
+  )
+  const view = await render(provider())
+
+  mocks.post
+    .mockReset()
+    .mockReturnValueOnce(firstResponse.promise)
+    .mockResolvedValue(new Response(null))
+  mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: {} }))
+  const first = preferences!.setPreference(key, {})
+  const queued = preferences!.setPreference(key, changes, true)
+  const result = Promise.allSettled([queued])
+
+  await vi.waitFor(async () => expect(await preferences!.getPreference(key)).toEqual(changes))
+  mocks.useAuth.mockReturnValueOnce({ user: null })
+  await view.rerender(provider())
+  mocks.useAuth.mockReturnValueOnce({ user: { id: 'another-user' } })
+  await view.rerender(provider())
+  firstResponse.resolve(new Response(null))
+  await first
+  expect(await result).toMatchObject([{ status: 'rejected' }])
+  expect(mocks.post).toHaveBeenCalledOnce()
+  expect(mocks.get).not.toHaveBeenCalled()
 })
 
 async function renderPreferences() {
