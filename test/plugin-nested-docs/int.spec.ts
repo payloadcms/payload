@@ -2,7 +2,7 @@ import type { ArrayField, DataFromCollectionSlug, Payload, RelationshipField, Wh
 
 import { getParents } from '@payloadcms/plugin-nested-docs'
 import path from 'path'
-import { createLocalReq } from 'payload'
+import { createLocalReq, ValidationError } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -643,6 +643,251 @@ describe('@payloadcms/plugin-nested-docs', () => {
         grandchild.id,
       ])
       expect(legacy.categorization.at(-1).url).toBe('/Archive/child/grandchild')
+    })
+  })
+
+  describe('circular parent relationships', () => {
+    const createdCategoryIDs: (number | string)[] = []
+    const createdPageIDs: (number | string)[] = []
+
+    afterEach(async () => {
+      for (const id of createdPageIDs) {
+        await payload.delete({ id, collection: 'pages' })
+      }
+
+      createdPageIDs.length = 0
+
+      // Clear every parent first so deleting a document never walks a loop
+      for (const id of createdCategoryIDs) {
+        await setOwnerWithoutHooks({ id, ownerID: null })
+      }
+
+      for (const id of createdCategoryIDs) {
+        await payload.delete({ id, collection: 'categories' })
+      }
+
+      createdCategoryIDs.length = 0
+    })
+
+    // Writes the parent straight to the database, skipping hooks and validation, the way a
+    // migration or a direct adapter write would
+    const setOwnerWithoutHooks = async ({
+      id,
+      ownerID,
+    }: {
+      id: number | string
+      ownerID: null | number | string
+    }) => {
+      await payload.db.updateOne({
+        id,
+        collection: 'categories',
+        data: { owner: ownerID },
+      })
+    }
+
+    // The parent field's own filterOptions also throw a ValidationError, so match the loop message
+    const expectLoopError = async ({
+      operation,
+      path,
+    }: {
+      operation: Promise<unknown>
+      path: string
+    }) => {
+      const error = await operation.then(
+        () => undefined,
+        (err: unknown) => err,
+      )
+
+      expect(error).toBeInstanceOf(ValidationError)
+      expect(error).toMatchObject({
+        data: { errors: [{ message: expect.stringContaining('loop'), path }] },
+      })
+    }
+
+    const createCategory = async ({
+      name,
+      locale,
+      owner,
+    }: {
+      locale?: 'de' | 'en' | 'es'
+      name: string
+      owner?: number | string
+    }) => {
+      const category = await payload.create({
+        collection: 'categories',
+        data: { name, owner },
+        locale,
+      })
+
+      createdCategoryIDs.push(category.id)
+
+      return category
+    }
+
+    const createLoop = async () => {
+      const first = await createCategory({ name: 'first' })
+      const second = await createCategory({ name: 'second', owner: first.id })
+
+      await setOwnerWithoutHooks({ id: first.id, ownerID: second.id })
+
+      return { first, second }
+    }
+
+    it('should reject a parent that closes a loop through another locale', async () => {
+      const first = await createCategory({ name: 'first' })
+      const second = await createCategory({ name: 'second', locale: 'de', owner: first.id })
+
+      await expectLoopError({
+        operation: payload.update({
+          id: first.id,
+          collection: 'categories',
+          data: { owner: second.id },
+          locale: 'en',
+        }),
+        path: 'owner',
+      })
+
+      const storedFirst = await payload.findByID({ id: first.id, collection: 'categories' })
+
+      expect(storedFirst.owner).toBeFalsy()
+    })
+
+    it('should reject saving a document that is already part of a stored loop', async () => {
+      const { first } = await createLoop()
+
+      await expectLoopError({
+        operation: payload.update({
+          id: first.id,
+          collection: 'categories',
+          data: { name: 'first updated' },
+        }),
+        path: 'owner',
+      })
+
+      const storedFirst = await payload.findByID({
+        id: first.id,
+        collection: 'categories',
+        overrideAccess: true,
+      })
+
+      expect(storedFirst.name).toBe('first')
+    })
+
+    it('should stop building breadcrumbs when an ancestor loop is reached', async () => {
+      const { first, second } = await createLoop()
+      const child = await createCategory({ name: 'child', owner: first.id })
+
+      const storedChild = await payload.findByID({ id: child.id, collection: 'categories' })
+
+      expect(storedChild.categorization.map((crumb) => crumb.doc)).toStrictEqual([
+        second.id,
+        first.id,
+        child.id,
+      ])
+    })
+
+    it('should break a stored loop when the parent is cleared', async () => {
+      const { first, second } = await createLoop()
+
+      await payload.update({
+        id: first.id,
+        collection: 'categories',
+        data: { owner: null },
+      })
+
+      const storedSecond = await payload.findByID({ id: second.id, collection: 'categories' })
+
+      expect(storedSecond.categorization.map((crumb) => crumb.doc)).toStrictEqual([
+        first.id,
+        second.id,
+      ])
+    })
+
+    it('should publish a parent when a child draft points back at it', async () => {
+      const child = await payload.create({
+        collection: 'pages',
+        data: { slug: 'child', _status: 'published', title: 'child' },
+        overrideAccess: true,
+      })
+      const parent = await payload.create({
+        collection: 'pages',
+        data: { slug: 'parent', _status: 'published', title: 'parent' },
+        overrideAccess: true,
+      })
+
+      createdPageIDs.push(child.id, parent.id)
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { _status: 'draft', parent: parent.id },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      const publishedParent = await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published', parent: child.id },
+        overrideAccess: true,
+      })
+
+      expect(publishedParent.parent).toBeTruthy()
+
+      // Publishing the child's draft now would close the loop
+      await expectLoopError({
+        operation: payload.update({
+          id: child.id,
+          collection: 'pages',
+          data: { _status: 'published' },
+          overrideAccess: true,
+        }),
+        path: 'parent',
+      })
+    })
+
+    it('should save a draft whose new parent is still published under it', async () => {
+      const parent = await payload.create({
+        collection: 'pages',
+        data: { slug: 'parent', _status: 'published', title: 'parent' },
+        overrideAccess: true,
+      })
+      const child = await payload.create({
+        collection: 'pages',
+        data: { slug: 'child', _status: 'published', parent: parent.id, title: 'child' },
+        overrideAccess: true,
+      })
+
+      createdPageIDs.push(parent.id, child.id)
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { _status: 'draft', parent: null },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      const draftParent = await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'draft', parent: child.id },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      expect(draftParent.parent).toBeTruthy()
+
+      // The child is still published under the parent, so publishing the parent's draft is a loop
+      await expectLoopError({
+        operation: payload.update({
+          id: parent.id,
+          collection: 'pages',
+          data: { _status: 'published' },
+          overrideAccess: true,
+        }),
+        path: 'parent',
+      })
     })
   })
 })
