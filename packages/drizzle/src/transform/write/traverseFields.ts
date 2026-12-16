@@ -76,6 +76,8 @@ type Args = {
   selects: {
     [tableName: string]: Record<string, unknown>[]
   }
+  /** Array and block rows delete their selections when the parent row is replaced. */
+  selectsToDelete?: RowToInsert['selectsToDelete']
   texts: Record<string, unknown>[]
   textsToDelete: TextToDelete[]
   /**
@@ -112,6 +114,7 @@ export const traverseFields = ({
   relationshipsToDelete,
   row,
   selects,
+  selectsToDelete,
   texts,
   textsToDelete,
   withinArrayOrBlockLocale,
@@ -207,6 +210,9 @@ export const traverseFields = ({
     }
 
     if (field.type === 'blocks' && !adapter.blocksAsJSON) {
+      if (fieldData === undefined) {
+        return
+      }
       addBlockTablesToDelete({ adapter, baseTableName, blocksToDelete, field })
 
       // Block rows are replaced in full like array rows, so their path-keyed rows are cleared by
@@ -303,6 +309,7 @@ export const traverseFields = ({
               relationshipsToDelete,
               row,
               selects,
+              selectsToDelete,
               texts,
               textsToDelete,
               withinArrayOrBlockLocale: localeKey,
@@ -338,6 +345,7 @@ export const traverseFields = ({
             relationshipsToDelete,
             row,
             selects,
+            selectsToDelete,
             texts,
             textsToDelete,
             withinArrayOrBlockLocale,
@@ -348,351 +356,89 @@ export const traverseFields = ({
       return
     }
 
-    if (field.type === 'relationship' || field.type === 'upload') {
-      const relationshipPath = `${path || ''}${field.name}`
-
-      // Handle $push operation for relationship fields
-      if (
-        fieldData &&
-        typeof fieldData === 'object' &&
-        'hasMany' in field &&
-        field.hasMany &&
-        ('$push' in fieldData ||
-          (field.localized &&
-            Object.values(fieldData).some(
-              (localeValue) =>
-                localeValue &&
-                typeof localeValue === 'object' &&
-                '$push' in (localeValue as Record<string, unknown>),
-            )))
-      ) {
-        let itemsToAppend: unknown[]
-
-        if (field.localized) {
-          let hasLocaleOperations = false
-          Object.entries(fieldData).forEach(([localeKey, localeValue]) => {
-            if (localeValue && typeof localeValue === 'object' && '$push' in localeValue) {
-              hasLocaleOperations = true
-              const push = localeValue.$push
-              const localeItems = Array.isArray(push) ? push : [push]
-
-              localeItems.forEach((item) => {
-                const relationshipToAppend: RelationshipToAppend = {
-                  locale: localeKey,
-                  path: relationshipPath,
-                  value: item,
-                }
-
-                // Handle polymorphic relationships
-                if (
-                  Array.isArray(field.relationTo) &&
-                  item &&
-                  typeof item === 'object' &&
-                  'relationTo' in item
-                ) {
-                  relationshipToAppend.relationTo = item.relationTo
-                  relationshipToAppend.value = item.value
-                } else if (typeof field.relationTo === 'string') {
-                  // Simple relationship
-                  relationshipToAppend.relationTo = field.relationTo
-                  relationshipToAppend.value = item
-                }
-
-                relationshipsToAppend.push(relationshipToAppend)
-              })
-            }
-          })
-
-          if (hasLocaleOperations) {
-            return
-          }
-        } else {
-          // Handle non-localized fields: { field: { $push: data } }
-          itemsToAppend = Array.isArray((fieldData as any).$push)
-            ? (fieldData as any).$push
-            : [(fieldData as any).$push]
-
-          itemsToAppend.forEach((item) => {
-            const relationshipToAppend: RelationshipToAppend = {
-              locale: isLocalized ? withinArrayOrBlockLocale : undefined,
-              path: relationshipPath,
-              value: item,
-            }
-
-            // Handle polymorphic relationships
-            if (
-              Array.isArray(field.relationTo) &&
-              item &&
-              typeof item === 'object' &&
-              'relationTo' in item &&
-              'value' in item
-            ) {
-              relationshipToAppend.relationTo = item.relationTo as string
-              relationshipToAppend.value = item.value as number | string
-            } else if (typeof field.relationTo === 'string') {
-              // Simple relationship
-              relationshipToAppend.relationTo = field.relationTo
-              relationshipToAppend.value = item
-            }
-
-            relationshipsToAppend.push(relationshipToAppend)
-          })
-        }
-        return
-      }
-
-      // Handle $remove operation for relationship fields
-      if (
-        fieldData &&
-        typeof fieldData === 'object' &&
-        'hasMany' in field &&
-        field.hasMany &&
-        ('$remove' in fieldData ||
-          (field.localized &&
-            Object.values(fieldData).some(
-              (localeValue) =>
-                localeValue &&
-                typeof localeValue === 'object' &&
-                '$remove' in (localeValue as Record<string, unknown>),
-            )))
-      ) {
-        // Check for new locale-first syntax: { field: { locale: { $remove: data } } }
-        if (field.localized) {
-          let hasLocaleOperations = false
-          Object.entries(fieldData).forEach(([localeKey, localeValue]) => {
-            if (localeValue && typeof localeValue === 'object' && '$remove' in localeValue) {
-              hasLocaleOperations = true
-              const remove = localeValue.$remove
-              const localeItems = Array.isArray(remove) ? remove : [remove]
-
-              localeItems.forEach((item) => {
-                const relationshipToDelete: RelationshipToDelete = {
-                  itemToRemove: item,
-                  locale: localeKey,
-                  path: relationshipPath,
-                }
-
-                // Store relationTo for simple relationships
-                if (typeof field.relationTo === 'string') {
-                  relationshipToDelete.relationTo = field.relationTo
-                }
-
-                relationshipsToDelete.push(relationshipToDelete)
-              })
-            }
-          })
-
-          if (hasLocaleOperations) {
-            return
-          }
-        } else {
-          // Handle non-localized fields: { field: { $remove: data } }
-          const itemsToRemove = Array.isArray((fieldData as any).$remove)
-            ? (fieldData as any).$remove
-            : [(fieldData as any).$remove]
-
-          itemsToRemove.forEach((item) => {
-            const relationshipToDelete: RelationshipToDelete = {
-              itemToRemove: item,
-              locale: isLocalized ? withinArrayOrBlockLocale : undefined,
-              path: relationshipPath,
-            }
-
-            // Store relationTo for simple relationships
-            if (typeof field.relationTo === 'string') {
-              relationshipToDelete.relationTo = field.relationTo
-            }
-
-            relationshipsToDelete.push(relationshipToDelete)
-          })
-        }
-        return
-      }
-
-      if (
-        isLocalized &&
-        (Array.isArray(field.relationTo) || ('hasMany' in field && field.hasMany))
-      ) {
-        if (typeof fieldData === 'object') {
-          Object.entries(fieldData).forEach(([localeKey, localeData]) => {
-            if (localeData === null) {
-              relationshipsToDelete.push({
-                locale: localeKey,
-                path: relationshipPath,
-              })
-              return
-            }
-
-            transformRelationship({
-              baseRow: {
-                locale: localeKey,
-                path: relationshipPath,
-              },
-              data: localeData,
-              field,
-              relationships,
-            })
-          })
-        }
-        return
-      } else if (Array.isArray(field.relationTo) || ('hasMany' in field && field.hasMany)) {
-        if (fieldData === null || (Array.isArray(fieldData) && fieldData.length === 0)) {
-          relationshipsToDelete.push({ path: relationshipPath })
-          return
-        }
-
-        transformRelationship({
-          baseRow: {
-            locale: withinArrayOrBlockLocale,
-            path: relationshipPath,
-          },
-          data: fieldData,
-          field,
-          relationships,
-        })
-        return
-      } else {
-        if (
-          !isLocalized &&
-          fieldData &&
-          typeof fieldData === 'object' &&
-          'id' in fieldData &&
-          fieldData?.id
-        ) {
-          fieldData = fieldData.id
-        } else if (isLocalized) {
-          if (typeof fieldData === 'object') {
-            Object.entries(fieldData).forEach(([localeKey, localeData]) => {
-              if (typeof localeData === 'object') {
-                if (localeData && 'id' in localeData && localeData?.id) {
-                  fieldData[localeKey] = localeData.id
-                }
-              } else {
-                fieldData[localeKey] = localeData
-              }
-            })
-          }
-        }
-      }
-    }
-
-    if (field.type === 'text' && field.hasMany) {
-      const textPath = `${path || ''}${field.name}`
-
-      if (isLocalized) {
-        if (typeof fieldData === 'object') {
-          Object.entries(fieldData).forEach(([localeKey, localeData]) => {
-            if (Array.isArray(localeData)) {
-              if (!localeData.length) {
-                textsToDelete.push({ locale: localeKey, path: textPath })
-                return
-              }
-
-              transformTexts({
-                baseRow: {
-                  locale: localeKey,
-                  path: textPath,
-                },
-                data: localeData,
-                texts,
-              })
-            }
-          })
-        }
-      } else if (Array.isArray(fieldData)) {
-        if (!fieldData.length) {
-          textsToDelete.push({ locale: withinArrayOrBlockLocale, path: textPath })
-          return
-        }
-
-        transformTexts({
-          baseRow: {
-            locale: withinArrayOrBlockLocale,
-            path: textPath,
-          },
-          data: fieldData,
-          texts,
-        })
-      }
-
-      return
-    }
-
-    if (field.type === 'number' && field.hasMany) {
-      const numberPath = `${path || ''}${field.name}`
-
-      if (isLocalized) {
-        if (typeof fieldData === 'object') {
-          Object.entries(fieldData).forEach(([localeKey, localeData]) => {
-            if (Array.isArray(localeData)) {
-              if (!localeData.length) {
-                numbersToDelete.push({ locale: localeKey, path: numberPath })
-                return
-              }
-
-              transformNumbers({
-                baseRow: {
-                  locale: localeKey,
-                  path: numberPath,
-                },
-                data: localeData,
-                numbers,
-              })
-            }
-          })
-        }
-      } else if (Array.isArray(fieldData)) {
-        if (!fieldData.length) {
-          numbersToDelete.push({ locale: withinArrayOrBlockLocale, path: numberPath })
-          return
-        }
-
-        transformNumbers({
-          baseRow: {
-            locale: withinArrayOrBlockLocale,
-            path: numberPath,
-          },
-          data: fieldData,
-          numbers,
-        })
-      }
-
-      return
-    }
-
-    if (field.type === 'select' && field.hasMany) {
+    if (
+      ((field.type === 'relationship' || field.type === 'upload') &&
+        (field.hasMany || Array.isArray(field.relationTo))) ||
+      ((field.type === 'text' || field.type === 'number' || field.type === 'select') &&
+        field.hasMany)
+    ) {
       if (fieldData === undefined) {
         return
       }
 
-      const selectTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)
-      if (!selects[selectTableName]) {
-        selects[selectTableName] = []
+      let valuesByLocale: [string | undefined, unknown][]
+      if (isLocalized) {
+        if (fieldData === null || typeof fieldData !== 'object') {
+          return
+        }
+        valuesByLocale = Object.entries(fieldData)
+      } else {
+        valuesByLocale = [[withinArrayOrBlockLocale, fieldData]]
       }
 
-      if (isLocalized) {
-        if (typeof data[field.name] === 'object' && data[field.name] !== null) {
-          Object.entries(data[field.name]).forEach(([localeKey, localeData]) => {
-            if (Array.isArray(localeData)) {
-              const newRows = transformSelects({
-                data: localeData,
-                locale: localeKey,
-              })
+      for (const [locale, value] of valuesByLocale) {
+        const baseRow = { locale, path: `${path || ''}${field.name}` }
 
-              selects[selectTableName] = selects[selectTableName].concat(newRows)
-            }
+        if (field.type === 'relationship' || field.type === 'upload') {
+          transformRelationship({
+            baseRow,
+            data: value,
+            field,
+            relationships,
+            relationshipsToAppend,
+            relationshipsToDelete,
           })
+          continue
         }
-      } else if (Array.isArray(data[field.name])) {
-        const newRows = transformSelects({
-          data: data[field.name],
-          locale: withinArrayOrBlockLocale,
-        })
 
-        selects[selectTableName] = selects[selectTableName].concat(newRows)
+        if (value !== null && !Array.isArray(value)) {
+          continue
+        }
+
+        if (field.type === 'select') {
+          const selectTableName = adapter.tableNameMap.get(`${parentTableName}_${columnName}`)!
+          const rows = (selects[selectTableName] ??= [])
+
+          if (selectsToDelete) {
+            const deletes = (selectsToDelete[selectTableName] ??= [])
+            deletes.push({ locale })
+          }
+          if (Array.isArray(value)) {
+            selects[selectTableName] = rows.concat(transformSelects({ data: value, locale }))
+          }
+          continue
+        }
+
+        if (!Array.isArray(value) || !value.length) {
+          const deletes = field.type === 'text' ? textsToDelete : numbersToDelete
+          deletes.push(baseRow)
+        } else if (field.type === 'text') {
+          transformTexts({ baseRow, data: value, texts })
+        } else {
+          transformNumbers({ baseRow, data: value, numbers })
+        }
       }
 
       return
+    }
+
+    if (field.type === 'relationship' || field.type === 'upload') {
+      if (fieldData && typeof fieldData === 'object') {
+        if (isLocalized) {
+          Object.entries(fieldData).forEach(([localeKey, localeData]) => {
+            if (
+              localeData &&
+              typeof localeData === 'object' &&
+              'id' in localeData &&
+              localeData.id
+            ) {
+              fieldData[localeKey] = localeData.id
+            }
+          })
+        } else if ('id' in fieldData && fieldData.id) {
+          fieldData = fieldData.id
+        }
+      }
     }
 
     const valuesToTransform: { localeKey?: string; ref: unknown; value: unknown }[] = []
@@ -813,6 +559,7 @@ export const traverseFields = ({
           relationshipsToDelete,
           row,
           selects,
+          selectsToDelete,
           texts,
           textsToDelete,
           withinArrayOrBlockLocale,

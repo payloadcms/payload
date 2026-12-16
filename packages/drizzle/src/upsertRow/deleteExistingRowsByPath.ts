@@ -1,4 +1,4 @@
-import { and, eq, inArray, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 
 import type { ArrayAppends } from '../transform/write/types.js'
 import type { DrizzleAdapter, DrizzleTransaction, GenericColumn } from '../types.js'
@@ -75,8 +75,7 @@ export const deleteExistingRowsByPath = async ({
       pathColumn: table[pathColumnName],
     }),
   )
-  const localizedPathsToDelete = new Set<string>()
-  const pathsToDelete = new Set<string>()
+  const pathsByLocale = new Map<string | undefined, Set<string>>()
 
   const appendedArrays = Object.values(appends ?? {})
   rows.forEach((row) => {
@@ -94,11 +93,11 @@ export const deleteExistingRowsByPath = async ({
       ) {
         return
       }
-      if (typeof localeData === 'string') {
-        localizedPathsToDelete.add(path)
-      } else {
-        pathsToDelete.add(path)
-      }
+      const locale = typeof localeData === 'string' ? localeData : undefined
+      const paths = pathsByLocale.get(locale) ?? new Set<string>()
+
+      paths.add(path)
+      pathsByLocale.set(locale, paths)
     }
   })
 
@@ -115,33 +114,23 @@ export const deleteExistingRowsByPath = async ({
     })
   }
 
-  if (localizedPathsToDelete.size > 0) {
-    const whereConstraints = [parent]
+  if (pathsByLocale.size > 0) {
+    // Keep each path paired with its locale, even when one update touches several locales.
+    const scopes = Array.from(pathsByLocale, ([locale, paths]) => {
+      const pathMatches = adapter.operators.in(table[pathColumnName], Array.from(paths))
+      const localeColumn = table[localeColumnName]
 
-    if (pathColumnName) {
-      whereConstraints.push(
-        adapter.operators.in(table[pathColumnName], Array.from(localizedPathsToDelete)),
-      )
-    }
+      if (locale !== undefined) {
+        return and(pathMatches, eq(localeColumn, locale))
+      }
 
-    await adapter.deleteWhere({
-      db,
-      tableName,
-      where: and(...whereConstraints)!,
+      return localeColumn ? and(pathMatches, isNull(localeColumn)) : pathMatches
     })
-  }
-
-  if (pathsToDelete.size > 0) {
-    const whereConstraints = [parent]
-
-    if (pathColumnName) {
-      whereConstraints.push(adapter.operators.in(table[pathColumnName], Array.from(pathsToDelete)))
-    }
 
     await adapter.deleteWhere({
       db,
       tableName,
-      where: and(...whereConstraints)!,
+      where: and(parent, or(...scopes))!,
     })
   }
 }

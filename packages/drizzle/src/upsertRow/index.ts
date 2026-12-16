@@ -667,11 +667,26 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       const parentTableName = adapter.rawRelations[selectTableName]?.parent?.to
       // Replacing array or block rows already deletes their selections through the foreign key.
       if (operation === 'update' && parentTableName === tableName) {
-        await adapter.deleteWhere({
-          db,
-          tableName: selectTableName,
-          where: eq(selectTable.parent, insertedRow.id),
-        })
+        const scopes = rowToInsert.selectsToDelete[selectTableName] ?? []
+        if (scopes.length) {
+          const locales = scopes.map(({ locale }) => {
+            if (locale === undefined) {
+              return selectTable.locale ? isNull(selectTable.locale) : undefined
+            }
+            if (!selectTable.locale) {
+              throw new Error(
+                `Could not limit the select replacement for table "${selectTableName}" to locale "${locale}".`,
+              )
+            }
+            return eq(selectTable.locale, locale)
+          })
+
+          await adapter.deleteWhere({
+            db,
+            tableName: selectTableName,
+            where: and(eq(selectTable.parent, insertedRow.id), or(...locales)),
+          })
+        }
       }
 
       if (tableRows.length) {

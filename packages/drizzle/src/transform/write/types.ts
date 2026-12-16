@@ -79,6 +79,9 @@ export type RowToInsert = {
   selects: {
     [tableName: string]: Record<string, unknown>[]
   }
+  selectsToDelete: {
+    [tableName: string]: { locale?: string }[]
+  }
   texts: Record<string, unknown>[]
   textsToDelete: TextToDelete[]
 }
