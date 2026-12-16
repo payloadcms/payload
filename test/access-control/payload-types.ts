@@ -652,6 +652,29 @@ export interface BlocksFieldAccess {
       | null;
     tabReadOnlyBlockRefs?: Titleblock[] | null;
   };
+  blockTypeRows?:
+    | (
+        | {
+            value?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'lockedValueBlock';
+          }
+        | {
+            value?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'openValueBlock';
+          }
+      )[]
+    | null;
+  arrayRowsWithBlockType?:
+    | {
+        blockType?: string | null;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1744,6 +1767,31 @@ export interface BlocksFieldAccessSelect<T extends boolean = true> {
                   };
             };
         tabReadOnlyBlockRefs?: T | {};
+      };
+  blockTypeRows?:
+    | T
+    | {
+        lockedValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+        openValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  arrayRowsWithBlockType?:
+    | T
+    | {
+        blockType?: T;
+        value?: T;
+        id?: T;
       };
   updatedAt?: T;
   createdAt?: T;
