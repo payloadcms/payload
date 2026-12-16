@@ -74,7 +74,7 @@ export interface BaseDatabaseAdapter {
   deleteVersions: DeleteVersions
 
   /**
-   * Terminate the connection with the database
+   * Tear down the adapter. During hot reload, adapters may reuse the connection.
    */
   destroy?: Destroy
 
@@ -185,13 +185,13 @@ export interface BaseDatabaseAdapter {
 
 export type Init = () => Promise<void> | void
 
-type ConnectArgs = {
+type ConnectionArgs = {
   hotReload: boolean
 }
 
-export type Connect = (args?: ConnectArgs) => Promise<void>
+export type Connect = (args?: ConnectionArgs) => Promise<void>
 
-export type Destroy = () => Promise<void>
+export type Destroy = (args?: ConnectionArgs) => Promise<void>
 
 export type BatchProcessingOperation =
   | {

@@ -180,6 +180,24 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
     assert.deepEqual(indexesByPath.location?.definition, { location: '2dsphere' })
   })
 
+  test('should keep an active MongoDB session usable while rebuilding models on reload', async ({
+    config,
+    payload,
+  }) => {
+    const client = payload.db.connection.getClient()
+    const model = payload.db.collections[pagesSlug]
+
+    await client.withSession(async (session) => {
+      await client.db().command({ ping: 1 }, { session })
+      await reload(config, payload, true)
+
+      await client.db().command({ ping: 1 }, { session })
+      assert.ok(payload.db.connection.getClient() === client)
+      assert.notEqual(payload.db.collections[pagesSlug], model)
+      assert.equal(payload.db.connection.get('autoIndex'), false)
+    })
+  })
+
   test('should rebuild block templates after a configuration reload', async ({
     config,
     payload,

@@ -1224,7 +1224,7 @@ export const reload = async (
 ): Promise<void> => {
   if (typeof payload.db.destroy === 'function') {
     // Only destroy db, as we then later only call payload.db.init and not payload.init
-    await payload.db.destroy()
+    await payload.db.destroy({ hotReload: true })
   }
   payload.config = config
 
