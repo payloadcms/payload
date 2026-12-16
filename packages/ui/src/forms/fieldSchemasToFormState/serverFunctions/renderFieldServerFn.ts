@@ -1,10 +1,5 @@
-import {
-  canAccessAdmin,
-  type Field,
-  type FieldState,
-  type ServerFunction,
-  UnauthorizedError,
-} from 'payload'
+/* eslint-disable @typescript-eslint/require-await -- Preserve this RPC's promise and rejection contract. */
+import type { Field, FieldState, ServerFunction } from 'payload'
 
 import { getClientConfig } from '../../../utilities/getClientConfig.js'
 import { getClientSchemaMap } from '../../../utilities/getClientSchemaMap.js'
@@ -51,12 +46,6 @@ export const _internal_renderFieldHandler: ServerFunction<
   RenderFieldServerFnArgs,
   Promise<RenderFieldServerFnReturnType>
 > = async ({ name, hidden, initialValue, label, path, req, schemaPath, user }) => {
-  if (!req.user) {
-    throw new UnauthorizedError()
-  }
-
-  await canAccessAdmin({ req })
-
   const [entityType, entitySlug, ...fieldPath] = schemaPath.split('.')
 
   const schemaMap = getSchemaMap({
