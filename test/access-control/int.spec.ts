@@ -2856,6 +2856,16 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
       ).toBe(json)
     })
 
+    test('should reject session queries without a user', async ({ payload }) => {
+      await expect(
+        payload.find({
+          collection: publicUsersSlug,
+          overrideAccess: false,
+          where: { 'sessions.id': { equals: 'session-id' } },
+        }),
+      ).rejects.toThrow('The following path cannot be queried: sessions.id')
+    })
+
     test.describe('findDistinct', () => {
       const createNotUpdateDocumentIDs: (number | string)[] = []
       const parentDocumentIDs: (number | string)[] = []
