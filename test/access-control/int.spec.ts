@@ -1,3 +1,4 @@
+import type { DefaultNodeTypes, SerializedBlockNode } from '@payloadcms/richtext-lexical'
 import type {
   CollectionPermission,
   CollectionSlug,
@@ -7,6 +8,7 @@ import type {
   RequiredDataFromCollectionSlug,
 } from 'payload'
 
+import { buildEditorState } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import {
   AuthenticationError,
@@ -58,6 +60,8 @@ import {
   hiddenAccessSlug,
   hiddenFieldsSlug,
   hooksSlug,
+  ownedDocumentsSlug,
+  ownerOnlyTextPrefix,
   postReferencesSlug,
   publicUserEmail,
   publicUsersSlug,
@@ -640,11 +644,11 @@ describe('Access Control', () => {
       const updatedDoc = await payload.update({
         id: doc.id,
         collection: hooksSlug,
-        overrideAccess: false,
         data: {
           cannotMutateRequired: 'new',
           canMutate: 'canMutate',
         },
+        overrideAccess: false,
       })
 
       expect(updatedDoc.cannotMutateRequired).toBe('original')
@@ -661,10 +665,10 @@ describe('Access Control', () => {
       const updatedDoc = await payload.update({
         id: doc.id,
         collection: hooksSlug,
-        overrideAccess: false,
         data: {
           canMutate: 'canMutate',
         },
+        overrideAccess: false,
       })
 
       // should fallback to original data and not throw validation error
@@ -675,18 +679,18 @@ describe('Access Control', () => {
       const doc = await payload.create({
         collection: hooksSlug,
         data: {
-          cannotMutateRequired: 'cannotMutateRequired',
           cannotMutateNotRequired: 'cannotMutateNotRequired',
+          cannotMutateRequired: 'cannotMutateRequired',
         },
       })
 
       const updatedDoc = await payload.update({
         id: doc.id,
         collection: hooksSlug,
-        overrideAccess: false,
         data: {
           cannotMutateNotRequired: 'updated',
         },
+        overrideAccess: false,
       })
 
       // should fallback to original data and not throw validation error
@@ -766,8 +770,8 @@ describe('Access Control', () => {
 
         const req = await createLocalReq({ user: { ...account, collection: authSlug } }, payload)
         const permissions = await docAccessOperation({
-          collection: payload.collections[authSlug],
           id: account.id,
+          collection: payload.collections[authSlug],
           req,
         })
 
@@ -873,7 +877,11 @@ describe('Access Control', () => {
 
   describe('Duplication', () => {
     const createdAuthCollectionIDs: string[] = []
+    const createdOwnedDocumentIDs: (number | string)[] = []
+    const createdPostIDs: (number | string)[] = []
     const createdPublicUserIDs: string[] = []
+    const createdSiblingDataIDs: (number | string)[] = []
+    const createdUserIDs: (number | string)[] = []
 
     afterEach(async () => {
       for (const id of createdAuthCollectionIDs) {
@@ -881,10 +889,30 @@ describe('Access Control', () => {
       }
       createdAuthCollectionIDs.length = 0
 
+      for (const id of createdOwnedDocumentIDs) {
+        await payload.delete({ id, collection: ownedDocumentsSlug })
+      }
+      createdOwnedDocumentIDs.length = 0
+
+      for (const id of createdPostIDs) {
+        await payload.delete({ id, collection: slug })
+      }
+      createdPostIDs.length = 0
+
       for (const id of createdPublicUserIDs) {
         await payload.delete({ id, collection: publicUsersSlug })
       }
       createdPublicUserIDs.length = 0
+
+      for (const id of createdSiblingDataIDs) {
+        await payload.delete({ id, collection: siblingDataSlug })
+      }
+      createdSiblingDataIDs.length = 0
+
+      for (const id of createdUserIDs) {
+        await payload.delete({ id, collection: 'users' })
+      }
+      createdUserIDs.length = 0
     })
 
     it('should reject REST duplication when disableDuplicate is true', async () => {
@@ -1021,6 +1049,404 @@ describe('Access Control', () => {
 
       expect(loginResponse.status).not.toBe(200)
     })
+
+    it('should not copy fields denied by read access when duplicating', async () => {
+      const source = await payload.create({
+        collection: slug,
+        data: {
+          restrictedField: 'source value',
+          title: 'source title',
+        },
+      })
+
+      createdPostIDs.push(source.id)
+
+      const response = await restClient.POST(`/${slug}/${source.id}/duplicate`, {
+        auth: false,
+        body: JSON.stringify({}),
+      })
+      const { doc } = await response.json()
+
+      createdPostIDs.push(doc.id)
+
+      const duplicated = await payload.findByID({
+        id: doc.id,
+        collection: slug,
+      })
+
+      expect.soft(response.status).toBe(200)
+      expect.soft(duplicated.title).toBe('source title')
+      expect(duplicated.restrictedField ?? null).toBeNull()
+    })
+
+    it('should evaluate read access for each array row when duplicating', async () => {
+      const source = await payload.create({
+        collection: siblingDataSlug,
+        data: {
+          array: [
+            {
+              allowPublicReadability: true,
+              text: firstArrayText,
+            },
+            {
+              allowPublicReadability: false,
+              text: secondArrayText,
+            },
+          ],
+        },
+      })
+
+      createdSiblingDataIDs.push(source.id)
+
+      const duplicate = await payload.duplicate({
+        id: source.id,
+        collection: siblingDataSlug,
+        overrideAccess: false,
+      })
+
+      createdSiblingDataIDs.push(duplicate.id)
+
+      const duplicated = await payload.findByID({
+        id: duplicate.id,
+        collection: siblingDataSlug,
+      })
+
+      expect.soft(duplicated.array?.[0]?.text).toBe(firstArrayText)
+      expect.soft(duplicated.array?.[1]?.allowPublicReadability).toBe(false)
+      expect(duplicated.array?.[1]?.text ?? null).toBeNull()
+    })
+
+    it('should evaluate read access against the source document when duplicating', async () => {
+      const user = await payload.create({
+        collection: 'users',
+        data: {
+          email: 'duplicate-owner@payloadcms.com',
+          password: 'test-password',
+        },
+      })
+
+      createdUserIDs.push(user.id)
+
+      const source = await payload.create({
+        collection: ownedDocumentsSlug,
+        data: {
+          details: {
+            ownerNotes: 'source details',
+          },
+          owner: 'source-owner@payloadcms.com',
+          ownerNotes: 'source notes',
+        },
+      })
+
+      createdOwnedDocumentIDs.push(source.id)
+
+      const duplicate = await payload.duplicate({
+        id: source.id,
+        collection: ownedDocumentsSlug,
+        overrideAccess: false,
+        user: { ...user, collection: 'users' },
+      })
+
+      createdOwnedDocumentIDs.push(duplicate.id)
+
+      const duplicated = await payload.findByID({
+        id: duplicate.id,
+        collection: ownedDocumentsSlug,
+      })
+
+      expect.soft(duplicated.owner).toBe(user.email)
+      expect.soft(duplicated.ownerNotes ?? null).toBeNull()
+      expect(duplicated.details?.ownerNotes ?? null).toBeNull()
+    })
+
+    it('should not copy rich text block fields denied by read access when duplicating', async () => {
+      const user = await payload.create({
+        collection: 'users',
+        data: {
+          email: 'duplicate-owner@payloadcms.com',
+          password: 'test-password',
+        },
+      })
+
+      createdUserIDs.push(user.id)
+
+      const source = await payload.create({
+        collection: ownedDocumentsSlug,
+        data: {
+          content: buildEditorState<SerializedBlockNode>({
+            nodes: [
+              {
+                type: 'block',
+                fields: {
+                  id: '507f1f77bcf86cd799439011',
+                  blockName: '',
+                  blockType: 'ownerNote',
+                  ownerNotes: 'source block notes',
+                },
+                format: '',
+                version: 2,
+              },
+            ],
+          }),
+          owner: 'source-owner@payloadcms.com',
+        },
+      })
+
+      createdOwnedDocumentIDs.push(source.id)
+
+      const duplicate = await payload.duplicate({
+        id: source.id,
+        collection: ownedDocumentsSlug,
+        overrideAccess: false,
+        user: { ...user, collection: 'users' },
+      })
+
+      createdOwnedDocumentIDs.push(duplicate.id)
+
+      const duplicated = await payload.findByID({
+        id: duplicate.id,
+        collection: ownedDocumentsSlug,
+      })
+
+      const blockNode = duplicated.content?.root.children[0] as SerializedBlockNode | undefined
+
+      expect.soft(blockNode?.fields.blockType).toBe('ownerNote')
+      expect(blockNode?.fields.ownerNotes ?? null).toBeNull()
+    })
+
+    it('should not copy rich text nodes removed by read when duplicating', async () => {
+      const user = await payload.create({
+        collection: 'users',
+        data: {
+          email: 'duplicate-owner@payloadcms.com',
+          password: 'test-password',
+        },
+      })
+
+      createdUserIDs.push(user.id)
+
+      const source = await payload.create({
+        collection: ownedDocumentsSlug,
+        data: {
+          content: buildEditorState({
+            nodes: [
+              ...buildEditorState({ text: `${ownerOnlyTextPrefix} source private text` }).root
+                .children,
+              ...buildEditorState({ text: 'source public text' }).root.children,
+            ],
+          }),
+          owner: 'source-owner@payloadcms.com',
+        },
+      })
+
+      createdOwnedDocumentIDs.push(source.id)
+
+      const duplicate = await payload.duplicate({
+        id: source.id,
+        collection: ownedDocumentsSlug,
+        overrideAccess: false,
+        user: { ...user, collection: 'users' },
+      })
+
+      createdOwnedDocumentIDs.push(duplicate.id)
+
+      const duplicated = await payload.findByID({
+        id: duplicate.id,
+        collection: ownedDocumentsSlug,
+        overrideAccess: false,
+        user: { ...user, collection: 'users' },
+      })
+
+      const duplicatedContent = JSON.stringify(duplicated.content)
+
+      expect.soft(duplicatedContent).toContain('source public text')
+      expect(duplicatedContent).not.toContain('source private text')
+    })
+
+    it('should keep rich text around links when duplicating', async () => {
+      const user = await payload.create({
+        collection: 'users',
+        data: {
+          email: 'duplicate-owner@payloadcms.com',
+          password: 'test-password',
+        },
+      })
+
+      createdUserIDs.push(user.id)
+
+      const source = await payload.create({
+        collection: ownedDocumentsSlug,
+        data: {
+          content: buildEditorState<DefaultNodeTypes>({
+            nodes: [
+              {
+                type: 'paragraph',
+                children: [
+                  {
+                    type: 'text',
+                    detail: 0,
+                    format: 0,
+                    mode: 'normal',
+                    style: '',
+                    text: 'text before the link',
+                    version: 1,
+                  },
+                  {
+                    type: 'link',
+                    id: '6750a1b2c3d4e5f6a7b8c9d0',
+                    children: [
+                      {
+                        type: 'text',
+                        detail: 0,
+                        format: 0,
+                        mode: 'normal',
+                        style: '',
+                        text: 'link text',
+                        version: 1,
+                      },
+                    ],
+                    direction: 'ltr',
+                    fields: {
+                      linkType: 'custom',
+                      newTab: false,
+                      url: 'https://payloadcms.com',
+                    },
+                    format: '',
+                    indent: 0,
+                    version: 3,
+                  },
+                  {
+                    type: 'text',
+                    detail: 0,
+                    format: 0,
+                    mode: 'normal',
+                    style: '',
+                    text: 'text after the link',
+                    version: 1,
+                  },
+                ],
+                direction: 'ltr',
+                format: '',
+                indent: 0,
+                textFormat: 0,
+                textStyle: '',
+                version: 1,
+              },
+            ],
+          }),
+          owner: 'source-owner@payloadcms.com',
+        },
+      })
+
+      createdOwnedDocumentIDs.push(source.id)
+
+      const duplicate = await payload.duplicate({
+        id: source.id,
+        collection: ownedDocumentsSlug,
+        overrideAccess: false,
+        user: { ...user, collection: 'users' },
+      })
+
+      createdOwnedDocumentIDs.push(duplicate.id)
+
+      const duplicated = await payload.findByID({
+        id: duplicate.id,
+        collection: ownedDocumentsSlug,
+      })
+
+      expect(duplicated.content).toStrictEqual(source.content)
+    })
+
+    it('should keep JSON array items without an id when duplicating', async () => {
+      const metadata = {
+        items: [{ id: 'first-item', label: 'first item' }, { label: 'second item' }],
+      }
+
+      const source = await payload.create({
+        collection: ownedDocumentsSlug,
+        data: {
+          metadata,
+          owner: 'source-owner@payloadcms.com',
+        },
+      })
+
+      createdOwnedDocumentIDs.push(source.id)
+
+      const duplicate = await payload.duplicate({
+        id: source.id,
+        collection: ownedDocumentsSlug,
+        overrideAccess: false,
+      })
+
+      createdOwnedDocumentIDs.push(duplicate.id)
+
+      const duplicated = await payload.findByID({
+        id: duplicate.id,
+        collection: ownedDocumentsSlug,
+      })
+
+      expect(duplicated.metadata).toStrictEqual(metadata)
+    })
+
+    it('should keep JSON array items that share an id when duplicating', async () => {
+      const metadata = {
+        items: [
+          { id: 'shared-item', label: 'first item' },
+          { id: 'shared-item', description: 'second item' },
+        ],
+      }
+
+      const source = await payload.create({
+        collection: ownedDocumentsSlug,
+        data: {
+          metadata,
+          owner: 'source-owner@payloadcms.com',
+        },
+      })
+
+      createdOwnedDocumentIDs.push(source.id)
+
+      const duplicate = await payload.duplicate({
+        id: source.id,
+        collection: ownedDocumentsSlug,
+        overrideAccess: false,
+      })
+
+      createdOwnedDocumentIDs.push(duplicate.id)
+
+      const duplicated = await payload.findByID({
+        id: duplicate.id,
+        collection: ownedDocumentsSlug,
+      })
+
+      expect(duplicated.metadata).toStrictEqual(metadata)
+    })
+
+    it('should copy fields denied by read access when duplicating with overrideAccess', async () => {
+      const source = await payload.create({
+        collection: slug,
+        data: {
+          restrictedField: 'source value',
+        },
+      })
+
+      createdPostIDs.push(source.id)
+
+      const duplicate = await payload.duplicate({
+        id: source.id,
+        collection: slug,
+        overrideAccess: true,
+      })
+
+      createdPostIDs.push(duplicate.id)
+
+      const duplicated = await payload.findByID({
+        id: duplicate.id,
+        collection: slug,
+      })
+
+      expect(duplicated.restrictedField).toBe('source value')
+    })
   })
 
   describe('Collections', () => {
@@ -1114,12 +1540,12 @@ describe('Access Control', () => {
 
       afterEach(async () => {
         for (const id of createdPostReferenceIDs) {
-          await payload.delete({ collection: postReferencesSlug, id })
+          await payload.delete({ id, collection: postReferencesSlug })
         }
         createdPostReferenceIDs.length = 0
 
         for (const id of createdPostIDs) {
-          await payload.delete({ collection: slug, id })
+          await payload.delete({ id, collection: slug })
         }
         createdPostIDs.length = 0
       })
@@ -1880,7 +2306,7 @@ describe('Access Control', () => {
 
         const parent = await payload.create({
           collection: accessRelationParentSlug,
-          data: { title: 'parent', status: 'published', child: child.id },
+          data: { child: child.id, status: 'published', title: 'parent' },
         })
 
         const result = await payload.find({
@@ -1891,8 +2317,8 @@ describe('Access Control', () => {
           },
         })
 
-        await payload.delete({ collection: accessRelationParentSlug, id: parent.id })
-        await payload.delete({ collection: accessRelationChildSlug, id: child.id })
+        await payload.delete({ id: parent.id, collection: accessRelationParentSlug })
+        await payload.delete({ id: child.id, collection: accessRelationChildSlug })
 
         expect(result.docs).toHaveLength(1)
         expect(result.docs[0]!.id).toBe(parent.id)
@@ -1901,19 +2327,19 @@ describe('Access Control', () => {
       it('should apply the related collection constraint through a self-referential relationship', async () => {
         const parentA = await payload.create({
           collection: selfReferentialSlug,
-          data: { label: 'target', isPublic: false },
+          data: { isPublic: false, label: 'target' },
         })
         const parentB = await payload.create({
           collection: selfReferentialSlug,
-          data: { label: 'target', isPublic: true },
+          data: { isPublic: true, label: 'target' },
         })
         const childA = await payload.create({
           collection: selfReferentialSlug,
-          data: { label: 'child-a', isPublic: true, parent: parentA.id },
+          data: { isPublic: true, label: 'child-a', parent: parentA.id },
         })
         const childB = await payload.create({
           collection: selfReferentialSlug,
-          data: { label: 'child-b', isPublic: true, parent: parentB.id },
+          data: { isPublic: true, label: 'child-b', parent: parentB.id },
         })
 
         // `parent` points back to the same collection, whose access control returns a where
@@ -1928,7 +2354,7 @@ describe('Access Control', () => {
 
         const ids = [parentA.id, parentB.id, childA.id, childB.id]
         for (const id of ids) {
-          await payload.delete({ collection: selfReferentialSlug, id })
+          await payload.delete({ id, collection: selfReferentialSlug })
         }
 
         expect(result.docs).toHaveLength(1)
@@ -1948,7 +2374,7 @@ describe('Access Control', () => {
 
         expect(restrictedResult.docs).toHaveLength(0)
         expect(
-          (await payload.findByID({ collection: postReferencesSlug, id: archivedReference.id }))
+          (await payload.findByID({ id: archivedReference.id, collection: postReferencesSlug }))
             .singlePost,
         ).toMatchObject({ id: archivedPost.id })
 
@@ -1978,9 +2404,9 @@ describe('Access Control', () => {
         expect(
           (
             await payload.findByID({
+              id: archivedReference.id,
               collection: postReferencesSlug,
               draft: true,
-              id: archivedReference.id,
             })
           ).singlePost,
         ).toMatchObject({ id: archivedPost.id })
@@ -2011,7 +2437,7 @@ describe('Access Control', () => {
 
         expect(restrictedResult.docs).toHaveLength(0)
         expect(
-          await payload.findByID({ collection: postReferencesSlug, id: archivedReference.id }),
+          await payload.findByID({ id: archivedReference.id, collection: postReferencesSlug }),
         ).toMatchObject({ id: archivedReference.id })
 
         const visibleResult = await payload.delete({
@@ -2093,7 +2519,7 @@ describe('Access Control', () => {
 
       it('should respect access control for join request where queries of relationship properties', async () => {
         const post = await createDoc({})
-        await createDoc({ post: post.id, name: 'test' }, 'relation-restricted')
+        await createDoc({ name: 'test', post: post.id }, 'relation-restricted')
         await expect(
           payload.find({
             collection: 'relation-restricted',
@@ -2754,17 +3180,17 @@ describe('Access Control', () => {
 
       // assert find, only will-success should be in the result
       const resFind = await payload.find({
-        overrideAccess: false,
         collection: 'fields-and-top-access',
+        overrideAccess: false,
       })
       expect(resFind.docs[0].id).toBe(hitID)
       expect(resFind.docs).toHaveLength(1)
 
       // assert find draft: true
       const resFindDraft = await payload.find({
+        collection: 'fields-and-top-access',
         draft: true,
         overrideAccess: false,
-        collection: 'fields-and-top-access',
       })
 
       expect(resFindDraft.docs).toHaveLength(1)
@@ -2799,8 +3225,8 @@ describe('Access Control', () => {
 
       // Assert findVersions only will-success should be in the result
       const resFind = await payload.findVersions({
-        overrideAccess: false,
         collection: 'fields-and-top-access',
+        overrideAccess: false,
       })
       expect(resFind.docs).toHaveLength(1)
 
@@ -2869,10 +3295,10 @@ describe('Access Control', () => {
           user: {
             id: 123 as any,
             collection: 'users',
-            roles: ['admin'],
             createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
             email: 'test@test.com',
+            roles: ['admin'],
+            updatedAt: new Date().toISOString(),
           },
         },
         payload,
@@ -2884,14 +3310,14 @@ describe('Access Control', () => {
         blockReferencesPermissions: {} as any,
         entity: payload.collections[asyncParentSlug].config,
         entityType: 'collection',
-        operations: ['read', 'update'],
         fetchData: true,
+        operations: ['read', 'update'],
         req,
       })
 
       expect(permissions).toEqual({
         fields: {
-          title: { read: { permission: true }, update: { permission: true } },
+          createdAt: { read: { permission: true }, update: { permission: true } },
           parentField: {
             read: { permission: true },
             update: { permission: true },
@@ -2914,8 +3340,8 @@ describe('Access Control', () => {
               },
             },
           },
+          title: { read: { permission: true }, update: { permission: true } },
           updatedAt: { read: { permission: true }, update: { permission: true } },
-          createdAt: { read: { permission: true }, update: { permission: true } },
         },
         read: { permission: true },
         update: { permission: true },
@@ -2936,10 +3362,10 @@ describe('Access Control', () => {
           user: {
             id: 456 as any,
             collection: 'users',
-            roles: ['user'], // Not admin
             createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
             email: 'user@test.com',
+            roles: ['user'], // Not admin
+            updatedAt: new Date().toISOString(),
           },
         },
         payload,
@@ -2950,14 +3376,14 @@ describe('Access Control', () => {
         blockReferencesPermissions: {} as any,
         entity: payload.collections[asyncParentSlug].config,
         entityType: 'collection',
-        operations: ['read', 'update'],
         fetchData: true,
+        operations: ['read', 'update'],
         req: nonAdminReq,
       })
 
       expect(permissions).toEqual({
         fields: {
-          title: { read: { permission: true }, update: { permission: true } },
+          createdAt: { read: { permission: true }, update: { permission: true } },
           parentField: {
             read: { permission: false },
             update: { permission: false },
@@ -2980,8 +3406,8 @@ describe('Access Control', () => {
               },
             },
           },
+          title: { read: { permission: true }, update: { permission: true } },
           updatedAt: { read: { permission: true }, update: { permission: true } },
-          createdAt: { read: { permission: true }, update: { permission: true } },
         },
         read: { permission: true },
         update: { permission: true },
