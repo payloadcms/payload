@@ -146,7 +146,7 @@ jobs:
             - Generated database schemas, when an existing config would need a migration
             - Documented CSS variables
 
-            Any addition, removal, rename or behavior change to these counts, including new optional options and new exports. Bug fixes don't count when they make Payload do what its docs and types already promise, even if someone relied on the old behavior. A fix still counts if it changes a default, a documented behavior, or types so that correct code no longer compiles.
+            Any addition, removal, rename or behavior change to these counts, including new optional options and new exports. Changes that the versioning guide's Exceptions section allows in any release don't count, like bug fixes, generated indexes and dependency upgrades, except raising the minimum supported version of Node.js, Next.js, TanStack Start or React.
 
             These are not public API: payload/internal, anything marked @internal or @experimental, undocumented exports and subpaths, imports from dist/, admin UI markup and class names, error messages, logs, translation strings, tests, docs, examples, templates and monorepo tooling.
 
