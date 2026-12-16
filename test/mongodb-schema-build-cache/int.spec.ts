@@ -232,10 +232,57 @@ describe('MongoDB schema build cache', { db: 'mongo' }, () => {
 
       await client.db().command({ ping: 1 }, { session })
       assert.ok(payload.db.connection.getClient() === client)
+      assert.ok(payload.db.collections[pagesSlug])
       assert.notEqual(payload.db.collections[pagesSlug], model)
       assert.equal(payload.db.connection.get('autoIndex'), false)
     })
   })
+
+  test(
+    'should invalidate transactions only when a collection binding changes',
+    { db: (adapter) => ['documentdb', 'mongodb', 'mongodb-atlas'].includes(adapter) },
+    async () => {
+      const updated: SanitizedConfig = {
+        ...config,
+        collections: config.collections.map((collection) =>
+          collection.slug === numericTargetsSlug
+            ? { ...collection, dbName: 'new_targets' }
+            : collection,
+        ),
+      }
+      const write = (transactionID: number | string) =>
+        payload.db.create({
+          collection: numericTargetsSlug,
+          data: { id: 123, title: 'In flight' },
+          req: { transactionID },
+        })
+
+      let transactionID = await payload.db.beginTransaction()
+
+      assert.ok(transactionID)
+
+      try {
+        await reload(updated, payload, true)
+        assert.equal(payload.db.collections[numericTargetsSlug]?.collection.name, 'new_targets')
+        await assert.rejects(write(transactionID), /collection binding changed/i)
+        await payload.db.rollbackTransaction(transactionID)
+
+        transactionID = await payload.db.beginTransaction()
+        assert.ok(transactionID)
+        await reload(updated, payload, true)
+
+        const doc = await write(transactionID)
+
+        assert.equal(doc.title, 'In flight')
+      } finally {
+        if (transactionID) {
+          await payload.db.rollbackTransaction(transactionID)
+        }
+
+        await reload(config, payload, true)
+      }
+    },
+  )
 
   test('should rebuild block templates after a configuration reload', async () => {
     const secondConfigField: FlattenedField = { name: 'secondConfigValue', type: 'text' }

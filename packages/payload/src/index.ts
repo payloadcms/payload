@@ -1195,15 +1195,10 @@ export const getPayload = async (
     }
 
     if (cached.reload === true) {
-      let resolve!: () => void
+      const payload = cached.payload
 
-      // getPayload is called multiple times, in parallel. However, we only want to run `await reload` once. By immediately setting cached.reload to a promise,
-      // we can ensure that all subsequent calls will wait for the first reload to finish. So if we set it here, the 2nd call of getPayload
-      // will reach `if (cached.reload instanceof Promise) {` which then waits for the first reload to finish.
-      cached.reload = new Promise((res) => (resolve = res))
-
-      // Reload the payload instance after a config change (triggered by HMR in development).
-      // The second parameter (false) forces import map regeneration rather than deciding based on options.importMap.
+      // Share the reload result so no caller can use a partially initialized instance.
+      // Passing false forces import map regeneration after a config change in development.
       //
       // Why we always regenerate import map: getPayload() may be called from multiple sources (admin panel, frontend, etc.)
       // that share the same cache but may pass different importMap values. Since call order is unpredictable,
@@ -1212,18 +1207,22 @@ export const getPayload = async (
       // Example scenario: If the frontend calls getPayload() without importMap first, followed by the admin
       // panel calling it with importMap, we'd incorrectly skip generation for the admin panel's needs.
       // By always regenerating on reload, we ensure the import map stays in sync with the updated config.
-      try {
-        await reload(await options.config, cached.payload, false, options)
-      } finally {
-        // Release waiting callers even if the reload fails, so the next config change can retry it.
-        resolve()
-        cached.reload = false
-      }
-    }
+      cached.reload = Promise.resolve(options.config).then((config) =>
+        reload(config, payload, false, options),
+      )
 
-    if (cached.reload instanceof Promise) {
+      try {
+        await cached.reload
+        cached.reload = false
+      } catch (error) {
+        // Require a successful retry before handing the cached instance out again.
+        cached.reload = true
+        throw error
+      }
+    } else if (cached.reload instanceof Promise) {
       await cached.reload
     }
+
     if (options?.importMap) {
       cached.payload.importMap = options.importMap
     }
