@@ -555,6 +555,8 @@ jobs:
         uses: ./.github/actions/start-services
         with:
           database: mongodb
+          redis: false
+          storage: ${{ !matrix.suite || startsWith(matrix.suite, 'storage-') || matrix.suite == 'plugin-cloud-storage' || matrix.suite == 'plugin-import-export' }}
 
       - name: Setup Playwright
         uses: ./.github/actions/setup-playwright
@@ -658,6 +660,8 @@ jobs:
         uses: ./.github/actions/start-services
         with:
           database: mongodb
+          redis: false
+          storage: false
 
       - name: Setup Playwright
         uses: ./.github/actions/setup-playwright
