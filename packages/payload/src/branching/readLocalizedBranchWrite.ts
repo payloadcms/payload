@@ -1,7 +1,7 @@
 import type { Payload, PayloadRequest } from '../types/index.js'
 
 import { afterRead } from '../fields/hooks/afterRead/index.js'
-import { hasDraftsEnabled, hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
+import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateBranchState, withoutBranch } from './resolveBranch.js'
 import { resolveBranchRowID } from './resolveBranchRowID.js'
 import { branchField } from './types.js'
@@ -77,13 +77,6 @@ export const readLocalizedBranchWrite = async ({
   })) as null | Record<string, unknown>
 
   if (!storedDocument) {
-    return null
-  }
-
-  // Inspect the stored locale map before afterRead flattens it. Reading a
-  // missing translation otherwise produces a document containing shared fields.
-  const status = hasLocalizeStatusEnabled(collectionConfig) ? storedDocument._status : undefined
-  if (status && typeof status === 'object' && !Object.hasOwn(status, locale)) {
     return null
   }
 

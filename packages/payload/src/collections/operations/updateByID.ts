@@ -477,12 +477,14 @@ const updateByIDOperationWithLifecycleAttempt = async <
       })
     }
 
+    const isBranchMergeTarget =
+      branchMergeUploadDataToTrust?.collectionSlug === collectionConfig.slug &&
+      branchMergeUploadDataToTrust.id === id
+
     if (collectionConfig.upload && !overrideAccess) {
-      const trustedUploadDataForDocument =
-        branchMergeUploadDataToTrust?.collectionSlug === collectionConfig.slug &&
-        branchMergeUploadDataToTrust.id === id
-          ? branchMergeUploadDataToTrust.data
-          : docWithLocales
+      const trustedUploadDataForDocument = isBranchMergeTarget
+        ? branchMergeUploadDataToTrust.data
+        : docWithLocales
 
       data = mergeUploadDataWithDocument(data, trustedUploadDataForDocument, {
         locale:
@@ -547,6 +549,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
       req,
       select: select!,
       shouldManageLocalFiles: true,
+      shouldPreserveOtherLocales: isBranchMergeTarget && lifecycleOperation === 'update',
       showHiddenFields: showHiddenFields!,
       unpublishAllLocales,
       uploadFileRollbacks:

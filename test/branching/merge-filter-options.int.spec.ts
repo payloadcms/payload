@@ -71,10 +71,12 @@ const prepareTranslatedRelationship = async ({
     data: { ...validData, title: 'Eligible target' },
     user,
   })
+  const publication =
+    collection === nativeDraftValidationSlug ? { _status: 'published' as const } : {}
   const dependent = await payload.create({
     branch,
     collection,
-    data: { ...validData, _status: 'published' },
+    data: { ...validData, ...publication },
     locale: 'en',
     user,
   })
@@ -82,7 +84,7 @@ const prepareTranslatedRelationship = async ({
     id: dependent.id,
     branch,
     collection,
-    data: { ...validData, _status: 'published', items: null, layout: null, related: target.id },
+    data: { ...validData, ...publication, items: null, layout: null, related: target.id },
     locale: 'fr',
     user,
   })
@@ -189,7 +191,17 @@ test.suite('Merge relationship filters', { config: './merge-relationships.config
     await payload.create({ collection: branchesSlug, data: { name: branch }, user })
     for (const title of ['First', 'Second']) {
       const doc = await payload.create({ collection, data: { ...validData, title }, user })
-      await payload.update({ id: doc.id, branch, collection, data: { title }, user })
+      await payload.update({
+        id: doc.id,
+        branch,
+        collection,
+        data: {
+          items: [{ label: 'Article' }],
+          layout: [{ blockType: 'text', label: 'Bloc' }],
+        },
+        locale: 'fr',
+        user,
+      })
     }
 
     const expected: string[] = []
@@ -210,8 +222,10 @@ test.suite('Merge relationship filters', { config: './merge-relationships.config
       },
     ]
     try {
-      await payload.branches.merge({ branch, dryRun: true, user })
-      expect(expected).toHaveLength(4)
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+
+      expect(preview.validationErrors).toEqual([])
+      expect([...expected].sort()).toEqual(['First:en', 'First:fr', 'Second:en', 'Second:fr'])
       expect(actual).toEqual(expected)
     } finally {
       hooks.beforeChange = beforeChange

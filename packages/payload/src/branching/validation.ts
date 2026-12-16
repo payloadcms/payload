@@ -11,7 +11,6 @@ import { fieldIsVirtual, tabHasName } from '../fields/config/types.js'
 import { cloneValidationRequest } from '../utilities/cloneValidationRequest.js'
 import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { collectDeferredFilterOptionTargets } from './deferredFilterOptionTargets.js'
-import { getLocalizedMergeLocales } from './getLocalizedMergeLocales.js'
 import { readBranchGlobalWrite, resolveGlobalMergeWrites } from './globalMergeWrites.js'
 import {
   branchMergeValidationContextKey,
@@ -138,12 +137,7 @@ async function* prepareCandidates({
         continue
       }
 
-      const locales = getLocalizedMergeLocales({
-        data: write.data,
-        entity: collectionConfig,
-        operation: write.operation,
-        req,
-      })
+      const locales = write.locales
       if (write.operation === 'delete' || !locales?.length) {
         yield {
           candidate: {

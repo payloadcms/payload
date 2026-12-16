@@ -92,6 +92,8 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   req: PayloadRequest
   select: SelectType
   shouldManageLocalFiles: boolean
+  /** Keep untouched translations on the target row when merging an existing document. */
+  shouldPreserveOtherLocales?: boolean
   showHiddenFields: boolean
   unpublishAllLocales?: boolean
   uploadFileRollbacks?: UploadFileRollbacks
@@ -137,6 +139,7 @@ export const updateDocument = async <
   req,
   select,
   shouldManageLocalFiles,
+  shouldPreserveOtherLocales,
   showHiddenFields,
   unpublishAllLocales: unpublishAllLocalesArg,
   uploadFileRollbacks,
@@ -415,6 +418,7 @@ export const updateDocument = async <
           fields: collectionConfig.fields,
           locale,
           result,
+          shouldPreserveOtherLocales,
         })
       }
     }

@@ -14,7 +14,6 @@ import {
   hasConfiguredRelationshipValue,
 } from './assertBranchCreatedDocumentsUnreferenced.js'
 import { checkFieldAccess } from './checkFieldAccess.js'
-import { getLocalizedMergeLocales } from './getLocalizedMergeLocales.js'
 import { readBranchGlobalWrite, resolveGlobalMergeWrites } from './globalMergeWrites.js'
 import { orderMergeDependencies } from './orderMergeDependencies.js'
 import { readLocalizedBranchWrite } from './readLocalizedBranchWrite.js'
@@ -317,12 +316,7 @@ const getProposedWrites = async ({
 
   const collection = payload.collections[collectionSlug]!.config
   const { fields } = collection
-  const localeCodes = getLocalizedMergeLocales({
-    data: item.write.data,
-    entity: collection,
-    operation: item.operation,
-    req,
-  })
+  const localeCodes = item.write.locales
   if (!localeCodes?.length) {
     return [
       {

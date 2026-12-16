@@ -1,8 +1,16 @@
+import { isDeepStrictEqual } from 'node:util'
+
+import type { SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { Payload, PayloadRequest, Where } from '../types/index.js'
 
 import { APIError } from '../errors/index.js'
 import { batchProcessing } from '../utilities/batchProcessing.js'
 import { extractRelationshipID } from '../utilities/extractRelationshipID.js'
+import { projectDataByLocale } from '../utilities/flattenDataByLocale.js'
+import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
+import { getCollectionMergeLocales } from './getLocalizedMergeLocales.js'
+import { isolateBranchState } from './resolveBranch.js'
+import { stripBranchMergeData } from './stripBranchMergeData.js'
 import { branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 
 const effectiveOperationReadBatchSize = 400
@@ -21,6 +29,8 @@ export type EffectiveWrite = {
   data: Record<string, unknown>
   /** Whether the write is a draft save rather than a publish. */
   draft: boolean
+  /** Locales for the target writes, shared by access checks, validation, and execution. */
+  locales?: string[]
   operation: EffectiveOperation
   /**
    * A row-level Trash transition that accompanies versioned content.
@@ -81,12 +91,33 @@ export const resolveEffectiveOperations = async ({
       )
     }
 
+    const writes = await resolveWrites({
+      branch,
+      change,
+      collectionSlug,
+      docID,
+      payload,
+      req,
+      shadow,
+    })
+    const collection = payload.collections[collectionSlug]!.config
+    for (const write of writes) {
+      if (collection.hasLocalizedFields && !write.trashState && !write.locales) {
+        write.locales = await getCollectionMergeLocales({
+          collection,
+          docID,
+          req,
+          write,
+        })
+      }
+    }
+
     resolved.push({
       change: change as ResolvedChange['change'],
       collectionSlug,
       docID,
       shadow,
-      writes: await resolveWrites({ branch, change, collectionSlug, docID, payload, req, shadow }),
+      writes,
     })
   }
 
@@ -216,8 +247,8 @@ const resolveWrites = async ({
     return []
   }
 
-  const collectionConfig = payload.collections[collectionSlug]?.config
-  const hasDrafts = Boolean(collectionConfig?.versions?.drafts)
+  const collectionConfig = payload.collections[collectionSlug]!.config
+  const hasDrafts = Boolean(collectionConfig.versions?.drafts)
 
   // Without drafts there is no publish to distinguish: every row is live, so the
   // row itself is the whole change and ordinary update permission covers it.
@@ -233,7 +264,7 @@ const resolveWrites = async ({
   }
 
   const rowIsPublished = isPublished(shadow._status)
-  const newerDraft = await findNewerDraft({ collectionSlug, payload, req, shadow })
+  const latestDraft = await findLatestDraft({ collectionSlug, payload, req, shadow })
 
   if (change.operation === 'create') {
     // Only the latest source state is applied. If a branch published and then
@@ -242,8 +273,8 @@ const resolveWrites = async ({
     return [
       ...getTrashAccessWrites({ collectionSlug, payload, shadow }),
       {
-        data: newerDraft ?? shadow,
-        draft: Boolean(newerDraft) || !rowIsPublished,
+        data: latestDraft ?? shadow,
+        draft: Boolean(latestDraft) || !rowIsPublished,
         operation: 'create',
       },
     ]
@@ -271,32 +302,95 @@ const resolveWrites = async ({
     shadow,
   })
 
-  if (newerDraft) {
-    return [
-      ...(trashStateWrite
-        ? [{ ...trashStateWrite, trashState: 'apply' as const }]
-        : getTrashAccessWrites({ collectionSlug, payload, shadow })),
-      { data: newerDraft, draft: true, operation: 'update' },
-    ]
+  let writes: EffectiveWrite[] = []
+  if (latestDraft && publishedOnBranch && hasLocalizeStatusEnabled(collectionConfig)) {
+    writes = await resolveLocalizedWrites({
+      collection: collectionConfig,
+      docID,
+      latestDraft,
+      req,
+      shadow,
+    })
+  } else if (latestDraft) {
+    writes.push({ data: latestDraft, draft: true, operation: 'update' })
+  } else if (publishedOnBranch) {
+    writes.push({ data: shadow, draft: false, operation: 'publish' })
   }
 
-  if (!publishedOnBranch) {
-    // Nothing to apply when the branch has neither published nor drafted: the
-    // fork itself is not a change to main.
-    return [
-      ...(trashStateWrite
-        ? [{ ...trashStateWrite, trashState: 'apply' as const }]
-        : getTrashAccessWrites({ collectionSlug, payload, shadow })),
-    ]
+  if (trashStateWrite) {
+    const hasRowWrite = writes.some(({ operation }) => operation === 'publish')
+    writes.unshift({ ...trashStateWrite, trashState: hasRowWrite ? 'access' : 'apply' })
+  } else {
+    writes.unshift(...getTrashAccessWrites({ collectionSlug, payload, shadow }))
   }
 
-  const writes: EffectiveWrite[] = [
-    ...(trashStateWrite
-      ? [{ ...trashStateWrite, trashState: 'access' as const }]
-      : getTrashAccessWrites({ collectionSlug, payload, shadow })),
-    { data: shadow, draft: false, operation: 'publish' },
-  ]
+  return writes
+}
 
+// A normal save can leave a translation with draft status on the row. Only a
+// translation that differs from that row needs a version-only write.
+async function resolveLocalizedWrites({
+  collection,
+  docID,
+  latestDraft,
+  req,
+  shadow,
+}: {
+  collection: SanitizedCollectionConfig
+  docID: number | string
+  latestDraft: EffectiveWrite['data']
+  req: PayloadRequest
+  shadow: Record<string, unknown>
+}): Promise<EffectiveWrite[]> {
+  const rowWrite: EffectiveWrite = { data: shadow, draft: false, operation: 'publish' }
+  const locales = await getCollectionMergeLocales({
+    collection,
+    docID,
+    latestDraft,
+    req,
+    write: rowWrite,
+  })
+  const published: string[] = []
+  const saved: string[] = []
+  const drafts: string[] = []
+  const { fields } = collection
+  const row = stripBranchMergeData({ data: shadow, fields })
+  const version = stripBranchMergeData({ data: latestDraft, fields })
+
+  for (const locale of locales ?? []) {
+    if (!isDraft({ locale, status: latestDraft._status })) {
+      published.push(locale)
+      continue
+    }
+
+    const localeReq = isolateBranchState({ req })
+    localeReq.locale = locale
+    const args = {
+      configBlockReferences: req.payload.config.blocks,
+      fields,
+      locale,
+      req: localeReq,
+    }
+    if (
+      isDeepStrictEqual(
+        projectDataByLocale({ ...args, docWithLocales: row }),
+        projectDataByLocale({ ...args, docWithLocales: version }),
+      )
+    ) {
+      saved.push(locale)
+    } else {
+      drafts.push(locale)
+    }
+  }
+
+  // Keep the publication order, then append version-only drafts to the same version.
+  const writes: EffectiveWrite[] = []
+  if (published.length || saved.length) {
+    writes.push({ ...rowWrite, locales: [...published, ...saved] })
+  }
+  if (drafts.length) {
+    writes.push({ data: latestDraft, draft: true, locales: drafts, operation: 'update' })
+  }
   return writes
 }
 
@@ -450,13 +544,8 @@ const hasBranchPublishedVersion = async ({
   return false
 }
 
-/**
- * The branch's newest version when it sits above the branch's published row.
- *
- * Returns null when the newest version *is* the published state, so that a
- * publish is not applied twice — once as the row and again as its own version.
- */
-const findNewerDraft = async ({
+/** Return the latest version if at least one locale has draft status. */
+const findLatestDraft = async ({
   collectionSlug,
   payload,
   req,
@@ -466,7 +555,7 @@ const findNewerDraft = async ({
   payload: Payload
   req: PayloadRequest
   shadow: Record<string, unknown>
-}): Promise<null | Record<string, unknown>> => {
+}): Promise<EffectiveWrite['data'] | null> => {
   const collectionConfig = payload.collections[collectionSlug]!.config
   const localization = payload.config.localization
   const hasLocalizedFields = collectionConfig.hasLocalizedFields
@@ -477,7 +566,7 @@ const findNewerDraft = async ({
         ? req.locale
         : localization.defaultLocale
     : undefined
-  const { docs } = await payload.db.findVersions({
+  const { docs } = await payload.db.findVersions<EffectiveWrite['data']>({
     branch: false,
     collection: collectionSlug,
     limit: 1,
@@ -488,8 +577,7 @@ const findNewerDraft = async ({
     where: { and: [{ latest: { equals: true } }, { parent: { equals: shadow.id } }] },
   })
 
-  const latest = docs?.[0] as { version?: Record<string, unknown> } | undefined
-  const version = latest?.version
+  const version = docs[0]?.version
 
   if (!version || !isDraft({ locale, status: version._status })) {
     return null

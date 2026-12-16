@@ -16,7 +16,6 @@ import {
   skipEnforceMaxVersionsContextKey,
 } from '../../versions/enforceMaxVersions.js'
 import { coalesceLatestVersionContextKey } from '../../versions/updateLatestVersion.js'
-import { getLocalizedMergeLocales } from '../getLocalizedMergeLocales.js'
 import { readBranchGlobalWrite, resolveGlobalMergeWrites } from '../globalMergeWrites.js'
 import { readLocalizedBranchWrite } from '../readLocalizedBranchWrite.js'
 import { isolateBranchState, withoutBranch } from '../resolveBranch.js'
@@ -440,12 +439,7 @@ export const applyChange = async ({
     // A branch create promotes the latest source state. Trash access checks have no write.
     const rowWrite = writes.find((write) => write.operation === 'create')!
     const localization = payload.config.localization
-    const localeCodes = getLocalizedMergeLocales({
-      data: rowWrite.data,
-      entity: collection,
-      operation: 'create',
-      req,
-    })
+    const localeCodes = rowWrite.locales
     const createLocale =
       localization && localeCodes?.includes(localization.defaultLocale)
         ? localization.defaultLocale
@@ -517,6 +511,7 @@ export const applyChange = async ({
   }
 
   const mainRowIDsBySource: NestedRowIDMap = new Map()
+  let hasWrittenLocale = false
 
   for (const write of writes) {
     if (write.trashState === 'access') {
@@ -538,12 +533,7 @@ export const applyChange = async ({
     }
 
     // With localization off there is one value per field, so the shadow row is the write.
-    const localeCodes = getLocalizedMergeLocales({
-      data: write.data,
-      entity: collection,
-      operation: write.operation,
-      req,
-    })
+    const localeCodes = write.locales
     if (!localeCodes?.length) {
       const data = applyMappedNestedRowIDs({
         data: forMain({ collectionSlug, data: write.data, payload }),
@@ -580,7 +570,6 @@ export const applyChange = async ({
     // locales together — so passing it through resolved a single locale and silently
     // dropped the branch's edits to every other one. Reading per locale through the Local
     // API is the same thing a person editing main by hand would do.
-    let hasWrittenLocale = false
     for (const locale of localeCodes) {
       const branchDoc = await readLocalizedBranchWrite({
         branch,
@@ -615,7 +604,6 @@ export const applyChange = async ({
         draft: write.draft,
         locale,
       })
-
       hasWrittenLocale = true
 
       recordNestedRowIDs({
