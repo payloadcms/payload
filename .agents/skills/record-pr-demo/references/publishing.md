@@ -32,7 +32,13 @@ This verifies every take and publishes one Markdown artifact named `pr-demo`. Re
 
 Check that the recorded checkout actually served the demo. The feature or After take determines the commit. A clean checkout at the same commit before and after capture pins that revision, even if the PR has moved on. Dirty, changing or unknown source (including older manifests) uses `--commit ''` to avoid claiming the current PR head. If the recorded revision is stale, disclose this before publishing.
 
-Open the returned artifact in the PR's Artifacts tab. Check its commit association, captions, order and playback of every video. For older commits use `gh pr-artifact list "$PR_URL" --commit all` to locate it. Return its link to the user.
+Open the returned artifact in the PR's Artifacts tab. Check its commit association, captions, order and playback of every video. Return its link to the user.
+
+### Compare demos across commits
+
+Publish each approved revision under the same name from the same GitHub account. Use a separate take for each revision. Reserve `--before` for two videos that reviewers should see together in one report.
+
+To find the demo associated with an earlier commit, run `gh pr-artifact list "$PR_URL" --commit "$RECORDED_SHA"` and check the commit on the result. The list can include unassociated artifacts as fallbacks. Use `gh pr-artifact view "$PR_URL" "$NUMBER"` for edit history and add `--version "$VERSION"` to inspect a specific version. Editing the commit association also creates a version, so version numbers can differ from the number of recordings.
 
 ## Append to the PR description by default
 
