@@ -1280,6 +1280,13 @@ export interface BlocksSameTable {
 export interface SharedCallout {
   text?: string | null;
   localizedText?: string | null;
+  items?:
+    | {
+        title?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  colors?: ('red' | 'blue')[] | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'sharedCallout';
@@ -1298,6 +1305,7 @@ export interface NestedCallout {
         id?: string | null;
       }[]
     | null;
+  target?: (string | null) | BlocksSameTable;
   id?: string | null;
   blockName?: string | null;
   blockType: 'nestedCallout';
@@ -2422,6 +2430,13 @@ export interface BlocksSameTableSelect<T extends boolean = true> {
           | {
               text?: T;
               localizedText?: T;
+              items?:
+                | T
+                | {
+                    title?: T;
+                    id?: T;
+                  };
+              colors?: T;
               id?: T;
               blockName?: T;
             };
@@ -2434,6 +2449,13 @@ export interface BlocksSameTableSelect<T extends boolean = true> {
           | {
               text?: T;
               localizedText?: T;
+              items?:
+                | T
+                | {
+                    title?: T;
+                    id?: T;
+                  };
+              colors?: T;
               id?: T;
               blockName?: T;
             };
@@ -2455,6 +2477,7 @@ export interface BlocksSameTableSelect<T extends boolean = true> {
                     tags?: T;
                     id?: T;
                   };
+              target?: T;
               id?: T;
               blockName?: T;
             };

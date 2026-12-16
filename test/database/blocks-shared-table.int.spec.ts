@@ -169,4 +169,112 @@ test.suite('Blocks fields sharing a table', { config: './config.ts' }, () => {
       ).resolves.toEqual(['match'])
     },
   )
+
+  test('resolves an array inside each of two blocks fields sharing a table', async ({
+    payload,
+  }) => {
+    for (const [title, above, below] of [
+      ['match', 'x', 'y'],
+      ['decoy', 'x', 'x'],
+    ]) {
+      await payload.create({
+        collection: slug,
+        data: {
+          blocksAbove: [{ blockType: 'sharedCallout', items: [{ title: above }] }],
+          blocksBelow: [{ blockType: 'sharedCallout', items: [{ title: below }] }],
+          title,
+        },
+        overrideAccess: true,
+      })
+    }
+
+    await expect(
+      findTitles(payload, {
+        and: [
+          { 'blocksAbove.items.title': { equals: 'x' } },
+          { 'blocksBelow.items.title': { equals: 'y' } },
+        ],
+      }),
+    ).resolves.toEqual(['match'])
+  })
+
+  test('resolves a hasMany select inside each of two blocks fields sharing a table', async ({
+    payload,
+  }) => {
+    for (const [title, above, below] of [
+      ['match', 'red', 'blue'],
+      ['decoy', 'red', 'red'],
+    ] as const) {
+      await payload.create({
+        collection: slug,
+        data: {
+          blocksAbove: [{ blockType: 'sharedCallout', colors: [above] }],
+          blocksBelow: [{ blockType: 'sharedCallout', colors: [below] }],
+          title,
+        },
+        overrideAccess: true,
+      })
+    }
+
+    await expect(
+      findTitles(payload, {
+        and: [
+          { 'blocksAbove.colors': { equals: 'red' } },
+          { 'blocksBelow.colors': { equals: 'blue' } },
+        ],
+      }),
+    ).resolves.toEqual(['match'])
+  })
+
+  // A document whose field has no blocks has no row to compare, so a null query must still match
+  // it, even when a sibling field sharing the table has rows.
+  test('a null query matches a blocks field with no blocks', async ({ payload }) => {
+    await payload.create({
+      collection: slug,
+      data: { blocksBelow: [{ blockType: 'sharedCallout', text: 'x' }], title: 'empty' },
+      overrideAccess: true,
+    })
+    await payload.create({
+      collection: slug,
+      data: { blocksAbove: [{ blockType: 'sharedCallout', text: 'a' }], title: 'filled' },
+      overrideAccess: true,
+    })
+
+    await expect(findTitles(payload, { 'blocksAbove.text': { equals: null } })).resolves.toEqual([
+      'empty',
+    ])
+    await expect(findTitles(payload, { 'blocksAbove.text': { exists: false } })).resolves.toEqual([
+      'empty',
+    ])
+  })
+
+  test('keeps the field scope of a blocks field reached through a relationship in a block', async ({
+    payload,
+  }) => {
+    const belowOnly = await payload.create({
+      collection: slug,
+      data: { blocksBelow: [{ blockType: 'sharedCallout', text: 'x' }], title: 'below-only' },
+      overrideAccess: true,
+    })
+    const aboveOnly = await payload.create({
+      collection: slug,
+      data: { blocksAbove: [{ blockType: 'sharedCallout', text: 'x' }], title: 'above-only' },
+      overrideAccess: true,
+    })
+
+    for (const [title, target] of [
+      ['decoy', belowOnly.id],
+      ['match', aboveOnly.id],
+    ]) {
+      await payload.create({
+        collection: slug,
+        data: { nested: [{ blockType: 'nestedCallout', target }], title },
+        overrideAccess: true,
+      })
+    }
+
+    await expect(
+      findTitles(payload, { 'nested.target.blocksAbove.text': { equals: 'x' } }),
+    ).resolves.toEqual(['match'])
+  })
 })
