@@ -28,6 +28,7 @@ import type {
 } from './types.js'
 import type { UseFormStateResult } from './useFormState.js'
 
+import { useDocumentDrawerContext } from '../../elements/DocumentDrawer/Provider.js'
 import { ToastActionLink } from '../../elements/Toasts/ActionLink.js'
 import { FieldErrorsToast } from '../../elements/Toasts/fieldErrors.js'
 import { useConfig } from '../../providers/Config/index.js'
@@ -50,6 +51,10 @@ import { errorMessages } from './errorMessages.js'
 import { fieldReducer } from './fieldReducer.js'
 import { requestPriority } from './requestPriority.js'
 import { abandonSaveUploadProgress, trackSaveUploadProgress } from './trackSaveUploadProgress.js'
+
+// A replacement form has its own queue. Keep writes to the same document in order
+// while an earlier form is still sending a file, even after that form unmounts.
+const pendingUploadSaves = new Map<string, Promise<void>>()
 
 type Args = {
   contextRef: RefObject<FormContextType>
@@ -120,6 +125,7 @@ export const useFormSubmission = ({
     globalSlug,
     setUploadProgress,
   } = useDocumentInfo()
+  const { drawerSlug } = useDocumentDrawerContext()
   const locale = useLocale()?.code
   const operation = useOperation()
   const { getFormState } = useServerFunctions()
@@ -338,6 +344,7 @@ export const useFormSubmission = ({
       let preservePromiseToast = false
       // Set when the form unmounts while this save sends its file; the save then finishes alone.
       let isInBackground = false
+      let releaseDocumentSave: (() => void) | undefined
       let continueInBackground: (() => void) | undefined
       let stopWarningBeforeUnload: (() => void) | undefined
       // Once the response arrives, the save no longer needs to outlive its form.
@@ -556,6 +563,30 @@ export const useFormSubmission = ({
 
           const uploadFile = contextRef.current.fields?.file?.value
 
+          if (isDocumentForm && collectionSlug && id != null) {
+            const key = JSON.stringify([collectionSlug, String(id)])
+            const previous = pendingUploadSaves.get(key)
+
+            if (previous !== undefined || uploadFile instanceof File) {
+              const pending = new Promise<void>((resolve) => {
+                releaseDocumentSave = () => {
+                  if (pendingUploadSaves.get(key) === pending) {
+                    pendingUploadSaves.delete(key)
+                  }
+                  resolve()
+                }
+              })
+              pendingUploadSaves.set(key, pending)
+
+              if (previous !== undefined) {
+                await previous
+                if (!requestContext.isCurrent()) {
+                  return
+                }
+              }
+            }
+          }
+
           if (uploadFile instanceof File) {
             if (promiseToastID === undefined) {
               uploadToast = createProgressToast({ id: `save-upload-${uuidv4()}` })
@@ -576,7 +607,8 @@ export const useFormSubmission = ({
 
             // An upload session finishes a save that waits on it; any other save sends the file
             // itself and keeps going after the form unmounts, so it must report its own result.
-            if (!isWaitingOnUpload && submissionType !== 'autosave') {
+            // A drawer's discard confirmation must cancel a document request not sent yet.
+            if (!drawerSlug && !isWaitingOnUpload && submissionType !== 'autosave') {
               const backgroundUpload = saveUpload
 
               stopWarningBeforeUnload = warnBeforeUnload({
@@ -649,6 +681,8 @@ export const useFormSubmission = ({
             saveUpload?.settle({ isSuccessful: res?.status < 400 })
           }
 
+          releaseDocumentSave?.()
+          releaseDocumentSave = undefined
           onResponse({ res })
 
           if (typeof handleResponse !== 'function') {
@@ -969,6 +1003,7 @@ export const useFormSubmission = ({
 
         errorToast(err instanceof Error ? err.message : t('error:unknown'))
       } finally {
+        releaseDocumentSave?.()
         if (!requestContext.isQueueReset()) {
           // Only put back what this submission took: an autosave must not release a queued save's disable.
           if (disableFormWhileProcessing) {
@@ -1009,6 +1044,7 @@ export const useFormSubmission = ({
     [
       id,
       config.routes.admin,
+      drawerSlug,
       locale,
       applyFieldErrors,
       getFormSequence,
