@@ -328,4 +328,94 @@ test.suite('Blocks fields sharing a table', { config: './config.ts' }, () => {
       ).resolves.toEqual(['match'])
     },
   )
+
+  test('resolves relationship and join fields of a relationship in each of two blocks fields', async ({
+    payload,
+  }) => {
+    const p = await payload.create({ collection: slug, data: { title: 'p' }, overrideAccess: true })
+    const q = await payload.create({ collection: slug, data: { title: 'q' }, overrideAccess: true })
+    const red = await payload.create({
+      collection: slug,
+      data: { friends: [p.id], title: 'red' },
+      overrideAccess: true,
+    })
+    const blue = await payload.create({
+      collection: slug,
+      data: { friends: [q.id], title: 'blue' },
+      overrideAccess: true,
+    })
+    // `friendOf` and `partnerOf` join back to `red` and `blue` from these.
+    for (const [title, target] of [
+      ['r1', red.id],
+      ['r2', blue.id],
+    ]) {
+      await payload.create({
+        collection: slug,
+        data: { friends: [target], partner: target, title },
+        overrideAccess: true,
+      })
+    }
+
+    for (const [title, below] of [
+      ['match', blue.id],
+      ['decoy', red.id],
+    ]) {
+      await payload.create({
+        collection: slug,
+        data: {
+          blocksAbove: [{ blockType: 'sharedCallout', target: red.id }],
+          blocksBelow: [{ blockType: 'sharedCallout', target: below }],
+          title,
+        },
+        overrideAccess: true,
+      })
+    }
+
+    for (const [path, above, below] of [
+      ['friends', p.id, q.id],
+      ['friendOf.title', 'r1', 'r2'],
+      ['partnerOf.title', 'r1', 'r2'],
+    ]) {
+      await expect(
+        findTitles(payload, {
+          and: [
+            { [`blocksAbove.target.${path}`]: { equals: above } },
+            { [`blocksBelow.target.${path}`]: { equals: below } },
+          ],
+        }),
+        path,
+      ).resolves.toEqual(['match'])
+    }
+  })
+
+  // Each block row is a separate join row, so the page must hold one entry per document.
+  test('paginates by document when filtering and sorting on a blocks field', async ({
+    payload,
+  }) => {
+    for (const [title, texts] of [
+      ['a', ['x', 'a', 'b']],
+      ['c', ['x', 'c']],
+      ['z', ['z']],
+    ] as const) {
+      await payload.create({
+        collection: slug,
+        data: {
+          blocksAbove: texts.map((text) => ({ blockType: 'sharedCallout' as const, text })),
+          title,
+        },
+        overrideAccess: true,
+      })
+    }
+
+    const result = await payload.find({
+      collection: slug,
+      depth: 0,
+      limit: 2,
+      overrideAccess: true,
+      sort: 'blocksAbove.text',
+      where: { 'blocksAbove.text': { equals: 'x' } },
+    })
+
+    expect(result.docs.map((doc) => doc.title)).toEqual(['a', 'c'])
+  })
 })

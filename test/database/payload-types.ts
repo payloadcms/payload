@@ -217,6 +217,10 @@ export interface Config {
     'payload-llm-instructions': PayloadLlmInstruction;
   };
   collectionsJoins: {
+    'blocks-same-table': {
+      friendOf: 'blocks-same-table';
+      partnerOf: 'blocks-same-table';
+    };
     'virtual-linked-projects': {
       roles: 'virtual-linked-roles';
     };
@@ -1261,6 +1265,18 @@ export interface BlocksSameTable {
   title?: string | null;
   label?: string | null;
   tags?: string[] | null;
+  friends?: (string | BlocksSameTable)[] | null;
+  partner?: (string | null) | BlocksSameTable;
+  friendOf?: {
+    docs?: (string | BlocksSameTable)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  partnerOf?: {
+    docs?: (string | BlocksSameTable)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   blocksAbove?: SharedCallout[] | null;
   blocksBelow?: SharedCallout[] | null;
   nested?: NestedCallout[] | null;
@@ -2427,6 +2443,10 @@ export interface BlocksSameTableSelect<T extends boolean = true> {
   title?: T;
   label?: T;
   tags?: T;
+  friends?: T;
+  partner?: T;
+  friendOf?: T;
+  partnerOf?: T;
   blocksAbove?:
     | T
     | {
