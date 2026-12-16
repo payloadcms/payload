@@ -2409,6 +2409,16 @@ describe('Access Control', () => {
   })
 
   describe('Querying', () => {
+    it('should reject session queries without a user', async () => {
+      await expect(
+        payload.find({
+          collection: publicUsersSlug,
+          overrideAccess: false,
+          where: { 'sessions.id': { equals: 'session-id' } },
+        }),
+      ).rejects.toThrow('The following path cannot be queried: sessions.id')
+    })
+
     describe('findDistinct', () => {
       const createNotUpdateDocumentIDs: (number | string)[] = []
       const parentDocumentIDs: (number | string)[] = []
