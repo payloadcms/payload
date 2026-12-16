@@ -38,7 +38,9 @@ test.each([{ cover: [] }, { cover: ['unpopulated-id'] }, { cover: null }])(
     const screen = await renderGrid({ cover })
 
     await expect.element(screen.getByRole('link', { name: 'Example document' })).toBeVisible()
-    expect(document.querySelector('.document-card__thumbnail--empty')).not.toBeNull()
+    expect(
+      document.querySelector('.document-card__thumbnail--empty .icon--document'),
+    ).not.toBeNull()
     expect(document.querySelector('.document-card img')).toBeNull()
   },
 )

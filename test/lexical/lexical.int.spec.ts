@@ -2740,6 +2740,36 @@ test.describe('Lexical editor interfaceName', () => {
     )
     expect(headingDefinitions).toHaveLength(1)
   })
+
+  test('generates schemas quickly across many fields using multiple named editors', () => {
+    const body = lexicalEditor({ interfaceName: 'BodyNodes' })
+    const article = lexicalEditor({ interfaceName: 'ArticleNodes' })
+    const note = lexicalEditor({
+      features: ({ defaultFeatures }) => defaultFeatures.filter((f) => f.key !== 'link'),
+      interfaceName: 'NoteNodes',
+    })
+
+    const fieldsOf = (prefix: string, editor: ReturnType<typeof lexicalEditor>) =>
+      Array.from({ length: 300 }, (_, index) => ({
+        name: `${prefix}${index}`,
+        type: 'richText',
+        editor,
+      }))
+
+    const jsonSchema = generateSchema({
+      fields: [
+        ...fieldsOf('body', body),
+        ...fieldsOf('article', article),
+        ...fieldsOf('note', note),
+      ],
+    })
+
+    expect(jsonSchema.$defs?.ArticleNodes).toEqual({
+      $ref: '#/$defs/BodyNodes',
+      tsType: 'BodyNodes',
+    })
+    expect(jsonSchema.$defs?.NoteNodes).toHaveProperty('oneOf')
+  }, 10_000)
 })
 
 async function findSeededLexicalDoc({ payload }: { payload: Payload }): Promise<LexicalField> {

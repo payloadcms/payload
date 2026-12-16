@@ -54,6 +54,7 @@ import type {
   TransformGlobalWithSelect,
 } from './types/index.js'
 import type { ValidationResult } from './types/validation.js'
+import type { GenerateFrontendURLOptions } from './utilities/generateFrontendURL.js'
 import type { TraverseFieldsCallback } from './utilities/traverseFields.js'
 
 import { countLocal, type CountOptions } from './collections/operations/local/count.js'
@@ -173,7 +174,9 @@ import { fieldAffectsData, type FlattenedBlock } from './fields/config/types.js'
 import { getJobsLocalAPI } from './queues/localAPI.js'
 import { _internal_jobSystemGlobals } from './queues/utilities/getCurrentDate.js'
 import { formatAdminURL } from './utilities/formatAdminURL.js'
+import { generateFrontendURLLocal } from './utilities/generateFrontendURL.js'
 import { isNextBuild } from './utilities/isNextBuild.js'
+import { isWorkerdRuntime } from './utilities/isWorkerdRuntime.js'
 import { getLogger } from './utilities/logger.js'
 import { defaultNextJsDevReloadStrategy } from './utilities/nextJsDevReloadStrategy.js'
 import { serverInit as serverInitTelemetry } from './utilities/telemetry/events/serverInit.js'
@@ -728,6 +731,16 @@ export class BasePayload {
     return forgotPasswordLocal<TSlug>(this, options)
   }
 
+  /**
+   * @description Returns the frontend URL of a document or global using its `generateFrontendURL` config
+   * @returns the path or full URL, or `null` when there is no frontend page.
+   */
+  generateFrontendURL = async <TSlug extends CollectionSlug, TGlobalSlug extends GlobalSlug>(
+    options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>,
+  ): Promise<null | string> => {
+    return generateFrontendURLLocal(this, options)
+  }
+
   getAdminURL = (): string =>
     formatAdminURL({
       adminRoute: this.config.routes.admin,
@@ -942,6 +955,11 @@ export class BasePayload {
     cwd?: string
     log?: boolean
   }): Promise<{ code: number }> {
+    // workerd can't spawn processes. Framework adapters run these tasks from Node there.
+    if (isWorkerdRuntime()) {
+      return { code: 0 }
+    }
+
     return new Promise((resolve, reject) => {
       const spawned = spawn('node', [path.resolve(dirname, '../bin.js'), ...args], {
         cwd,
@@ -1054,6 +1072,10 @@ export class BasePayload {
       },
       {} as Record<string, FlattenedBlock>,
     )
+
+    for (const register of this.config.localAPI ?? []) {
+      await register({ payload: this })
+    }
 
     // Generate types on startup
     if (process.env.NODE_ENV !== 'production' && this.config.typescript.autoGenerate !== false) {
@@ -1227,6 +1249,10 @@ export const reload = async (
 
   payload.globals = {
     config: config.globals,
+  }
+
+  for (const register of config.localAPI ?? []) {
+    await register({ payload })
   }
 
   // TODO: support HMR for other props in the future (see payload/src/index init()) that may change on Payload singleton
@@ -1576,7 +1602,9 @@ export type {
   CollectionAccess,
   CollectionAdminOptions,
   CollectionConfig,
+  CollectionIconProps,
   DataFromCollectionSlug,
+  GenerateCollectionFrontendURL,
   HookOperationType,
   IDTypeForCollectionSlug,
   MeHook as CollectionMeHook,
@@ -1992,6 +2020,7 @@ export type {
   BeforeReadHook as GlobalBeforeReadHook,
   BeforeValidateHook as GlobalBeforeValidateHook,
   DataFromGlobalSlug,
+  GenerateGlobalFrontendURL,
   GlobalAccess,
   GlobalAdminOptions,
   GlobalConfig,
@@ -2175,11 +2204,13 @@ export { flattenAllFields } from './utilities/flattenAllFields.js'
 export { flattenTopLevelFields } from './utilities/flattenTopLevelFields.js'
 export { formatErrors } from './utilities/formatErrors.js'
 export { formatLabels, formatNames, toWords } from './utilities/formatLabels.js'
+export type { GenerateFrontendURLOptions } from './utilities/generateFrontendURL.js'
 export { getBlockSelect } from './utilities/getBlockSelect.js'
 export { getCollectionIDFieldTypes } from './utilities/getCollectionIDFieldTypes.js'
 export { getFieldByPath } from './utilities/getFieldByPath.js'
 export { getObjectDotNotation } from './utilities/getObjectDotNotation.js'
 export { getRequestLanguage } from './utilities/getRequestLanguage.js'
+export { getRequestOrigin } from './utilities/getRequestOrigin.js'
 export { getUniqueFieldValue } from './utilities/getUniqueFieldValue.js'
 export { hasDraftsEnabled, hasDraftValidationEnabled } from './utilities/getVersionsConfig.js'
 export {
@@ -2194,6 +2225,7 @@ export { isEntityHidden } from './utilities/isEntityHidden.js'
 export { isolateObjectProperty } from './utilities/isolateObjectProperty.js'
 export { isPlainObject } from './utilities/isPlainObject.js'
 export { isValidID } from './utilities/isValidID.js'
+export { isWorkerdRuntime } from './utilities/isWorkerdRuntime.js'
 export { killTransaction } from './utilities/killTransaction.js'
 export { logError } from './utilities/logError.js'
 export { defaultLoggerOptions } from './utilities/logger.js'
