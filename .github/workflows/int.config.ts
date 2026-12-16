@@ -18,6 +18,12 @@ createIntConfig({
     'sqlite-uuidv7',
     'd1',
   ],
+  // CLI subprocesses and D1 row migrations each take several minutes on their own.
+  dedicatedFiles: {
+    d1: 'test/database/row-id-migration.int.spec.ts',
+    postgres: 'test/cli/int.spec.ts',
+    sqlite: 'test/cli/int.spec.ts',
+  },
   limitedFiles: [
     // Doesn't use the database, so it only needs to run on one. It packs the packages, which needs
     // `pnpm build:all` output.

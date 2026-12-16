@@ -366,7 +366,7 @@ jobs:
     runs-on: ubuntu-26.04
     needs: [changes, int-matrix]
     if: needs.changes.outputs.needs_tests == 'true'
-    name: int-${{ matrix.database }}${{ matrix.total-shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.total-shards) || '' }}
+    name: int-${{ matrix.database }} (${{ matrix.file || format('{0}/{1}', matrix.shard, matrix.total-shards) }})
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -392,6 +392,8 @@ jobs:
         with:
           database: ${{ matrix.database }}
           install-dependencies: true
+          redis: ${{ !matrix.file }}
+          storage: ${{ !matrix.file }}
 
       - name: Integration Tests
         env:
@@ -401,8 +403,13 @@ jobs:
           MONGODB_URL: ${{ steps.db.outputs.MONGODB_URL }}
           MONGODB_ATLAS_URL: ${{ steps.db.outputs.MONGODB_ATLAS_URL }}
           REDIS_URL: redis://127.0.0.1:6379
-        # `matrix.exclude` skips files limited to other databases by `limitedFiles` in int.config.ts
-        run: pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
+          TEST_FILE: ${{ matrix.file }}
+        run: |
+          if [[ -n "$TEST_FILE" ]]; then
+            pnpm test:int "$TEST_FILE"
+          else
+            pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
+          fi
 
   # Runs the int test files marked `needsBuild` in int.config.ts, which need `build` output.
   tests-int-needs-build:

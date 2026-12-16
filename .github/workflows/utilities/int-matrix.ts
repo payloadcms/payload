@@ -21,6 +21,8 @@ export interface LimitedFiles {
 export interface IntTestConfig {
   /** List of database adapters to test against */
   databases: string[]
+  /** Give a slow file its own runner on the specified database. */
+  dedicatedFiles?: Record<string, string>
   /** Test files that only run on some of the databases */
   limitedFiles?: LimitedFiles[]
   /** Picks the number of shards to split each database's tests into */
@@ -31,6 +33,7 @@ interface MatrixEntry {
   database: string
   /** `vitest --exclude` flags for the files this database skips */
   exclude: string
+  file?: string
   shard: number
   'total-shards': number
 }
@@ -86,11 +89,20 @@ function generateMatrices(config: IntTestConfig): IntMatrices {
       throw new Error(`"${database}" needs a positive whole number of shards, got ${totalShards}`)
     }
 
-    const exclude = limitedFiles
+    const file = config.dedicatedFiles?.[database]
+    const exclusions = limitedFiles
       .filter(({ databases, needsBuild }) => needsBuild || !databases.includes(database))
-      // Quoted so the shell passes the glob to vitest instead of expanding it
-      .map(({ glob }) => `--exclude='${glob}'`)
-      .join(' ')
+      .map(({ glob }) => glob)
+
+    if (file) {
+      if (file.includes("'") || !file.endsWith('int.spec.ts')) {
+        throw new Error(`Expected an integration test file, got "${file}"`)
+      }
+      int.push({ database, exclude: '', file, shard: 1, 'total-shards': 1 })
+      exclusions.push(file)
+    }
+
+    const exclude = exclusions.map((glob) => `--exclude='${glob}'`).join(' ')
 
     for (let shard = 1; shard <= totalShards; shard++) {
       int.push({
