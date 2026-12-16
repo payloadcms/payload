@@ -5517,7 +5517,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.options(
-    'should roll back replacing version rows by where when insertion fails',
+    'should preserve the original version when replacing version rows by where fails',
     { db: 'drizzle' },
     async ({ payload }) => {
       const collection = 'draft-with-array'
@@ -5532,6 +5532,20 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         const { docs } = await payload.db.findVersions({ collection, where })
         assert(docs[0])
         const id = docs[0].id
+        // D1 cannot roll back an interactive multi-table write. Reject it before touching the parent.
+        if ('binding' in payload.db) {
+          await expect(
+            payload.db.updateVersion({
+              collection,
+              versionData: { updatedAt: '2021-01-01T00:00:00.000Z', version: { items: [] } },
+              where: { id: { equals: id } },
+            }),
+          ).rejects.toThrow('Filtered version updates across multiple tables require a transaction')
+          const versions = await payload.db.findVersions({ collection, where })
+          expect(versions.docs).toEqual(docs)
+          return
+        }
+
         const insert = vi
           .spyOn(payload.db, 'insert')
           .mockRejectedValueOnce(new Error('Insert failed'))

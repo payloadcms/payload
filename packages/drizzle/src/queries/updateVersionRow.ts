@@ -6,7 +6,6 @@ import type { DrizzleAdapter, DrizzleTransaction } from '../types.js'
 import type { Args } from '../upsertRow/types.js'
 
 import { upsertRow } from '../upsertRow/index.js'
-import { shouldUseOptimizedUpsertRow } from '../upsertRow/shouldUseOptimizedUpsertRow.js'
 import { buildQuery } from './buildQuery.js'
 import { selectDistinct } from './selectDistinct.js'
 
@@ -28,7 +27,7 @@ export async function updateVersionRow<T extends TypeWithID>({
     return null
   }
 
-  const { adapter, data, fields, tableName } = args
+  const { adapter, fields, tableName } = args
   const { joins, where } = buildQuery({ adapter, fields, locale, tableName, where: whereArg })
   const table = adapter.tables[tableName]
 
@@ -53,8 +52,9 @@ export async function updateVersionRow<T extends TypeWithID>({
     })
   }
 
-  // D1 cannot open interactive transactions. Only allow single-table changes there.
-  if ('binding' in adapter && shouldUseOptimizedUpsertRow({ data, fields })) {
+  // D1 only supports a single statement here. upsertRow checks the transformed
+  // data for companion writes before issuing the guarded update.
+  if ('binding' in adapter) {
     return write(db)
   }
 
