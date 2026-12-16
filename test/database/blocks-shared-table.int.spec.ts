@@ -388,6 +388,40 @@ test.suite('Blocks fields sharing a table', { config: './config.ts' }, () => {
     }
   })
 
+  test.options(
+    'resolves each locale of a localized blocks field in one query',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      for (const [title, es] of [
+        ['match', 'y'],
+        ['decoy', 'x'],
+      ]) {
+        const doc = await payload.create({
+          collection: slug,
+          data: { localizedBlocks: [{ blockType: 'localizedCallout', text: 'x' }], title },
+          locale: 'en',
+          overrideAccess: true,
+        })
+        await payload.update({
+          id: doc.id,
+          collection: slug,
+          data: { localizedBlocks: [{ blockType: 'localizedCallout', text: es }] },
+          locale: 'es',
+          overrideAccess: true,
+        })
+      }
+
+      await expect(
+        findTitles(payload, {
+          and: [
+            { 'localizedBlocks.en.text': { equals: 'x' } },
+            { 'localizedBlocks.es.text': { equals: 'y' } },
+          ],
+        }),
+      ).resolves.toEqual(['match'])
+    },
+  )
+
   // Each block row is a separate join row, so the page must hold one entry per document.
   test('paginates by document when filtering and sorting on a blocks field', async ({
     payload,

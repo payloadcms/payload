@@ -1280,6 +1280,7 @@ export interface BlocksSameTable {
   blocksAbove?: SharedCallout[] | null;
   blocksBelow?: SharedCallout[] | null;
   nested?: NestedCallout[] | null;
+  localizedBlocks?: LocalizedCallout[] | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1328,6 +1329,16 @@ export interface NestedCallout {
   id?: string | null;
   blockName?: string | null;
   blockType: 'nestedCallout';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LocalizedCallout".
+ */
+export interface LocalizedCallout {
+  text?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'localizedCallout';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2505,6 +2516,17 @@ export interface BlocksSameTableSelect<T extends boolean = true> {
                     id?: T;
                   };
               target?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  localizedBlocks?:
+    | T
+    | {
+        localizedCallout?:
+          | T
+          | {
+              text?: T;
               id?: T;
               blockName?: T;
             };

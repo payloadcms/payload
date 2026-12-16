@@ -1231,6 +1231,12 @@ export const getConfig: () => Partial<Config> = () => ({
           type: 'blocks',
           blocks: [nestedCalloutBlock],
         },
+        {
+          name: 'localizedBlocks',
+          type: 'blocks',
+          blocks: [{ slug: 'localizedCallout', fields: [{ name: 'text', type: 'text' }] }],
+          localized: true,
+        },
       ],
       versions: false,
     },
