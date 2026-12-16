@@ -47,6 +47,27 @@ test.suite('@payloadcms/storage-vercel-blob clientUploads', { config: './config.
     }
   })
 
+  test('issues a new object key when replacing an unversioned localized file', async ({
+    payload,
+    restClient,
+  }) => {
+    await payload.create({
+      collection: 'localized-media',
+      data: {},
+      filePath: path.resolve(dirname, '../../uploads/image.png'),
+      locale: 'en',
+      overrideAccess: true,
+    })
+    const response = await restClient.POST(`${uploadInstructionsPath}?locale=en`, {
+      body: JSON.stringify(uploadMetadata('localized-media')),
+    })
+    expect(response.status).toBe(200)
+    const instructions: VercelBlobUploadInstructions = await response.json()
+    expect(instructions.file.uploadReference).toMatchObject({
+      _objectKey: expect.stringMatching(/^[0-9a-f-]+$/),
+    })
+  })
+
   for (const outcome of ['complete', 'rollback', 'retain shared source'] as const) {
     const shouldFail = outcome !== 'complete'
     const options = {

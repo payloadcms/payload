@@ -13,6 +13,7 @@ import {
   formatAdminURL,
   uploadRequiresServerValidation,
 } from 'payload/shared'
+import * as qs from 'qs-esm'
 
 import { uploadRequest } from './uploadRequest.js'
 
@@ -105,6 +106,7 @@ export const uploadWithSession = async ({
   collectionSlug,
   docPrefix,
   file,
+  locale,
   onProgress,
   onSession,
   retries = defaultUploadTransferConfig.retries,
@@ -116,6 +118,7 @@ export const uploadWithSession = async ({
   collectionSlug: string
   docPrefix?: string
   file: File
+  locale?: string
   onProgress?: OnUploadProgress
   /** Called with the session the upload uses, before any bytes are sent. */
   onSession?: (session: ClientUploadSession) => void
@@ -135,6 +138,7 @@ export const uploadWithSession = async ({
     reusableSession !== undefined &&
     (reusableSession.status === 'pending' || reusableSession.status === 'active') &&
     reusableSession.collectionSlug === collectionSlug &&
+    reusableSession.locale === locale &&
     (reusableSession.targetID ?? undefined) ===
       (targetID === undefined ? undefined : String(targetID))
 
@@ -145,6 +149,7 @@ export const uploadWithSession = async ({
         collectionSlug,
         docPrefix,
         file,
+        locale,
         serverURL,
         signal,
         targetID,
@@ -161,6 +166,7 @@ export const createUploadSession = ({
   collectionSlug,
   docPrefix,
   file,
+  locale,
   serverURL,
   signal,
   targetID,
@@ -168,6 +174,7 @@ export const createUploadSession = ({
   collectionSlug: string
   docPrefix?: string
   file: File
+  locale?: string
   signal?: AbortSignal
   targetID?: number | string
 } & SessionRequestArgs): Promise<ClientUploadSession> =>
@@ -185,7 +192,7 @@ export const createUploadSession = ({
       operation: targetID === undefined ? 'create' : 'update',
       targetID: targetID === undefined ? undefined : String(targetID),
     },
-    path: SESSIONS_PATH,
+    path: `${SESSIONS_PATH}${qs.stringify({ locale }, { addQueryPrefix: true })}`,
     serverURL,
     signal,
   })

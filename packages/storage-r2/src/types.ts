@@ -76,6 +76,7 @@ export type R2StorageMultipartUploadHandlerParams = {
   docPrefix?: string
   fileName: string
   fileType: string
+  locale?: string
   multipartId?: string
   multipartKey?: string
   multipartNumber?: string

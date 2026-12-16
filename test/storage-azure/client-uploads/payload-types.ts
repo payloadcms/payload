@@ -156,6 +156,7 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'localized-media': LocalizedMedia;
     media: Media;
     'media-with-prefix': MediaWithPrefix;
     'media-with-doc-prefix': MediaWithDocPrefix;
@@ -173,6 +174,7 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    'localized-media': LocalizedMediaSelect<false> | LocalizedMediaSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'media-with-prefix': MediaWithPrefixSelect<false> | MediaWithPrefixSelect<true>;
     'media-with-doc-prefix': MediaWithDocPrefixSelect<false> | MediaWithDocPrefixSelect<true>;
@@ -191,10 +193,10 @@ export interface Config {
   db: {
     defaultIDType: string;
   };
-  fallbackLocale: null;
+  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'fr') | ('en' | 'fr')[];
   globals: {};
   globalsSelect: {};
-  locale: null;
+  locale: 'en' | 'fr';
   widgets: {
     welcome: WelcomeWidget;
     collections: CollectionsWidget;
@@ -228,11 +230,10 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
+ * via the `definition` "localized-media".
  */
-export interface Media {
+export interface LocalizedMedia {
   id: string;
-  alt?: string | null;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?: {
@@ -308,6 +309,48 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: string;
+  alt?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -619,6 +662,10 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'localized-media';
+        value: string | LocalizedMedia;
+      } | null)
+    | ({
         relationTo: 'media';
         value: string | Media;
       } | null)
@@ -670,6 +717,7 @@ export interface PayloadUploadSession {
   collectionSlug: string;
   operation: 'create' | 'update';
   targetID?: string | null;
+  activeTarget?: string | null;
   reservedFilename?: string | null;
   reservationKey: string;
   file:
@@ -727,6 +775,8 @@ export interface PayloadUploadSession {
   completedAt?: string | null;
   cancelledAt?: string | null;
   cleanupCompletedAt?: string | null;
+  stagingCleanupDueAt?: string | null;
+  stagingCleanupAttempts?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -785,6 +835,42 @@ export interface PayloadLlmInstruction {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-media_select".
+ */
+export interface LocalizedMediaSelect<T extends boolean = true> {
+  prefix?: T;
+  _objectKey?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1150,6 +1236,7 @@ export interface PayloadUploadSessionsSelect<T extends boolean = true> {
   collectionSlug?: T;
   operation?: T;
   targetID?: T;
+  activeTarget?: T;
   reservedFilename?: T;
   reservationKey?: T;
   file?: T;
@@ -1167,6 +1254,8 @@ export interface PayloadUploadSessionsSelect<T extends boolean = true> {
   completedAt?: T;
   cancelledAt?: T;
   cleanupCompletedAt?: T;
+  stagingCleanupDueAt?: T;
+  stagingCleanupAttempts?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1235,6 +1324,7 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
+      | 'localized-media'
       | 'media'
       | 'media-with-prefix'
       | 'media-with-doc-prefix'
@@ -1266,6 +1356,7 @@ export interface ActivityWidget {
   data?: {
     excludedCollections?:
       | (
+          | 'localized-media'
           | 'media'
           | 'media-with-prefix'
           | 'media-with-doc-prefix'
@@ -1287,6 +1378,7 @@ export interface UploadDropzoneWidget {
   data?: {
     excludedCollections?:
       | (
+          | 'localized-media'
           | 'media'
           | 'media-with-prefix'
           | 'media-with-doc-prefix'

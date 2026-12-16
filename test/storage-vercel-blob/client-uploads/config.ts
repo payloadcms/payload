@@ -5,6 +5,7 @@ import path from 'path'
 
 import { buildConfigWithDefaults } from '../../buildConfigWithDefaults.js'
 import { devUser } from '../../credentials.js'
+import { localizedMedia, localizedMediaSlug } from '../../plugin-cloud-storage/localizedMedia.js'
 import { Media } from '../collections/Media.js'
 import { MediaWithPrefix } from '../collections/MediaWithPrefix.js'
 import { Users } from '../collections/Users.js'
@@ -26,7 +27,14 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname, '..'),
       },
     },
-    collections: [Media, MediaWithPrefix, MediaContainer, Users],
+    collections: [
+      { ...localizedMedia, versions: false },
+      Media,
+      MediaWithPrefix,
+      MediaContainer,
+      Users,
+    ],
+    localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
     storage: [
       vercelBlobStorage({
         clientUploads: {
@@ -34,6 +42,7 @@ export default buildConfigWithDefaults({
         },
         collections: {
           [mediaSlug]: true,
+          [localizedMediaSlug]: true,
           [mediaWithPrefixSlug]: {
             prefix,
           },

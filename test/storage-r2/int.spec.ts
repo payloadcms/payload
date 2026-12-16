@@ -1,12 +1,15 @@
 import type { UploadInstructions, UploadTransferProgress } from 'payload'
 
 import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { expect } from 'vitest'
 
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { handleR2Upload } from '../../packages/storage-r2/src/client/handleR2Upload.js'
 import { test } from '../__helpers/int/vitest.js'
+import { localizedMediaSlug } from '../plugin-cloud-storage/localizedMedia.js'
 import { r2Bucket } from './config.js'
 import { mediaClientSlug } from './shared.js'
 import { storageR2Tests } from './storageR2Tests.js'
@@ -19,6 +22,58 @@ const endpointPath = '/storage-r2-multi-part-upload'
 
 test.suite('@payloadcms/storage-r2', { config: './config.ts' }, () => {
   storageR2Tests()
+
+  test('preserves both localized files if R2 copy credentials are missing', async ({
+    payload,
+    restClient,
+  }) => {
+    const enPath = path.resolve(import.meta.dirname, '../uploads/image.png')
+    const frPath = path.resolve(import.meta.dirname, '../uploads/small.png')
+    const en = await payload.create({
+      collection: localizedMediaSlug,
+      overrideAccess: true,
+      data: {},
+      filePath: enPath,
+      locale: 'en',
+    })
+    const fr = await payload.update({
+      id: en.id,
+      collection: localizedMediaSlug,
+      overrideAccess: true,
+      data: {},
+      filePath: frPath,
+      locale: 'fr',
+    })
+    const before = (await r2Bucket.list()).objects.map(({ key }: { key: string }) => key).sort()
+    await expect(
+      payload.renameFile({
+        id: en.id,
+        collection: localizedMediaSlug,
+        overrideAccess: true,
+        filename: 'renamed.png',
+        locale: 'fr',
+      }),
+    ).rejects.toThrow('R2 file copy requires S3 API credentials')
+    expect((await r2Bucket.list()).objects.map(({ key }: { key: string }) => key).sort()).toEqual(
+      before,
+    )
+    for (const [locale, filename, filePath] of [
+      ['en', en.filename, enPath],
+      ['fr', fr.filename, frPath],
+    ] as const) {
+      const doc = await payload.findByID({
+        id: en.id,
+        collection: localizedMediaSlug,
+        overrideAccess: true,
+        fallbackLocale: false,
+        locale,
+      })
+      expect(doc.filename).toBe(filename)
+      const response = await restClient.GET(`/${localizedMediaSlug}/file/${filename}`)
+      expect(response.status).toBe(200)
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(await readFile(filePath))
+    }
+  })
 
   test.describe('client uploads', () => {
     test('should send a file in parts, report progress per part and complete the upload', async ({
