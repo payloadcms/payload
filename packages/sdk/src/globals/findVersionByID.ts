@@ -10,6 +10,8 @@ import type {
 import type { PayloadSDK } from '../index.js'
 import type { DataFromGlobalSlug, PopulateType } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type FindGlobalVersionByIDOptions<
   T extends PayloadTypesShape,
   TSlug extends GlobalSlug<T>,
@@ -65,7 +67,7 @@ export async function findGlobalVersionByID<
       args: options,
       init,
       method: 'GET',
-      path: `/globals/${options.slug}/versions/${options.id}`,
+      path: `/globals/${encodePathSegment({ segment: options.slug })}/versions/${encodePathSegment({ segment: options.id })}`,
     })
 
     return response.json()

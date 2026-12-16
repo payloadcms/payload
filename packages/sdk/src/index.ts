@@ -67,6 +67,7 @@ import { findGlobalVersions } from './globals/findVersions.js'
 import { restoreGlobalVersion } from './globals/restoreVersion.js'
 import { updateGlobal } from './globals/update.js'
 import { buildSearchParams } from './utilities/buildSearchParams.js'
+import { hasDotSegment } from './utilities/encodePathSegment.js'
 
 type Args = {
   /** Base passed `RequestInit` to `fetch`. For base headers / credentials include etc. */
@@ -115,9 +116,10 @@ type Args = {
    *
    *     const request = new Request(url, init);
    *
+   *     // Next.js passes catch-all route segments decoded, so decode the SDK's encoded segments
    *     const params = {
    *       params: Promise.resolve({
-   *         slug: slugs.split('/'),
+   *         slug: slugs.split('/').map((segment) => decodeURIComponent(segment)),
    *       }),
    *     };
    *
@@ -316,6 +318,11 @@ export class PayloadSDK<T extends PayloadTypesShape = PayloadTypes> {
         headers.set('Content-Type', 'application/json')
         init.body = JSON.stringify(json)
       }
+    }
+
+    // URL parsing resolves dot segments, which would send the request outside of `path`
+    if (hasDotSegment({ path })) {
+      throw new Error(`Invalid request path "${path}" passed to the Payload SDK.`)
     }
 
     const response = await this.fetch(`${this.baseURL}${path}${buildSearchParams(args)}`, init)

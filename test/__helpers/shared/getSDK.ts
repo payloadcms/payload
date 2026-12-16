@@ -31,9 +31,10 @@ export const getSDK = (config: SanitizedConfig) => {
       }
       const request = new Request(url, init)
 
+      // Next.js passes catch-all route segments decoded, and the REST route re-encodes them.
       const params = {
         params: Promise.resolve({
-          slug: slugs.split('/'),
+          slug: slugs.split('/').map((segment) => decodeURIComponent(segment)),
         }),
       }
 
