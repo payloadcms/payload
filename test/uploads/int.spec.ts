@@ -208,6 +208,31 @@ it.each([
     ]),
     [],
   ],
+  [
+    'SVG content in an unsupported XML encoding',
+    'reference.svg',
+    'image/svg+xml',
+    '<?xml version="1.0" encoding="ISO-2022-JP"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+    ['image/svg+xml'],
+  ],
+  [
+    'SVG uploads without an SVG root in an unsupported XML encoding',
+    'reference.svg',
+    'image/svg+xml',
+    '<?xml version="1.0" encoding="ISO-2022-JP"?><reference xmlns="urn:example"/>',
+    [],
+  ],
+  [
+    'XML uploads with an SVG root in their declared encoding',
+    'reference.xml',
+    'application/xml',
+    Buffer.concat([
+      Buffer.from('<?xml version="1.0" encoding="ISO-2022-JP"?><s'),
+      Buffer.from([0x1b, 0x28, 0x42]),
+      Buffer.from('vg xmlns="http://www.w3.org/2000/svg"/>'),
+    ]),
+    [],
+  ],
 ])('should apply SVG content rules for %s', async (_, name, mimetype, content, mimeTypes) => {
   const svgContent = Buffer.from(content)
 
@@ -260,6 +285,32 @@ it('should accept ordinary SVG text content', async () => {
       } as unknown as PayloadRequest,
     }),
   ).resolves.toEqual({ ext: 'svg', mime: 'image/svg+xml' })
+})
+
+it('should accept non-SVG XML uploads in other declared encodings', async () => {
+  const xmlContent = Buffer.from(
+    '<?xml version="1.0" encoding="Shift_JIS"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Reference</title></feed>',
+  )
+
+  await expect(
+    checkFileRestrictions({
+      collection: {
+        slug: 'media',
+        upload: { staticDir: '/tmp' },
+      } as any,
+      file: {
+        name: 'reference.xml',
+        data: xmlContent,
+        mimetype: 'application/xml',
+        size: xmlContent.length,
+      },
+      req: {
+        payload: {
+          logger: { error: () => {}, warn: () => {} },
+        },
+      } as unknown as PayloadRequest,
+    }),
+  ).resolves.toEqual({ ext: 'xml', mime: 'application/xml' })
 })
 
 it('should accept ordinary non-SVG XML content', async () => {
