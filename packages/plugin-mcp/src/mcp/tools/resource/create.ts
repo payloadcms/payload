@@ -138,22 +138,31 @@ ${JSON.stringify(result)}
   }
 
   if (collections?.[collectionSlug]?.enabled) {
-    const convertedFields = convertCollectionSchemaToZod(schema)
+    // The tool's own parameters replace collection fields of the same name
+    const convertedFields = convertCollectionSchemaToZod(schema).omit({
+      depth: true,
+      draft: true,
+      fallbackLocale: true,
+      locale: true,
+      select: true,
+    })
     const collectionConfig = req.payload.collections[collectionSlug]?.config
     const requiredFieldNames = Object.keys(convertedFields.shape).filter(
       (name) => !convertedFields.shape[name]?.isOptional(),
     )
     // Payload skips validation when saving a draft, so a draft may leave out
-    // required fields. Anything else is still checked against the full schema.
+    // required fields, nested ones included. Anything else is still checked
+    // against the full schema.
     const draftsMayOmitRequiredFields =
-      requiredFieldNames.length > 0 &&
       collectionConfig !== undefined &&
       hasDraftsEnabled(collectionConfig) &&
       !hasDraftValidationEnabled(collectionConfig)
 
     // Create a new schema that combines the converted fields with create-specific parameters
     const createResourceSchema = z.object({
-      ...(draftsMayOmitRequiredFields ? convertedFields.partial().shape : convertedFields.shape),
+      ...(draftsMayOmitRequiredFields
+        ? convertedFields.deepPartial().shape
+        : convertedFields.shape),
       depth: z
         .number()
         .int()
@@ -167,7 +176,7 @@ ${JSON.stringify(result)}
         .optional()
         .default(false)
         .describe(
-          draftsMayOmitRequiredFields
+          draftsMayOmitRequiredFields && requiredFieldNames.length > 0
             ? `Whether to create the document as a draft. A draft may leave out required fields (${requiredFieldNames.join(', ')})`
             : 'Whether to create the document as a draft',
         ),
@@ -206,9 +215,12 @@ ${JSON.stringify(result)}
               .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
               .join(', ')
 
-            return errorResponse(
-              `${issues}. Set draft to true to save a draft without required fields.`,
-            )
+            return {
+              ...errorResponse(
+                `${issues}. Set draft to true to save a draft without required fields.`,
+              ),
+              isError: true,
+            }
           }
         }
 

@@ -1003,6 +1003,7 @@ describe('@payloadcms/plugin-mcp', () => {
 
       const json = await parseStreamResponse(response)
 
+      expect(json.result.isError).toBe(true)
       expect(json.result.content[0].text).toBe(
         'Error creating resource in collection "posts": title: Required. Set draft to true to save a draft without required fields.',
       )
