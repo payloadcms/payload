@@ -383,4 +383,50 @@ type _tupleTailSchema = AssertJsonValue<NonNullable<Transforms['tupleTailSchema'
 
     expect(ts2411).toEqual([])
   })
+  it('should preserve nullable alternatives when splitting object schemas', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'media', fields: [], upload: true }],
+      upload: {
+        transformers: [
+          {
+            slug: 'test-transformer',
+            mimeTypes: ['image/*'],
+            transformDefinitions: [
+              {
+                key: 'caption',
+                schema: {
+                  type: ['object', 'null'],
+                  properties: { text: { type: 'string' } },
+                  required: ['text'],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const objectSchema = (
+      (jsonSchema.$defs?.UploadTransforms?.anyOf as JSONSchema4[])[0]!.allOf as JSONSchema4[]
+    )[0]!
+    const caption = objectSchema.properties!.caption as JSONSchema4
+
+    // The `null` alternative stays outside the additionalProperties
+    // intersection, so the generated type still accepts `null` like
+    // runtime validation does.
+    expect(caption.anyOf).toHaveLength(2)
+    expect((caption.anyOf as JSONSchema4[])[1]).toStrictEqual({ type: 'null' })
+
+    const compiled = await compile(jsonSchema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    expect(compiled).toMatch(/caption\?: \(\{[\s\S]*?\} & \{[\s\S]*?\}\) \| null/)
+  })
+
 })

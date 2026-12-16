@@ -257,10 +257,38 @@ function toSerialisableValueSchema(schema: boolean | JSONSchema4): JSONSchema4 {
     // declared properties optional and the extra values JSON-typed.
     const { additionalProperties: _additionalProperties, ...declared } = next
 
-    return {
+    const objectBranch: JSONSchema4 = {
       allOf: [
-        { ...declared, additionalProperties: false },
+        { ...declared, type: 'object', additionalProperties: false },
         { type: 'object', additionalProperties: jsonValueRef },
+      ],
+    }
+
+    // A schema such as `{ type: ['object', 'null'], properties: {...} }`
+    // also accepts non-object values. Keep those alternatives outside the
+    // intersection: intersecting `null` with the index-signature branch
+    // would remove it from the generated type, even though runtime
+    // validation still accepts it.
+    const nonObjectTypes = types.filter((type) => type !== 'object')
+
+    if (nonObjectTypes.length === 0) {
+      return objectBranch
+    }
+
+    return {
+      anyOf: [
+        objectBranch,
+        ...nonObjectTypes.map((type): JSONSchema4 =>
+          type === 'array'
+            ? {
+                type,
+                ...(next.items !== undefined ? { items: next.items } : {}),
+                ...(next.additionalItems !== undefined
+                  ? { additionalItems: next.additionalItems }
+                  : {}),
+              }
+            : { type },
+        ),
       ],
     }
   }
