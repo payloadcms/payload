@@ -210,6 +210,11 @@ export const ruTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'При отмене публикации этого документа возникла проблема.',
     unspecific: 'Произошла ошибка.',
     unverifiedEmail: 'Пожалуйста, подтвердите свою электронную почту перед входом.',
+    uploadFilenameBusy: 'Это имя файла уже используется. Выберите другое имя и попробуйте снова.',
+    uploadRestoreRequiresTransactions:
+      'Для восстановления этой версии файла требуется транзакция базы данных. Используйте конфигурацию базы данных, которая поддерживает восстановление в рамках транзакции, и повторите попытку.',
+    uploadSessionBusy:
+      'Загрузка файла для этого документа не завершена. Завершите или отмените загрузку и попробуйте снова.',
     urlNotAllowed: 'Предоставленный URL не разрешён.',
     userEmailAlreadyRegistered: 'Пользователь с указанным email уже зарегистрирован.',
     userLocked:
@@ -817,6 +822,9 @@ export const ruTranslations: DefaultTranslationsObject = {
     publishing: 'Публикация',
     restoreAsDraft: 'Восстановить как черновик',
     restoredSuccessfully: 'Восстановлен успешно.',
+    restoreLocaleFile: 'Восстановить файл для языка «{{locale}}»',
+    restoreLocaleFileMessage:
+      'Из этой версии будет восстановлен только файл для языка «{{locale}}».',
     restoreThisVersion: 'Восстановить эту версию',
     restoring: 'Восстановление...',
     reverting: 'Возврат...',

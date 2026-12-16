@@ -203,6 +203,12 @@ export const faTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'هنگام لغو انتشار این صفحه، خطایی رخ داد.',
     unspecific: 'یک خطا رخ داد. لطفاً دوباره تلاش کنید.',
     unverifiedEmail: 'لطفاً قبل از ورود، ایمیل حساب کاربری خود را تأیید کنید.',
+    uploadFilenameBusy:
+      'این نام فایل قبلاً استفاده شده است. نام دیگری انتخاب کنید و دوباره تلاش کنید.',
+    uploadRestoreRequiresTransactions:
+      'بازیابی این نسخه از فایل به یک تراکنش پایگاه داده نیاز دارد. از پیکربندی پایگاه داده‌ای استفاده کنید که از بازیابی در تراکنش پشتیبانی می‌کند، سپس دوباره تلاش کنید.',
+    uploadSessionBusy:
+      'یک بارگذاری ناتمام برای این سند وجود دارد. بارگذاری را تکمیل یا لغو کنید و دوباره تلاش کنید.',
     urlNotAllowed: 'نشانی اینترنتی ارائه‌شده مجاز نیست.',
     userEmailAlreadyRegistered: 'کاربری با این ایمیل قبلاً ثبت‌نام کرده است.',
     userLocked: 'این حساب به دلیل تلاش‌های ناموفق متعدد برای ورود، قفل شده است.',
@@ -802,6 +808,8 @@ export const faTranslations: DefaultTranslationsObject = {
     publishing: 'در حال انتشار...',
     restoreAsDraft: 'بازیابی به عنوان پیش‌نویس',
     restoredSuccessfully: 'با موفقیت بازیابی شد.',
+    restoreLocaleFile: 'بازیابی فایل زبان {{locale}}',
+    restoreLocaleFileMessage: 'فقط فایل زبان {{locale}} از این نسخه بازیابی می‌شود.',
     restoreThisVersion: 'بازیابی این نسخه',
     restoring: 'در حال بازیابی...',
     reverting: 'در حال بازگردانی...',

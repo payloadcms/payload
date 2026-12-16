@@ -210,6 +210,12 @@ export const caTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Hi ha hagut un problema mentre es despublicava aquest document.',
     unspecific: "S'ha produït un error.",
     unverifiedEmail: 'Si us plau, verifica el teu correu electrònic abans d’iniciar sessió.',
+    uploadFilenameBusy:
+      'Aquest nom de fitxer ja s’utilitza. Trieu-ne un altre i torneu-ho a provar.',
+    uploadRestoreRequiresTransactions:
+      'Per restaurar aquesta versió del fitxer cal una transacció de base de dades. Utilitzeu una configuració de la base de dades que admeti la restauració amb transaccions i torneu-ho a provar.',
+    uploadSessionBusy:
+      'Aquest document té una càrrega pendent. Completeu o cancel·leu la càrrega i torneu-ho a provar.',
     urlNotAllowed: "L'URL proporcionada no està permesa.",
     userEmailAlreadyRegistered: 'Ja hi ha un usuari registrat amb aquest correu electrònic.',
     userLocked: "Aquest usuari està bloquejat per massa intents fallits d'inici de sessió.",
@@ -819,6 +825,8 @@ export const caTranslations: DefaultTranslationsObject = {
     publishing: 'Publicant',
     restoreAsDraft: 'Restaurar com a borrador',
     restoredSuccessfully: 'Restaurat amb èxit.',
+    restoreLocaleFile: 'Restaura el fitxer de {{locale}}',
+    restoreLocaleFileMessage: 'Només es restaurarà el fitxer de {{locale}} d’aquesta versió.',
     restoreThisVersion: 'Restaurar aquesta versió',
     restoring: 'Restaurant...',
     reverting: 'Revertint...',

@@ -1,6 +1,8 @@
 import type { Adapter } from '@payloadcms/plugin-cloud-storage/types'
 
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { createClientUploadReceipt } from 'payload/internal'
 
 type StoredRepresentation = {
   _objectKey?: null | string
@@ -175,4 +177,81 @@ function deleteStoredCloudFile({ storageFilePath }: { storageFilePath: string })
   }
   versionedCloudFiles.delete(storageFilePath)
   return Promise.resolve()
+}
+
+/** The test writes the provider object directly before completing a direct or segmented upload. */
+export const localizedCloudAdapter: Adapter = (args) => {
+  const adapter = versionedCloudAdapter(args)
+  return {
+    ...adapter,
+    staticHandler: (req, options) => {
+      const reference = options.params.uploadReference
+      if (
+        !reference ||
+        typeof reference !== 'object' ||
+        !('_objectKey' in reference) ||
+        typeof reference._objectKey !== 'string'
+      ) {
+        return adapter.staticHandler(req, options)
+      }
+      const bytes = versionedCloudFiles.get(`${reference._objectKey}/${options.params.filename}`)
+      return bytes
+        ? new Response(new Uint8Array(bytes), {
+            headers: { 'Content-Length': String(bytes.length), 'Content-Type': 'image/png' },
+          })
+        : new Response(null, { status: 404 })
+    },
+    fileSpecificFields: ['storageMarker'],
+    uploadInstructions: {
+      enabled: true,
+      generate: ({ collectionSlug, filename, filesize, mimeType, req }) => {
+        const _objectKey = randomUUID()
+        const signedReceipt = createClientUploadReceipt({
+          _objectKey,
+          collectionSlug,
+          filename,
+          filePrefix: '',
+          req,
+          storageFilePath: `${_objectKey}/${filename}`,
+        })
+        const uploadReference = { _objectKey, prefix: '', signedReceipt }
+        return Promise.resolve({
+          name: 'test-upload',
+          type: 'dispatch',
+          file: { filename, mimeType, size: filesize, uploadReference },
+        })
+      },
+      requiresUploadReceipt: true,
+      segmented: {
+        abort: () => Promise.resolve(),
+        complete: ({ object }) =>
+          Promise.resolve({ size: versionedCloudFiles.get(object.storageFilePath)!.length }),
+        getSegmentRequests: () => Promise.resolve([]),
+        getStoredSize: ({ object }) =>
+          Promise.resolve(versionedCloudFiles.get(object.storageFilePath)?.length ?? null),
+        initiate: ({ filename }) => {
+          const _objectKey = randomUUID()
+          return Promise.resolve({
+            object: {
+              _objectKey,
+              filename,
+              prefix: '',
+              storageFilePath: `${_objectKey}/${filename}`,
+            },
+            providerState: {},
+          })
+        },
+        limits: {
+          maximumConcurrency: 1,
+          maximumObjectSize: 1_000_000,
+          maximumSegmentCount: 1,
+          maximumSegmentSize: 1_000_000,
+          minimumSegmentSize: 1,
+          segmentSizeGranularity: 1,
+        },
+        reconcile: () => Promise.resolve([]),
+      },
+      useInAdmin: false,
+    },
+  }
 }

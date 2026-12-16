@@ -3,6 +3,7 @@ import type { Config } from '../config/types.js'
 import type { Field } from '../fields/config/types.js'
 import type { SanitizedUploadConfig } from './types.js'
 
+import { fieldAffectsData } from '../fields/config/types.js'
 import { generateFilePathOrURL } from './generateFilePathOrURL.js'
 import { shouldRequestOriginal } from './isOriginalFileRequest.js'
 import { mimeTypeValidator } from './mimeTypeValidator.js'
@@ -401,5 +402,8 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
       },
     ])
   }
-  return uploadFields
+  // Several fields are also used inside original and variants. Only localize the root copy.
+  return uploadOptions.localized
+    ? uploadFields.map((field) => (fieldAffectsData(field) ? { ...field, localized: true } : field))
+    : uploadFields
 }

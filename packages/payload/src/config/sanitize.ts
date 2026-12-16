@@ -657,7 +657,11 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
     configWithDefaults.collections!.push(
       sanitizeCollection(
         config as unknown as Config,
-        getUploadSessionsCollection(),
+        getUploadSessionsCollection({
+          localized: segmentedUploadCollections.some(
+            ({ upload }) => typeof upload === 'object' && upload.localized,
+          ),
+        }),
         richTextSanitizers,
         validRelationships,
       ),

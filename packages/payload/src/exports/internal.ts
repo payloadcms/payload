@@ -23,6 +23,7 @@ export {
   resignClientUploadReceipt,
   verifyClientUploadReceipt,
 } from '../uploads/clientUploadReceipt.js'
+export { copyFileToLocale } from '../uploads/copyLocalizedFile.js'
 export { downloadFileToBuffer } from '../uploads/downloadFileToBuffer.js'
 export { retrieveFileResponse } from '../uploads/endpoints/getFile.js'
 export { getUploadInstructions } from '../uploads/endpoints/uploadInstructions.js'
@@ -34,6 +35,7 @@ export { getSafeFileName, incrementName } from '../uploads/getSafeFilename.js'
 export { getVariantOwners } from '../uploads/getVariantOwners.js'
 export { isOriginalFileRequest } from '../uploads/isOriginalFileRequest.js'
 export { isRequestTimeFile } from '../uploads/isRequestTimeFile.js'
+export { getExactFileDocument } from '../uploads/localizedFile.js'
 export { parseRangeHeader } from '../uploads/parseRangeHeader.js'
 export { externalURLInputSchema, resolveURLUploadInput } from '../uploads/resolveURLUploadInput.js'
 export type { ExternalURLInput } from '../uploads/resolveURLUploadInput.js'

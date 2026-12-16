@@ -138,14 +138,16 @@ export async function buildVariantOutputs({
       Boolean(plannedSizeBuffers.get(name)?.equals(sizeBuffer)) || !plannedNames.has(name)
 
     imageName =
-      !disableLocalStorage || shouldStageCloudFiles
+      collection.upload.localized || !disableLocalStorage || shouldStageCloudFiles
         ? await getUnplannedSafeFileName({
             canUseName,
             collectionSlug: collection.slug,
             desiredFilename: imageName,
             excludeDocumentID,
+            isNameAlreadyReserved: (name) => plannedSizeBuffers.has(name),
             prefix,
             req,
+            reserve: collection.upload.localized,
             staticPath: disableLocalStorage ? undefined : staticPath!,
           })
         : // Storage is not checked, but the files of this upload must still get different names.

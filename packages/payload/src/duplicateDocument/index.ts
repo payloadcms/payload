@@ -9,6 +9,7 @@ import { Forbidden } from '../errors/Forbidden.js'
 import { NotFound } from '../errors/NotFound.js'
 import { afterRead } from '../fields/hooks/afterRead/index.js'
 import { beforeDuplicate } from '../fields/hooks/beforeDuplicate/index.js'
+import { getFileFieldNames } from '../uploads/localizedFile.js'
 import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
 import { filterDataToSelectedLocales } from '../utilities/filterDataToSelectedLocales.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
@@ -61,12 +62,20 @@ export const getDuplicateDocumentData = async ({
   })
 
   if (selectedLocales && selectedLocales.length > 0 && duplicatedFromDocWithLocales) {
+    const unfiltered = duplicatedFromDocWithLocales
     duplicatedFromDocWithLocales = filterDataToSelectedLocales({
       configBlockReferences: payload.config.blocks,
       docWithLocales: duplicatedFromDocWithLocales,
       fields: collectionConfig.fields,
       selectedLocales,
     })
+    if (collectionConfig.upload?.localized) {
+      for (const field of getFileFieldNames(collectionConfig)) {
+        if (field in unfiltered) {
+          duplicatedFromDocWithLocales[field] = unfiltered[field]
+        }
+      }
+    }
   }
 
   if (!duplicatedFromDocWithLocales && !hasWherePolicy) {

@@ -207,6 +207,12 @@ export const hyTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Այս փաստաթուղթը չհրապարակված դարձնելու ժամանակ խնդիր է առաջացել։',
     unspecific: 'Սխալ է տեղի ունեցել։',
     unverifiedEmail: 'Խնդրում ենք հաստատել Ձեր էլ. փոստը նախքան մուտք գործելը։',
+    uploadFilenameBusy:
+      'Ֆայլի այս անունն արդեն օգտագործվում է։ Ընտրեք մեկ այլ անուն և կրկին փորձեք։',
+    uploadRestoreRequiresTransactions:
+      'Ֆայլի այս տարբերակը վերականգնելու համար անհրաժեշտ է տվյալների բազայի տրանզակցիա։ Օգտագործեք տվյալների բազայի այնպիսի կազմաձևում, որն աջակցում է տրանզակցիայի շրջանակում վերականգնմանը, ապա կրկին փորձեք։',
+    uploadSessionBusy:
+      'Այս փաստաթղթի համար կա անավարտ վերբեռնում։ Ավարտեք կամ չեղարկեք վերբեռնումը, ապա կրկին փորձեք։',
     urlNotAllowed: 'Մատակարարված URL-ը թույլատրելի չէ:',
     userEmailAlreadyRegistered: 'Տվյալ էլ. փոստով օգտատեր արդեն գրանցված է։',
     userLocked: 'Այս օգտանունը կողպված է՝ մուտքի բազմաթիվ անհաջող փորձերի պատճառով։',
@@ -823,6 +829,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     publishing: 'Հրապարակվում է',
     restoreAsDraft: 'Վերականգնել որպես սևագիր',
     restoredSuccessfully: 'Հաջողությամբ վերականգնված։',
+    restoreLocaleFile: 'Վերականգնել {{locale}} լեզվի ֆայլը',
+    restoreLocaleFileMessage: 'Այս տարբերակից կվերականգնվի միայն {{locale}} լեզվի ֆայլը։',
     restoreThisVersion: 'Վերականգնել այս տարբերակը',
     restoring: 'Վերականգնվում է...',
     reverting: 'Հետ է բերվում...',

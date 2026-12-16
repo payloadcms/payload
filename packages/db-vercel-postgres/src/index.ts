@@ -25,6 +25,7 @@ import {
   findGlobalVersions,
   findOne,
   findVersions,
+  lockUploadVersionParent,
   migrate,
   migrateDown,
   migrateFresh,
@@ -201,6 +202,8 @@ export function vercelPostgresAdapter(args: Args = {}): DatabaseAdapterObj<Verce
       findVersions,
       init,
       insert,
+      lockUploadVersionParent:
+        args.transactionOptions === false ? undefined : lockUploadVersionParent,
       migrate,
       migrateDown,
       migrateFresh,

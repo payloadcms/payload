@@ -24,6 +24,7 @@ import {
   findGlobalVersions,
   findOne,
   findVersions,
+  lockUploadVersionParent,
   migrate,
   migrateDown,
   migrateFresh,
@@ -208,6 +209,8 @@ export function postgresAdapter(args: Args): DatabaseAdapterObj<PostgresAdapter>
       indexes: new Set<string>(),
       init,
       insert,
+      lockUploadVersionParent:
+        args.transactionOptions === false ? undefined : lockUploadVersionParent,
       migrate,
       migrateDown,
       migrateFresh,

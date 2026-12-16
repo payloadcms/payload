@@ -203,6 +203,11 @@ export const arTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'حدث خطأ أثناء إلغاء نشر هذا المستند.',
     unspecific: 'حدث خطأ.',
     unverifiedEmail: 'يرجى التحقق من بريدك الإلكتروني قبل تسجيل الدخول.',
+    uploadFilenameBusy: 'اسم الملف هذا مستخدم بالفعل. اختر اسمًا آخر وحاول مرة أخرى.',
+    uploadRestoreRequiresTransactions:
+      'تتطلب استعادة هذا الإصدار من الملف معاملة في قاعدة البيانات. استخدم إعدادات قاعدة بيانات تدعم المعاملات عند الاستعادة، ثم حاول مرة أخرى.',
+    uploadSessionBusy:
+      'توجد عملية رفع غير مكتملة لهذا المستند. أكمل الرفع أو ألغِه، ثم حاول مرة أخرى.',
     urlNotAllowed: 'عنوان URL المقدم غير مسموح به.',
     userEmailAlreadyRegistered: 'يوجد مستخدم مسجل بالفعل بهذا البريد الإلكتروني.',
     userLocked: 'تمّ قفل هذا المستخدم نظرًا لوجود عدد كبير من محاولات تسجيل الدّخول الغير ناجحة.',
@@ -793,6 +798,8 @@ export const arTranslations: DefaultTranslationsObject = {
     publishing: 'نشر',
     restoreAsDraft: 'استعادة كمسودة',
     restoredSuccessfully: 'تمّت الاستعادة بنحاح.',
+    restoreLocaleFile: 'استعادة ملف اللغة {{locale}}',
+    restoreLocaleFileMessage: 'سيتم استعادة ملف اللغة {{locale}} فقط من هذه النسخة.',
     restoreThisVersion: 'استعادة هذه النّسخة',
     restoring: 'تتمّ الاستعادة...',
     reverting: 'يتمّ الاسترجاع...',

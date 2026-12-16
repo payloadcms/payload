@@ -13,6 +13,8 @@ type Args<T extends JsonObject> = {
   docForHooks?: T
   draft: boolean | undefined
   duplicate?: boolean
+  /** Stored field values to use for omitted fields when read hooks format the original document. */
+  fallbackDoc?: JsonObject
   global: null | SanitizedGlobalConfig
   id?: number | string
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
@@ -37,6 +39,7 @@ export const beforeValidate = async <T extends JsonObject>({
   doc,
   docForHooks,
   draft,
+  fallbackDoc,
   global,
   onFieldAccess,
   operation,
@@ -62,7 +65,7 @@ export const beforeValidate = async <T extends JsonObject>({
     parentSchemaPath: '',
     req,
     siblingData: incomingData,
-    siblingDoc: doc!,
+    siblingDoc: fallbackDoc ?? doc!,
   })
 
   return incomingData

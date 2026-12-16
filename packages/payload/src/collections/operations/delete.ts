@@ -15,6 +15,7 @@ import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, Locked } from '../../errors/index.js'
+import { NotFound } from '../../errors/NotFound.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
@@ -28,6 +29,7 @@ import {
   beginFileOperationScope,
   completeFileOperationScope,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
+import { assertNoCompetingUploadSession } from '../../uploads/sessions/operations.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import {
@@ -201,7 +203,22 @@ export const deleteOperation = async <
     // beforeDelete - Collection, and associated files
     // /////////////////////////////////////
 
-    const runBeforeDeleteWork = async (doc: Doc) => {
+    const runBeforeDeleteWork = async (incoming: Doc) => {
+      let doc = incoming
+      if (collectionConfig.upload?.localized) {
+        const current = await payload.db.findOne<Doc>({
+          collection: collectionConfig.slug,
+          locale: locale!,
+          req,
+          where: combineQueries(fullWhere, { id: { equals: doc.id } }),
+        })
+        if (!current) {
+          throw new NotFound(req.t)
+        }
+        await assertNoCompetingUploadSession({ id: current.id, collection: collectionConfig, req })
+        doc = current
+      }
+
       if (collectionConfig.hooks?.beforeDelete?.length) {
         for (const hook of collectionConfig.hooks.beforeDelete) {
           await hook({
@@ -235,6 +252,7 @@ export const deleteOperation = async <
         overrideDelete: true,
         req,
       })
+      return doc
     }
 
     // /////////////////////////////////////
@@ -316,7 +334,7 @@ export const deleteOperation = async <
           req,
         })
 
-        await runBeforeDeleteWork(doc)
+        doc = await runBeforeDeleteWork(doc)
 
         if (collectionConfig.versions) {
           await deleteCollectionVersions({
@@ -421,7 +439,7 @@ export const deleteOperation = async <
       await Promise.all(
         unlocked.map(async (entry) => {
           try {
-            await runBeforeDeleteWork(entry.doc)
+            entry.doc = await runBeforeDeleteWork(entry.doc)
             deletable.push(entry)
           } catch (error) {
             pushError(entry.doc.id, error)

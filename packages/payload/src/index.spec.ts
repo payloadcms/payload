@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildConfig } from './config/build.js'
+import { createDatabaseAdapter } from './database/createDatabaseAdapter.js'
 import { getPayload, reload } from './index.js'
 
 describe('getPayload initialization', () => {
@@ -31,9 +32,9 @@ describe('getPayload initialization', () => {
       .fn<NonNullable<BaseDatabaseAdapter['connect']>>()
       .mockResolvedValue(undefined)
     const onInit = vi.fn<NonNullable<Config['onInit']>>()
-    const dbInit = vi
-      .fn()
-      .mockImplementation(() => ({ connect, name: 'test' }) as BaseDatabaseAdapter)
+    const dbInit = vi.fn(() =>
+      createDatabaseAdapter({ name: 'test', connect } as BaseDatabaseAdapter),
+    )
 
     cacheKeys.add(key)
 

@@ -210,6 +210,12 @@ export const ltTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Šio dokumento nepublikuojant kildavo problema.',
     unspecific: 'Įvyko klaida.',
     unverifiedEmail: 'Prieš prisijungdami patvirtinkite savo el. paštą.',
+    uploadFilenameBusy:
+      'Šis failo vardas jau naudojamas. Pasirinkite kitą vardą ir bandykite dar kartą.',
+    uploadRestoreRequiresTransactions:
+      'Šiai failo versijai atkurti reikia duomenų bazės operacijos (transakcijos). Naudokite duomenų bazės konfigūraciją, kuri palaiko atkūrimą transakcijoje, ir bandykite dar kartą.',
+    uploadSessionBusy:
+      'Šio dokumento failo įkėlimas nebaigtas. Užbaikite arba atšaukite įkėlimą ir bandykite dar kartą.',
     urlNotAllowed: 'Pateiktas URL nėra leidžiamas.',
     userEmailAlreadyRegistered: 'Vartotojas su nurodytu el. paštu jau yra užregistruotas.',
     userLocked: 'Šis vartotojas užrakintas dėl per daug nepavykusių prisijungimo bandymų.',
@@ -819,6 +825,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     publishing: 'Leidyba',
     restoreAsDraft: 'Atkurti kaip juodraštį',
     restoredSuccessfully: 'Sėkmingai atkurtas.',
+    restoreLocaleFile: 'Atkurti kalbos „{{locale}}“ failą',
+    restoreLocaleFileMessage: 'Iš šios versijos bus atkurtas tik kalbos „{{locale}}“ failas.',
     restoreThisVersion: 'Atkurti šią versiją',
     restoring: 'Atkuriamas...',
     reverting: 'Grįžtama...',

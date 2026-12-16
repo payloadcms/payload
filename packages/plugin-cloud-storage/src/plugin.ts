@@ -1,6 +1,6 @@
-import type { Config } from 'payload'
+import type { CollectionConfig, Config } from 'payload'
 
-import type { Adapter, AllowList, PluginOptions } from './types.js'
+import type { Adapter, AllowList, GeneratedAdapter, PluginOptions } from './types.js'
 
 import { getFields } from './fields/getFields.js'
 import { getAfterChangeHook } from './hooks/afterChange.js'
@@ -10,6 +10,22 @@ import { getPreserveFileDataHook } from './hooks/preserveFileData.js'
 import { getPublicOriginalURLHook } from './hooks/publicOriginalURL.js'
 import { createFileOperations } from './utilities/createFileOperations.js'
 import { getStorageLocationSelect } from './utilities/getStorageLocationSelect.js'
+
+function getAdapterFileFields({
+  adapter,
+  collection,
+}: {
+  adapter?: GeneratedAdapter
+  collection: CollectionConfig
+}) {
+  if (!adapter?.fileSpecificFields?.length) {
+    return {}
+  }
+  const { fileSpecificFields = [] } = typeof collection.upload === 'object' ? collection.upload : {}
+  return {
+    fileSpecificFields: [...new Set([...fileSpecificFields, ...adapter.fileSpecificFields])],
+  }
+}
 
 // This plugin extends all targeted collections by offloading uploaded files
 // to cloud storage instead of solely storing files locally.
@@ -55,6 +71,14 @@ export const cloudStoragePlugin =
             return {
               ...existingCollection,
               fields,
+              ...(adapter?.fileSpecificFields?.length && {
+                upload: {
+                  ...(typeof existingCollection.upload === 'object'
+                    ? existingCollection.upload
+                    : {}),
+                  ...getAdapterFileFields({ adapter, collection: existingCollection }),
+                },
+              }),
             }
           }
 
@@ -243,6 +267,7 @@ export const cloudStoragePlugin =
           upload: {
             ...(typeof existingCollection.upload === 'object' ? existingCollection.upload : {}),
             adapter: adapter.name,
+            ...getAdapterFileFields({ adapter, collection: existingCollection }),
             fileOperations: createFileOperations({
               adapter,
               collection: existingCollection,

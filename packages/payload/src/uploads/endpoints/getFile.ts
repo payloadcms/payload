@@ -22,12 +22,36 @@ import { getFileTypeFallback } from '../getFileTypeFallback.js'
 import { getFileExtension, isXmlMimeType } from '../getFileTypeIdentity.js'
 import { parseRangeHeader } from '../parseRangeHeader.js'
 import { handleDynamicFileRequest } from '../transformers/handleDynamicFileRequest.js'
-import { resolveUploadDocument } from '../transformers/resolveUploadDocument.js'
+import {
+  findLocalizedFileOwner,
+  resolveUploadDocument,
+} from '../transformers/resolveUploadDocument.js'
 import { uploadContentSecurityPolicy } from '../uploadContentSecurityPolicy.js'
 
 export const getFileHandler: PayloadHandler = async (req) => {
   const collection = getRequestCollection(req)
+  const response = await serveFile({ collection, req })
+  if (!collection.config.upload?.localized) {
+    return response
+  }
 
+  // One URL serves the file to authorized users across request locales. Recheck access on each request.
+  const headers = new Headers(response.headers)
+  headers.set('Cache-Control', 'private, no-store')
+  return new Response(response.body, {
+    headers,
+    status: response.status,
+    statusText: response.statusText,
+  })
+}
+
+async function serveFile({
+  collection,
+  req,
+}: {
+  collection: Collection
+  req: PayloadRequest
+}): Promise<Response> {
   const filename = req.routeParams?.filename as string
   const prefix = req.searchParams?.get(fileSelectionParams.prefix) ?? undefined
   const isOriginal = req.searchParams?.get(fileSelectionParams.original) === 'true'
@@ -42,7 +66,11 @@ export const getFileHandler: PayloadHandler = async (req) => {
   const versionID = req.searchParams?.get(fileSelectionParams.version)
 
   if (collection.config.versions && versionID) {
-    const { document, isBuiltAtRequest } = await resolveHistoricalFile({
+    const {
+      document,
+      isBuiltAtRequest,
+      req: historicalReq,
+    } = await resolveHistoricalFile({
       collection,
       filename,
       isOriginal,
@@ -58,7 +86,7 @@ export const getFileHandler: PayloadHandler = async (req) => {
         historicalDocument: document,
         isOriginal,
         prefix,
-        req,
+        req: historicalReq,
       })
     }
 
@@ -68,16 +96,30 @@ export const getFileHandler: PayloadHandler = async (req) => {
       filename,
       isOriginal,
       prefix,
+      req: historicalReq,
+    })
+  }
+
+  const localized = collection.config.upload.localized
+  const owner = localized
+    ? await findLocalizedFileOwner({ collection, filename, prefix, req })
+    : undefined
+  req = owner?.req ?? req
+
+  if (req.payload.config.upload.transformers.length > 0) {
+    return handleDynamicFileRequest({
+      collection,
+      currentDocument: localized ? (owner?.document ?? null) : undefined,
+      filename,
+      isOriginal,
+      prefix,
       req,
     })
   }
 
-  if (req.payload.config.upload.transformers.length > 0) {
-    return handleDynamicFileRequest({ collection, filename, isOriginal, prefix, req })
-  }
-
   const accessResult = (await checkFileAccess({
     collection,
+    currentDocument: owner?.document,
     filename,
     prefix,
     req,
@@ -87,11 +129,13 @@ export const getFileHandler: PayloadHandler = async (req) => {
     return accessResult
   }
 
-  const current = collection.config.versions
-    ? (accessResult ?? (await resolveUploadDocument({ collection, filename, prefix, req })))
-    : undefined
+  const current = localized
+    ? owner?.document
+    : collection.config.versions
+      ? (accessResult ?? (await resolveUploadDocument({ collection, filename, prefix, req })))
+      : undefined
 
-  if (collection.config.versions && !current) {
+  if ((localized || collection.config.versions) && !current) {
     throw new NotFound(req.t)
   }
 

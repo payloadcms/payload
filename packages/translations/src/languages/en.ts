@@ -206,6 +206,11 @@ export const enTranslations = {
     unPublishingDocument: 'There was a problem while un-publishing this document.',
     unspecific: 'An error has occurred.',
     unverifiedEmail: 'Please verify your email before logging in.',
+    uploadFilenameBusy: 'This filename is already in use. Choose another filename and try again.',
+    uploadRestoreRequiresTransactions:
+      'Restoring this file version requires a database transaction. Use a database configuration that supports transactional restores, then try again.',
+    uploadSessionBusy:
+      'This document has an unfinished upload. Finish or cancel the upload, then try again.',
     urlNotAllowed: 'The provided URL is not allowed.',
     userEmailAlreadyRegistered: 'A user with the given email is already registered.',
     userLocked: 'This user is locked due to having too many failed login attempts.',
@@ -812,6 +817,8 @@ export const enTranslations = {
     publishing: 'Publishing',
     restoreAsDraft: 'Restore as draft',
     restoredSuccessfully: 'Restored Successfully.',
+    restoreLocaleFile: 'Restore {{locale}} file',
+    restoreLocaleFileMessage: 'This restores only the {{locale}} file from this version.',
     restoreThisVersion: 'Restore this version',
     restoring: 'Restoring...',
     reverting: 'Reverting...',

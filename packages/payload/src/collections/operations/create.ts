@@ -20,13 +20,14 @@ import { executeAccess } from '../../auth/executeAccess.js'
 import { sendVerificationEmail } from '../../auth/sendVerificationEmail.js'
 import { registerLocalStrategy } from '../../auth/strategies/local/register.js'
 import { getDuplicateDocumentData } from '../../duplicateDocument/index.js'
-import { APIError, ValidationError } from '../../errors/index.js'
+import { APIError, MissingFile, ValidationError } from '../../errors/index.js'
 import { fillEmptyLocalizedSlugs } from '../../fields/baseFields/slug/fillEmptyLocalizedSlugs.js'
 import { afterChange } from '../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../fields/hooks/beforeValidate/index.js'
 import { saveVersion } from '../../index.js'
+import { prepareLocalizedFileCopy } from '../../uploads/copyLocalizedFile.js'
 import { removeUnreferencedStagedObjects } from '../../uploads/fileVersioning/cleanup.js'
 import {
   captureCloudHookState,
@@ -40,6 +41,13 @@ import {
   stageLocalUploadFiles,
 } from '../../uploads/fileVersioning/fileOperationManager.js'
 import { generateFileData } from '../../uploads/generateFileData/index.js'
+import {
+  completeFileData,
+  getExactFileDocument,
+  getFileLocales,
+  requireFileLocale,
+  setFileLocale,
+} from '../../uploads/localizedFile.js'
 import {
   getExternalUploadSource,
   getUploadDestination,
@@ -262,20 +270,73 @@ export const createOperation = async <
     // Generate data for all files and sizes
     // /////////////////////////////////////
 
-    const { data: newFileData, files: filesToUpload } = await generateFileData({
-      collection,
-      config,
-      data,
-      draft: isSavingDraft,
-      externalUploadSource,
-      isDuplicating,
-      operation: 'create',
-      originalDoc: duplicatedFromDoc,
-      overwriteExistingFiles,
-      req,
-      throwOnMissingFile:
-        !isSavingDraft && collection.config.upload.filesRequiredOnCreate !== false,
-    })
+    const duplicateFiles = isDuplicating && collectionConfig.upload.localized
+    if (duplicateFiles) {
+      const activeLocale = requireFileLocale({ collection: collectionConfig, req })
+      const fileLocales = getFileLocales({
+        collection: collectionConfig,
+        doc: duplicatedFromDocWithLocales,
+      })
+      if (
+        !isSavingDraft &&
+        collectionConfig.upload.filesRequiredOnCreate !== false &&
+        !fileLocales.includes(activeLocale)
+      ) {
+        throw new MissingFile(req.t)
+      }
+      const copies = new Map<string, () => Promise<JsonObject>>()
+      for (const fileLocale of fileLocales) {
+        copies.set(
+          fileLocale,
+          await prepareLocalizedFileCopy({
+            id: duplicateFromID!,
+            collection: collectionConfig,
+            destinationPrefix: typeof data?.prefix === 'string' ? data.prefix : undefined,
+            doc: duplicatedFromDocWithLocales,
+            fromLocale: fileLocale,
+            operation: 'create',
+            overrideAccess,
+            req,
+            toLocale: fileLocale,
+          }),
+        )
+      }
+      for (const [fileLocale, copy] of copies) {
+        duplicatedFromDocWithLocales = setFileLocale({
+          collection: collectionConfig,
+          doc: duplicatedFromDocWithLocales,
+          file: await copy(),
+          locale: fileLocale,
+        })
+      }
+      const activeFile = getExactFileDocument({
+        collection: collectionConfig,
+        doc: duplicatedFromDocWithLocales,
+        locale: locale!,
+      })
+      duplicatedFromDoc = {
+        ...duplicatedFromDoc,
+        ...data,
+        ...completeFileData({ collection: collectionConfig, file: activeFile }),
+      }
+    }
+    const { data: newFileData, files: filesToUpload } = duplicateFiles
+      ? { data: duplicatedFromDoc, files: [] }
+      : await generateFileData({
+          collection,
+          config,
+          data,
+          draft: isSavingDraft,
+          externalUploadSource,
+          isDuplicating,
+          operation: 'create',
+          originalDoc: duplicatedFromDoc,
+          overrideAccess,
+          overwriteExistingFiles,
+          req,
+          throwOnMissingFile:
+            !isSavingDraft && collection.config.upload.filesRequiredOnCreate !== false,
+        })
 
     data = newFileData
 
@@ -558,12 +619,13 @@ export const createOperation = async <
       })
     } else if (hasManagedLocalUpload) {
       doc = await runFileCreationPlan({
-        cleanupStagedAfterWriteFailure: (objects) =>
+        cleanupStagedAfterWriteFailure: ({ objects, req }) =>
           removeUnreferencedStagedObjects({ collection: collectionConfig, objects, req }),
         req,
         stage: ({ trackStagedObject }) =>
           stageLocalUploadFiles({
             files: filesToUpload,
+            req,
             staticDir: collectionConfig.upload.staticDir!,
             trackStagedObject,
           }),

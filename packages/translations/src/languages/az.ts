@@ -207,6 +207,12 @@ export const azTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Bu sənədin nəşrini ləğv etmək zamanı problem baş verdi.',
     unspecific: 'Xəta baş verdi.',
     unverifiedEmail: 'Zəhmət olmasa, daxil olmadan əvvəl e-poçtunuzu təsdiqləyin.',
+    uploadFilenameBusy:
+      'Bu fayl adı artıq istifadə olunur. Başqa fayl adı seçin və yenidən cəhd edin.',
+    uploadRestoreRequiresTransactions:
+      'Faylın bu versiyasını bərpa etmək üçün verilənlər bazası tranzaksiyası tələb olunur. Tranzaksiya ilə bərpanı dəstəkləyən verilənlər bazası konfiqurasiyasından istifadə edin və yenidən cəhd edin.',
+    uploadSessionBusy:
+      'Bu sənəd üçün fayl yükləməsi tamamlanmayıb. Yükləməni tamamlayın və ya ləğv edin, sonra yenidən cəhd edin.',
     urlNotAllowed: 'Təqdim olunan URL-ə icazə verilmir.',
     userEmailAlreadyRegistered: 'Verilən e-poçt ünvanı ilə artıq istifadəçi qeydiyyatdan keçib.',
     userLocked: 'Bu istifadəçi çoxsaylı uğursuz giriş cəhdləri səbəbindən kilidlənib.',
@@ -816,6 +822,8 @@ export const azTranslations: DefaultTranslationsObject = {
     publishing: 'Nəşr',
     restoreAsDraft: 'Qaralamalar kimi bərpa et',
     restoredSuccessfully: 'Uğurla bərpa edildi.',
+    restoreLocaleFile: '{{locale}} dilindəki faylı bərpa et',
+    restoreLocaleFileMessage: 'Bu versiyadan yalnız {{locale}} dilindəki fayl bərpa ediləcək.',
     restoreThisVersion: 'Bu versiyanı bərpa et',
     restoring: 'Bərpa olunur...',
     reverting: 'Qayıdılır...',

@@ -8,6 +8,7 @@
  * each adapter, e.g. `payload migrate:create --file @payloadcms/db-mongodb/localize-status`.
  */
 
+export { localizeUploadFields } from '../uploads/migrations/localizeUploadFields.js'
 export {
   calculateVersionLocaleStatuses,
   toSnakeCase,

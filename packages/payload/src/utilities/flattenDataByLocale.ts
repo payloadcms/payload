@@ -1,13 +1,15 @@
 import type { Block, Field, FlattenedBlock } from '../fields/config/types.js'
-import type { SanitizedConfig } from '../index.js'
+import type { SanitizedConfig, TypedFallbackLocale } from '../index.js'
 import type { JsonObject } from '../types/index.js'
 
 import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../fields/config/types.js'
+import { getLocalizedValue } from '../hierarchy/utils/getLocalizedValue.js'
 import { deepCopyObjectSimple } from './deepCopyObject.js'
 
 type Args = {
   configBlockReferences: SanitizedConfig['blocks']
   docWithLocales: JsonObject
+  fallbackLocale?: TypedFallbackLocale
   fields: Field[]
   locale: string
   parentIsLocalized?: boolean
@@ -21,6 +23,7 @@ type Args = {
 export function flattenDataByLocale({
   configBlockReferences,
   docWithLocales,
+  fallbackLocale,
   fields,
   locale,
   parentIsLocalized = false,
@@ -30,6 +33,7 @@ export function flattenDataByLocale({
   flattenFields({
     configBlockReferences,
     data: result,
+    fallbackLocale,
     fields,
     locale,
     parentIsLocalized,
@@ -41,6 +45,7 @@ export function flattenDataByLocale({
 type FlattenFieldsArgs = {
   configBlockReferences: SanitizedConfig['blocks']
   data: JsonObject
+  fallbackLocale?: TypedFallbackLocale
   fields: Field[]
   locale: string
   parentIsLocalized: boolean
@@ -49,6 +54,7 @@ type FlattenFieldsArgs = {
 function flattenFields({
   configBlockReferences,
   data,
+  fallbackLocale,
   fields,
   locale,
   parentIsLocalized,
@@ -58,7 +64,9 @@ function flattenFields({
       const isLocalized = fieldShouldBeLocalized({ field, parentIsLocalized })
 
       if (isLocalized) {
-        data[field.name] = getLocaleValue({
+        data[field.name] = getLocalizedValue({
+          fallbackLocale,
+          fieldType: field.type === 'slug' ? 'text' : field.type,
           locale,
           value: data[field.name],
         })
@@ -80,6 +88,7 @@ function flattenFields({
                 flattenFields({
                   configBlockReferences,
                   data: row,
+                  fallbackLocale,
                   fields: field.fields,
                   locale,
                   parentIsLocalized: nestedParentIsLocalized,
@@ -110,6 +119,7 @@ function flattenFields({
                 flattenFields({
                   configBlockReferences,
                   data: row,
+                  fallbackLocale,
                   fields: block.fields,
                   locale,
                   parentIsLocalized: nestedParentIsLocalized,
@@ -125,6 +135,7 @@ function flattenFields({
             flattenFields({
               configBlockReferences,
               data: fieldValue,
+              fallbackLocale,
               fields: field.fields,
               locale,
               parentIsLocalized: nestedParentIsLocalized,
@@ -144,6 +155,7 @@ function flattenFields({
         flattenFields({
           configBlockReferences,
           data,
+          fallbackLocale,
           fields: field.fields,
           locale,
           parentIsLocalized,
@@ -156,7 +168,8 @@ function flattenFields({
             const isLocalized = fieldShouldBeLocalized({ field: tab, parentIsLocalized })
 
             if (isLocalized) {
-              data[tab.name] = getLocaleValue({
+              data[tab.name] = getLocalizedValue({
+                fallbackLocale,
                 locale,
                 value: data[tab.name],
               })
@@ -168,6 +181,7 @@ function flattenFields({
               flattenFields({
                 configBlockReferences,
                 data: tabData,
+                fallbackLocale,
                 fields: tab.fields,
                 locale,
                 parentIsLocalized: parentIsLocalized || Boolean(tab.localized),
@@ -177,6 +191,7 @@ function flattenFields({
             flattenFields({
               configBlockReferences,
               data,
+              fallbackLocale,
               fields: tab.fields,
               locale,
               parentIsLocalized,
@@ -209,12 +224,4 @@ function transformStoredFieldValue({ field, value }: { field: Field; value: unkn
     default:
       return value
   }
-}
-
-function getLocaleValue({ locale, value }: { locale: string; value: unknown }): unknown {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return (value as Record<string, unknown>)[locale]
-  }
-
-  return value
 }

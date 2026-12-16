@@ -205,6 +205,11 @@ export const daTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Der opstod et problem med at ophæve udgivelsen af dette dokument.',
     unspecific: 'En fejl er opstået.',
     unverifiedEmail: 'Bekræft venligst din e-mail, før du logger ind.',
+    uploadFilenameBusy: 'Dette filnavn er allerede i brug. Vælg et andet filnavn, og prøv igen.',
+    uploadRestoreRequiresTransactions:
+      'Gendannelse af denne filversion kræver en databasetransaktion. Brug en databasekonfiguration, der understøtter gendannelse i en transaktion, og prøv igen.',
+    uploadSessionBusy:
+      'Dette dokument har en uafsluttet upload. Afslut eller annuller uploaden, og prøv igen.',
     urlNotAllowed: 'Den angivne URL er ikke tilladt.',
     userEmailAlreadyRegistered: 'Email allerede registreret.',
     userLocked: 'Denne bruger er låst på grund af for mange fejlede loginforsøg',
@@ -813,6 +818,8 @@ export const daTranslations: DefaultTranslationsObject = {
     publishing: 'Offentliggør',
     restoreAsDraft: 'Gendan som kladde',
     restoredSuccessfully: 'Gendannet.',
+    restoreLocaleFile: 'Gendan filen for {{locale}}',
+    restoreLocaleFileMessage: 'Dette gendanner kun filen for {{locale}} fra denne version.',
     restoreThisVersion: 'Gendan denne version',
     restoring: 'Gendanner...',
     reverting: 'Tilbageruller...',

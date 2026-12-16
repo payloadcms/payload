@@ -186,6 +186,7 @@ const findUnreferenced = async ({
   )
   const representationSelect: SelectType = {
     _objectKey: true,
+    _stored: true,
     filename: true,
     prefix: true,
     url: true,
@@ -213,54 +214,62 @@ const findUnreferenced = async ({
   for (let offset = 0; offset < filenames.length && remaining.size; offset += pageSize) {
     const batch = filenames.slice(offset, offset + pageSize)
     const where: Where = { or: filenamePaths.map((field) => ({ [field]: { in: batch } })) }
-    let page = 1
-
-    while (remaining.size) {
-      const docs = await req.payload.db.find<JsonObject>({
-        collection: collection.slug,
-        limit: pageSize,
-        page,
-        pagination: true,
-        req,
-        select,
-        sort: 'id',
-        where,
-      })
-
-      for (const doc of docs.docs) {
-        await removeReferenced({ collection, doc, remaining, req })
-      }
-      if (docs.docs.length < pageSize) {
-        break
-      }
-      page += 1
-    }
-
-    if (collection.versions) {
-      page = 1
-      const versionWhere: Where = {
-        or: filenamePaths.map((field) => ({ [`version.${field}`]: { in: batch } })),
-      }
+    const locales =
+      collection.upload.localized && req.payload.config.localization
+        ? req.payload.config.localization.localeCodes
+        : [undefined]
+    for (const locale of locales) {
+      let page = 1
 
       while (remaining.size) {
-        const versions = await req.payload.db.findVersions<JsonObject>({
+        const docs = await req.payload.db.find<JsonObject>({
           collection: collection.slug,
           limit: pageSize,
+          locale,
           page,
           pagination: true,
           req,
-          select: { version: select },
+          select,
           sort: 'id',
-          where: versionWhere,
+          where,
         })
 
-        for (const row of versions.docs) {
-          await removeReferenced({ collection, doc: row.version, remaining, req })
+        for (const doc of docs.docs) {
+          await removeReferenced({ collection, doc, remaining, req })
         }
-        if (versions.docs.length < pageSize) {
+        if (docs.docs.length < pageSize) {
           break
         }
         page += 1
+      }
+
+      if (collection.versions) {
+        page = 1
+        const versionWhere: Where = {
+          or: filenamePaths.map((field) => ({ [`version.${field}`]: { in: batch } })),
+        }
+
+        while (remaining.size) {
+          const versions = await req.payload.db.findVersions<JsonObject>({
+            collection: collection.slug,
+            limit: pageSize,
+            locale,
+            page,
+            pagination: true,
+            req,
+            select: { version: select },
+            sort: 'id',
+            where: versionWhere,
+          })
+
+          for (const row of versions.docs) {
+            await removeReferenced({ collection, doc: row.version, remaining, req })
+          }
+          if (versions.docs.length < pageSize) {
+            break
+          }
+          page += 1
+        }
       }
     }
   }

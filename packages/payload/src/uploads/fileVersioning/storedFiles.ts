@@ -14,6 +14,7 @@ import type {
 import { generateFilePathOrURL } from '../generateFilePathOrURL.js'
 import { shouldRequestOriginal } from '../isOriginalFileRequest.js'
 import { isRequestTimeFile } from '../isRequestTimeFile.js'
+import { getExactFileDocument, getFileLocales, setFileLocale } from '../localizedFile.js'
 import { normalizeStorageKey } from './naming.js'
 
 type UploadFileEntriesArgs = {
@@ -24,6 +25,30 @@ type UploadFileEntriesArgs = {
   roles?: StoredFileRole[]
   /** Treat local entries as Payload-managed without checking their URL, for a next state Payload built. */
   trustGenerated?: boolean
+}
+
+/** Project a scalar file update back onto the raw document before comparing storage ownership. */
+export const getNextFileDocument = ({
+  collection,
+  current,
+  data,
+  req,
+}: {
+  collection: SanitizedCollectionConfig
+  current: Record<string, unknown>
+  data: Record<string, unknown>
+  req: PayloadRequest
+}) => {
+  if (collection.upload.localized && req.locale && req.locale !== 'all') {
+    const locale = req.locale
+    return setFileLocale({
+      collection,
+      doc: current,
+      file: { ...getExactFileDocument({ collection, doc: current, locale }), ...data },
+      locale,
+    })
+  }
+  return { ...current, ...data }
 }
 
 export const getStoredFileIdentity = ({ key }: StoredFileIdentity): string =>
@@ -88,6 +113,18 @@ export const getUploadFileEntries = ({
   roles,
   trustGenerated = false,
 }: UploadFileEntriesArgs): UploadFileEntry[] => {
+  if (collection.upload.localized && isEntryObject(doc.filename)) {
+    return getFileLocales({ collection, doc }).flatMap((locale) =>
+      getUploadFileEntries({
+        collection,
+        doc: getExactFileDocument({ collection, doc, locale }),
+        req,
+        roles,
+        trustGenerated,
+      }).map((entry) => ({ ...entry, role: { ...entry.role, locale } })),
+    )
+  }
+
   const isManaged = isManagedUpload({ doc })
   const objects = getUploadFileObjects({ doc }).filter(
     ({ role }) => !roles || roles.some((wanted) => isSameFileRole({ first: wanted, second: role })),
@@ -229,6 +266,30 @@ export const withLegacyUploadFileData = ({
   }
 }
 
+/** Recover local originals separately for each locale of a migrated document. */
+export function withLegacyLocalFileData({
+  collection,
+  config,
+  doc,
+}: {
+  collection: SanitizedCollectionConfig
+  config: Pick<Config, 'routes' | 'serverURL'>
+  doc: Record<string, unknown>
+}): Record<string, unknown> {
+  if (!collection.upload.localized || !isEntryObject(doc.filename)) {
+    return withLegacyUploadFileData({ collection, config, doc })
+  }
+  let result = doc
+  for (const locale of getFileLocales({ collection, doc })) {
+    const slice = getExactFileDocument({ collection, doc, locale })
+    const file = withLegacyUploadFileData({ collection, config, doc: slice })
+    if (file !== slice) {
+      result = setFileLocale({ collection, doc: result, file, locale })
+    }
+  }
+  return result
+}
+
 export const withLegacyCloudUploadFileData = async <T extends Record<string, unknown>>({
   collection,
   doc,
@@ -238,6 +299,19 @@ export const withLegacyCloudUploadFileData = async <T extends Record<string, unk
   doc: T
   req: PayloadRequest
 }): Promise<T> => {
+  const sanitized = req.payload.collections[collection.slug]?.config
+  if (sanitized?.upload?.localized && isEntryObject(doc.filename)) {
+    let result: Record<string, unknown> = doc
+    for (const locale of getFileLocales({ collection: sanitized, doc })) {
+      const slice = getExactFileDocument({ collection: sanitized, doc, locale })
+      const file = await withLegacyCloudUploadFileData({ collection, doc: slice, req })
+      if (file !== slice) {
+        result = setFileLocale({ collection: sanitized, doc: result, file, locale })
+      }
+    }
+    return result as T
+  }
+
   const stored = withLegacyUploadFileData({ collection, config: req.payload.config, doc })
   const operations =
     typeof collection.upload === 'object' ? collection.upload.fileOperations : undefined

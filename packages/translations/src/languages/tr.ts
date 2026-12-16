@@ -209,6 +209,12 @@ export const trTranslations: DefaultTranslationsObject = {
     unPublishingDocument: 'Geçerli döküman yayından kaldırılırken bir sorun oluştu.',
     unspecific: 'Bir hata oluştu.',
     unverifiedEmail: 'Giriş yapmadan önce e-posta adresinizi doğrulayın.',
+    uploadFilenameBusy:
+      'Bu dosya adı zaten kullanılıyor. Başka bir dosya adı seçip yeniden deneyin.',
+    uploadRestoreRequiresTransactions:
+      'Bu dosya sürümünü geri yüklemek için bir veritabanı işlemi gerekir. İşlem içinde geri yüklemeyi destekleyen bir veritabanı yapılandırması kullanıp yeniden deneyin.',
+    uploadSessionBusy:
+      'Bu belge için tamamlanmamış bir yükleme var. Yüklemeyi tamamlayın veya iptal edin, ardından yeniden deneyin.',
     urlNotAllowed: "Sağlanan URL'e izin verilmemektedir.",
     userEmailAlreadyRegistered: 'Verilen e-posta ile zaten kayıtlı bir kullanıcı var.',
     userLocked:
@@ -817,6 +823,8 @@ export const trTranslations: DefaultTranslationsObject = {
     publishing: 'Yayınlama',
     restoreAsDraft: 'Taslak olarak geri yükle',
     restoredSuccessfully: 'Geri getirme başarılı.',
+    restoreLocaleFile: '{{locale}} için dosyayı geri yükle',
+    restoreLocaleFileMessage: 'Bu sürümden yalnızca {{locale}} için olan dosya geri yüklenecek.',
     restoreThisVersion: 'Bu sürüme geri döndür',
     restoring: 'Geri döndürülüyor...',
     reverting: 'Değişiklikler geri alınıyor...',
