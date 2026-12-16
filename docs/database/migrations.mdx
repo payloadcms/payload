@@ -153,7 +153,7 @@ npm run payload migrate:down
 
 ### Refresh
 
-Roll back all applied migrations in the same order as Reset, then run them again.
+Roll back all applied migrations in the same order as Reset, then run them again. SQL adapters record the replayed migrations as one batch, so a subsequent `migrate:down` rolls them all back.
 
 ```text
 npm run payload migrate:refresh

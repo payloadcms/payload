@@ -42,6 +42,8 @@ describe('migrations CLI', () => {
         for (const command of ['migrateReset', 'migrateRefresh'] as const) {
           fs.writeFileSync(log, '')
           for (const data of [
+            // Older refresh runs left these migrations without a batch.
+            { name: '000_legacy' },
             { name: '003_first', batch: 1 },
             { name: '001_second', batch: 2 },
             { name: '002_third', batch: 2 },
@@ -50,15 +52,33 @@ describe('migrations CLI', () => {
               path.join(migrationDir, `${data.name}.js`),
               `import { appendFileSync } from 'node:fs'
               export async function down() { appendFileSync(${JSON.stringify(log)}, '${data.name}\\n') }
-              export async function up() {}`,
+              export async function up({ db, payload }) {
+                await db.select().from(payload.db.tables.payload_migrations).limit(1)
+              }`,
             )
             await payload.create({ collection: 'payload-migrations', data, overrideAccess: true })
           }
           await payload.db[command]()
           expect
             .soft(fs.readFileSync(log, 'utf8').trim().split('\n'))
-            .toEqual(['002_third', '001_second', '003_first'])
+            .toEqual(['002_third', '001_second', '003_first', '000_legacy'])
         }
+
+        const refreshed = await payload.find({
+          collection: 'payload-migrations',
+          overrideAccess: true,
+          where: { batch: { equals: 1 } },
+        })
+        expect(refreshed.totalDocs).toBe(4)
+
+        fs.writeFileSync(log, '')
+        await payload.db.migrateDown()
+        expect(fs.readFileSync(log, 'utf8').trim().split('\n')).toEqual([
+          '003_first',
+          '002_third',
+          '001_second',
+          '000_legacy',
+        ])
       } finally {
         payload.db.migrationDir = originalDir
         await payload.destroy()
