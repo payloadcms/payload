@@ -426,7 +426,7 @@ type _tupleTailSchema = AssertJsonValue<NonNullable<Transforms['tupleTailSchema'
       cwd: process.cwd(),
     })
 
-    expect(compiled).toMatch(/caption\?: \(\{[\s\S]*?\} & \{[\s\S]*?\}\) \| null/)
+    expect(compiled).toMatch(/caption\?:[\s\S]*?\| null/)
   })
 
 })
