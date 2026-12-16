@@ -18,6 +18,7 @@ import { buildSchema } from './models/buildSchema.js'
 import { createMongoSchemaBuildContext } from './models/schemaBuildContext.js'
 import { getBuildQueryPlugin } from './queries/getBuildQueryPlugin.js'
 import { getDBName } from './utilities/getDBName.js'
+import { invalidateActiveTransactions } from './utilities/getSession.js'
 
 export const init: Init = async function init(this: MongooseAdapter) {
   // Always create a scoped, **unopened** connection object
@@ -88,11 +89,19 @@ export const init: Init = async function init(this: MongooseAdapter) {
       const collectionName =
         this.autoPluralization === true && !collection.dbName ? undefined : modelName
 
-      this.collections[collection.slug] = this.connection.model<any>(
+      const previous = this.collections[collection.slug]
+      const model = this.connection.model<Record<string, unknown>, CollectionModel>(
         modelName,
         schema,
         collectionName,
-      ) as CollectionModel
+      )
+
+      // Only a change of physical collection invalidates work authorized before reload.
+      if (previous && previous.collection.name !== model.collection.name) {
+        invalidateActiveTransactions(this)
+      }
+
+      this.collections[collection.slug] = model
     })
 
     this.globals = buildGlobalModel({ adapter: this, schemaBuildContext }) as GlobalModel

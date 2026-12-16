@@ -1,7 +1,18 @@
 import type { ClientSession } from 'mongoose'
 import type { PayloadRequest } from 'payload'
 
+import { APIError } from 'payload'
+
 import type { MongooseAdapter } from '../index.js'
+
+// A transaction can span several collections. Keep it registered for normal rollback.
+const staleSessions = new WeakSet<ClientSession>()
+
+export function invalidateActiveTransactions(db: MongooseAdapter): void {
+  for (const session of Object.values(db.sessions)) {
+    staleSessions.add(session)
+  }
+}
 
 /**
  * returns the session belonging to the transaction of the req.session if exists
@@ -35,6 +46,12 @@ export async function getSession(
       // Clean up the orphaned session reference
       delete db.sessions[transactionID]
       return undefined
+    }
+
+    if (session && staleSessions.has(session)) {
+      throw new APIError(
+        'MongoDB collection binding changed during the transaction. Retry the operation.',
+      )
     }
 
     return session

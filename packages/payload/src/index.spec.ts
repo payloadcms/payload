@@ -97,6 +97,34 @@ describe('getPayload initialization', () => {
     expect(onInit).not.toHaveBeenCalled()
   })
 
+  it('should share reload failures and retry before returning the cached instance', async () => {
+    const { options } = await createOptions()
+    const payload = await getPayload(options)
+    const { _payload } = global as typeof global & {
+      _payload: Map<string, { reload: boolean | Promise<void> }>
+    }
+    const failure = new Error('Model initialization failed')
+    const init = vi.fn().mockRejectedValueOnce(failure)
+
+    payload.db.init = init
+    _payload.get(options.key)!.reload = true
+
+    const results = await Promise.allSettled([getPayload(options), getPayload(options)])
+
+    expect(results).toEqual([
+      { reason: failure, status: 'rejected' },
+      { reason: failure, status: 'rejected' },
+    ])
+    expect(init).toHaveBeenCalledTimes(1)
+
+    const retry = await Promise.all([getPayload(options), getPayload(options)])
+
+    expect(retry[0]).toBe(payload)
+    expect(retry[1]).toBe(payload)
+    expect(await getPayload(options)).toBe(payload)
+    expect(init).toHaveBeenCalledTimes(2)
+  })
+
   it('should run onInit after retrying a failed database connection', async () => {
     const { connect, onInit, options } = await createOptions()
     const initError = new Error('Database unavailable')
