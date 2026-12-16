@@ -306,6 +306,7 @@ export const restoreVersionOperation = async <
             draft: draftArg,
             operation: 'update',
             originalDoc,
+            overrideAccess,
             req: reqWithValidationLocale,
           })) || data
       }
