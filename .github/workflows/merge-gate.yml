@@ -83,7 +83,7 @@ jobs:
     steps:
       # Only PRs from staff reach this job, and Codex reads their code without running it
       - name: Checkout PR head
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
@@ -117,7 +117,7 @@ jobs:
 
       - name: Run Codex
         id: codex
-        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           permission-profile: ':read-only'
@@ -171,7 +171,7 @@ jobs:
       # approvals. The token itself only needs to read files and review PRs.
       - name: Mint App token
         id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.MERGE_GATE_APP_CLIENT_ID }}
           private-key: ${{ secrets.MERGE_GATE_APP_PRIVATE_KEY }}
