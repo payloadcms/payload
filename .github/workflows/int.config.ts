@@ -1,5 +1,7 @@
 import { createIntConfig } from './utilities/int-matrix.ts'
 
+// Vitest discovers new *int.spec.ts files automatically. Use limitedFiles to restrict databases
+// or require a build. Inspect the resulting jobs with `node .github/workflows/int.config.ts`.
 createIntConfig({
   databases: [
     'mongodb',
@@ -18,9 +20,11 @@ createIntConfig({
     'sqlite-uuidv7',
     'd1',
   ],
-  // CLI subprocesses and D1 row migrations each take several minutes on their own.
+  // If one file consistently slows a shard, map its database to the full repo-relative path.
+  // Each entry adds a runner without a build, Redis or storage emulators.
   dedicatedFiles: {
     d1: 'test/database/row-id-migration.int.spec.ts',
+    // The CLI also runs on MongoDB through a regular shard, as allowed by limitedFiles below.
     postgres: 'test/cli/int.spec.ts',
     sqlite: 'test/cli/int.spec.ts',
   },

@@ -21,11 +21,14 @@ export interface LimitedFiles {
 export interface IntTestConfig {
   /** List of database adapters to test against */
   databases: string[]
-  /** Give a slow file its own runner on the specified database. */
+  /**
+   * One file per database. Dedicated jobs bypass limitedFiles, so any matching rule must
+   * allow the database and have needsBuild unset or false.
+   */
   dedicatedFiles?: Record<string, string>
   /** Test files that only run on some of the databases */
   limitedFiles?: LimitedFiles[]
-  /** Picks the number of shards to split each database's tests into */
+  /** Number of regular shards per database, excluding dedicated and build-dependent jobs. */
   shards: (args: { db: string }) => number
 }
 
@@ -33,6 +36,7 @@ interface MatrixEntry {
   database: string
   /** `vitest --exclude` flags for the files this database skips */
   exclude: string
+  /** Vitest uses this as a path filter. A partial path can match files that regular shards also run. */
   file?: string
   shard: number
   'total-shards': number
@@ -98,6 +102,8 @@ function generateMatrices(config: IntTestConfig): IntMatrices {
       if (file.includes("'") || !file.endsWith('int.spec.ts')) {
         throw new Error(`Expected an integration test file, got "${file}"`)
       }
+      // Exclude the dedicated file from every regular shard on this database. Vitest needs
+      // the same input list on each shard to avoid duplicates and gaps.
       int.push({ database, exclude: '', file, shard: 1, 'total-shards': 1 })
       exclusions.push(file)
     }
