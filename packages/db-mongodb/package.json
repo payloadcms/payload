@@ -52,7 +52,7 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "mongoose": "9.13.2",
+    "mongoose": "9.13.6",
     "mongoose-paginate-v2": "1.9.5",
     "prompts": "2.4.2",
     "uuid": "13.0.2"
