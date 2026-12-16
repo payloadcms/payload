@@ -642,7 +642,7 @@ jobs:
       contents: read
     name: Accessibility [${{ matrix.framework }}]
     runs-on: ubuntu-26.04
-    needs: [changes, e2e-prep]
+    needs: [changes, build]
     if: needs.changes.outputs.needs_a11y == 'true'
     timeout-minutes: 45
     strategy:
@@ -660,10 +660,6 @@ jobs:
           pnpm-restore-cache: false
           restore-build: true
 
-      - *download-prepared
-      - *retry-download
-      - *extract-prepared
-
       - name: Start services
         uses: ./.github/actions/start-services
         with:
@@ -674,6 +670,26 @@ jobs:
       - name: Setup Playwright
         uses: ./.github/actions/setup-playwright
         timeout-minutes: 10
+
+      # Setup runs alongside E2E Prep. Only the download requires the finished archive.
+      - name: Wait for prepared test environment
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          until gh api "$run/artifacts?name=e2e-prep-$GITHUB_SHA" --jq '.artifacts[] | select(.expired == false) | .id' | grep -q .; do
+            if gh api "$run/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "E2E Prep" and .status == "completed") | .conclusion' | grep -vqx success; then
+              echo "::error::E2E Prep did not complete successfully."
+              exit 1
+            fi
+            sleep 5
+          done
+
+      - *download-prepared
+      - *retry-download
+      - *extract-prepared
 
       - name: Accessibility tests
         id: a11y_tests
