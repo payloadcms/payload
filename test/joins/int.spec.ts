@@ -2,7 +2,7 @@ import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 import type { Payload, TypeWithID } from 'payload'
 
 import path from 'path'
-import { getFileByPath } from 'payload'
+import { getFileByPath, QueryError } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
@@ -3516,16 +3516,17 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
     }) => {
       const { parent } = await createConstrainedJoinDocuments(payload)
 
-      await expect(
-        payload.findByID({
-          id: parent.id,
-          collection: accessJoinParentsSlug,
-          context: { useLeafSubpathAccessConstraint: true },
-          depth: 1,
-          overrideAccess: false,
-          user,
-        }),
-      ).rejects.toThrow('The following path cannot be queried: title.tags')
+      const result = payload.findByID({
+        id: parent.id,
+        collection: accessJoinParentsSlug,
+        context: { useLeafSubpathAccessConstraint: true },
+        depth: 1,
+        overrideAccess: false,
+        user,
+      })
+
+      await expect(result).rejects.toBeInstanceOf(QueryError)
+      await expect(result).rejects.toMatchObject({ data: [{ path: 'title.tags.equals' }] })
     })
 
     test('should preserve substring matching in REST join constraints', async ({
