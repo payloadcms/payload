@@ -161,6 +161,47 @@ test.suite('Branching: relationships', { config: './config.ts', resetBetweenTest
       expect((onBranch.category as { name?: string })?.name).toBe('branch only category')
     })
 
+    test('should preserve the requested relationship depth when reading a branch over REST', async ({
+      restClient,
+    }) => {
+      await restClient.login({ slug: 'users' })
+
+      const category = await payload.create({
+        branch,
+        collection: categoriesSlug,
+        data: { name: 'Branch category' },
+        user,
+      })
+      const post = await payload.create({
+        branch,
+        collection: postsSlug,
+        data: { category: category.id, title: 'Branch post' },
+        user,
+      })
+      const expectedCategory = { id: category.id, name: category.name }
+
+      const shallow = await restClient.GET(`/${postsSlug}/${post.id}`, {
+        query: { branch, depth: 0 },
+      })
+
+      expect(shallow.status).toBe(200)
+      expect(await shallow.json()).toMatchObject({ category: category.id })
+
+      const populated = await restClient.GET(`/${postsSlug}/${post.id}`, {
+        query: { branch, depth: 2 },
+      })
+
+      expect(populated.status).toBe(200)
+      expect(await populated.json()).toMatchObject({ category: expectedCategory })
+
+      const list = await restClient.GET(`/${postsSlug}`, {
+        query: { branch, where: { id: { equals: post.id } } },
+      })
+
+      expect(list.status).toBe(200)
+      expect(await list.json()).toMatchObject({ docs: [{ category: expectedCategory }] })
+    })
+
     test('should populate the branch copy of a document that also exists on main', async () => {
       const category = await payload.create({
         collection: categoriesSlug,

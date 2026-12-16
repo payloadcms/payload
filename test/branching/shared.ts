@@ -1,5 +1,6 @@
 /** Branching feature suite */
 export const postsSlug = 'posts'
+export const redirectsSlug = 'redirects'
 export const pagesSlug = 'pages'
 export const mediaSlug = 'media'
 export const versionedMediaSlug = 'versioned-media'
