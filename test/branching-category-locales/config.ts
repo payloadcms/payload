@@ -1,5 +1,6 @@
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 
+import { SharedEditorPosts } from '../branching/collections/SharedEditorPosts.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { getCurrentDatabaseAdapter } from '../dbAdapters.js'
@@ -9,7 +10,14 @@ import { TranslatedPages } from './collections/TranslatedPages.js'
 export default buildConfigWithDefaults({
   config: {
     branching: true,
-    collections: [TranslatedCategories, TranslatedPages],
+    collections: [
+      TranslatedCategories,
+      TranslatedPages,
+      {
+        ...SharedEditorPosts,
+        fields: [{ name: 'summary', type: 'text', localized: true }, ...SharedEditorPosts.fields],
+      },
+    ],
     ...(getCurrentDatabaseAdapter() === 'sqlite' && {
       db: sqliteAdapter({
         autoIncrement: true,
@@ -18,7 +26,8 @@ export default buildConfigWithDefaults({
       }),
     }),
     localization: { defaultLocale: 'en', fallback: true, locales: ['en', 'fr', 'de'] },
-    typescript: { autoGenerate: false },
+    // Keep this fixture's single-locale types local. The tests also read all locales at once.
+    typescript: { autoGenerate: false, declare: false },
   },
   seed: async (payload) => {
     await payload.create({ collection: 'users', data: devUser, overrideAccess: true })

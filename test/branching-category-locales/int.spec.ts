@@ -1,10 +1,54 @@
+import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { createBranchEditor } from '../branching/createBranchEditor.js'
-import { branchesSlug, categoriesSlug } from '../branching/shared.js'
+import { branchesSlug, categoriesSlug, postsSlug } from '../branching/shared.js'
 
-test.suite('Branching: category title translations', { config: './config.ts' }, () => {
+test.suite('Branching: collection translations', { config: './config.ts' }, () => {
+  for (const { description, content, expectedLocales } of [
+    {
+      description: 'keep all locales when a dynamic editor exposes a translation',
+      content: { translations: { fr: 'Actualités' } },
+      expectedLocales: ['en', 'fr', 'de'],
+    },
+    {
+      description: 'write only the translated summary locale when the editor has shared text',
+      content: { text: 'Shared' },
+      expectedLocales: ['fr'],
+    },
+  ]) {
+    test(`should ${description}`, async ({ payload }) => {
+      const user = await createBranchEditor({ payload })
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { content, summary: 'Résumé', title: 'Original' },
+        locale: 'fr',
+        user,
+      })
+      const { name: branch } = await payload.create({
+        collection: branchesSlug,
+        data: { name: 'Editor changes' },
+        user,
+      })
+      await payload.update({
+        id: post.id,
+        branch,
+        collection: postsSlug,
+        data: { title: 'Updated' },
+        locale: 'fr',
+        user,
+      })
+
+      const writtenLocales: string[] = []
+      const req = await createPayloadRequest({ context: { writtenLocales }, payload, user })
+      const result = await payload.branches.merge({ branch, req })
+
+      expect(result.merged).toHaveLength(1)
+      expect(writtenLocales).toEqual(expectedLocales)
+    })
+  }
+
   for (const { locale, hasTranslations, description } of [
     { locale: 'en', hasTranslations: false, description: 'an English-only' },
     { locale: 'fr', hasTranslations: false, description: 'a French-only' },

@@ -87,6 +87,12 @@ test.suite('Merging stored content', { config: './merge-stored-content.config.ts
       expectedLocales: ['en', 'es'],
     },
     {
+      name: 'only in English when a published page has an English title and shared editor text',
+      collection: pagesSlug,
+      content: { text: 'Shared' },
+      expectedLocales: ['en'],
+    },
+    {
       name: 'for every locale when a dynamic editor precedes a localized title on a published page',
       collection: pagesSlug,
       content: { translations: { en: 'News' } },
@@ -132,26 +138,31 @@ test.suite('Merging stored content', { config: './merge-stored-content.config.ts
     })
   }
 
-  test('should keep a main-only draft private when the branch has a dynamic editor', async ({
-    payload,
-  }) => {
-    const page = await payload.create({
-      collection: pagesSlug,
-      data: { _status: 'published', content: { translations: { en: 'News' } }, title: 'Original' },
-      user,
+  for (const { description, content } of [
+    { description: 'translated', content: { translations: { en: 'News' } } },
+    { description: 'shared', content: { text: 'Shared' } },
+  ]) {
+    test(`should keep a main-only draft private when the dynamic editor has ${description} text`, async ({
+      payload,
+    }) => {
+      const page = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', content, title: 'Original' },
+        user,
+      })
+      const args = { id: page.id, collection: pagesSlug, user } as const
+      const spanish = { ...args, fallbackLocale: false, locale: 'es' } as const
+
+      await payload.update({ ...args, branch, data: { title: 'Updated' } })
+      await payload.update({ ...spanish, data: { title: 'Borrador' }, draft: true })
+
+      const result = await payload.branches.merge({ branch, user })
+
+      expect(result.merged).toHaveLength(1)
+      expect((await payload.findByID(spanish)).title ?? null).toBeNull()
+      expect((await payload.findByID({ ...spanish, draft: true })).title).toBe('Borrador')
     })
-    const args = { id: page.id, collection: pagesSlug, user } as const
-    const spanish = { ...args, fallbackLocale: false, locale: 'es' } as const
-
-    await payload.update({ ...args, branch, data: { title: 'Updated' } })
-    await payload.update({ ...spanish, data: { title: 'Borrador' }, draft: true })
-
-    const result = await payload.branches.merge({ branch, user })
-
-    expect(result.merged).toHaveLength(1)
-    expect((await payload.findByID(spanish)).title ?? null).toBeNull()
-    expect((await payload.findByID({ ...spanish, draft: true })).title).toBe('Borrador')
-  })
+  }
 
   test('should write a shared editor once when merging a global', async ({ payload }) => {
     const initial = { navLabel: 'Original', content: { text: 'Shared' } }
