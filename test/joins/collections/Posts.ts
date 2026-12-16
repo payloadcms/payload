@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { categoriesSlug, postsSlug, uploadsSlug } from '../shared.js'
+import { categoriesSlug, categoriesVersionsSlug, postsSlug, uploadsSlug } from '../shared.js'
 
 export const Posts: CollectionConfig = {
   slug: postsSlug,
@@ -54,6 +54,11 @@ export const Posts: CollectionConfig = {
       name: 'category',
       type: 'relationship',
       relationTo: categoriesSlug,
+    },
+    {
+      name: 'categoryVersion',
+      type: 'relationship',
+      relationTo: categoriesVersionsSlug,
     },
     {
       name: 'categories',
