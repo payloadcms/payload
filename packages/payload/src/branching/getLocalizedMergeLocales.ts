@@ -1,5 +1,6 @@
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { Field } from '../fields/config/types.js'
+import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 import type { EffectiveOperation, EffectiveWrite } from './effectiveOperations.js'
 
@@ -12,7 +13,10 @@ import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersi
 import { isolateBranchState } from './resolveBranch.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 
-type Entity = { fields: Field[]; hasLocalizedFields: boolean }
+type Entity = Pick<
+  SanitizedCollectionConfig | SanitizedGlobalConfig,
+  'fields' | 'hasLocalizedFields' | 'versions'
+>
 const editorLocalization = new WeakMap<Entity, 'dynamic' | 'mixed' | 'static'>()
 
 /** Use the same locales for access checks, validation, and writes to main. */
@@ -44,7 +48,8 @@ export async function getCollectionMergeLocales({
     return
   }
 
-  const isLocalizedPublish = write.operation === 'publish' && hasLocalizeStatusEnabled(collection)
+  const hasLocalizedStatus = hasLocalizeStatusEnabled(collection)
+  const isLocalizedPublish = write.operation === 'publish' && hasLocalizedStatus
   // Dynamic-only collections have already been checked by getLocalizedMergeLocales.
   const mode = editorLocalization.get(collection)
   let needsAllLocales = mode === 'dynamic'
@@ -60,7 +65,7 @@ export async function getCollectionMergeLocales({
     const data = cloneValidationData({ data: document, deferPropertyCopies: true })
 
     // MongoDB can default an empty locale to draft. That alone requires no write to main.
-    if (isLocalizedPublish && getLocaleValue({ locale, value: data._status }) === 'draft') {
+    if (hasLocalizedStatus && getLocaleValue({ locale, value: data._status }) === 'draft') {
       delete data._status
     }
 
@@ -163,9 +168,9 @@ export function getLocalizedMergeLocales({
     return
   }
 
-  // A create carries the entire stored row. Its secondary locales still need validation.
+  // On create, only Payload's per-locale status can identify missing translations.
   if (operation === 'create') {
-    const status = data._status
+    const status = hasLocalizeStatusEnabled(entity) ? data._status : undefined
     if (status && typeof status === 'object') {
       return localization.localeCodes.filter((locale) => Object.hasOwn(status, locale))
     }
@@ -243,9 +248,7 @@ function getStoredLocaleScope({
           // Drizzle fills missing hasMany values with empty arrays, including untranslated locales.
           const isEmptyList =
             'hasMany' in field && field.hasMany && Array.isArray(value) && value.length === 0
-          // MongoDB can default _status to draft even when a locale has no translated content.
-          const isDefaultDraft = field.name === '_status' && value === 'draft'
-          hasTranslation ||= value != null && !isEmptyList && !isDefaultDraft
+          hasTranslation ||= value != null && !isEmptyList
           // Children of localized containers share their parent's locale.
           if (field.type !== 'tab') {
             next?.()

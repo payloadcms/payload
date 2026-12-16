@@ -28,6 +28,56 @@ test.suite(
       vi.restoreAllMocks()
     })
 
+    for (const origin of ['main', branch]) {
+      test(`should merge both translations with a custom JSON _status on a document created on ${origin}`, async ({
+        payload,
+      }) => {
+        const user = await createBranchEditor({ payload })
+        const options = { collection: nativeValidationSlug, overrideAccess: true } as const
+        const status = { stage: 'approved' }
+
+        await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+        const doc = await payload.create({
+          ...options,
+          branch: origin,
+          data: { ...validData, _status: status, translatedKey: 'English' },
+          locale: 'en',
+        })
+        await payload.update({
+          ...options,
+          id: doc.id,
+          branch,
+          data: { ...validData, translatedKey: 'Français' },
+          locale: 'fr',
+        })
+
+        const validate = vi.spyOn(payload.config.branching, 'validate')
+        const preview = await payload.branches.merge({ branch, dryRun: true, overrideAccess: true })
+
+        expect(preview.canMerge).toBe(true)
+        expect(
+          validate.mock.calls
+            .flatMap(([{ candidates }]) => candidates.map(({ locale }) => locale))
+            .sort(),
+        ).toEqual(['en', 'fr'])
+        validate.mockRestore()
+
+        const result = await payload.branches.merge({ branch, overrideAccess: true })
+        expect(result.merged).toHaveLength(1)
+        const merged = await payload.findByID({
+          ...options,
+          id: doc.id,
+          branch: 'main',
+          locale: 'all',
+          fallbackLocale: false,
+        })
+        expect(merged).toMatchObject({
+          _status: status,
+          translatedKey: { en: 'English', fr: 'Français' },
+        })
+      })
+    }
+
     for (const delegated of [false, true]) {
       test(`should pass the merge's overrideAccess to ${delegated ? 'delegated' : 'native'} field validation`, async ({
         payload,
