@@ -410,6 +410,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "prefix": {
+          "name": "prefix",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "''"
+        },
+        "_objectkey": {
+          "name": "_objectkey",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -758,6 +771,19 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": true
+        },
+        "version_prefix": {
+          "name": "version_prefix",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "''"
+        },
+        "version__objectkey": {
+          "name": "version__objectkey",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         },
         "version_updated_at": {
           "name": "version_updated_at",
@@ -1967,6 +1993,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "9c77f763-c490-4c6a-8d37-ad4d936beb5d",
+  "id": "9fb4e7f0-6a1b-4c65-bb47-e3738fdea61d",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
