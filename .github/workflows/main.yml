@@ -499,6 +499,7 @@ jobs:
         with:
           name: e2e-prep-${{ github.sha }}
           path: e2e-prep.tar.zst
+          compression-level: 0
           if-no-files-found: error
 
   tests-e2e:
