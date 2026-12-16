@@ -2,6 +2,7 @@ import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 import type { IndexDirection, IndexOptions, Schema } from 'mongoose'
 import type { FlattenedField, Payload, SanitizedConfig } from 'payload'
 
+import { ConnectionStates } from 'mongoose'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,18 +39,21 @@ describe('MongoDB schema build cache', { db: 'mongo' }, () => {
 
   afterEach(async () => {
     for (const id of createdPageIDs) {
-      await payload.delete({ collection: pagesSlug, id, overrideAccess: true })
+      await payload.delete({ id, collection: pagesSlug, overrideAccess: true })
     }
     createdPageIDs.length = 0
 
     for (const id of createdTargetIDs) {
-      await payload.delete({ collection: numericTargetsSlug, id, overrideAccess: true })
+      await payload.delete({ id, collection: numericTargetsSlug, overrideAccess: true })
     }
     createdTargetIDs.length = 0
   })
 
   afterAll(async () => {
+    const { connection } = payload.db
+
     await payload.destroy()
+    assert.equal(connection.readyState, ConnectionStates.disconnected)
   })
 
   test('should create and read nested referenced blocks', async () => {
@@ -216,6 +220,21 @@ describe('MongoDB schema build cache', { db: 'mongo' }, () => {
     assert.equal(indexesByPath.uniqueText?.options.sparse, true)
     assert.equal(indexesByPath.uniqueText?.options.unique, true)
     assert.deepEqual(indexesByPath.location?.definition, { location: '2dsphere' })
+  })
+
+  test('should keep an active MongoDB session usable while rebuilding models on reload', async () => {
+    const client = payload.db.connection.getClient()
+    const model = payload.db.collections[pagesSlug]
+
+    await client.withSession(async (session) => {
+      await client.db().command({ ping: 1 }, { session })
+      await reload(payload.config, payload, true)
+
+      await client.db().command({ ping: 1 }, { session })
+      assert.ok(payload.db.connection.getClient() === client)
+      assert.notEqual(payload.db.collections[pagesSlug], model)
+      assert.equal(payload.db.connection.get('autoIndex'), false)
+    })
   })
 
   test('should rebuild block templates after a configuration reload', async () => {
