@@ -2078,6 +2078,24 @@ describe('Joins Field', () => {
       expect(result.children.totalDocs).toBe(1)
     })
 
+    it('should apply access constraints on nested relationship paths through a join', async () => {
+      const { parent } = await createConstrainedJoinDocuments()
+
+      const result = await payload.find({
+        collection: accessJoinParentsSlug,
+        depth: 0,
+        overrideAccess: false,
+        user,
+        where: {
+          'articles.owner.email': {
+            exists: true,
+          },
+        },
+      })
+
+      expect(result.docs.map(({ id }) => id)).toEqual([parent.id])
+    })
+
     it('should apply all access constraints through REST', async () => {
       const { allowedChild, parent } = await createConstrainedJoinDocuments()
 
