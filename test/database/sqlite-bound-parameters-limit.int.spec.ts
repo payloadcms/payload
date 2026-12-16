@@ -239,7 +239,7 @@ describe('database - D1 bound parameters limit', { db: (type) => type === 'd1' }
   })
 
   const wideRow = {
-    ...Object.fromEntries(Array.from({ length: 93 }, (_, i) => [`field${i}`, `value-${i}`])),
+    ...Object.fromEntries(Array.from({ length: 92 }, (_, i) => [`field${i}`, `value-${i}`])),
     active: true,
     field0: "What's new? 🦊",
     field1: null,
@@ -267,10 +267,48 @@ describe('database - D1 bound parameters limit', { db: (type) => type === 'd1' }
     ).toMatchObject(data)
   })
 
+  it('should append many relationships to a wide row without duplicating existing ones', async () => {
+    // Each duplicate check binds the parent, path and related ID.
+    const related = await Promise.all(
+      Array.from({ length: 35 }, () =>
+        payload.create({ collection: 'simple', data: {}, overrideAccess: true }),
+      ),
+    )
+    const ids = related.map(({ id }) => id)
+    const existing = ids.pop()!
+    const { id } = await payload.create({
+      collection: 'wide-row',
+      data: { related: [existing] },
+      overrideAccess: true,
+    })
+
+    await payload.db.updateOne({
+      id,
+      collection: 'wide-row',
+      data: { ...wideRow, related: { $push: [...ids, existing] } },
+    })
+
+    const saved = await payload.findByID({
+      id,
+      collection: 'wide-row',
+      depth: 0,
+      overrideAccess: true,
+    })
+    expect(saved).toMatchObject(wideRow)
+    expect(saved.related).toEqual([existing, ...ids])
+  })
+
   it('should count predicate parameters when updating a wide row', async () => {
     const { id } = await payload.create({
       collection: 'wide-row',
-      data: { field0: 'before', field1: 'clear me', field2: 'old', field3: 'more', score: 10 },
+      data: {
+        field0: 'before',
+        field1: 'clear me',
+        field2: 'old',
+        field3: 'more',
+        field4: 'extra',
+        score: 10,
+      },
       overrideAccess: true,
     })
     // Even without an upsert, the SET and WHERE parameters together exceed 100.
@@ -280,6 +318,7 @@ describe('database - D1 bound parameters limit', { db: (type) => type === 'd1' }
       field1: { equals: 'clear me' },
       field2: { equals: 'old' },
       field3: { equals: 'more' },
+      field4: { equals: 'extra' },
       score: { equals: 10 },
     }
     const updated = await payload.db.updateOne({
