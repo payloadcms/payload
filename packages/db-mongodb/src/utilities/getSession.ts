@@ -7,6 +7,8 @@ import type { MongooseAdapter } from '../index.js'
 
 // A transaction can span several collections. Keep it registered for normal rollback.
 const staleSessions = new WeakSet<ClientSession>()
+// A nested operation can roll back and remove the transaction ID from the shared request.
+const staleRequests = new WeakSet<Partial<PayloadRequest>>()
 
 export function invalidateActiveTransactions(db: MongooseAdapter): void {
   for (const session of Object.values(db.sessions)) {
@@ -14,9 +16,28 @@ export function invalidateActiveTransactions(db: MongooseAdapter): void {
   }
 }
 
+export function assertValidSession({
+  req,
+  session,
+}: {
+  req?: Partial<PayloadRequest>
+  session?: ClientSession
+}): void {
+  if ((req && staleRequests.has(req)) || (session && staleSessions.has(session))) {
+    if (req) {
+      staleRequests.add(req)
+    }
+
+    throw new APIError(
+      'MongoDB collection binding changed during the transaction. Retry the operation.',
+    )
+  }
+}
+
 /**
- * returns the session belonging to the transaction of the req.session if exists
- * @returns ClientSession
+ * Resolve the request's transaction and reject stale work after a model change.
+ *
+ * @returns The active MongoDB session, if any.
  */
 export async function getSession(
   db: MongooseAdapter,
@@ -32,28 +53,26 @@ export async function getSession(
     transactionID = await req.transactionID
   }
 
-  if (transactionID) {
-    const session = db.sessions[transactionID]
+  const session = transactionID ? db.sessions[transactionID] : undefined
 
-    // Defensive check for race conditions where:
-    // 1. Session was retrieved from db.sessions
-    // 2. Another operation committed/rolled back and ended the session
-    // 3. This operation tries to use the now-ended session
-    // Note: This shouldn't normally happen as sessions are deleted from db.sessions
-    // after commit/rollback, but can occur due to async timing where we hold
-    // a reference to a session object that gets ended before we use it.
-    if (session && !session.inTransaction()) {
-      // Clean up the orphaned session reference
-      delete db.sessions[transactionID]
-      return undefined
-    }
+  assertValidSession({ req, session })
 
-    if (session && staleSessions.has(session)) {
-      throw new APIError(
-        'MongoDB collection binding changed during the transaction. Retry the operation.',
-      )
-    }
-
-    return session
+  if (!transactionID || !session) {
+    return
   }
+
+  // Defensive check for race conditions where:
+  // 1. Session was retrieved from db.sessions
+  // 2. Another operation committed/rolled back and ended the session
+  // 3. This operation tries to use the now-ended session
+  // Note: This shouldn't normally happen as sessions are deleted from db.sessions
+  // after commit/rollback, but can occur due to async timing where we hold
+  // a reference to a session object that gets ended before we use it.
+  if (!session.inTransaction()) {
+    // Clean up the orphaned session reference
+    delete db.sessions[transactionID]
+    return undefined
+  }
+
+  return session
 }

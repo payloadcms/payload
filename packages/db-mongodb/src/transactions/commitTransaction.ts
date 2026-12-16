@@ -2,6 +2,8 @@ import type { CommitTransaction } from 'payload'
 
 import type { MongooseAdapter } from '../index.js'
 
+import { assertValidSession } from '../utilities/getSession.js'
+
 export const commitTransaction: CommitTransaction = async function commitTransaction(
   this: MongooseAdapter,
   incomingID = '',
@@ -19,6 +21,13 @@ export const commitTransaction: CommitTransaction = async function commitTransac
   }
 
   const session = this.sessions[transactionID]
+
+  try {
+    assertValidSession({ session })
+  } catch (error) {
+    await this.rollbackTransaction(transactionID)
+    throw error
+  }
 
   // Delete from registry FIRST to prevent race conditions
   // This ensures other operations can't retrieve this session while we're ending it

@@ -29,6 +29,8 @@ export const init: Init = async function init(this: MongooseAdapter) {
     await this.afterCreateConnection(this)
   }
 
+  const collections: MongooseAdapter['collections'] = {}
+  const versions: MongooseAdapter['versions'] = {}
   const schemaBuildContext = createMongoSchemaBuildContext({ connection: this.connection })
 
   try {
@@ -78,33 +80,24 @@ export const init: Init = async function init(this: MongooseAdapter) {
         const versionCollectionName =
           this.autoPluralization === true && !collection.dbName ? undefined : versionModelName
 
-        this.versions[collection.slug] = this.connection.model(
+        versions[collection.slug] = this.connection.model<Record<string, unknown>, CollectionModel>(
           versionModelName,
           versionSchema,
           versionCollectionName,
-        ) as unknown as CollectionModel
+        )
       }
 
       const modelName = getDBName({ config: collection })
       const collectionName =
         this.autoPluralization === true && !collection.dbName ? undefined : modelName
 
-      const previous = this.collections[collection.slug]
-      const model = this.connection.model<Record<string, unknown>, CollectionModel>(
-        modelName,
-        schema,
-        collectionName,
-      )
-
-      // Only a change of physical collection invalidates work authorized before reload.
-      if (previous && previous.collection.name !== model.collection.name) {
-        invalidateActiveTransactions(this)
-      }
-
-      this.collections[collection.slug] = model
+      collections[collection.slug] = this.connection.model<
+        Record<string, unknown>,
+        CollectionModel
+      >(modelName, schema, collectionName)
     })
 
-    this.globals = buildGlobalModel({ adapter: this, schemaBuildContext }) as GlobalModel
+    const globals = buildGlobalModel({ adapter: this, schemaBuildContext }) as GlobalModel
 
     this.payload.config.globals.forEach((global) => {
       if (global.versions) {
@@ -135,14 +128,37 @@ export const init: Init = async function init(this: MongooseAdapter) {
           }),
         )
 
-        this.versions[global.slug] = this.connection.model<any>(
+        versions[global.slug] = this.connection.model<Record<string, unknown>, CollectionModel>(
           versionModelName,
           versionSchema,
           versionModelName,
-        ) as CollectionModel
+        )
       }
     })
+
+    // Publish the complete model set together, including removals and version history.
+    if (
+      bindingsChanged({ next: collections, previous: this.collections }) ||
+      bindingsChanged({ next: versions, previous: this.versions })
+    ) {
+      invalidateActiveTransactions(this)
+    }
+
+    this.collections = collections
+    this.globals = globals
+    this.versions = versions
   } finally {
     schemaBuildContext.clear()
   }
 }
+
+const bindingsChanged = ({
+  next,
+  previous,
+}: {
+  next: Record<string, CollectionModel>
+  previous: Record<string, CollectionModel>
+}) =>
+  Object.entries(previous).some(
+    ([slug, model]) => model.collection.name !== next[slug]?.collection.name,
+  )

@@ -644,6 +644,9 @@ export class BasePayload {
     return loginLocal<TSlug>(this, options)
   }
 
+  /** @internal Reject Local API calls on this instance until a failed reload succeeds. */
+  declare reloadError?: Error
+
   resetPassword = async <TSlug extends CollectionSlug>(
     options: ResetPasswordOptions<TSlug>,
   ): Promise<ResetPasswordResult> => {
@@ -1052,6 +1055,35 @@ export const reload = async (
   skipImportMapGeneration?: boolean,
   options?: InitOptions,
 ): Promise<void> => {
+  try {
+    await reloadConfig({ config, options, payload, skipImportMapGeneration })
+  } catch (error) {
+    payload.reloadError = asPayloadInitError(error)
+    throw payload.reloadError
+  }
+}
+
+// routeError must log the original failure instead of attempting another initialization.
+const asPayloadInitError = (cause: unknown) => {
+  const error =
+    cause instanceof Error && Object.isExtensible(cause)
+      ? cause
+      : new Error('Payload initialization failed', { cause })
+
+  return Object.assign(error, { payloadInitError: true })
+}
+
+const reloadConfig = async ({
+  config,
+  options,
+  payload,
+  skipImportMapGeneration,
+}: {
+  config: SanitizedConfig
+  options?: InitOptions
+  payload: Payload
+  skipImportMapGeneration?: boolean
+}): Promise<void> => {
   if (typeof payload.db.destroy === 'function') {
     // Only destroy db, as we then later only call payload.db.init and not payload.init
     await payload.db.destroy({ hotReload: true })
@@ -1112,6 +1144,8 @@ export const reload = async (
     await payload.db.connect({ hotReload: true })
   }
 
+  // The models and config now agree, so afterHotReload hooks can use the Local API.
+  delete payload.reloadError
   ;(global as any)._payload_clientConfigs = {} as Record<keyof SupportedLanguages, ClientConfig>
   ;(global as any)._payload_schemaMap = null
   ;(global as any)._payload_clientSchemaMap = null
@@ -1283,9 +1317,7 @@ export const getPayload = async (
       _cached.delete(cacheKey)
     }
 
-    // add identifier to error object, so that our error logger in routeError.ts does not attempt to re-initialize getPayload
-    ;(e as { payloadInitError?: boolean }).payloadInitError = true
-    throw e
+    throw asPayloadInitError(e)
   }
 
   if (options?.importMap) {

@@ -6,7 +6,7 @@ import { ConnectionStates } from 'mongoose'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { reload } from 'payload'
+import { buildConfig, reload } from 'payload'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 
 import type { SchemaCachePage } from './payload-types.js'
@@ -20,6 +20,17 @@ import {
   pagesSlug,
   rootBlockSlug,
 } from './config.js'
+
+const transactionAdapters = {
+  db: (adapter: string) => ['documentdb', 'mongodb', 'mongodb-atlas'].includes(adapter),
+}
+
+const remapTargets = (config: SanitizedConfig): SanitizedConfig => ({
+  ...config,
+  collections: config.collections.map((collection) =>
+    collection.slug === numericTargetsSlug ? { ...collection, dbName: 'new_targets' } : collection,
+  ),
+})
 
 type NestedLayout = NonNullable<SchemaCachePage['layout']>
 
@@ -240,16 +251,9 @@ describe('MongoDB schema build cache', { db: 'mongo' }, () => {
 
   test(
     'should invalidate transactions only when a collection binding changes',
-    { db: (adapter) => ['documentdb', 'mongodb', 'mongodb-atlas'].includes(adapter) },
+    transactionAdapters,
     async () => {
-      const updated: SanitizedConfig = {
-        ...config,
-        collections: config.collections.map((collection) =>
-          collection.slug === numericTargetsSlug
-            ? { ...collection, dbName: 'new_targets' }
-            : collection,
-        ),
-      }
+      const updated = remapTargets(config)
       const write = (transactionID: number | string) =>
         payload.db.create({
           collection: numericTargetsSlug,
@@ -272,17 +276,169 @@ describe('MongoDB schema build cache', { db: 'mongo' }, () => {
         await reload(updated, payload, true)
 
         const doc = await write(transactionID)
-
         assert.equal(doc.title, 'In flight')
+        await payload.db.commitTransaction(transactionID)
+        assert.equal(payload.db.sessions[transactionID], undefined)
+
+        const committed = await payload.db.connection
+          .collection('new_targets')
+          .findOne({ title: 'In flight' })
+        assert.ok(committed)
       } finally {
         if (transactionID) {
           await payload.db.rollbackTransaction(transactionID)
         }
 
+        await payload.db.connection.collection('new_targets').deleteOne({ title: 'In flight' })
         await reload(config, payload, true)
       }
     },
   )
+
+  test(
+    'should reject a transaction when only the global version binding changes',
+    transactionAdapters,
+    async () => {
+      const { globals } = await buildConfig({
+        db: config.db,
+        globals: [{ slug: 'settings', fields: [{ name: 'title', type: 'text' }], versions: true }],
+        secret: config.secret,
+      })
+      const settings = globals[0]
+      assert.ok(settings)
+
+      await reload({ ...config, globals }, payload, true)
+      const transactionID = await payload.db.beginTransaction()
+      assert.ok(transactionID)
+
+      try {
+        await reload(
+          { ...config, globals: [{ ...settings, dbName: 'new_settings' }] },
+          payload,
+          true,
+        )
+        assert.equal(payload.db.versions.settings?.collection.name, '_new_settings_versions')
+        await assert.rejects(
+          payload.db.findGlobalVersions({ global: settings.slug, req: { transactionID } }),
+          /collection binding changed/i,
+        )
+      } finally {
+        await payload.db.rollbackTransaction(transactionID)
+        await reload(config, payload, true)
+      }
+    },
+  )
+
+  test(
+    'should roll back a pending write if its collection changes before commit',
+    transactionAdapters,
+    async () => {
+      const transactionID = await payload.db.beginTransaction()
+      assert.ok(transactionID)
+
+      try {
+        await payload.db.create({
+          collection: numericTargetsSlug,
+          data: { id: 124, title: 'Pending' },
+          req: { transactionID },
+        })
+        await reload(remapTargets(config), payload, true)
+        await assert.rejects(
+          payload.db.commitTransaction(transactionID),
+          /collection binding changed/i,
+        )
+        assert.equal(payload.db.sessions[transactionID], undefined)
+      } finally {
+        await payload.db.rollbackTransaction(transactionID)
+        await reload(config, payload, true)
+      }
+
+      const { totalDocs } = await payload.count({
+        collection: numericTargetsSlug,
+        overrideAccess: true,
+        where: { id: { equals: 124 } },
+      })
+      assert.equal(totalDocs, 0)
+    },
+  )
+
+  test(
+    'should not resume an outer write after a nested write rolls back a stale transaction',
+    transactionAdapters,
+    async () => {
+      const updated = remapTargets(config)
+      const target = updated.collections.find(({ slug }) => slug === numericTargetsSlug)
+      assert.ok(target)
+      let nestedRejected = false
+
+      target.hooks = {
+        ...target.hooks,
+        beforeChange: [
+          async ({ data, req }) => {
+            await reload(config, payload, true)
+            await assert.rejects(
+              payload.create({
+                collection: numericTargetsSlug,
+                data: { id: 125, title: 'Nested' },
+                overrideAccess: true,
+                req,
+              }),
+              /collection binding changed/i,
+            )
+            nestedRejected = true
+            return data
+          },
+        ],
+      }
+
+      try {
+        await reload(updated, payload, true)
+        await assert.rejects(
+          payload.create({
+            collection: numericTargetsSlug,
+            data: { id: 126, title: 'Outer' },
+            overrideAccess: true,
+          }),
+          /collection binding changed/i,
+        )
+        assert.ok(nestedRejected)
+      } finally {
+        await reload(config, payload, true)
+      }
+    },
+  )
+
+  test('should block writes on an existing instance after a failed reload until retry', async () => {
+    const updated = remapTargets(config)
+    const fail = () => {
+      throw new Error('Reload interrupted')
+    }
+
+    const original = payload.db.afterCreateConnection
+    payload.db.afterCreateConnection = fail
+
+    try {
+      await assert.rejects(reload(updated, payload, true), /Reload interrupted/)
+      await assert.rejects(
+        payload.create({
+          collection: numericTargetsSlug,
+          data: { id: 127, title: 'After failure' },
+          overrideAccess: true,
+        }),
+        /Reload interrupted/,
+      )
+    } finally {
+      payload.db.afterCreateConnection = original
+      await reload(config, payload, true)
+    }
+
+    const { totalDocs } = await payload.count({
+      collection: numericTargetsSlug,
+      overrideAccess: true,
+      where: { id: { equals: 127 } },
+    })
+    assert.equal(totalDocs, 0)
+  })
 
   test('should rebuild block templates after a configuration reload', async () => {
     const secondConfigField: FlattenedField = { name: 'secondConfigValue', type: 'text' }

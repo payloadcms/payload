@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildConfig } from './config/build.js'
+import { APIError } from './errors/APIError.js'
 import { getPayload } from './index.js'
+import { routeError } from './utilities/routeError.js'
 
 describe('getPayload initialization', () => {
   const cacheKeys = new Set<string>()
@@ -60,7 +62,7 @@ describe('getPayload initialization', () => {
     const { _payload } = global as typeof global & {
       _payload: Map<string, { reload: boolean | Promise<void> }>
     }
-    const failure = new Error('Model initialization failed')
+    const failure = new APIError('Model initialization failed')
     const init = vi.fn().mockRejectedValueOnce(failure)
 
     payload.db.init = init
@@ -72,7 +74,22 @@ describe('getPayload initialization', () => {
       { reason: failure, status: 'rejected' },
       { reason: failure, status: 'rejected' },
     ])
-    expect(init).toHaveBeenCalledTimes(1)
+
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+      const response = await routeError({
+        config: options.config,
+        err: failure,
+        req: new Request('http://localhost/api/posts'),
+      })
+
+      expect(response.status).toBe(500)
+      expect(log).toHaveBeenCalledExactlyOnceWith(failure)
+      expect(init).toHaveBeenCalledTimes(1)
+    } finally {
+      log.mockRestore()
+    }
 
     const retry = await Promise.all([getPayload(options), getPayload(options)])
 
