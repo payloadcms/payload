@@ -3,6 +3,8 @@ import type { CommitTransaction } from 'payload'
 
 import type { MongooseAdapter } from '../index.js'
 
+import { assertValidSession } from '../utilities/getSession.js'
+
 const unknownCommitRetryTimeoutMilliseconds = 120_000
 const unknownCommitRetryInitialDelayMilliseconds = 5
 const unknownCommitRetryMaximumDelayMilliseconds = 500
@@ -28,6 +30,14 @@ export const commitTransaction: CommitTransaction = async function commitTransac
   }
 
   const session = this.sessions[transactionID]
+
+  try {
+    assertValidSession({ session })
+  } catch (error) {
+    await this.rollbackTransaction(transactionID)
+    throw error
+  }
+
   const retryTimeoutMilliseconds =
     session.timeoutMS && session.timeoutMS > 0
       ? Math.min(session.timeoutMS, unknownCommitRetryTimeoutMilliseconds)
