@@ -818,7 +818,6 @@ export interface WideRow {
   field89?: string | null;
   field90?: string | null;
   field91?: string | null;
-  field92?: string | null;
   active?: boolean | null;
   metadata?:
     | {
@@ -836,6 +835,7 @@ export interface WideRow {
         id?: string | null;
       }[]
     | null;
+  related?: (string | Simple)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2026,7 +2026,6 @@ export interface WideRowSelect<T extends boolean = true> {
   field89?: T;
   field90?: T;
   field91?: T;
-  field92?: T;
   active?: T;
   metadata?: T;
   score?: T;
@@ -2036,6 +2035,7 @@ export interface WideRowSelect<T extends boolean = true> {
         label?: T;
         id?: T;
       };
+  related?: T;
   updatedAt?: T;
   createdAt?: T;
 }
