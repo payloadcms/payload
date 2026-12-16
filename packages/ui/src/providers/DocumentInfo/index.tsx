@@ -288,32 +288,21 @@ const DocumentInfo: React.FC<
 
   const getDocPreferences = useCallback(() => {
     return preferencesKey
-      ? getPreference<DocumentPreferences>(preferencesKey)
+      ? getPreference<DocumentPreferences>(preferencesKey).catch(() => ({ fields: {} }))
       : Promise.resolve({ fields: {} })
   }, [getPreference, preferencesKey])
 
   const setDocFieldPreferences = useCallback<DocumentInfoContext['setDocFieldPreferences']>(
     async (path, fieldPreferences) => {
-      const allPreferences = await getDocPreferences()
-
       if (preferencesKey) {
         try {
-          await setPreference(preferencesKey, {
-            ...allPreferences,
-            fields: {
-              ...(allPreferences?.fields || {}),
-              [path]: {
-                ...allPreferences?.fields?.[path],
-                ...fieldPreferences,
-              },
-            },
-          })
+          await setPreference(preferencesKey, { fields: { [path]: fieldPreferences } }, true)
         } catch (e) {
           console.error(e) // eslint-disable-line no-console
         }
       }
     },
-    [setPreference, preferencesKey, getDocPreferences],
+    [setPreference, preferencesKey],
   )
 
   const incrementVersionCount = useCallback(() => {

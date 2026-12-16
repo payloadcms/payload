@@ -33,7 +33,7 @@ type PreferencesContext = {
 
 const Context = createContext({} as PreferencesContext)
 
-const requestOptions = (value, language) => ({
+const requestOptions = (value: unknown, language: string) => ({
   body: JSON.stringify({ value }),
   headers: {
     'Accept-Language': language,
@@ -44,7 +44,8 @@ const requestOptions = (value, language) => ({
 export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const contextRef = useRef({} as PreferencesContext)
   const preferencesRef = useRef<Record<string, { value: unknown }>>({})
-  const pendingUpdate = useRef({})
+  const queuedMerges = useRef<Record<string, unknown[]>>({})
+  const pendingUpdate = useRef<Record<string, unknown>>({})
   const scheduledMergedUpdates = useRef<Record<string, Promise<void>>>({})
   const pendingWrites = useRef<Record<string, number>>({})
   const updateQueues = useRef<Record<string, Promise<void>>>({})
@@ -61,6 +62,7 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
     if (!user) {
       // clear preferences between users
       preferencesRef.current = {}
+      queuedMerges.current = {}
       pendingUpdate.current = {}
       pendingWrites.current = {}
       updateQueues.current = {}
@@ -68,7 +70,7 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
     }
   }, [user])
 
-  const getPreference = useCallback(
+  const readPreference = useCallback(
     async <T = unknown,>(key: string): Promise<T> => {
       const prefs = preferencesRef.current
 
@@ -76,42 +78,52 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
         return prefs[key].value as T
       }
 
-      const promise = new Promise((resolve: (value: T) => void) => {
-        void (async () => {
-          const request = await requests.get(
-            formatAdminURL({
-              apiRoute: api,
-              path: `/payload-preferences/${key}`,
-            }),
-            {
-              credentials: 'include',
-              headers: {
-                'Accept-Language': i18n.language,
-              },
-            },
-          )
-
-          let value = null
-
-          if (request.status === 200) {
-            const preference = await request.json()
-            value = preference.value
+      const promise: Promise<T> = requests
+        .get(formatAdminURL({ apiRoute: api, path: `/payload-preferences/${key}` }), {
+          credentials: 'include',
+          headers: { 'Accept-Language': i18n.language },
+        })
+        .then(async (response) => {
+          if (!response.ok) {
+            throw new Error(`Preference read failed: ${response.status}`)
           }
+
+          // The endpoint returns HTTP 200 with a null value for a missing preference.
+          const { value } = await response.json()
 
           if (prefs[key]?.value === promise) {
             prefs[key] = { value }
-            resolve(value)
-          } else {
-            resolve((await prefs[key]?.value) as T)
           }
-        })()
-      })
+
+          return prefs[key]?.value as T
+        })
+        .catch((error) => {
+          if (prefs[key]?.value === promise) {
+            delete prefs[key]
+          }
+
+          throw error
+        })
 
       prefs[key] = { value: promise }
 
       return promise
     },
-    [i18n.language, api, preferencesRef],
+    [i18n.language, api],
+  )
+
+  const getPreference = useCallback(
+    async <T = unknown,>(key: string): Promise<T> => {
+      let current = await readPreference(key)
+
+      // Show queued changes to callers without using them as the base for another write.
+      for (const value of queuedMerges.current[key] ?? []) {
+        current = mergePreferenceValues({ current, value })
+      }
+
+      return current as T
+    },
+    [readPreference],
   )
 
   const syncPreference = useCallback(<T = Preferences,>(key: string, value: T): void => {
@@ -155,6 +167,10 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
       const latest = latestWrites.current
       pending[key] = (pending[key] ?? 0) + 1
       latest[key] = update
+      // Direct writes can overlap. A later partial update must wait for all earlier writes.
+      updateQueues.current[key] = Promise.allSettled([updateQueues.current[key], update]).then(
+        () => undefined,
+      )
 
       try {
         await update
@@ -178,12 +194,11 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
         const updater = value as PreferenceUpdater<T>
         const previousUpdate = updateQueues.current[key] ?? Promise.resolve()
         const update = previousUpdate.then(async () => {
-          const current = await getPreference<T>(key)
+          const current = await readPreference<T>(key)
 
           await persistPreference({ key, value: updater(current ?? null) })
         })
 
-        updateQueues.current[key] = update.catch(() => undefined)
         return trackWrite({ key, update })
       }
 
@@ -191,68 +206,39 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
         return trackWrite({ key, update: persistPreference({ key, value }) })
       }
 
-      let newValue = value
       const currentPreference = await getPreference(key)
+      const newValue = mergePreferenceValues({ current: currentPreference, value })
 
-      // handle value objects where multiple values can be set under one key
-      if (
-        typeof value === 'object' &&
-        typeof currentPreference === 'object' &&
-        typeof newValue === 'object'
-      ) {
-        // merge the value with any existing preference for the key
-        if (currentPreference) {
-          newValue = deepMergeSimple(currentPreference, newValue)
-        }
-
-        if (dequal(newValue, currentPreference)) {
-          await latestWrites.current[key]
-          return
-        }
-
-        // add the requested changes to a pendingUpdate batch for the key
-        pendingUpdate.current[key] = mergePreferenceValues({
-          current: pendingUpdate.current[key],
-          value,
-        })
-      } else {
-        if (newValue === currentPreference) {
-          await latestWrites.current[key]
-          return
-        }
-
-        pendingUpdate.current[key] = newValue
+      if (dequal(newValue, currentPreference)) {
+        await latestWrites.current[key]
+        return
       }
 
-      const updatePreference = async () => {
-        // compare the value stored in context before sending to eliminate duplicate requests
-        if (dequal(pendingUpdate.current[key], preferencesRef.current[key]?.value)) {
-          return
-        }
+      pendingUpdate.current[key] = mergePreferenceValues({
+        current: pendingUpdate.current[key],
+        value,
+      })
 
+      const updatePreference = async () => {
         // Take this batch before awaiting persistence so later changes form a new batch.
         const changes = pendingUpdate.current[key]
 
         delete pendingUpdate.current[key]
-        preferencesRef.current[key] = {
-          value: mergePreferenceValues({
-            current: preferencesRef.current[key]?.value,
-            value: changes,
-          }),
-        }
+
+        const batches = (queuedMerges.current[key] ??= [])
+        batches.push(changes)
 
         const previousUpdate = updateQueues.current[key] ?? Promise.resolve()
         const update = previousUpdate.then(async () => {
-          // Rebase only this batch's changes after earlier updater writes have finished.
-          const nextValue = mergePreferenceValues({
-            current: await getPreference(key),
-            value: changes,
-          })
+          batches.shift()
+          const current = await readPreference(key)
+          const nextValue = mergePreferenceValues({ current, value: changes })
 
-          await persistPreference({ key, value: nextValue })
+          if (!dequal(current, nextValue)) {
+            await persistPreference({ key, value: nextValue })
+          }
         })
 
-        updateQueues.current[key] = update.catch(() => undefined)
         return trackWrite({ key, update })
       }
 
@@ -268,7 +254,7 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
 
       await scheduledMergedUpdates.current[key]
     },
-    [getPreference, persistPreference, trackWrite],
+    [getPreference, persistPreference, readPreference, trackWrite],
   )
 
   contextRef.current.getPreference = getPreference

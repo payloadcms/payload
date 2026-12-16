@@ -405,6 +405,100 @@ test('should accept a refreshed preference after a failed write', async () => {
   expect(mocks.post).toHaveBeenCalledOnce()
 })
 
+test.each(['direct', 'merged', 'updater'])(
+  'should exclude a failed %s change from a queued merge',
+  async (mode) => {
+    const preferences = await renderPreferences()
+    const key = 'collection-posts'
+    const saved = { documentLayout: 'table', limit: 10 }
+    const layout = { documentLayout: 'grid' }
+    const view = { listViewType: 'hierarchy' }
+    const firstResponse = Promise.withResolvers<Response>()
+
+    preferences.syncPreference(key, saved)
+    mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: saved }))
+    mocks.post
+      .mockReset()
+      .mockReturnValueOnce(firstResponse.promise)
+      .mockResolvedValueOnce(new Response(null))
+
+    const first =
+      mode === 'updater'
+        ? preferences.setPreference(key, (current) => ({ ...current, ...layout }))
+        : preferences.setPreference(key, { ...saved, ...layout }, mode === 'merged')
+
+    await vi.waitFor(() => expect(mocks.post).toHaveBeenCalledOnce())
+    const second = preferences.setPreference(key, view, true)
+
+    await vi.waitFor(async () =>
+      expect(await preferences.getPreference(key)).toEqual({ ...saved, ...layout, ...view }),
+    )
+    firstResponse.resolve(new Response(null, { status: 500 }))
+    await expect(first).rejects.toThrow('500')
+    await second
+
+    expect(mocks.post).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(mocks.post.mock.calls[1][1].body).value).toEqual({ ...saved, ...view })
+    expect(await preferences.getPreference(key)).toEqual({ ...saved, ...view })
+  },
+)
+
+test('should keep a newer write when an earlier read fails', async () => {
+  const preferences = await renderPreferences()
+  const read = Promise.withResolvers<Response>()
+  const saved = { documentLayout: 'grid' }
+
+  mocks.get.mockReset().mockReturnValueOnce(read.promise)
+  mocks.post.mockReset().mockResolvedValueOnce(new Response(null))
+  const pending = preferences.getPreference('view')
+
+  await preferences.setPreference('view', saved)
+  read.resolve(new Response(null, { status: 500 }))
+  await expect(pending).rejects.toThrow('500')
+  expect(await preferences.getPreference('view')).toEqual(saved)
+  expect(mocks.get).toHaveBeenCalledOnce()
+})
+
+test('should resume queued updates after a failed preference read', async () => {
+  const preferences = await renderPreferences()
+  const key = 'collection-posts'
+  const saved = { documentLayout: 'table', limit: 10 }
+  const updateLayout = vi.fn(() => ({ documentLayout: 'grid' }))
+
+  mocks.get
+    .mockReset()
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+    .mockResolvedValueOnce(Response.json({ value: saved }))
+  mocks.post.mockReset().mockResolvedValue(new Response(null))
+
+  const first = preferences.setPreference(key, updateLayout)
+  const second = preferences.setPreference(key, (current) => ({
+    ...current,
+    listViewType: 'hierarchy',
+  }))
+
+  await expect(first).rejects.toThrow('500')
+  await second
+  expect(updateLayout).not.toHaveBeenCalled()
+  expect(mocks.post).toHaveBeenCalledOnce()
+  expect(JSON.parse(mocks.post.mock.calls[0][1].body).value).toEqual({
+    ...saved,
+    listViewType: 'hierarchy',
+  })
+})
+
+test('should allow a first update when the server confirms the preference is missing', async () => {
+  const preferences = await renderPreferences()
+  const updater = vi.fn(() => ({ documentLayout: 'grid' }))
+
+  mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: null }))
+  mocks.post.mockReset().mockResolvedValueOnce(new Response(null))
+
+  await preferences.setPreference('collection-posts', updater)
+  expect(updater).toHaveBeenCalledWith(null)
+  expect(mocks.post).toHaveBeenCalledOnce()
+})
+
 async function renderPreferences() {
   let preferences: ReturnType<typeof usePreferences>
 

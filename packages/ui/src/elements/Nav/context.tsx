@@ -83,7 +83,7 @@ export const NavProvider: React.FC<{
         setNavOpen(preferredState)
       }
 
-      void setNavFromPreferences()
+      void setNavFromPreferences().catch(() => undefined)
     }
   }, [largeBreak, getPreference, setNavOpen])
 

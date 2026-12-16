@@ -2469,6 +2469,67 @@ describe('List View', () => {
   })
 
   describe('default layout', () => {
+    for (const failure of ['HTTP error', 'network error']) {
+      test(`should preserve other settings when a layout retry cannot read preferences (${failure})`, async ({
+        page: listPage,
+      }) => {
+        const key = `collection-${postsCollectionSlug}`
+        const preferenceURL = formatAdminURL({
+          apiRoute: '/api',
+          path: `/payload-preferences/${key}`,
+          serverURL,
+        })
+        const grid = listPage.getByRole('radio', { name: 'Grid' })
+        const table = listPage.getByRole('radio', { name: 'Table' })
+        const error = listPage.locator('.toast-error')
+        let writes = 0
+
+        await upsertPreferences({
+          key,
+          payload,
+          user,
+          value: { documentLayout: 'table', limit: 10 },
+        })
+        await listPage.goto(postsUrl.list)
+        await expect(table).toBeChecked()
+        await listPage.route(preferenceURL, (route) => {
+          if (route.request().method() === 'POST') {
+            writes++
+            return route.fulfill({ json: {}, status: 500 })
+          }
+
+          return failure === 'HTTP error' ? route.fulfill({ json: {}, status: 500 }) : route.abort()
+        })
+
+        await grid.press('Space')
+        await expect(error).toHaveText('Failed to save layout.')
+        await expect(table).toBeChecked()
+        await error.getByRole('button', { name: 'Close toast' }).click()
+        await expect(error).toBeHidden()
+
+        await grid.press('Space')
+        await expect(error).toHaveText('Failed to save layout.')
+        await expect(table).toBeChecked()
+        await expect(grid).toBeFocused()
+        await expect.poll(() => writes).toBe(1)
+
+        await listPage.unroute(preferenceURL)
+        const saved = listPage.waitForResponse(
+          (response) =>
+            response.url() === preferenceURL &&
+            response.request().method() === 'POST' &&
+            response.ok(),
+        )
+
+        await grid.press('Space')
+        await saved
+        await listPage.goto(postsUrl.list)
+        await expect(grid).toBeChecked()
+        await expect(listPage).toHaveURL(/[?&]limit=10(?:&|$)/)
+        await expect.poll(() => listPage.pageErrors()).toEqual([])
+      })
+    }
+
     test('should let the user retry a failed layout preference', async ({ page: listPage }) => {
       const preferenceURL = formatAdminURL({
         apiRoute: '/api',
