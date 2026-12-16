@@ -19,6 +19,7 @@ import type {
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
 import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
+import { useLocale } from '../../../providers/Locale/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { Spinner } from '../../Spinner/index.js'
 import { Column } from './Column/index.js'
@@ -42,6 +43,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
   useAsTitle = 'id',
 }: { ref?: React.RefObject<HierarchyColumnBrowserRef | null> } & HierarchyColumnBrowserProps) {
   const { i18n } = useTranslation()
+  const locale = useLocale()?.code
   const { permissions } = useAuth()
   const {
     config: {
@@ -93,6 +95,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
         {
           joins: { [HIERARCHY_CONTENTS_FIELD]: false },
           limit: treeLimit,
+          locale,
           page,
           sort: useAsTitle,
           where: whereWithBaseFilter,
@@ -141,6 +144,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
       api,
       baseFilter,
       hierarchyConfig,
+      locale,
       parentFieldName,
       serverURL,
       hierarchyCollectionSlug,

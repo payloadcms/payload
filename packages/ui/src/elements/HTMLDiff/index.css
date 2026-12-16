@@ -9,6 +9,10 @@
     letter-spacing: var(--text-body-medium-letter-spacing);
   }
 
+  .html-diff__content {
+    display: contents;
+  }
+
   .html-diff-no-value {
     color: var(--color-text-tertiary);
   }

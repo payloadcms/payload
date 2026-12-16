@@ -40,6 +40,7 @@ export default buildConfigWithDefaults({
             path: '/hello',
           },
         ],
+        generateFrontendURL: ({ doc }) => (doc.title ? `/pages/${doc.title}` : null),
         fields: [
           {
             name: 'title',
@@ -111,6 +112,7 @@ export default buildConfigWithDefaults({
             path: '/greet',
           },
         ],
+        generateFrontendURL: () => 'https://my-website.com/',
         fields: [
           {
             name: 'title',

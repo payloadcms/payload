@@ -1,5 +1,6 @@
-import type { Block, Config, TextField } from 'payload'
+import type { Block, Config, Field, RichTextField, TextField } from 'payload'
 
+import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { randomUUID } from 'crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
@@ -19,6 +20,10 @@ import {
   relationASlug,
   relationBSlug,
   relationshipsMigrationSlug,
+  rowIDStorageGlobalSlug,
+  rowIDStorageSlug,
+  versionedRowIDStorageGlobalSlug,
+  versionedRowIDStorageSlug,
 } from './shared.js'
 
 const defaultValueField: TextField = {
@@ -59,6 +64,28 @@ const nestedCalloutBlock: Block = {
   ],
 }
 
+function richTextWithBlock({
+  block,
+  name = 'content',
+}: {
+  block: Block
+  name?: string
+}): RichTextField {
+  return {
+    name,
+    type: 'richText',
+    editor: lexicalEditor({ features: [BlocksFeature({ blocks: [block] })] }),
+  }
+}
+
+const caption: Block = { slug: 'caption', fields: [{ name: 'text', type: 'text' }] }
+const column: Block = { slug: 'column', fields: [richTextWithBlock({ block: caption })] }
+const section: Block = { slug: 'section', fields: [richTextWithBlock({ block: column })] }
+const blockFirst: Block = {
+  slug: 'block-first',
+  fields: [{ name: 'text', type: 'text' }, richTextWithBlock({ name: 'richText', block: section })],
+}
+
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
@@ -69,6 +96,42 @@ export const getConfig: () => Partial<Config> = () => ({
     },
   },
   collections: [
+    {
+      slug: rowIDStorageSlug,
+      fields: [
+        ...getRowIDFields(),
+        { name: 'case_parent_uuid', type: 'text', index: true },
+        {
+          name: 'caseItems',
+          type: 'array',
+          dbName: 'row_id_storage_Case',
+          fields: [
+            { name: 'label', type: 'text' },
+            { name: '_order', type: 'number' },
+          ],
+        },
+        {
+          name: 'referenceBlocks',
+          type: 'blocks',
+          blocks: [
+            {
+              slug: 'row-reference',
+              fields: [
+                { name: 'uuid', type: 'text' },
+                { name: '_order', type: 'number' },
+                { name: 'colors', type: 'select', hasMany: true, options: ['red', 'blue'] },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'indexedItems',
+          type: 'array',
+          fields: [{ name: 'parent_uuid', type: 'text', index: true }],
+        },
+      ],
+    },
+    { slug: versionedRowIDStorageSlug, fields: getRowIDFields(), versions: true },
     WriteInput,
     {
       slug: 'noTimeStamps',
@@ -328,10 +391,12 @@ export const getConfig: () => Partial<Config> = () => ({
                     {
                       slug: 'block-fourth',
                       fields: [
+                        { name: 'label', type: 'text', localized: true },
+                        { name: 'colors', type: 'select', hasMany: true, options: ['red', 'blue'] },
                         {
                           name: 'nested',
                           type: 'blocks',
-                          blocks: [],
+                          blocks: [blockFirst],
                         },
                       ],
                     },
@@ -479,17 +544,7 @@ export const getConfig: () => Partial<Config> = () => ({
         {
           name: 'blocksWithIDs',
           type: 'blocks',
-          blocks: [
-            {
-              slug: 'block-first',
-              fields: [
-                {
-                  name: 'text',
-                  type: 'text',
-                },
-              ],
-            },
-          ],
+          blocks: [blockFirst],
         },
         {
           name: 'group',
@@ -975,6 +1030,13 @@ export const getConfig: () => Partial<Config> = () => ({
       versions: { drafts: true },
     },
     {
+      slug: 'custom-id-with-uuid',
+      fields: [
+        { name: 'id', type: 'text', required: true },
+        { name: '_uuid', type: 'text' },
+      ],
+    },
+    {
       slug: fakeCustomIDsSlug,
       fields: [
         {
@@ -1163,6 +1225,22 @@ export const getConfig: () => Partial<Config> = () => ({
       slug: 'select-has-many',
       fields: [
         {
+          name: 'rows',
+          type: 'array',
+          fields: [
+            { name: 'colors', type: 'select', hasMany: true, options: ['red', 'green', 'blue'] },
+            {
+              name: 'children',
+              type: 'array',
+              fields: [
+                { name: 'id', type: 'number' },
+                { name: 'label', type: 'text', localized: true },
+                { name: 'colors', type: 'select', hasMany: true, options: ['red', 'blue'] },
+              ],
+            },
+          ],
+        },
+        {
           name: 'roles',
           type: 'select',
           hasMany: true,
@@ -1328,6 +1406,8 @@ export const getConfig: () => Partial<Config> = () => ({
     },
   ],
   globals: [
+    { slug: rowIDStorageGlobalSlug, fields: getRowIDFields() },
+    { slug: versionedRowIDStorageGlobalSlug, fields: getRowIDFields(), versions: true },
     {
       slug: 'header',
       fields: [
@@ -1436,3 +1516,24 @@ export const getConfig: () => Partial<Config> = () => ({
 })
 
 export { seed }
+
+const getRowIDFields = (): Field[] => [
+  {
+    name: 'items',
+    type: 'array',
+    fields: [{ name: 'label', type: 'text' }],
+  },
+  {
+    name: 'layout',
+    type: 'blocks',
+    blocks: [{ slug: 'content', fields: [{ name: 'label', type: 'text' }] }],
+  },
+  {
+    name: 'numericItems',
+    type: 'array',
+    fields: [
+      { name: 'id', type: 'number' },
+      { name: 'label', type: 'text' },
+    ],
+  },
+]

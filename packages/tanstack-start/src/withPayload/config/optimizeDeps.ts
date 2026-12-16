@@ -159,3 +159,12 @@ export const optimizeDepsIncludeDefaults: string[] = [
   // `@azure/storage-blob` is excluded, so pre-bundle its CommonJS browser dependency explicitly.
   '@azure/storage-blob > events',
 ]
+
+/**
+ * `payload` entry points the `rsc` Worker environment pre-bundles up front. The
+ * Payload packages it leaves unbundled (`@payloadcms/ui`, `richtext-lexical`,
+ * `tanstack-start`) import them, but the dependency scan doesn't look inside
+ * those packages, so each one would be discovered on the first admin request and
+ * re-optimize and reload the Worker.
+ */
+export const workerdRscOptimizeDepsInclude = ['payload/auth', 'payload/internal', 'payload/shared']

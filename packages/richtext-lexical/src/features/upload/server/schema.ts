@@ -200,6 +200,7 @@ export const createUploadNodeJSONSchemaHashKey =
     extraFields: (schema.oneOf ?? [schema]).flatMap(({ properties }) =>
       properties?.fields?.$ref ? [[properties.relationTo?.const, properties.fields.$ref]] : [],
     ),
-    // Without collections, the node is the same for input and output.
-    variant: props.enabledCollectionSlugs.length ? variant : undefined,
+    // Without collections, the node is the same for input and output. Hash it as the output node so
+    // the output union keeps its name when the first collection is added.
+    variant: props.enabledCollectionSlugs.length ? variant : 'output',
   })

@@ -1,20 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { runReleaseCi } from './release-ci.js'
+import { SECURITY_RELEASE_NOTICE } from './lib/securityRelease.js'
+import { releaseSentinelShortNames, runReleaseCi } from './release-ci.js'
 
 const defaultTriggerTag: string | undefined = 'v4.0.0-beta.10'
 
 const baseDeps = () => ({
   addDistTag: vi.fn(async (_args: { name: string; tag: string; version: string }) => {}),
-  createDraftGitHubRelease: vi.fn(async () => ({ releaseUrl: 'https://gh/release' })),
   findChangelogBaseTag: vi.fn(async () => 'v4.0.0-beta.9'),
   generateReleaseNotes: vi.fn(async () => ({
     releaseNotes: 'notes',
     releaseUrl: 'https://gh/new',
   })),
   hasGithubToken: true,
+  isGitHubReleasePublished: vi.fn(async (_args: { tag: string }) => false),
+  isSecurityRelease: false,
   log: vi.fn(),
+  publishGitHubRelease: vi.fn(async () => ({ releaseUrl: 'https://gh/release' })),
   triggerTag: defaultTriggerTag,
+  waitForSentinelVersions: vi.fn(async (_args: { version: string }) => {}),
   workspace: {
     build: vi.fn(async () => {}),
     publish: vi.fn(async () => {}),
@@ -29,7 +33,7 @@ const makeDeps = (
 const betaVersion = '4.0.0-beta.10'
 
 describe('runReleaseCi', () => {
-  it('should build, publish, generate notes, and create a draft in order', async () => {
+  it('should build, publish, generate notes, and publish the GitHub release in order', async () => {
     const deps = makeDeps()
 
     await runReleaseCi({ deps, dryRun: false })
@@ -41,7 +45,7 @@ describe('runReleaseCi', () => {
       fromVersion: 'v4.0.0-beta.9',
       toVersion: 'v4.0.0-beta.10',
     })
-    expect(deps.createDraftGitHubRelease).toHaveBeenCalledWith({
+    expect(deps.publishGitHubRelease).toHaveBeenCalledWith({
       branch: 'main',
       releaseNotes: 'notes',
       tag: 'v4.0.0-beta.10',
@@ -52,6 +56,35 @@ describe('runReleaseCi', () => {
     const publishOrder = deps.workspace.publish.mock.invocationCallOrder[0]
     expect(buildOrder).toBeGreaterThan(notesOrder)
     expect(publishOrder).toBeGreaterThan(buildOrder)
+  })
+
+  it('should leave npm alone if the GitHub release is already published', async () => {
+    const deps = makeDeps({ isGitHubReleasePublished: vi.fn(async () => true) })
+
+    await runReleaseCi({ deps, dryRun: false })
+
+    expect(deps.isGitHubReleasePublished).toHaveBeenCalledWith({ tag: defaultTriggerTag })
+    expect(deps.workspace.build).not.toHaveBeenCalled()
+    expect(deps.workspace.publish).not.toHaveBeenCalled()
+    expect(deps.addDistTag).not.toHaveBeenCalled()
+    expect(deps.waitForSentinelVersions).not.toHaveBeenCalled()
+    expect(deps.publishGitHubRelease).not.toHaveBeenCalled()
+  })
+
+  it('should include Next.js in the packages checked before announcing a release', () => {
+    expect(releaseSentinelShortNames).toContain('next')
+  })
+
+  it('should put the security notice at the top of the release notes for a security release', async () => {
+    const deps = makeDeps({ isSecurityRelease: true })
+
+    await runReleaseCi({ deps, dryRun: false })
+
+    expect(deps.publishGitHubRelease).toHaveBeenCalledWith({
+      branch: 'main',
+      releaseNotes: `${SECURITY_RELEASE_NOTICE}\n\nnotes`,
+      tag: 'v4.0.0-beta.10',
+    })
   })
 
   it('should point latest at each package without a stable release after publish', async () => {
@@ -67,9 +100,22 @@ describe('runReleaseCi', () => {
 
     const publishOrder = deps.workspace.publish.mock.invocationCallOrder[0]
     const tagOrder = deps.addDistTag.mock.invocationCallOrder[0]
-    const draftOrder = deps.createDraftGitHubRelease.mock.invocationCallOrder[0]
+    const releaseOrder = deps.publishGitHubRelease.mock.invocationCallOrder[0]
     expect(tagOrder).toBeGreaterThan(publishOrder)
-    expect(draftOrder).toBeGreaterThan(tagOrder)
+    expect(releaseOrder).toBeGreaterThan(tagOrder)
+  })
+
+  it('should wait for npm to resolve the version after dist-tags and before the GitHub release', async () => {
+    const deps = makeDeps()
+
+    await runReleaseCi({ deps, dryRun: false })
+
+    expect(deps.waitForSentinelVersions).toHaveBeenCalledWith({ version: betaVersion })
+    const tagOrder = deps.addDistTag.mock.invocationCallOrder.at(-1) ?? 0
+    const waitOrder = deps.waitForSentinelVersions.mock.invocationCallOrder[0]
+    const releaseOrder = deps.publishGitHubRelease.mock.invocationCallOrder[0]
+    expect(waitOrder).toBeGreaterThan(tagOrder)
+    expect(releaseOrder).toBeGreaterThan(waitOrder ?? 0)
   })
 
   it('should retry a failed dist-tag once', async () => {
@@ -88,7 +134,7 @@ describe('runReleaseCi', () => {
     )
   })
 
-  it('should warn per package and still create the draft when dist-tag keeps failing', async () => {
+  it('should warn per package and still publish the GitHub release when dist-tag keeps failing', async () => {
     const addDistTag = vi.fn(async (_args: { name: string; tag: string; version: string }) => {
       throw new Error('E401')
     })
@@ -105,7 +151,7 @@ describe('runReleaseCi', () => {
         `npm dist-tag add @payloadcms/transformer-sharp@${betaVersion} latest`,
       ),
     )
-    expect(deps.createDraftGitHubRelease).toHaveBeenCalledOnce()
+    expect(deps.publishGitHubRelease).toHaveBeenCalledOnce()
   })
 
   it('should keep the dist-tag warning annotation on one line', async () => {
@@ -231,7 +277,7 @@ describe('runReleaseCi', () => {
     await expect(runReleaseCi({ deps, dryRun: true })).rejects.toThrow(/does not match/)
   })
 
-  it('should skip build, publish, and draft in dry-run but still generate notes', async () => {
+  it('should skip build, publish, and the GitHub release in dry-run but still generate notes', async () => {
     const deps = makeDeps()
 
     await runReleaseCi({ deps, dryRun: true })
@@ -239,8 +285,20 @@ describe('runReleaseCi', () => {
     expect(deps.workspace.build).not.toHaveBeenCalled()
     expect(deps.workspace.publish).not.toHaveBeenCalled()
     expect(deps.addDistTag).not.toHaveBeenCalled()
-    expect(deps.createDraftGitHubRelease).not.toHaveBeenCalled()
+    expect(deps.waitForSentinelVersions).not.toHaveBeenCalled()
+    expect(deps.publishGitHubRelease).not.toHaveBeenCalled()
     expect(deps.generateReleaseNotes).toHaveBeenCalledOnce()
+    expect(deps.isGitHubReleasePublished).not.toHaveBeenCalled()
+  })
+
+  it('should log the final notes with the security notice in dry-run', async () => {
+    const deps = makeDeps({ isSecurityRelease: true })
+
+    await runReleaseCi({ deps, dryRun: true })
+
+    expect(deps.log).toHaveBeenCalledWith(
+      `[dry-run] would publish GitHub release for v4.0.0-beta.10 with notes:\n${SECURITY_RELEASE_NOTICE}\n\nnotes`,
+    )
   })
 
   it('should log the planned latest moves without tagging in dry-run', async () => {
