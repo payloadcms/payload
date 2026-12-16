@@ -11,7 +11,7 @@ inputs:
     description: Whether to run pnpm install
     default: 'true'
   pnpm-restore-cache:
-    description: Whether to restore cache
+    description: Restore the pnpm store even when a cached build supplies node_modules
     default: 'true'
   pnpm-install-cache-key:
     description: The cache key override for the pnpm install cache
@@ -91,21 +91,6 @@ runs:
         echo "Computed PNPM_INSTALL_CACHE_KEY: $PNPM_INSTALL_CACHE_KEY"
         echo "PNPM_INSTALL_CACHE_KEY=$PNPM_INSTALL_CACHE_KEY" >> $GITHUB_ENV
 
-    - name: Restore pnpm install cache
-      if: ${{ inputs.pnpm-restore-cache == 'true' }}
-      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-      with:
-        path: ${{ env.STORE_PATH }}
-        key: ${{ env.PNPM_INSTALL_CACHE_KEY }}
-        restore-keys: |
-          pnpm-store-${{ env.PNPM_VERSION }}-
-          pnpm-store-
-
-    - name: Run pnpm install
-      if: ${{ inputs.pnpm-run-install == 'true' && inputs.restore-build != 'true' }}
-      shell: bash
-      run: pnpm install
-
       # Set the cache key output
     - run: |
         echo "pnpm-install-cache-key=${{ env.PNPM_INSTALL_CACHE_KEY }}" >> $GITHUB_OUTPUT
@@ -148,14 +133,51 @@ runs:
         echo "CACHE_FOUND=$CACHE_FOUND" >> $GITHUB_ENV
 
     - name: Restore build cache
+      id: restore-build
       if: ${{ inputs.restore-build == 'true' && env.CACHE_FOUND == 'true' }}
+      continue-on-error: true
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
         path: ./*
         key: ${{ github.sha }}
 
+    # GitHub can list the cache and then rate-limit downloads across the matrix.
+    - name: Stagger build cache retries
+      id: retry-delay
+      if: ${{ inputs.restore-build == 'true' && env.CACHE_FOUND == 'true' && steps.restore-build.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: sleep "$((10 + RANDOM % 21))"
+
+    - name: Retry build cache restore
+      id: retry-build
+      if: ${{ steps.retry-delay.outcome == 'success' }}
+      continue-on-error: true
+      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: ./*
+        key: ${{ github.sha }}
+
+    - name: Restore pnpm install cache
+      if: >-
+        inputs.pnpm-restore-cache == 'true' ||
+        (inputs.restore-build == 'true' && steps.restore-build.outputs.cache-hit != 'true' && steps.retry-build.outputs.cache-hit != 'true')
+      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: ${{ env.STORE_PATH }}
+        key: ${{ env.PNPM_INSTALL_CACHE_KEY }}
+        restore-keys: |
+          pnpm-store-${{ env.PNPM_VERSION }}-
+          pnpm-store-
+
+    - name: Run pnpm install
+      if: ${{ inputs.pnpm-run-install == 'true' && inputs.restore-build != 'true' }}
+      shell: bash
+      run: pnpm install
+
     - name: Fallback — install and build
-      if: ${{ inputs.restore-build == 'true' && env.CACHE_FOUND != 'true' }}
+      if: >-
+        inputs.restore-build == 'true' &&
+        steps.restore-build.outputs.cache-hit != 'true' && steps.retry-build.outputs.cache-hit != 'true'
       shell: bash
       run: |
         echo "::warning::Build cache miss — running full build as fallback"
