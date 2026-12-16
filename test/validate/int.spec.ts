@@ -4,7 +4,10 @@ import type { Payload, PayloadRequest } from 'payload'
 import { randomUUID } from 'crypto'
 import fs from 'fs/promises'
 import path from 'path'
-import { createPayloadRequest, initTransaction, ValidationError } from 'payload'
+import { createPayloadRequest, handleEndpoints, initTransaction, ValidationError } from 'payload'
+import { formatAdminURL } from 'payload/shared'
+import * as qs from 'qs-esm'
+import { serve } from 'srvx/node'
 import { expect, vitest } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
@@ -2800,6 +2803,70 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
         ])
       } finally {
         collection.config.access.validate = validate
+      }
+    })
+
+    test('should validate requests served by srvx after reading the body', async ({ payload }) => {
+      // TanStack Start serves requests through srvx. Before srvx 1.0, its Node `Request` threw when
+      // validation read `bodyUsed` after Payload had already read the body.
+      const server = serve({
+        fetch: (request) => handleEndpoints({ config: payload.config, request }),
+        port: 0,
+        silent: true,
+      })
+
+      try {
+        await server.ready()
+
+        const getURL = (path: `/${string}`) =>
+          `${formatAdminURL({ apiRoute: payload.config.routes.api, path, serverURL: server.url! })}${qs.stringify({ locale: 'en' }, { addQueryPrefix: true })}`
+
+        const validateResponse = await fetch(getURL(`/${validationCollectionSlug}/validate`), {
+          body: JSON.stringify({
+            summary: 'candidate summary',
+            title: 'Candidate title',
+          }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        })
+
+        expect(validateResponse.status).toBe(200)
+        await expect(validateResponse.json()).resolves.toMatchObject({ valid: true })
+
+        // Publishing validates every locale, which the admin does with a multipart body
+        const draft = await payload.create({
+          collection: defaultDraftPublishCollectionSlug,
+          data: getDefaultDraftLocaleData({ title: 'English draft' }),
+          draft: true,
+          locale: 'en',
+          overrideAccess: true,
+        })
+        const formData = new FormData()
+        formData.append('_payload', JSON.stringify({ _status: 'published' }))
+
+        const publishResponse = await fetch(
+          getURL(`/${defaultDraftPublishCollectionSlug}/${draft.id}`),
+          {
+            body: formData,
+            method: 'PATCH',
+          },
+        )
+
+        expect(publishResponse.status).toBe(400)
+        await expect(publishResponse.json()).resolves.toMatchObject({
+          errors: [
+            {
+              name: 'ValidationError',
+              data: {
+                errors: expect.arrayContaining([
+                  expect.objectContaining({ locale: 'de', path: 'layout.0.title' }),
+                ]),
+              },
+            },
+          ],
+        })
+      } finally {
+        await server.close(true)
       }
     })
   })

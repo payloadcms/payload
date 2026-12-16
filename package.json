@@ -217,6 +217,7 @@
     "sharp": "0.35.5",
     "shelljs": "0.8.5",
     "slash": "3.0.0",
+    "srvx": "0.11.22",
     "stylelint": "^16.12.0",
     "swc-plugin-transform-remove-imports": "8.3.0",
     "tempy": "1.0.1",

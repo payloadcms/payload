@@ -34,7 +34,7 @@ export function cloneValidationRequest({
   const payloadRequest: Partial<PayloadRequest> = request
   const fetchRequest: Request | undefined =
     typeof Request !== 'undefined' && request instanceof Request ? request : undefined
-  const canCloneFetchRequest = fetchRequest && !fetchRequest.bodyUsed
+  const canCloneFetchRequest = fetchRequest && !isBodyUsed({ request: fetchRequest })
   let clonedRequest: Record<string, unknown>
 
   if (canCloneFetchRequest) {
@@ -79,6 +79,20 @@ export function cloneValidationRequest({
   }
 
   return clonedRequest
+}
+
+/**
+ * TanStack Start serves requests through srvx, whose Node `Request` builds a native `Request` the
+ * first time an inherited property like `bodyUsed` is read. Before srvx 1.0, that throws once the
+ * body stream has been read, which Payload has already done by the time it validates. A throw
+ * means the body can't be cloned, same as a used one.
+ */
+function isBodyUsed({ request }: { request: Request }): boolean {
+  try {
+    return request.bodyUsed
+  } catch {
+    return true
+  }
 }
 
 export function cloneValidationUser({
