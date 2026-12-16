@@ -1,13 +1,17 @@
-import type { ArrayField, Payload, RelationshipField } from 'payload'
+import type { ArrayField, DataFromCollectionSlug, Payload, RelationshipField, Where } from 'payload'
 
+import { getParents } from '@payloadcms/plugin-nested-docs'
 import path from 'path'
+import { createLocalReq } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import type { Page } from './payload-types.js'
 
+import { populateBreadcrumbsBeforeChange } from '../../packages/plugin-nested-docs/src/hooks/populateBreadcrumbsBeforeChange.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
+import { editor } from './shared.js'
 
 let payload: Payload
 
@@ -15,8 +19,23 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 describe('@payloadcms/plugin-nested-docs', () => {
+  let user: Awaited<ReturnType<typeof getEditor>>
+  const createdCategoryIDs: DataFromCollectionSlug<'categories'>['id'][] = []
+  const getEditor = async () => {
+    const {
+      docs: [doc],
+    } = await payload.find({ collection: 'users', where: { email: { equals: editor.email } } })
+    return { ...doc, collection: 'users' as const }
+  }
+  afterEach(async () => {
+    for (const id of createdCategoryIDs.reverse()) {
+      await payload.delete({ collection: 'categories', id })
+    }
+    createdCategoryIDs.length = 0
+  })
   beforeAll(async () => {
     ;({ payload } = await initPayloadInt(dirname))
+    user = await getEditor()
   })
 
   afterAll(async () => {
@@ -190,6 +209,91 @@ describe('@payloadcms/plugin-nested-docs', () => {
       // no other data should be affected
       expect(updatedChild!.title).toEqual('child doc')
       expect(updatedChild!.slug).toEqual('child')
+    })
+  })
+
+  describe('breadcrumb access', () => {
+    it('should exclude descendants after a restricted save without exposing hidden IDs', async () => {
+      const create = async (name: string, owner?: DataFromCollectionSlug<'categories'>['id']) => {
+        const doc = await payload.create({ collection: 'categories', data: { name, owner } })
+        createdCategoryIDs.push(doc.id)
+        return doc
+      }
+      const root = await create('Archive')
+      const section = await create('Guides', root.id)
+      const article = await create('Article', section.id)
+      const req = await createLocalReq({ user }, payload)
+      const saved = await payload.update({
+        collection: 'categories',
+        id: article.id,
+        data: { name: 'Edited' },
+        overrideAccess: false,
+        req,
+      })
+      expect(saved.categorization?.map(({ doc }: { doc?: unknown }) => doc)).toEqual([
+        section.id,
+        article.id,
+      ])
+      const hidden = await create('Archive', article.id)
+      const parent = payload.collections.categories.config.fields.find(
+        (field) => 'name' in field && field.name === 'owner',
+      ) as RelationshipField
+      if (typeof parent.filterOptions !== 'function') {
+        throw new Error('Expected a parent filter function')
+      }
+      const args = {
+        id: root.id,
+        relationTo: 'categories' as const,
+        req,
+        user,
+        data: {},
+        siblingData: {},
+        blockData: undefined,
+      }
+      const filter = await parent.filterOptions(args)
+      const choices = await payload.find({
+        collection: 'categories',
+        where: filter as Where,
+        overrideAccess: true,
+      })
+      expect(choices.docs.map(({ id }) => id)).not.toContain(article.id)
+      expect(choices.docs.map(({ id }) => id)).not.toContain(section.id)
+      expect((filter as Where).id).toEqual({ not_in: expect.not.arrayContaining([hidden.id]) })
+      await expect(
+        payload.update({
+          collection: 'categories',
+          id: root.id,
+          data: { owner: hidden.id },
+          overrideAccess: true,
+          user,
+        }),
+      ).rejects.toMatchObject({ name: 'ValidationError' })
+    })
+
+    it('should leave unreadable descendants unchanged during an editor refresh', async () => {
+      const create = async (name: string, owner?: DataFromCollectionSlug<'categories'>['id']) => {
+        const doc = await payload.create({ collection: 'categories', data: { name, owner } })
+        createdCategoryIDs.push(doc.id)
+        return doc
+      }
+      const root = await create('Archive')
+      const section = await create('Guides', root.id)
+      const parent = await create('Article', section.id)
+      const hidden = await create('Archive', parent.id)
+      const leaf = await create('Leaf', hidden.id)
+      const read = (id: DataFromCollectionSlug<'categories'>['id']) =>
+        payload.findByID({ collection: 'categories', id, overrideAccess: true })
+      const beforeHidden = await read(hidden.id)
+      const beforeLeaf = await read(leaf.id)
+      await payload.update({
+        collection: 'categories',
+        id: parent.id,
+        data: { name: 'Edited' },
+        overrideAccess: false,
+        user,
+      })
+      expect((await read(hidden.id)).categorization).toEqual(beforeHidden.categorization)
+      expect((await read(leaf.id)).categorization).toEqual(beforeLeaf.categorization)
     })
   })
 
@@ -472,29 +576,73 @@ describe('@payloadcms/plugin-nested-docs', () => {
       const parent = await payload.create({
         collection: 'categories',
         data: {
-          name: 'parent',
+          name: 'Archive',
         },
+        overrideAccess: true,
       })
+      createdCategoryIDs.push(parent.id)
       const child = await payload.create({
         collection: 'categories',
         data: {
           name: 'child',
           owner: parent.id,
         },
+        overrideAccess: true,
       })
+      createdCategoryIDs.push(child.id)
       const grandchild = await payload.create({
         collection: 'categories',
         data: {
           name: 'grandchild',
           owner: child.id,
         },
+        overrideAccess: true,
       })
+      createdCategoryIDs.push(grandchild.id)
 
       expect(grandchild.categorization[0].doc).toStrictEqual(parent.id)
-      expect(grandchild.categorization[0].label).toStrictEqual('parent')
+      expect(grandchild.categorization[0].label).toStrictEqual('Archive')
       expect(grandchild.categorization[1].doc).toStrictEqual(child.id)
       expect(grandchild.categorization[1].label).toStrictEqual('child')
       expect(grandchild.categorization[2].label).toStrictEqual('grandchild')
+      const req = await createLocalReq({ user }, payload)
+      const collection = payload.collections.categories.config
+      const populatedChild = { ...child, owner: parent }
+      const parents = await getParents(req, { parentFieldSlug: 'owner' }, collection, {
+        ...grandchild,
+        owner: populatedChild,
+      })
+      expect.soft(parents).toEqual([parent, populatedChild])
+      const args = {
+        collection,
+        context: req.context,
+        operation: 'update' as const,
+        originalDoc: grandchild,
+        overrideAccess: false,
+        req,
+      }
+      const config = {
+        collections: ['categories' as const],
+        parentFieldSlug: 'owner',
+        breadcrumbsFieldSlug: 'categorization',
+        generateURL: (docs: Record<string, unknown>[]) =>
+          docs.reduce((url, doc) => `${url}/${String(doc.name)}`, ''),
+      }
+      const checked = await populateBreadcrumbsBeforeChange(config)({ ...args, data: {} })
+      const legacy = await populateBreadcrumbsBeforeChange({ ...config, overrideAccess: true })({
+        ...args,
+        data: {},
+      })
+      expect(checked.categorization.map(({ doc }: { doc: unknown }) => doc)).toEqual([
+        child.id,
+        grandchild.id,
+      ])
+      expect(legacy.categorization.map(({ doc }: { doc: unknown }) => doc)).toEqual([
+        parent.id,
+        child.id,
+        grandchild.id,
+      ])
+      expect(legacy.categorization.at(-1).url).toBe('/Archive/child/grandchild')
     })
   })
 })

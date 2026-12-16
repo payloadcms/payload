@@ -1,9 +1,9 @@
 import type { Data, Document, PayloadRequest, SanitizedCollectionConfig } from 'payload'
 
-import type { GenerateLabel, GenerateURL } from '../types.js'
+import type { Breadcrumb, GenerateLabel, GenerateURL } from '../types.js'
 
 import { formatBreadcrumb } from './formatBreadcrumb.js'
-import { getParents as getAllParentDocuments } from './getParents.js'
+import { getParents as getAllParentDocuments, getDocumentID } from './getParents.js'
 
 type Args = {
   breadcrumbsFieldName?: string
@@ -12,6 +12,7 @@ type Args = {
   generateLabel?: GenerateLabel
   generateURL?: GenerateURL
   originalDoc?: Document
+  overrideAccess?: boolean
   parentFieldName?: string
   req: PayloadRequest
 }
@@ -22,7 +23,8 @@ export const populateBreadcrumbs = async ({
   generateLabel,
   generateURL,
   originalDoc,
-  parentFieldName,
+  overrideAccess,
+  parentFieldName = 'parent',
   req,
 }: Args): Promise<Data> => {
   const newData = data
@@ -38,17 +40,28 @@ export const populateBreadcrumbs = async ({
     {
       generateLabel,
       generateURL,
+      overrideAccess,
       parentFieldSlug: parentFieldName,
     },
     collection,
     currentDocument,
   )
 
+  if (currentDocument[parentFieldName] && typeof currentDocument[parentFieldName] === 'object') {
+    currentDocument[parentFieldName] = getDocumentID({ value: currentDocument[parentFieldName] })
+  }
+
+  const existingRows: Breadcrumb[] = Array.isArray(currentDocument[breadcrumbsFieldName])
+    ? currentDocument[breadcrumbsFieldName]
+    : []
+  const rowsByDocument = new Map(
+    existingRows.map((row) => [getDocumentID({ value: row?.doc }), row]),
+  )
   allParentDocuments.push(currentDocument)
 
-  const breadcrumbs = allParentDocuments.map((_, i) =>
+  const breadcrumbs = allParentDocuments.map((doc, i) =>
     formatBreadcrumb({
-      breadcrumb: currentDocument[breadcrumbsFieldName]?.[i],
+      breadcrumb: rowsByDocument.get(getDocumentID({ value: doc.id })),
       collection,
       docs: allParentDocuments.slice(0, i + 1),
       generateLabel,

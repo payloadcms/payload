@@ -297,6 +297,7 @@ export const restoreVersionOperation = async <
             data,
             operation: 'update',
             originalDoc,
+            overrideAccess,
             req: reqWithValidationLocale,
           })) || data
       }
