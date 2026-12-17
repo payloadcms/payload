@@ -175,8 +175,8 @@ const iconTokens = [
 
 const IconColorPreview = () => {
   const [token, setToken] = useState('--color-icon-secondary')
-  const override: { '--icon-color': string } & React.CSSProperties = {
-    '--icon-color': `var(${token})`,
+  const override: { '--color-icon-override': string } & React.CSSProperties = {
+    '--color-icon-override': `var(${token})`,
   }
 
   return (
@@ -192,7 +192,7 @@ const IconColorPreview = () => {
             ))}
           </select>
         </label>
-        <code>--icon-color: {override['--icon-color']};</code>
+        <code>--color-icon-override: {override['--color-icon-override']};</code>
       </div>
       <div className="components-view__icon-colors">
         {Object.entries(colorExamples).map(([name, Icon]) => (
