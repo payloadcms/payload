@@ -30,7 +30,7 @@ export const enTranslations = {
     forgotPasswordEmailInstructions:
       'Please enter your email below. You will receive an email message with instructions on how to reset your password.',
     forgotPasswordUsernameInstructions:
-      'Please enter your username below. Instructions on how to reset your password will be sent to email address associated with your username.',
+      'Please enter your username below. Instructions on how to reset your password will be sent to the email address associated with your username.',
     usernameNotValid: 'The username provided is not valid',
 
     forgotPasswordQuestion: 'Forgot password?',
