@@ -111,7 +111,10 @@ export const createPolymorphicJoinWherePlan = ({
         if (!idColumn) {
           hasUnsupportedFieldShape = true
         } else {
-          scalarQueryValueSignatures.add(`id:${idColumn.getSQLType()}`)
+          // A serial document ID and its integer version-parent reference have
+          // the same query shape, despite their different schema declarations.
+          const idSQLType = idColumn.getSQLType()
+          scalarQueryValueSignatures.add(`id:${idSQLType === 'serial' ? 'integer' : idSQLType}`)
           fieldsByCollection.set(collection, {
             type: 'scalar',
             ...(readLatestChildVersion && { columnPath: 'parent' }),
