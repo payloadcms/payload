@@ -4,6 +4,7 @@ import type { Slugify } from './types.js'
 
 import { ValidationError } from '../../../errors/index.js'
 import { fieldValueExists } from '../../../utilities/fieldValueExists.js'
+import { getObjectDotNotation } from '../../../utilities/getObjectDotNotation.js'
 import { getUniqueFieldValue } from '../../../utilities/getUniqueFieldValue.js'
 import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
 import { slugify as defaultSlugify } from '../../../utilities/slugify.js'
@@ -30,7 +31,7 @@ type Args = {
  *
  * Generated values dedupe against existing slugs; a localized slug is unique per-locale, so its
  * dedupe and fallback are scoped to the locale being written. These collection-wide checks only
- * apply to top-level slugs. Nested slugs derive from their own group, tab, array row or block.
+ * apply to top-level slugs.
  */
 export const generateSlug =
   ({ name, isTopLevelField, localized, slugify: customSlugify, useAsSlug }: Args): FieldHook =>
@@ -119,7 +120,13 @@ export const generateSlug =
 
     // Derive an empty slug from its source, when present.
     // Dedupe so two documents don't both claim it if they have the same source value.
-    const source = useAsSlug ? siblingData?.[useAsSlug] : undefined
+    // beforeValidate sets every declared field on siblingData, so a sibling wins over a root field of
+    // the same name even when it's empty.
+    const source =
+      useAsSlug &&
+      (useAsSlug in siblingData
+        ? siblingData[useAsSlug]
+        : getObjectDotNotation(data ?? {}, useAsSlug))
     const derived = source ? await slugify(source) : undefined
 
     if (hasValue(derived)) {

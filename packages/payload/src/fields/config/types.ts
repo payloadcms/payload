@@ -701,7 +701,8 @@ export type SlugField = {
   slugify?: Slugify
   type: 'slug'
   /**
-   * Name of the sibling field whose value the slug is generated from, e.g. `'title'`.
+   * A name such as `'title'` uses the sibling field if declared, even when empty. Otherwise it
+   * uses the root field. A dotted path such as `'seo.title'` always starts at the document root.
    * Without a source or an explicit value, top-level collection slugs fall back to a unique
    * `<singular>-<N>`. Nested slugs stay empty.
    */

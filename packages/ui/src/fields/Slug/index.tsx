@@ -54,7 +54,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
   } = useField<string>({ path: path || field.name })
 
   const fieldID = `field-${fieldPath?.replace(/\./g, '__')}`
-  const { getData, getSiblingData } = useForm()
+  const { getData, getDataByPath, getSiblingData } = useForm()
 
   const [isLocked, setIsLocked] = useState(true)
 
@@ -67,7 +67,10 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
       e.preventDefault()
 
       const siblingData = getSiblingData(fieldPath)
-      const valueToSlugify = useAsSlug ? siblingData[useAsSlug] : undefined
+
+      // A sibling wins over a root field of the same name, even when it's empty (see generateSlug).
+      const valueToSlugify =
+        useAsSlug && (useAsSlug in siblingData ? siblingData[useAsSlug] : getDataByPath(useAsSlug))
 
       let formattedSlug: null | string | undefined
 
@@ -111,6 +114,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
       useAsSlug,
       getData,
       slugify,
+      getDataByPath,
       getSiblingData,
       id,
       collectionSlug,

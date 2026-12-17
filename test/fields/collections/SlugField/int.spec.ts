@@ -570,6 +570,102 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       // Top-level slugs are required in the generated create type and filled on save.
       const emptySlugs = { slug: '', customSlugify: '' }
 
+      test('should resolve slug sources by schema even when a sibling is missing or empty', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: 'slug-fields',
+          data: {
+            ...emptySlugs,
+            title: 'Document',
+            localizedTitle: 'Root Source',
+            group: { title: 'Group Title' },
+            items: [{ title: 'Row Title' }, { title: '' }, {}],
+          },
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+
+        expect(doc.group?.rootSlug).toBe('root-source')
+        expect(doc.items?.[0]?.slug).toBe('row-title')
+        expect(doc.items?.[1]?.slug).toBeFalsy()
+        expect(doc.items?.[2]?.slug).toBeFalsy()
+      })
+
+      test('should resolve dotted slug sources from the document root in every row', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: 'slug-fields',
+          data: {
+            ...emptySlugs,
+            title: 'Document',
+            group: { title: 'Group Title' },
+            items: [{ title: 'Row One' }, { title: 'Row Two' }],
+          },
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+
+        expect(doc.items?.map((row) => row.groupSlug)).toEqual(['group-title', 'group-title'])
+
+        const updated = await payload.update({
+          collection: 'slug-fields',
+          id: doc.id,
+          data: { items: [{ title: 'New Row' }] },
+          overrideAccess: true,
+        })
+        expect(updated.items?.[0]?.groupSlug).toBe('group-title')
+      })
+
+      test('should resolve a localized dotted slug source in the correct locale', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: 'slug-fields',
+          data: {
+            ...emptySlugs,
+            title: 'Document',
+            group: { translatedTitle: 'English Group' },
+          },
+          locale: 'en',
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        expect(doc.localizedGroupSlug).toBe('english-group')
+
+        const spanish = await payload.findByID({
+          collection: 'slug-fields',
+          id: doc.id,
+          locale: 'es',
+          fallbackLocale: false,
+          overrideAccess: true,
+        })
+        expect(spanish.localizedGroupSlug).toMatch(/^slug-field-\d+$/)
+      })
+
+      test('should pass the data of each locale to a custom slugify when seeding', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: 'slug-fields',
+          data: { ...emptySlugs, title: 'Document', localizedTitle: 'English' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        expect(doc.localizedCustomSlug).toBe('document-english')
+
+        const spanish = await payload.findByID({
+          collection: 'slug-fields',
+          id: doc.id,
+          locale: 'es',
+          fallbackLocale: false,
+          overrideAccess: true,
+        })
+        expect(spanish.localizedCustomSlug).toBe('document')
+      })
+
       test('should reject a required nested slug without a value or a source', async ({
         payload,
       }) => {
@@ -598,7 +694,9 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
             title: 'Document',
             group: { title: 'Group Title' },
             items: [{ title: 'First Item' }, { title: 'Second Item', uppercase: true }],
-            content: [{ blockType: 'section', slug: '', title: 'Block Title' }],
+            content: [
+              { blockName: 'Block Name', blockType: 'section', slug: '', title: 'Block Title' },
+            ],
           },
           overrideAccess: true,
         })
@@ -608,6 +706,7 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
         expect(doc.group?.slug).toBe('group-title')
         expect(doc.items?.map((row) => row.slug)).toEqual(['first-item', 'SECOND ITEM'])
         expect(doc.content?.[0]?.slug).toBe('BLOCK TITLE')
+        expect(doc.content?.[0]?.blockNameSlug).toBe('block-name')
       })
 
       test('should allow repeated nested slugs and leave rows without a source empty', async ({

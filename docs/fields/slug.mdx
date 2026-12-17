@@ -35,16 +35,24 @@ export const ExampleCollection: CollectionConfig = {
 
 At the top level, the Slug Field defaults `required`, `unique`, and `index` to `true` and renders in the `sidebar`. [Nested slugs](#nested-slugs) default `required` and `unique` to `false`. The Slug Field supports the standard [field options](./overview#field-options) and the following options.
 
-| Option      | Description                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| `useAsSlug` | Optional. The name of a sibling field to generate the slug from, such as `'title'`.        |
-| `slugify`   | Optional. Override the default slugify function. [More details](#custom-slugify-function). |
+| Option      | Description                                                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------------- |
+| `useAsSlug` | Optional. A field name or a path from the document root. [How Payload resolves the source](#choosing-a-source). |
+| `slugify`   | Optional. Override the default slugify function. [More details](#custom-slugify-function).                      |
 
 Because `slug` is a standard named field, customize it with the usual field properties directly — `label`, `localized`, `required`, `unique` (set `false` to drop the unique index, e.g. for a per-tenant compound index), `index`, `defaultValue`, and `admin` (including `admin.position`).
 
 ## Generation
 
 Payload generates a slug while it is empty. Once saved, the slug stays the same when the source changes. Editors can unlock the field to edit it or generate a new value in the Admin Panel.
+
+### Choosing a source
+
+Payload uses the same rules on save and when you click Generate in the Admin Panel.
+
+- A simple name such as `useAsSlug: 'title'` reads the field at the same level as the slug. If the schema declares a local `title`, it takes precedence even when its value is empty or missing.
+- If the schema has no local `title`, Payload reads `title` from the document root.
+- A dotted path such as `useAsSlug: 'seo.title'` always starts at the document root. A slug inside an array can use this path to read the title in the page's `seo` group.
 
 ### Top-level collection slugs
 
@@ -60,7 +68,7 @@ A localized top-level collection slug is unique per locale. The same value can b
 
 ### Nested slugs
 
-In a group, named tab, array row, or block, `useAsSlug` reads a field in that same group, tab, row, or block. For example, each answer below gets its own slug from its label.
+Slugs can live inside groups, named tabs, array rows, and blocks. Each answer below gets its own slug from the label in that row.
 
 ```ts
 import type { ArrayField } from 'payload'
@@ -112,7 +120,7 @@ The following args are provided to the custom `slugify` function:
 
 | Argument         | Type             | Description                                                                      |
 | ---------------- | ---------------- | -------------------------------------------------------------------------------- |
-| `valueToSlugify` | `string`         | The value of the field specified in `useAsSlug`.                                 |
+| `valueToSlugify` | `string`         | The resolved source value or an explicit slug to normalize.                      |
 | `data`           | `object`         | The document data at the root of the form.                                       |
 | `siblingData`    | `object`         | The fields alongside the slug. For a top-level slug, this is the same as `data`. |
 | `req`            | `PayloadRequest` | The Payload request object.                                                      |

@@ -3,6 +3,8 @@ import type { JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { FlattenedField } from '../../config/types.js'
 import type { Slugify } from './types.js'
 
+import { flattenDataByLocale } from '../../../utilities/flattenDataByLocale.js'
+import { getObjectDotNotation } from '../../../utilities/getObjectDotNotation.js'
 import { getUniqueFieldValue } from '../../../utilities/getUniqueFieldValue.js'
 import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
 import { slugify as defaultSlugify } from '../../../utilities/slugify.js'
@@ -56,18 +58,6 @@ export const fillEmptyLocalizedSlugs = async ({
 
     const customSlugify = field.custom?.slugify as Slugify | undefined
 
-    const slugify = (valueToSlugify: unknown) =>
-      customSlugify
-        ? customSlugify({ data, req, siblingData: data, valueToSlugify })
-        : defaultSlugify(valueToSlugify as string)
-
-    // The source value for a given locale: a non-localized source is shared across all locales, a
-    // localized one is read per-locale (only the locales present in this create have a value).
-    const sourceField = field.useAsSlug
-      ? collection.flattenedFields.find((f) => f.name === field.useAsSlug)
-      : undefined
-    const source = field.useAsSlug ? data[field.useAsSlug] : undefined
-
     const localeValues = (data[field.name] ?? {}) as Record<string, unknown>
 
     for (const locale of localization.localeCodes) {
@@ -75,11 +65,22 @@ export const fillEmptyLocalizedSlugs = async ({
         continue
       }
 
-      const sourceForLocale = sourceField?.localized
-        ? (source as Record<string, unknown> | undefined)?.[locale]
-        : source
+      // Read the document in this locale, as the field hook does for the active one: a non-localized
+      // source is shared across all locales, a localized one only has a value where it was set.
+      const localeData = flattenDataByLocale({
+        configBlockReferences: req.payload.config.blocks,
+        docWithLocales: data,
+        fields: collection.fields,
+        locale,
+      })
 
-      const derived = sourceForLocale ? await slugify(sourceForLocale) : undefined
+      const slugify = (valueToSlugify: unknown) =>
+        customSlugify
+          ? customSlugify({ data: localeData, req, siblingData: localeData, valueToSlugify })
+          : defaultSlugify(valueToSlugify as string)
+
+      const source = field.useAsSlug && getObjectDotNotation(localeData, field.useAsSlug)
+      const derived = source ? await slugify(source) : undefined
 
       localeValues[locale] = hasValue(derived)
         ? await getUniqueFieldValue({

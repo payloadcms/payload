@@ -2189,16 +2189,21 @@ export interface SlugField {
   customSlugify: string;
   localizedSlug?: string | null;
   localizedSharedSlug?: string | null;
+  localizedGroupSlug?: string | null;
+  localizedCustomSlug?: string | null;
   readOnlySlug?: string | null;
   sourcelessSlug?: string | null;
   group?: {
     title?: string | null;
     slug?: string | null;
+    rootSlug?: string | null;
+    translatedTitle?: string | null;
   };
   items?:
     | {
         title?: string | null;
         uppercase?: boolean | null;
+        groupSlug?: string | null;
         slug?: string | null;
         id?: string | null;
       }[]
@@ -2223,6 +2228,7 @@ export interface SlugField {
 export interface Section {
   title?: string | null;
   slug: string;
+  blockNameSlug?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'section';
@@ -4442,6 +4448,8 @@ export interface SlugFieldsSelect<T extends boolean = true> {
   customSlugify?: T;
   localizedSlug?: T;
   localizedSharedSlug?: T;
+  localizedGroupSlug?: T;
+  localizedCustomSlug?: T;
   readOnlySlug?: T;
   sourcelessSlug?: T;
   group?:
@@ -4449,12 +4457,15 @@ export interface SlugFieldsSelect<T extends boolean = true> {
     | {
         title?: T;
         slug?: T;
+        rootSlug?: T;
+        translatedTitle?: T;
       };
   items?:
     | T
     | {
         title?: T;
         uppercase?: T;
+        groupSlug?: T;
         slug?: T;
         id?: T;
       };
@@ -4466,6 +4477,7 @@ export interface SlugFieldsSelect<T extends boolean = true> {
           | {
               title?: T;
               slug?: T;
+              blockNameSlug?: T;
               id?: T;
               blockName?: T;
             };

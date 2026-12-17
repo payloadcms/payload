@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, Request, Route } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import path from 'path'
@@ -8,7 +8,7 @@ import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
 import type { Config } from '../../payload-types.js'
 
 import { checkFocusIndicators } from '../../../__helpers/e2e/checkFocusIndicators.js'
-import { addArrayRow } from '../../../__helpers/e2e/fields/array/index.js'
+import { addArrayRow, removeArrayRow } from '../../../__helpers/e2e/fields/array/index.js'
 import { addBlock } from '../../../__helpers/e2e/fields/blocks/index.js'
 import { changeLocale, saveDocAndAssert } from '../../../__helpers/e2e/helpers.js'
 import { runAxeScan } from '../../../__helpers/e2e/runAxeScan.js'
@@ -166,6 +166,29 @@ describe('SlugField', () => {
     })
   })
 
+  test('should regenerate nested slugs from unsaved root and dotted sources', async () => {
+    await page.goto(url.create)
+    await page.locator('#field-title').fill('Document')
+    await page.locator('#field-localizedTitle').fill('Root Source')
+    await page.locator('#field-group__title').fill('Group Title')
+    await addArrayRow(page, { fieldName: 'items' })
+
+    // The row has its own empty `title`, so the root `title` must not be used.
+    await regenerateSlug('items__0__slug')
+
+    await regenerateSlug('group__rootSlug')
+    await expect(page.locator('#field-group__rootSlug')).toHaveValue('root-source')
+
+    await regenerateSlug('items__0__groupSlug')
+    await expect(page.locator('#field-items__0__groupSlug')).toHaveValue('group-title')
+    await expect(page.locator('#field-items__0__slug')).toHaveValue('')
+
+    await page.locator('#field-items__0__title').fill('Row Title')
+    await saveDocAndAssert(page)
+    await expect(page.locator('#field-items__0__slug')).toHaveValue('row-title')
+    await expect(page.locator('#field-slug')).toHaveValue('document')
+  })
+
   test('should regenerate only the selected row using its sibling values and custom slugify', async () => {
     await page.goto(url.create)
     await page.locator('#field-title').fill('Document')
@@ -188,6 +211,46 @@ describe('SlugField', () => {
     await expect(page.locator('#field-items__1__slug')).toHaveValue('UPDATED TITLE')
     await expect(page.locator('#field-items__0__slug')).toHaveValue('first-item')
     await expect(page.locator('#field-slug')).toHaveValue('document')
+  })
+
+  test('should not write a generated slug to another row when rows move meanwhile', async () => {
+    await page.goto(url.create)
+    await page.locator('#field-title').fill('Document')
+    for (const [index, title] of ['First', 'Second', 'Third'].entries()) {
+      await addArrayRow(page, { fieldName: 'items' })
+      await page.locator(`#field-items__${index}__title`).fill(title)
+    }
+
+    const release = Promise.withResolvers<void>()
+    const isSlugifyRequest = (request: Request) =>
+      Boolean(request.postData()?.includes('"slugify"'))
+    const holdSlugify = async (route: Route) => {
+      if (isSlugifyRequest(route.request())) {
+        await release.promise
+      }
+      await route.continue()
+    }
+
+    await page.route('**/*', holdSlugify)
+
+    try {
+      const pendingRequest = page.waitForRequest(isSlugifyRequest)
+      await regenerateSlug('items__1__slug')
+      const request = await pendingRequest
+
+      await removeArrayRow(page, { fieldName: 'items', rowIndex: 0 })
+      await expect(page.locator('#field-items__1__title')).toHaveValue('Third')
+
+      release.resolve()
+      await (await request.response())?.finished()
+    } finally {
+      release.resolve()
+      await page.unroute('**/*', holdSlugify)
+    }
+
+    await saveDocAndAssert(page)
+    await expect(page.locator('#field-items__0__slug')).toHaveValue('second')
+    await expect(page.locator('#field-items__1__slug')).toHaveValue('third')
   })
 
   test('should use the custom slugify function when regenerating a block slug', async () => {
