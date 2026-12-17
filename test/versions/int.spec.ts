@@ -18,7 +18,7 @@ import {
 import { wait } from 'payload/shared'
 import * as qs from 'qs-esm'
 import { fileURLToPath } from 'url'
-import { expect, vi } from 'vitest'
+import { expect, onTestFinished, vi } from 'vitest'
 
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 import type { DraftHookCall } from './draftHookCalls.js'
@@ -5891,6 +5891,12 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.describe('Scheduled Publish', () => {
+    function advancePastScheduledTime() {
+      // Only move the clock used by the job query. Database timers must run normally.
+      vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+      onTestFinished(() => vi.useRealTimers())
+    }
+
     test('should allow collection scheduled publish', async ({ payload }) => {
       const draft = await payload.create({
         collection: draftCollectionSlug,
@@ -5924,7 +5930,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -5976,7 +5982,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const res = await payload.jobs.run({ overrideAccess: true })
 
@@ -6041,7 +6047,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         value: secondaryAdminUser.id,
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -6107,7 +6113,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -6163,7 +6169,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       ).docs[0]
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -6223,7 +6229,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       ).docs[0]
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -6269,7 +6275,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -6423,7 +6429,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -6460,7 +6466,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
