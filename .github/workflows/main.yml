@@ -379,6 +379,13 @@ jobs:
       AWS_REGION: us-east-1
 
     steps:
+      - name: Reserve Supabase database port
+        if: matrix.database == 'supabase'
+        run: |
+          # Keep outbound connections from taking the database port during setup.
+          reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}54322"
+
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Node setup
