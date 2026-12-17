@@ -1,4 +1,8 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 import './index.css'
 
@@ -7,12 +11,9 @@ const paths = {
   24: 'M7 7h3v3H7zM6 7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm1 7h3v3H7zm-1 0a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm11-7h-3v3h3zm-3-1a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm0 8h3v3h-3zm-1 0a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1z',
 }
 
-export const GridViewIcon: React.FC<{
-  readonly className?: string
-  readonly size?: 16 | 24
-}> = ({ className, size = 24 }) => (
+export const GridViewIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
   <svg
-    className={['icon', 'icon--grid-view', className].filter(Boolean).join(' ')}
+    className={getIconClassName({ className, color, name: 'grid-view' })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

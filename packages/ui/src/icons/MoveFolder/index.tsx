@@ -1,4 +1,8 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 import './index.css'
 
@@ -8,16 +12,10 @@ const paths = {
   24: 'M5 7a1 1 0 0 1 1-1h3.236a1 1 0 0 1 .894.553L10.882 8H18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7zm1 0v10h12V9h-7.118a1 1 0 0 1-.894-.553L9.236 7H6zm-.5 5.5a.5.5 0 0 1 .5-.5h5.293l-1.647-1.646a.5.5 0 0 1 .708-.708l2.5 2.5a.5.5 0 0 1 0 .708l-2.5 2.5a.5.5 0 0 1-.708-.708L11.293 13H6a.5.5 0 0 1-.5-.5',
 }
 
-export function MoveFolderIcon({
-  className,
-  size = 24,
-}: {
-  readonly className?: string
-  readonly size?: 16 | 24
-}) {
+export function MoveFolderIcon({ className, color, size = 24 }: SizedIconProps) {
   return (
     <svg
-      className={['icon', 'icon--move-folder', className].filter(Boolean).join(' ')}
+      className={getIconClassName({ className, color, name: 'move-folder' })}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}

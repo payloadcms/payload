@@ -1,4 +1,8 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 const paths = {
   // Page icon from Figma
@@ -6,12 +10,9 @@ const paths = {
   24: 'M12.598 5.01a.5.5 0 0 1 .255.136l4 4A.5.5 0 0 1 16.5 10h-4a.5.5 0 0 1-.5-.5V6H8.5a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5v-6a.5.5 0 0 1 1 0v6a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 17.5v-11A1.5 1.5 0 0 1 8.5 5h4zM13 9h2.293L13 6.707z',
 }
 
-export const DocumentIcon: React.FC<{
-  readonly className?: string
-  readonly size?: 16 | 24
-}> = ({ className, size = 24 }) => (
+export const DocumentIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
   <svg
-    className={['icon', 'icon--document', className].filter(Boolean).join(' ')}
+    className={getIconClassName({ className, color, name: 'document' })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

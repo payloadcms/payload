@@ -1,4 +1,8 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 import './index.css'
 
@@ -7,12 +11,9 @@ const paths = {
   24: 'M17.91 7.285a.5.5 0 0 0-.82-.57l-5.916 8.518-3.328-3.194a.5.5 0 1 0-.692.722l3.75 3.6a.5.5 0 0 0 .757-.076z',
 }
 
-export const CheckIcon: React.FC<{
-  readonly className?: string
-  readonly size?: 16 | 24
-}> = ({ className, size = 16 }) => (
+export const CheckIcon: React.FC<SizedIconProps> = ({ className, color, size = 16 }) => (
   <svg
-    className={['icon', 'icon--check', className].filter(Boolean).join(' ')}
+    className={getIconClassName({ className, color, name: 'check' })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

@@ -1,9 +1,13 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
 
-export const DiagramIcon: React.FC<{ readonly size?: 16 | 24 }> = ({ size = 24 }) => (
+import { getIconClassName } from '../getIconClassName.js'
+
+export const DiagramIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
   <svg
     aria-hidden="true"
-    className="icon"
+    className={getIconClassName({ className, color })}
     fill="none"
     height={size}
     viewBox="0 0 24 24"

@@ -1,15 +1,17 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 import './index.css'
 
-type Props = {
-  readonly className?: string
+type Props = SizedIconProps & {
   /**
    * When true, adds a circular cutout in the top-right corner and renders a red indicator badge.
    * The cutout creates space for the badge to sit cleanly without overlapping the icon.
    */
   readonly hasBadgeCutout?: boolean
-  readonly size?: 16 | 24
 }
 
 const paths = {
@@ -24,13 +26,13 @@ const badgeConfig = {
   24: { badgeRadius: 2, cutoutRadius: 4, cx: 18, cy: 7 },
 }
 
-export const FilterIcon: React.FC<Props> = ({ className, hasBadgeCutout, size = 24 }) => {
+export const FilterIcon: React.FC<Props> = ({ className, color, hasBadgeCutout, size = 24 }) => {
   const maskId = hasBadgeCutout ? `filter-badge-cutout-${size}` : undefined
   const config = badgeConfig[size]
 
   return (
     <svg
-      className={['icon', 'icon--filter', className].filter(Boolean).join(' ')}
+      className={getIconClassName({ className, color, name: 'filter' })}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}

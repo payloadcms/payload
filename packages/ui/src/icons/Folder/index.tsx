@@ -1,4 +1,8 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 const paths = {
   // Folder icon from Figma
@@ -6,12 +10,9 @@ const paths = {
   24: 'M10.58594 6C10.98371 6.00004 11.36522 6.15818 11.64648 6.43945L13.20703 8H16.5C17.3284 8 18 8.67157 18 9.5V16.5C18 17.3284 17.3284 18 16.5 18H7.5C6.67157 18 6 17.3284 6 16.5V7.5C6 6.67157 6.67157 6 7.5 6H10.58594ZM7.5 7C7.22386 7 7 7.22386 7 7.5V16.5C7 16.7761 7.22386 17 7.5 17H16.5C16.7761 17 17 16.7761 17 16.5V9.5C17 9.22386 16.7761 9 16.5 9H12.79297L10.93945 7.14648C10.84572 7.05275 10.71849 7.00004 10.58594 7H7.5ZM15.5 15C15.7761 15 16 15.2239 16 15.5C16 15.7761 15.7761 16 15.5 16H8.5C8.22386 16 8 15.7761 8 15.5C8 15.2239 8.22386 15 8.5 15H15.5Z',
 }
 
-export const FolderIcon: React.FC<{
-  readonly className?: string
-  readonly size?: 16 | 24
-}> = ({ className, size = 24 }) => (
+export const FolderIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
   <svg
-    className={['icon', 'icon--folder', className].filter(Boolean).join(' ')}
+    className={getIconClassName({ className, color, name: 'folder' })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

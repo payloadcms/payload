@@ -1,4 +1,8 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 import './index.css'
 
@@ -12,11 +16,10 @@ const paths = {
 
 export function TrashIcon({
   className,
+  color,
   size = 24,
   small,
-}: {
-  readonly className?: string
-  readonly size?: 16 | 24
+}: SizedIconProps & {
   /**
    * @deprecated Use `size={16}` instead. This renders a compact 24x24 variant for legacy compatibility.
    */
@@ -27,7 +30,7 @@ export function TrashIcon({
 
   return (
     <svg
-      className={['icon', 'icon--trash', className].filter(Boolean).join(' ')}
+      className={getIconClassName({ className, color, name: 'trash' })}
       fill="none"
       height={viewBoxSize}
       viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}

@@ -18,7 +18,18 @@ import { CopyIcon, EditIcon, PlusIcon, SearchIcon } from '@payloadcms/ui'
 
 <ComponentPreview component="Icons" example="gallery" />
 
-Icons inherit their color from the surrounding text. Their default dimensions vary according to where each icon is used in the Admin Panel; apply a shared class to the surrounding element when your layout requires a consistent size.
+Most icons inherit the surrounding text color. Pass `color="secondary"` for a muted gray that adapts to the theme using `--color-icon-secondary`.
+
+```tsx
+import { DocumentIcon, FolderIcon } from '@payloadcms/ui'
+
+const folderIcon = <FolderIcon color="secondary" />
+const documentIcon = <DocumentIcon color="secondary" />
+```
+
+Omit `color` to keep the default warning, error, and success colors. Active indicator badges keep their status color even when the icon is muted.
+
+Default dimensions vary according to where each icon is used in the Admin Panel; apply a shared class to the surrounding element when your layout requires a consistent size.
 
 The client export includes:
 

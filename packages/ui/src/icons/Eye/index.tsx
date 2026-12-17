@@ -1,4 +1,8 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 import './index.css'
 
@@ -19,17 +23,17 @@ const paths = {
   },
 }
 
-export const EyeIcon: React.FC<{
-  /** When true, shows the hidden/closed eye (indicating "click to hide"). When false, shows the visible/open eye. */
-  readonly active?: boolean
-  readonly className?: string
-  readonly size?: 16 | 24
-}> = ({ active = true, className, size = 16 }) => {
+export const EyeIcon: React.FC<
+  SizedIconProps & {
+    /** When true, shows the hidden/closed eye (indicating "click to hide"). When false, shows the visible/open eye. */
+    readonly active?: boolean
+  }
+> = ({ active = true, className, color, size = 16 }) => {
   const pathData = active ? paths.hidden[size] : paths.visible[size]
 
   return (
     <svg
-      className={['icon', 'icon--eye', className].filter(Boolean).join(' ')}
+      className={getIconClassName({ className, color, name: 'eye' })}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}

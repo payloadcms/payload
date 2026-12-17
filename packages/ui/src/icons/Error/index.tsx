@@ -1,4 +1,8 @@
+import type { IconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 import './index.css'
 
@@ -10,12 +14,13 @@ const paths = {
   },
 }
 
-export const ErrorIcon: React.FC<{
-  readonly className?: string
-  readonly size?: 26
-}> = ({ className, size = 26 }) => (
+export const ErrorIcon: React.FC<
+  IconProps & {
+    readonly size?: 26
+  }
+> = ({ className, color, size = 26 }) => (
   <svg
-    className={['icon', 'icon--error', className].filter(Boolean).join(' ')}
+    className={getIconClassName({ className, color, name: 'error' })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

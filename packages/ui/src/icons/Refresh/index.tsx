@@ -1,4 +1,8 @@
+import type { SizedIconProps } from '../getIconClassName.js'
+
 import React from 'react'
+
+import { getIconClassName } from '../getIconClassName.js'
 
 import './index.css'
 
@@ -12,12 +16,9 @@ const paths = {
   },
 }
 
-export const RefreshIcon: React.FC<{
-  readonly className?: string
-  readonly size?: 16 | 24
-}> = ({ className, size = 16 }) => (
+export const RefreshIcon: React.FC<SizedIconProps> = ({ className, color, size = 16 }) => (
   <svg
-    className={['icon', 'icon--refresh', className].filter(Boolean).join(' ')}
+    className={getIconClassName({ className, color, name: 'refresh' })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}
