@@ -196,7 +196,9 @@ export const Organizations: CollectionConfig = {
 // Folders collection with collectionSpecific (enables filter in tree search)
 export const Folders: CollectionConfig = {
   slug: foldersSlug,
+  trash: true,
   access: {
+    delete: ({ req }) => req.user?.email !== 'hierarchy-no-delete@payloadcms.com',
     // Row-level update access: locked folders are read-only
     update: () => ({ isLocked: { not_equals: true } }),
   },
@@ -251,8 +253,8 @@ export const Products: CollectionConfig = {
   admin: {
     components: {
       Icon: {
-        clientProps: { color: '#FFFF00' }, // Neon Yellow
         path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+        serverProps: { color: '#FFFF00' }, // Neon Yellow
       },
     },
     defaultColumns: ['name', 'parentFolder'],

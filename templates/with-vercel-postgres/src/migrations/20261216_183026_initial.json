@@ -20,8 +20,14 @@
         },
         "id": {
           "name": "id",
-          "type": "varchar",
+          "type": "serial",
           "primaryKey": true,
+          "notNull": true
+        },
+        "_uuid": {
+          "name": "_uuid",
+          "type": "varchar",
+          "primaryKey": false,
           "notNull": true
         },
         "created_at": {
@@ -94,6 +100,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "users_sessions_parent_uuid_idx": {
+          "name": "users_sessions_parent_uuid_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "_uuid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1966,6 +1993,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "2146df96-a72d-4742-9125-28734692d6ff",
+  "id": "9fb4e7f0-6a1b-4c65-bb47-e3738fdea61d",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

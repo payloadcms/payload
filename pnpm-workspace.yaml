@@ -4,7 +4,6 @@ packages:
   - 'test'
   - 'templates/blank'
   - 'templates/blank-tanstack'
-  - 'templates/with-cloudflare-d1-tanstack'
   - 'templates/website'
   - 'templates/ecommerce'
 
@@ -72,3 +71,4 @@ minimumReleaseAgeExclude:
   - eslint-config-next@16.4.6 || 16.5.0
   - next@16.4.6 || 16.5.0
   - seroval@1.8.4
+  - mongoose@9.13.6

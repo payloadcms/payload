@@ -20,7 +20,6 @@ import {
 } from 'payload/shared'
 import React, { Fragment } from 'react'
 
-import { renderCollectionIcon } from '../../elements/CollectionIcon/index.server.js'
 import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 /* eslint-disable payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds */
 import {
@@ -408,47 +407,6 @@ export const renderListView = async (
   })
 
   const isInDrawer = Boolean(drawerSlug)
-  const GridIcon =
-    !isInDrawer || (isHierarchyCollection && isHierarchyView)
-      ? renderCollectionIcon({
-          collectionConfig,
-          importMap: payload.importMap,
-          placement: 'grid-card',
-        })
-      : undefined
-  const NameCellIcon =
-    isHierarchyCollection && isHierarchyView
-      ? renderCollectionIcon({
-          collectionConfig,
-          importMap: payload.importMap,
-          placement: 'table-cell',
-        })
-      : undefined
-  const MoveDrawerIcon =
-    isHierarchyCollection && isHierarchyView
-      ? renderCollectionIcon({
-          collectionConfig,
-          importMap: payload.importMap,
-          placement: 'move-drawer',
-        })
-      : undefined
-  const relatedCollectionIcons: NonNullable<ListViewClientProps['relatedCollectionIcons']> = {}
-  for (const slug of Object.keys(hierarchyData?.relatedDocumentsByCollection ?? {})) {
-    const config = payload.collections[slug].config
-    relatedCollectionIcons[slug] = {
-      GridIcon: renderCollectionIcon({
-        collectionConfig: config,
-        importMap: payload.importMap,
-        placement: 'grid-card',
-      }),
-      NameCellIcon: renderCollectionIcon({
-        collectionConfig: config,
-        importMap: payload.importMap,
-        placement: 'table-cell',
-      }),
-    }
-  }
-
   const documentURLs =
     !isInDrawer && !isHierarchyView && collectionConfig.admin.formatDocURL
       ? Object.fromEntries(
@@ -479,14 +437,10 @@ export const renderListView = async (
       columnState,
       currentHierarchyItem,
       documentURLs,
-      GridIcon,
       groupedData,
       hierarchyData,
-      MoveDrawerIcon,
-      NameCellIcon,
       queryPreset,
       queryPresetPermissions,
-      relatedCollectionIcons: hierarchyData ? relatedCollectionIcons : undefined,
       renderedFilters,
       resolvedFilterOptions,
       Table,

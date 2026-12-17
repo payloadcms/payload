@@ -1,7 +1,7 @@
 import type { I18n, I18nClient } from '@payloadcms/translations'
 
 import { TZDateMini as TZDate } from '@date-fns/tz/date/mini'
-import { format, formatDistanceToNow, transpose } from 'date-fns'
+import { format, formatDistanceToNow, isValid, transpose } from 'date-fns'
 
 export type FormatDateArgs = {
   date: Date | number | string | undefined
@@ -11,7 +11,13 @@ export type FormatDateArgs = {
 }
 
 export const formatDate = ({ date, i18n, pattern, timezone }: FormatDateArgs): string => {
-  const theDate = new TZDate(new Date(date))
+  const parsedDate = date === undefined ? undefined : new Date(date)
+
+  if (!parsedDate || !isValid(parsedDate)) {
+    return ''
+  }
+
+  const theDate = new TZDate(parsedDate)
 
   if (timezone) {
     const DateWithOriginalTz = TZDate.tz(timezone)
@@ -39,5 +45,10 @@ type FormatTimeToNowArgs = {
 
 export const formatTimeToNow = ({ date, i18n }: FormatTimeToNowArgs): string => {
   const theDate = typeof date === 'string' ? new Date(date) : date
+
+  if (theDate === undefined || !isValid(theDate)) {
+    return ''
+  }
+
   return i18n?.dateFNS ? formatDistanceToNow(theDate, { locale: i18n.dateFNS }) : ''
 }

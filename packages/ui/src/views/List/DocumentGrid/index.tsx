@@ -5,9 +5,9 @@ import type { ViewTypes } from 'payload'
 import React from 'react'
 
 import { CardGrid } from '../../../elements/CardGrid/index.js'
+import { CollectionIcon } from '../../../elements/CollectionIcon/index.js'
 import { DocumentCard } from '../../../elements/DocumentCard/index.js'
 import { useTableID } from '../../../elements/Table/TableIdentity.js'
-import { DocumentIcon } from '../../../icons/Document/index.js'
 import { useSelection } from '../../../providers/Selection/index.js'
 import { getDocumentThumbnail } from '../../../utilities/getDocumentThumbnail.js'
 import { getDocumentListItemURL } from '../getDocumentListItemURL.js'
@@ -19,7 +19,6 @@ type DocumentGridProps = {
   readonly docs: Record<string, unknown>[]
   readonly documentURLs?: Record<string, null | string>
   readonly enableRowSelections?: boolean
-  readonly GridIcon?: React.ReactNode
   readonly hierarchyParentFieldName?: string
   readonly id?: string
   readonly useAsThumbnail?: string
@@ -53,7 +52,6 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
   docs,
   documentURLs,
   enableRowSelections = true,
-  GridIcon,
   hierarchyParentFieldName,
   useAsThumbnail,
   useAsTitle,
@@ -102,7 +100,7 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
                 ? () => setSelection(id)
                 : undefined
             }
-            placeholder={GridIcon ?? <DocumentIcon />}
+            placeholder={<CollectionIcon collectionSlug={collectionSlug} placement="grid-card" />}
             thumbnail={thumbnailSrc ? { alt: title, src: thumbnailSrc } : undefined}
             title={title}
           />
