@@ -21,9 +21,8 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
-import { HierarchyDeletionWarning } from '../HierarchyDeletionWarning/index.js'
+import { HierarchyDeletionDialog } from '../HierarchyDeletionDialog/index.js'
 import { PopupList } from '../Popup/index.js'
-import { Switch } from '../Switch/index.js'
 import { Translation } from '../Translation/index.js'
 
 const baseClass = 'delete-document'
@@ -70,14 +69,12 @@ export const DeleteDocument: React.FC<Props> = (props) => {
 
   const modalSlug = `delete-${id}`
   const descriptionID = `${modalSlug}-description`
-  const warningID = `${modalSlug}-hierarchy-warning`
   const focusTrapOptions = useMemo(
     () => ({ initialFocus: () => document.getElementById(`${modalSlug}-cancel`) ?? false }),
     [modalSlug],
   )
 
   const [deletePermanently, setDeletePermanently] = useState(false)
-  const [previewReady, setPreviewReady] = useState(false)
 
   const addDefaultError = useCallback(() => {
     toast.error(t('error:deletingTitle', { title }))
@@ -184,37 +181,35 @@ export const DeleteDocument: React.FC<Props> = (props) => {
   ])
 
   if (id) {
-    const permanentDeleteCheckbox =
-      collectionConfig.trash && hasTrashPermission && hasDeletePermission ? (
-        <CheckboxInput
-          checked={deletePermanently}
-          id="delete-forever"
-          label={t('general:deletePermanently')}
-          name="delete-forever"
-          onToggle={(e) => {
-            setPreviewReady(false)
-            setDeletePermanently(e.target.checked)
-          }}
-          shouldHideLabelFromScreenReader
-        />
-      ) : null
-
     return (
       <Fragment>
         <PopupList.Button
           id={buttonId}
           onClick={() => {
-            setPreviewReady(false)
             openModal(modalSlug)
           }}
         >
           {t('general:delete')}
         </PopupList.Button>
-        <ConfirmationModal
-          aria-describedby={collectionConfig.hierarchy ? warningID : descriptionID}
-          body={
-            <Fragment>
-              {!collectionConfig.hierarchy && (
+        {collectionConfig.hierarchy ? (
+          <HierarchyDeletionDialog
+            collections={[collectionConfig]}
+            focusTrapOptions={focusTrapOptions}
+            hasDeletePermission={hasDeletePermission}
+            hasTrashPermission={hasTrashPermission}
+            isOpen={isModalOpen(modalSlug)}
+            modalSlug={modalSlug}
+            onConfirm={handleDelete}
+            onDeletePermanentlyChange={setDeletePermanently}
+            permanentlyDelete={deletePermanently}
+            selections={{ [collectionSlug]: { ids: [id] } }}
+            title={titleFromProps || title || id}
+          />
+        ) : (
+          <ConfirmationModal
+            aria-describedby={descriptionID}
+            body={
+              <Fragment>
                 <span id={descriptionID}>
                   <Translation
                     elements={{
@@ -236,77 +231,27 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                     }}
                   />
                 </span>
-              )}
-              {collectionConfig.hierarchy ? (
-                <HierarchyDeletionWarning
-                  collections={[collectionConfig]}
-                  hasDeletePermission={hasDeletePermission}
-                  hasTrashPermission={hasTrashPermission}
-                  id={warningID}
-                  isOpen={isModalOpen(modalSlug)}
-                  modalSlug={modalSlug}
-                  onReadyChange={setPreviewReady}
-                  permanentlyDelete={deletePermanently}
-                  selections={{ [collectionSlug]: { ids: [id] } }}
-                />
-              ) : (
-                permanentDeleteCheckbox
-              )}
-            </Fragment>
-          }
-          bodyPadding={collectionConfig.hierarchy ? 'full' : undefined}
-          className={
-            collectionConfig.hierarchy ? `${baseClass} hierarchy-deletion-dialog` : baseClass
-          }
-          confirmButtonStyle={collectionConfig.hierarchy ? 'destructive' : undefined}
-          confirmDisabled={Boolean(collectionConfig.hierarchy) && !previewReady}
-          confirmingLabel={t('general:deleting')}
-          confirmLabel={
-            collectionConfig.hierarchy
-              ? t(
-                  shouldPermanentlyDelete({
-                    deletePermanently,
-                    hasDeletePermission,
-                    hasTrashPermission,
-                  })
-                    ? 'general:delete'
-                    : 'hierarchy:moveToTrash',
-                )
-              : undefined
-          }
-          focusTrapOptions={focusTrapOptions}
-          footerStart={
-            collectionConfig.hierarchy &&
-            collectionConfig.trash &&
-            hasTrashPermission &&
-            hasDeletePermission ? (
-              <Switch
-                checked={deletePermanently}
-                id="delete-forever"
-                label={t('general:deletePermanently')}
-                onChange={(checked) => {
-                  setPreviewReady(false)
-                  setDeletePermanently(checked)
-                }}
-              />
-            ) : undefined
-          }
-          heading={
-            collectionConfig.hierarchy
-              ? shouldPermanentlyDelete({
-                  deletePermanently,
-                  hasDeletePermission,
-                  hasTrashPermission,
-                })
-                ? t('general:deleteLabel', { label: `"${titleFromProps || title || id}"` })
-                : t('hierarchy:trashTitle', { title: titleFromProps || title || id })
-              : t('general:confirmDeletion')
-          }
-          modalSlug={modalSlug}
-          onConfirm={handleDelete}
-          role="alertdialog"
-          size={collectionConfig.hierarchy ? 'medium' : undefined}
-        />
+                {collectionConfig.trash && hasTrashPermission && hasDeletePermission && (
+                  <CheckboxInput
+                    checked={deletePermanently}
+                    id="delete-forever"
+                    label={t('general:deletePermanently')}
+                    name="delete-forever"
+                    onToggle={(e) => setDeletePermanently(e.target.checked)}
+                    shouldHideLabelFromScreenReader
+                  />
+                )}
+              </Fragment>
+            }
+            className={baseClass}
+            confirmingLabel={t('general:deleting')}
+            focusTrapOptions={focusTrapOptions}
+            heading={t('general:confirmDeletion')}
+            modalSlug={modalSlug}
+            onConfirm={handleDelete}
+            role="alertdialog"
+          />
+        )}
       </Fragment>
     )
   }

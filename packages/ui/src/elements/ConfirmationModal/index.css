@@ -1,21 +1,4 @@
 @layer payload-default {
-  .confirmation-modal__footer-start {
-    display: flex;
-    align-items: center;
-    flex: 1 1 auto;
-    min-inline-size: 0;
-    margin: 0;
-    margin-inline-end: auto;
-    padding: 0;
-    border: 0;
-  }
-
-  .confirmation-modal__footer-actions {
-    display: flex;
-    gap: var(--spacer-2);
-    margin-inline-start: auto;
-  }
-
   .confirmation-modal__body {
     display: flex;
     flex-direction: column;

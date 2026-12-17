@@ -1,0 +1,33 @@
+@layer payload-default {
+  .hierarchy-deletion-dialog__body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: var(--spacer-3);
+    overflow-y: auto;
+  }
+
+  .hierarchy-deletion-dialog__footer {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacer-2);
+    min-inline-size: 0;
+  }
+
+  .hierarchy-deletion-dialog__toggle {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .hierarchy-deletion-dialog__actions {
+    display: flex;
+    gap: var(--spacer-2);
+    margin-inline-start: auto;
+  }
+}

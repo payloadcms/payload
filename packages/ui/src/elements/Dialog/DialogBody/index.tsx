@@ -5,17 +5,8 @@ const baseClass = 'dialog'
 
 export type DialogBodyProps = {
   readonly children?: React.ReactNode
-  readonly padding?: 'default' | 'full'
 }
 
-export const DialogBody: React.FC<DialogBodyProps> = ({ children, padding = 'default' }) => {
-  return (
-    <div
-      className={[`${baseClass}__body`, padding === 'full' && `${baseClass}__body--padding-full`]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      {children}
-    </div>
-  )
+export const DialogBody: React.FC<DialogBodyProps> = ({ children }) => {
+  return <div className={`${baseClass}__body`}>{children}</div>
 }

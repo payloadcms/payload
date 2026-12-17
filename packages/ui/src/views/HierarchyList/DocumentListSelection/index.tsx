@@ -10,10 +10,9 @@ import { DeleteMany } from '../../../elements/DeleteMany/index.js'
 import { useDocumentDrawer } from '../../../elements/DocumentDrawer/index.js'
 import { EditMany } from '../../../elements/EditMany/index.js'
 import { MoveMany } from '../../../elements/Hierarchy/MoveMany/index.js'
-import { HierarchyDeletionWarning } from '../../../elements/HierarchyDeletionWarning/index.js'
+import { HierarchyDeletionDialog } from '../../../elements/HierarchyDeletionDialog/index.js'
 import { ListSelection_v4, ListSelectionButton } from '../../../elements/ListSelection/index.js'
 import { PublishMany } from '../../../elements/PublishMany/index.js'
-import { Switch } from '../../../elements/Switch/index.js'
 import { UnpublishMany } from '../../../elements/UnpublishMany/index.js'
 import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
@@ -61,8 +60,6 @@ function DeleteSelectedDocuments({
   selections,
   viewType,
 }: Pick<DeleteManyProps, 'afterDelete' | 'selections' | 'viewType'>) {
-  const { t } = useTranslation()
-  const [selectedTitle, setSelectedTitle] = React.useState<null | string>(null)
   const { permissions } = useAuth()
   const { config } = useConfig()
   const collectionSlugs = Object.keys(selections)
@@ -80,59 +77,26 @@ function DeleteSelectedDocuments({
   return (
     <DeleteMany
       afterDelete={afterDelete}
-      confirmationBodyPadding={includesHierarchyCollection ? 'full' : undefined}
-      confirmationClassName={includesHierarchyCollection ? 'hierarchy-deletion-dialog' : undefined}
-      confirmationHeading={
-        includesHierarchyCollection
-          ? ({ permanentlyDelete }) =>
-              selectedTitle
-                ? permanentlyDelete
-                  ? t('general:deleteLabel', { label: `"${selectedTitle}"` })
-                  : t('hierarchy:trashTitle', { title: selectedTitle })
-                : t(permanentlyDelete ? 'general:permanentlyDelete' : 'hierarchy:trashSelection')
-          : undefined
-      }
-      confirmationSize={includesHierarchyCollection ? 'medium' : undefined}
-      confirmButtonStyle={includesHierarchyCollection ? 'destructive' : undefined}
-      confirmLabel={
-        includesHierarchyCollection
-          ? ({ permanentlyDelete }) =>
-              t(permanentlyDelete ? 'general:delete' : 'hierarchy:moveToTrash')
-          : undefined
-      }
       hasDeletePermission={canDelete}
       hasTrashPermission={canDelete}
       modalPrefix="hierarchy-list"
-      renderConfirmationContent={
+      renderConfirmation={
         includesHierarchyCollection
-          ? ({ deletePermanently, isOpen, modalSlug, onReadyChange }) => (
-              <HierarchyDeletionWarning
+          ? ({ deletePermanently, isOpen, modalSlug, onConfirm, onDeletePermanentlyChange }) => (
+              <HierarchyDeletionDialog
                 bulk
                 collections={selectedCollections}
                 hasDeletePermission={canDelete}
                 hasTrashPermission={canDelete}
                 isOpen={isOpen}
                 modalSlug={modalSlug}
-                onReadyChange={onReadyChange}
-                onTitleChange={setSelectedTitle}
+                onConfirm={onConfirm}
+                onDeletePermanentlyChange={onDeletePermanentlyChange}
                 permanentlyDelete={deletePermanently}
                 selections={selections}
                 viewType={viewType === 'trash' ? 'trash' : undefined}
               />
             )
-          : undefined
-      }
-      renderConfirmationFooter={
-        includesHierarchyCollection
-          ? ({ canDeletePermanently, deletePermanently, onChange }) =>
-              canDeletePermanently && (
-                <Switch
-                  checked={deletePermanently}
-                  id="delete-forever"
-                  label={t('general:deletePermanently')}
-                  onChange={onChange}
-                />
-              )
           : undefined
       }
       selections={selections}

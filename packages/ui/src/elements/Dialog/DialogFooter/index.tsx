@@ -5,21 +5,12 @@ const baseClass = 'dialog'
 
 export type DialogFooterProps = {
   readonly children?: React.ReactNode
-  readonly wrap?: boolean
 }
 
-export const DialogFooter: React.FC<DialogFooterProps> = ({ children, wrap = false }) => {
+export const DialogFooter: React.FC<DialogFooterProps> = ({ children }) => {
   if (!children) {
     return null
   }
 
-  return (
-    <div
-      className={[`${baseClass}__footer`, wrap && `${baseClass}__footer--wrap`]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      {children}
-    </div>
-  )
+  return <div className={`${baseClass}__footer`}>{children}</div>
 }

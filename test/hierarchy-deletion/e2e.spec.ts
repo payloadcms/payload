@@ -403,8 +403,10 @@ test('shows a compact hierarchy confirmation with accessible branch toggles', as
 
     await expect(confirmation.locator('.dialog__footer #delete-forever')).toBeVisible()
     await expect(confirmation.locator('.dialog')).toHaveClass(/dialog--medium/)
-    await expect(confirmation.locator('.dialog__body')).toHaveClass(/dialog__body--padding-full/)
-    await expect(confirmation.locator('.dialog__body')).toHaveCSS('padding-block', '16px')
+    await expect(confirmation.locator('.hierarchy-deletion-dialog__body')).toHaveCSS(
+      'padding-block',
+      '16px',
+    )
     await expect(confirmation.getByRole('heading')).toHaveText(`Move “${parent.title}” to trash`)
     await expect(confirmation.locator('.hierarchy-deletion-warning__description')).toHaveText(
       'When you move this Folder to the trash, you’ll also move its contents:',
