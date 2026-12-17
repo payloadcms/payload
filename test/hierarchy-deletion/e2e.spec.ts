@@ -244,6 +244,9 @@ test('shows a compact hierarchy confirmation with accessible branch toggles', as
         has: page.getByRole('link', { name: /^Empty nested folder/ }),
       })
       .last()
+    await emptyBranch
+      .getByRole('button', { name: 'Expand: Empty nested folder', exact: true })
+      .click()
     await expect(emptyBranch.getByText('No documents', { exact: true })).toBeVisible()
     await emptyBranch
       .getByRole('button', { name: 'Collapse: Empty nested folder', exact: true })

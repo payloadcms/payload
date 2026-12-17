@@ -67,7 +67,7 @@ export function HierarchyDeletionWarning({
       routes: { admin: adminRoute },
     },
   } = useConfig()
-  const [collapsedBranches, setCollapsedBranches] = useState<{
+  const [toggledBranches, setToggledBranches] = useState<{
     ids: Set<string>
     openedOn?: number
   }>(() => ({ ids: new Set() }))
@@ -93,8 +93,8 @@ export function HierarchyDeletionWarning({
         item.hasMoreChildren ||
         (collection?.hierarchy && !collection.hierarchy.allowHasMany),
       )
-      const isExpanded =
-        collapsedBranches.openedOn !== openedOn || !collapsedBranches.ids.has(docKey)
+      const isToggled = toggledBranches.openedOn === openedOn && toggledBranches.ids.has(docKey)
+      const isExpanded = depth === 0 ? !isToggled : isToggled
       const toggleLabel = `${t(isExpanded ? 'general:collapse' : 'general:expand')}: ${item.title || collectionLabel}`
 
       return (
@@ -106,7 +106,7 @@ export function HierarchyDeletionWarning({
             isExpanded={isExpanded}
             layout="floating"
             onToggle={() =>
-              setCollapsedBranches((current) => {
+              setToggledBranches((current) => {
                 const ids = new Set(current.openedOn === openedOn ? current.ids : [])
                 if (ids.has(docKey)) {
                   ids.delete(docKey)

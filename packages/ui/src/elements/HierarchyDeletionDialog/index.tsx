@@ -8,13 +8,7 @@ import type { HierarchyDeletionPreviewArgs } from './useHierarchyDeletionPreview
 
 import { useTranslation } from '../../providers/Translation/index.js'
 import { useDialogContext } from '../Dialog/context.js'
-import {
-  DialogCancel,
-  DialogConfirm,
-  DialogFooter,
-  DialogHeader,
-  DialogModal,
-} from '../Dialog/index.js'
+import { DialogCancel, DialogConfirm, DialogHeader, DialogModal } from '../Dialog/index.js'
 import { HierarchyDeletionWarning } from '../HierarchyDeletionWarning/index.js'
 import { Switch } from '../Switch/index.js'
 import { useHierarchyDeletionPreview } from './useHierarchyDeletionPreview.js'
@@ -110,28 +104,26 @@ export function HierarchyDeletionDialog({
           singleCollection={singleCollection}
         />
       </div>
-      <DialogFooter>
-        <HierarchyDeletionActions
-          confirmDisabled={preview?.status !== 'ready'}
-          confirmLabel={t(
-            isPermanentDeletion
-              ? viewType === 'trash'
-                ? 'general:permanentlyDelete'
-                : 'general:delete'
-              : 'hierarchy:moveToTrash',
-          )}
-          onConfirm={onConfirm}
-        >
-          {canSkipTrash && (
-            <Switch
-              checked={permanentlyDelete}
-              id="delete-forever"
-              label={t('general:deletePermanently')}
-              onChange={(checked) => onDeletePermanentlyChange?.(checked)}
-            />
-          )}
-        </HierarchyDeletionActions>
-      </DialogFooter>
+      <HierarchyDeletionActions
+        confirmDisabled={preview?.status !== 'ready'}
+        confirmLabel={t(
+          isPermanentDeletion
+            ? viewType === 'trash'
+              ? 'general:permanentlyDelete'
+              : 'general:delete'
+            : 'hierarchy:moveToTrash',
+        )}
+        onConfirm={onConfirm}
+      >
+        {canSkipTrash && (
+          <Switch
+            checked={permanentlyDelete}
+            id="delete-forever"
+            label={t('general:deletePermanently')}
+            onChange={(checked) => onDeletePermanentlyChange?.(checked)}
+          />
+        )}
+      </HierarchyDeletionActions>
     </DialogModal>
   )
 }
