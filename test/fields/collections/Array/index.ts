@@ -7,6 +7,7 @@ export const arrayDefaultValue = [{ text: 'row one' }, { text: 'row two' }]
 const ArrayFields: CollectionConfig = {
   admin: {
     enableRichTextLink: false,
+    groupBy: true,
   },
   fields: [
     {
@@ -155,6 +156,12 @@ const ArrayFields: CollectionConfig = {
             {
               name: 'text',
               type: 'text',
+            },
+            {
+              name: 'days',
+              type: 'select',
+              hasMany: true,
+              options: ['monday', 'tuesday'],
             },
           ],
           type: 'array',
