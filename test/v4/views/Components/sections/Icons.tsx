@@ -68,7 +68,7 @@ import { PreviewIcon } from '@payloadcms/ui/icons/Preview'
 import { ResetIcon } from '@payloadcms/ui/icons/Reset'
 import { ScheduleIcon } from '@payloadcms/ui/icons/Schedule'
 import { SidebarIcon } from '@payloadcms/ui/icons/Sidebar'
-import React from 'react'
+import React, { useState } from 'react'
 
 import { Section } from '../shared.js'
 
@@ -159,25 +159,65 @@ const icons = [
   { name: 'Write', Icon: WriteIcon },
 ]
 
-export const IconsSection: React.FC<{ selectedComponent: string }> = ({ selectedComponent }) => (
-  <Section columns={1} id="icons" selectedComponent={selectedComponent} title="Icons">
-    <div className="components-view__icon-colors">
-      {Object.entries(colorExamples).map(([name, Icon]) => (
-        <div className="components-view__icon-item" key={name}>
-          <span>{name}</span>
-          <div className="components-view__icon-pair">
-            <div>
-              <Icon />
-              Default
-            </div>
-            <div className="components-view__icon-secondary">
-              <Icon />
-              Secondary
+const iconTokens = [
+  '--color-icon',
+  '--color-icon-secondary',
+  '--color-icon-tertiary',
+  '--color-icon-brand',
+  '--color-icon-assistive',
+  '--color-icon-component',
+  '--color-icon-danger',
+  '--color-icon-success',
+  '--color-icon-warning',
+  '--color-icon-favorite',
+  '--color-icon-disabled',
+]
+
+const IconColorPreview = () => {
+  const [token, setToken] = useState('--color-icon-secondary')
+  const override: { '--icon-color': string } & React.CSSProperties = {
+    '--icon-color': `var(${token})`,
+  }
+
+  return (
+    <>
+      <div className="components-view__icon-control">
+        <label>
+          Override variable
+          <select onChange={(event) => setToken(event.target.value)} value={token}>
+            {iconTokens.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <code>--icon-color: {override['--icon-color']};</code>
+      </div>
+      <div className="components-view__icon-colors">
+        {Object.entries(colorExamples).map(([name, Icon]) => (
+          <div className="components-view__icon-item" key={name}>
+            <span>{name}</span>
+            <div className="components-view__icon-pair">
+              <div>
+                <Icon />
+                Default
+              </div>
+              <div className="components-view__icon-override" style={override}>
+                <Icon />
+                Override
+              </div>
             </div>
           </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+export const IconsSection: React.FC<{ selectedComponent: string }> = ({ selectedComponent }) => (
+  <Section columns={1} id="icons" selectedComponent={selectedComponent} title="Icons">
+    <IconColorPreview />
     <h3>Sizes and variants</h3>
     <div className="components-view__icon-grid">
       {/* Chevron - direction + size */}

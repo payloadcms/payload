@@ -208,8 +208,29 @@
   gap: var(--spacer-3);
 }
 
-.components-view__icon-secondary {
-  --icon-color: var(--color-icon-secondary);
+.components-view__icon-control {
+  &,
+  label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacer-2);
+  }
+
+  select {
+    color: var(--color-text);
+    background-color: var(--color-bg);
+    border: var(--stroke-width-small) solid var(--color-border-control);
+    border-radius: var(--radius-medium);
+    padding: var(--spacer-2);
+  }
+
+  code {
+    overflow-wrap: anywhere;
+  }
+}
+
+.components-view__icon-override {
   --icon-symbol-color: var(--color-bg);
 }
 
