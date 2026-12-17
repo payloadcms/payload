@@ -18,7 +18,7 @@ import {
 import { wait } from 'payload/shared'
 import * as qs from 'qs-esm'
 import { fileURLToPath } from 'url'
-import { expect, vi } from 'vitest'
+import { expect, onTestFinished, vi } from 'vitest'
 
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 import type { DraftHookCall } from './draftHookCalls.js'
@@ -5262,6 +5262,102 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         ).rejects.toThrow(Forbidden)
       })
 
+      const seedCollectionRestoreReadAccess = async ({
+        payload,
+      }: {
+        payload: Payload
+      }): Promise<{ docID: number | string; versionID: number | string }> => {
+        const doc = await payload.create({
+          collection: restoreAccessCollectionSlug,
+          data: { title: 'historical' },
+          overrideAccess: true,
+        })
+        createdCollectionDocIDs.push(doc.id)
+
+        await payload.update({
+          id: doc.id,
+          collection: restoreAccessCollectionSlug,
+          data: { title: 'current' },
+          overrideAccess: true,
+        })
+
+        const versions = await payload.findVersions({
+          collection: restoreAccessCollectionSlug,
+          limit: 100,
+          overrideAccess: true,
+          where: { parent: { equals: doc.id } },
+        })
+        const target = versions.docs.find((version) => version.version.title === 'historical')
+
+        return { docID: doc.id, versionID: target!.id }
+      }
+
+      test('should throw Forbidden when restoring a collection version without read-version access', async ({
+        payload,
+      }) => {
+        const { docID, versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        await expect(
+          payload.restoreVersion({
+            id: versionID,
+            collection: restoreAccessCollectionSlug,
+            // Allow the update so the read-version check is isolated.
+            context: { readVersionsMode: 'deny', restoreAccessMode: 'allow' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findByID({
+          id: docID,
+          collection: restoreAccessCollectionSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+        expect(current.title).toBe('current')
+      })
+
+      test('should throw Forbidden when collection read-version access filters out the selected version', async ({
+        payload,
+      }) => {
+        const { docID, versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        await expect(
+          payload.restoreVersion({
+            id: versionID,
+            collection: restoreAccessCollectionSlug,
+            // Allow the update so the read-version check is isolated.
+            context: { readVersionsMode: 'constrained', restoreAccessMode: 'allow' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findByID({
+          id: docID,
+          collection: restoreAccessCollectionSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+        expect(current.title).toBe('current')
+      })
+
+      test('should restore a collection version when read-version and update access allow it', async ({
+        payload,
+      }) => {
+        const { versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        const restored = await payload.restoreVersion({
+          id: versionID,
+          collection: restoreAccessCollectionSlug,
+          context: { restoreAccessMode: 'allow' },
+          overrideAccess: false,
+          user,
+        })
+
+        expect(restored.title).toBe('historical')
+      })
+
       test('should authorize the draft intent when restoring a published global as a draft', async ({
         payload,
         restClient,
@@ -5795,6 +5891,12 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.describe('Scheduled Publish', () => {
+    function advancePastScheduledTime() {
+      // Only move the clock used by the job query. Database timers must run normally.
+      vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+      onTestFinished(() => vi.useRealTimers())
+    }
+
     test('should allow collection scheduled publish', async ({ payload }) => {
       const draft = await payload.create({
         collection: draftCollectionSlug,
@@ -5828,7 +5930,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -5880,7 +5982,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const res = await payload.jobs.run({ overrideAccess: true })
 
@@ -5945,7 +6047,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         value: secondaryAdminUser.id,
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -6011,7 +6113,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -6067,7 +6169,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       ).docs[0]
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -6127,7 +6229,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       ).docs[0]
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -6173,7 +6275,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -6327,7 +6429,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -6364,7 +6466,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 

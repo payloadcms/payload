@@ -5,7 +5,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
-import type { Config, Organization } from './payload-types.js'
+import type { Config, Organization, Product } from './payload-types.js'
 
 import { getSelectMenu } from '../__helpers/e2e/selectInput.js'
 import { openNav } from '../__helpers/e2e/toggleNav.js'
@@ -149,7 +149,7 @@ test.describe('Hierarchy Sidebar', () => {
       const acmeRowLink = page
         .getByRole('table')
         .getByRole('link', { name: 'Acme Corp', exact: true })
-      await expect(acmeRowLink.locator('.colored-diagram-icon')).toHaveAttribute(
+      await expect(acmeRowLink.locator('.collection-icon')).toHaveAttribute(
         'data-placement',
         'table-cell',
       )
@@ -191,7 +191,7 @@ test.describe('Hierarchy Sidebar', () => {
         '.document-card__thumbnail--empty .colored-diagram-icon svg',
       )
 
-      await expect(acmeCard.locator('.colored-diagram-icon')).toHaveAttribute(
+      await expect(acmeCard.locator('.collection-icon')).toHaveAttribute(
         'data-placement',
         'grid-card',
       )
@@ -382,10 +382,7 @@ test.describe('Hierarchy Sidebar', () => {
       await openNav(page)
 
       const tab = page.getByRole('tab', { name: 'Organizations' })
-      await expect(tab.locator('.colored-diagram-icon')).toHaveAttribute(
-        'data-placement',
-        'sidebar-tab',
-      )
+      await expect(tab.locator('.collection-icon')).toHaveAttribute('data-placement', 'sidebar-tab')
       await tab.click()
 
       // Should see the tree
@@ -396,7 +393,7 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(tree.getByText('Acme Corp')).toBeVisible()
       const treeItemIcon = tree
         .getByRole('treeitem', { name: /Acme Corp/ })
-        .locator('.colored-diagram-icon')
+        .locator('.collection-icon')
         .first()
       await expect(treeItemIcon).toHaveAttribute('data-placement', 'sidebar-tree')
       const icon = treeItemIcon.locator('svg')
@@ -618,8 +615,10 @@ test.describe('Hierarchy Sidebar', () => {
       name: 'Electronics',
       exact: true,
     })
-    const tableIcon = productLink.locator('.colored-diagram-icon')
+    const tableIcon = productLink.locator('.collection-icon')
     await expect(tableIcon).toHaveAttribute('data-placement', 'table-cell')
+    await expect(tableIcon).toHaveAttribute('data-collection', 'products')
+    await expect(tableIcon.locator('path')).toHaveCSS('fill', 'rgb(255, 255, 0)')
     await expect(productLink.locator('.hierarchy-tables__name-icon')).toHaveAttribute(
       'aria-hidden',
       'true',
@@ -643,7 +642,7 @@ test.describe('Hierarchy Sidebar', () => {
       })
       const placeholder = card.locator('.document-card__thumbnail--empty')
       await expect(placeholder).toHaveAttribute('aria-hidden', 'true')
-      await expect(placeholder.locator('.colored-diagram-icon')).toHaveAttribute(
+      await expect(placeholder.locator('.collection-icon')).toHaveAttribute(
         'data-placement',
         'grid-card',
       )
@@ -1482,6 +1481,55 @@ test.describe('Hierarchy Sidebar', () => {
       }
     })
 
+    test('should show localized product names in the hierarchy picker', async () => {
+      const parent = await payload.create({
+        collection: 'products',
+        data: { _status: 'published', name: 'Garden supplies' },
+        locale: 'en',
+      })
+      const child = await payload.create({
+        collection: 'products',
+        data: { _status: 'published', name: 'Bandejas de semillero', parent: parent.id },
+        locale: 'es',
+      })
+
+      try {
+        await payload.update({
+          collection: 'products',
+          data: { _status: 'published', name: 'Material de jardinería' },
+          id: parent.id,
+          locale: 'es',
+        })
+
+        const list = new URL(productsURL.hierarchy)
+        list.searchParams.set('parent', String(parent.id))
+        list.searchParams.set('locale', 'es')
+        await page.goto(list.href)
+        const childRow = page.getByRole('row').filter({
+          has: page.getByRole('link', { exact: true, name: 'Bandejas de semillero' }),
+        })
+        await childRow.getByRole('checkbox').check()
+        await openMoveModalFromAssignedHierarchy({
+          button: page.getByRole('button', { exact: true, name: 'Move' }),
+          page,
+        })
+
+        const picker = page.getByRole('dialog')
+        const parentName = 'Material de jardinería'
+        await expect(picker.getByRole('checkbox', { exact: true, name: parentName })).toBeChecked()
+        await expect(picker.locator('.dialog__footer')).toContainText(parentName)
+      } finally {
+        const restoredPreference = await page.request.post(
+          `${serverURL}/api/payload-preferences/locale`,
+          { data: { value: 'en' } },
+        )
+
+        await payload.delete({ collection: 'products', id: child.id })
+        await payload.delete({ collection: 'products', id: parent.id })
+        await expect(restoredPreference).toBeOK()
+      }
+    })
+
     test('should expand column modal to show currently selected folder', async () => {
       // Navigate to the product edit page
       await page.goto(productsURL.edit(String(productWithFolder.id)))
@@ -1493,7 +1541,7 @@ test.describe('Hierarchy Sidebar', () => {
       // Wait for the button to be visible (it loads async after the document)
       const folderButton = page.getByRole('button', { name: childFolderName })
       await expect(folderButton).toBeVisible()
-      await expect(folderButton.locator('.colored-diagram-icon')).toHaveAttribute(
+      await expect(folderButton.locator('.collection-icon')).toHaveAttribute(
         'data-placement',
         'document-header',
       )
@@ -1516,7 +1564,7 @@ test.describe('Hierarchy Sidebar', () => {
       const footer = modal.locator('.dialog__footer')
 
       await expect(footer).toContainText(childFolderName)
-      await expect(footer.locator('.colored-diagram-icon').first()).toHaveAttribute(
+      await expect(footer.locator('.collection-icon').first()).toHaveAttribute(
         'data-placement',
         'move-drawer',
       )
@@ -1967,7 +2015,7 @@ test.describe('Hierarchy Sidebar', () => {
             .click()
 
           const footer = modal.locator('.dialog__footer')
-          await expect(footer.locator('.colored-diagram-icon').first()).toHaveAttribute(
+          await expect(footer.locator('.collection-icon').first()).toHaveAttribute(
             'data-placement',
             'move-drawer',
           )
@@ -2039,7 +2087,7 @@ test.describe('Hierarchy Sidebar', () => {
   test.describe('Move destination restrictions', () => {
     let allTypesFolder: { id: number | string }
     let foldersURL: AdminUrlUtil
-    let product: { id: number | string }
+    let product: Product
     let productsOnlyFolder: { id: number | string }
     let productsOnlyFolderName: string
     let productsURL: AdminUrlUtil
@@ -2157,7 +2205,9 @@ test.describe('Hierarchy Sidebar', () => {
     test('should restrict folder destinations from the list cell', async () => {
       await page.goto(productsURL.list)
 
-      const productRow = page.locator('tr', { hasText: 'List Cell Product' })
+      const productRow = page.getByRole('row').filter({
+        has: page.getByRole('link', { exact: true, name: product.name }),
+      })
       const hierarchyButton = productRow.locator('.hierarchy-cell__button')
 
       await expect(hierarchyButton).toBeVisible()
@@ -2194,7 +2244,9 @@ test.describe('Hierarchy Sidebar', () => {
 
       await page.goto(productsURL.list)
 
-      const productRow = page.locator('tr', { hasText: 'List Cell Product' })
+      const productRow = page.getByRole('row').filter({
+        has: page.getByRole('link', { exact: true, name: product.name }),
+      })
 
       await productRow.locator('.hierarchy-cell__button').click()
 

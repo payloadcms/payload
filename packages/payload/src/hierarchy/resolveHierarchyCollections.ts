@@ -1,8 +1,4 @@
-import type {
-  CollectionConfig,
-  CollectionIconProps,
-  SanitizedCollectionConfig,
-} from '../collections/config/types.js'
+import type { CollectionConfig, SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { Config } from '../config/types.js'
 import type {
   JoinField,
@@ -14,6 +10,7 @@ import type {
 import type { Document } from '../types/index.js'
 import type { SanitizedHierarchyConfig, SanitizedHierarchyRelatedCollection } from './types.js'
 
+import { parsePayloadComponent } from '../cli/commands/generateImportMap/utilities/parsePayloadComponent.js'
 import { sanitizeJoinField } from '../fields/config/sanitizeJoinField.js'
 import { fieldAffectsData } from '../fields/config/types.js'
 import { extractID } from '../utilities/extractID.js'
@@ -118,14 +115,20 @@ export const resolveHierarchyCollections = (config: Config): void => {
         })
       }
 
-      // Store discovered collection with hasMany info
-      sanitizedRelatedCollections[collection.slug] = {
+      const relatedCollection: SanitizedHierarchyRelatedCollection = {
         fieldName: parentFieldName,
         hasMany: fieldHasMany,
       }
+      sanitizedRelatedCollections[collection.slug] = relatedCollection
 
       // Inject HierarchyButton if field requests it
       if (hierarchyField.custom?.hierarchy?.injectHeaderButton === true) {
+        const Field = hierarchyField.admin?.components?.Field
+        const component = Field ? parsePayloadComponent(Field) : undefined
+        if (component?.path === '@payloadcms/ui' && component.exportName === 'NullField') {
+          relatedCollection.usesHeaderPicker = true
+        }
+
         injectHierarchyButton({
           collection,
           fieldName: parentFieldName,
@@ -443,21 +446,18 @@ function injectSidebarTab({
   hierarchyCollection: CollectionConfig
 }): void {
   const tabSlug = `hierarchy-${hierarchyCollection.slug}`
-  const collectionIcon = hierarchyCollection.admin?.components?.Icon
-  const iconComponent =
-    typeof collectionIcon === 'string' ? { path: collectionIcon } : collectionIcon
-
   // Initialize admin config structure
   config.admin = config.admin || {}
   config.admin.components = config.admin.components || {}
   config.admin.components.sidebar = config.admin.components.sidebar || {}
-  config.admin.components.sidebar.tabs = config.admin.components.sidebar.tabs || []
+  config.admin.components.sidebar.tabs = config.admin.components.sidebar.tabs || {}
+  config.admin.components.sidebar.tabs.items = config.admin.components.sidebar.tabs.items || []
 
   // Check if tab already exists
-  const hasTab = config.admin.components.sidebar.tabs.some((tab) => tab.slug === tabSlug)
+  const hasTab = config.admin.components.sidebar.tabs.items.some((tab) => tab.slug === tabSlug)
 
   if (!hasTab) {
-    config.admin.components.sidebar.tabs.push({
+    config.admin.components.sidebar.tabs.items.push({
       slug: tabSlug,
       components: {
         Content: {
@@ -466,16 +466,10 @@ function injectSidebarTab({
           },
           path: '@payloadcms/ui/rsc#HierarchySidebarTabServer',
         },
-        Icon: iconComponent
-          ? {
-              ...iconComponent,
-              clientProps: {
-                sizeVariant: 'default',
-                ...iconComponent.clientProps,
-                placement: 'sidebar-tab',
-              } satisfies CollectionIconProps,
-            }
-          : false,
+        Icon: {
+          clientProps: { collectionSlug: hierarchyCollection.slug, placement: 'sidebar-tab' },
+          path: '@payloadcms/ui#CollectionIcon',
+        },
       },
       label: hierarchyCollection.labels?.plural || hierarchyCollection.slug,
     })

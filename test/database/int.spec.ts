@@ -9,6 +9,7 @@ import type {
   PayloadRequest,
   TypeWithID,
   ValidationError,
+  Where,
 } from 'payload'
 
 import {
@@ -5812,6 +5813,63 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     expect(createdAt).toBeLessThan(new Date(result.updatedAt as string).getTime())
   })
 
+  test('should keep path conditions alongside and and or groups in the same where object', async ({
+    payload,
+  }) => {
+    const category = await payload.create({
+      collection: 'categories',
+      data: { title: 'grouped' },
+      overrideAccess: true,
+    })
+
+    const docA = await payload.create({
+      collection: postsSlug,
+      data: { title: 'group a' },
+      overrideAccess: true,
+    })
+    const docB = await payload.create({
+      collection: postsSlug,
+      data: { title: 'group b' },
+      overrideAccess: true,
+    })
+    const docC = await payload.create({
+      collection: postsSlug,
+      data: { category: category.id, title: 'group c' },
+      overrideAccess: true,
+    })
+
+    const findIDs = async (where: Where) =>
+      (
+        await payload.find({ collection: postsSlug, overrideAccess: true, sort: 'title', where })
+      ).docs.map(({ id }) => id)
+
+    const likeThenAnd = await findIDs({
+      title: { like: 'group a' },
+      and: [{ id: { in: [docA.id, docC.id] } }],
+    })
+
+    const existsThenOr = await findIDs({
+      category: { exists: false },
+      or: [{ id: { equals: docA.id } }, { id: { equals: docC.id } }],
+    })
+
+    const orThenExists = await findIDs({
+      or: [{ id: { equals: docA.id } }, { id: { equals: docB.id } }, { id: { equals: docC.id } }],
+      category: { exists: false },
+    })
+
+    expect(likeThenAnd).toStrictEqual([docA.id])
+    expect(existsThenOr).toStrictEqual([docA.id])
+    expect(orThenExists).toStrictEqual([docA.id, docB.id])
+
+    await payload.delete({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { id: { in: [docA.id, docB.id, docC.id] } },
+    })
+    await payload.delete({ id: category.id, collection: 'categories', overrideAccess: true })
+  })
+
   test('should group where conditions with AND', async ({ payload }) => {
     // create 2 docs
     await payload.create({
@@ -5872,6 +5930,38 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     expect(query1.totalDocs).toEqual(1)
     expect(query2.totalDocs).toEqual(1)
     expect(query3.totalDocs).toEqual(1)
+  })
+
+  test('should apply both and and or groups in the same where object', async ({ payload }) => {
+    const [docA, docB, docC] = await Promise.all(
+      ['group a', 'group b', 'group c'].map((title) =>
+        payload.create({ collection: postsSlug, data: { title }, overrideAccess: true }),
+      ),
+    )
+
+    const andGroup: Where[] = [{ id: { in: [docA.id, docB.id] } }]
+    const orGroup: Where[] = [{ title: { equals: 'group b' } }, { title: { equals: 'group c' } }]
+
+    const andFirst = await payload.find({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { and: andGroup, or: orGroup },
+    })
+
+    const orFirst = await payload.find({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { or: orGroup, and: andGroup },
+    })
+
+    expect(andFirst.docs.map(({ id }) => id)).toStrictEqual([docB.id])
+    expect(orFirst.docs.map(({ id }) => id)).toStrictEqual([docB.id])
+
+    await payload.delete({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { id: { in: [docA.id, docB.id, docC.id] } },
+    })
   })
 
   test('db.deleteOne should not fail if query does not resolve to any document', async ({

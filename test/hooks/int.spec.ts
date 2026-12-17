@@ -1,6 +1,8 @@
 import type { CollectionBeforeChangeHook, CollectionBeforeDeleteHook } from 'payload'
 
-import { AuthenticationError } from 'payload'
+import { sentryPlugin } from '@payloadcms/plugin-sentry'
+import * as Sentry from '@sentry/nextjs'
+import { AuthenticationError, buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect, vi } from 'vitest'
 
@@ -830,6 +832,32 @@ test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
     test('should run with the initialized Payload instance', ({ payload }) => {
       expect(afterInitPayloads).toContain(payload)
     })
+  })
+
+  test.describe('config level hooks with Sentry', () => {
+    test.for(['afterInit', 'afterHotReload'] as const)(
+      'should preserve %s hooks registered by an earlier plugin',
+      async (hookName, { payload }) => {
+        const hook = () => undefined
+
+        const config = await buildConfig({
+          db: payload.config.db,
+          plugins: [
+            (config) => ({
+              ...config,
+              hooks: {
+                ...config.hooks,
+                [hookName]: [hook],
+              },
+            }),
+            sentryPlugin({ Sentry }),
+          ],
+          secret: payload.config.secret,
+        })
+
+        expect(config.hooks[hookName]).toEqual([hook])
+      },
+    )
   })
 
   test.describe('beforeValidate', () => {

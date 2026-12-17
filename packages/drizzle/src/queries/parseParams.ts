@@ -48,6 +48,7 @@ import { getNameFromDrizzleTable } from '../utilities/getNameFromDrizzleTable.js
 import { isValidStringID } from '../utilities/isValidStringID.js'
 import { DistinctSymbol, isRawConstraint } from '../utilities/rawConstraint.js'
 import { buildAndOrConditions } from './buildAndOrConditions.js'
+import { buildJSONStringEquals } from './buildJSONStringEquals.js'
 import { buildOperatorConstraint } from './buildOperatorConstraint.js'
 import { getTableAlias } from './getTableAlias.js'
 import { getTableColumnFromPath } from './getTableColumnFromPath.js'
@@ -122,7 +123,8 @@ export function parseParams({
             where: condition,
           })
           if (builtConditions.length > 0) {
-            result = conditionOperator(...builtConditions)
+            // A where object can hold both `and` and `or` groups, so every group must constrain the result
+            constraints.push(conditionOperator(...builtConditions))
           }
         } else {
           // It's a path - and there can be multiple comparisons on a single path.
@@ -299,6 +301,18 @@ export function parseParams({
                   Array.isArray(pathSegments) &&
                   pathSegments.length > 1
                 ) {
+                  if (field.type === 'json' && operator === 'equals' && typeof val === 'string') {
+                    constraints.push(
+                      buildJSONStringEquals({
+                        adapter,
+                        column: resolvedColumn,
+                        pathSegments,
+                        value: val,
+                      }),
+                    )
+                    break
+                  }
+
                   if (adapter.name === 'postgres') {
                     const constraint = adapter.createJSONQuery({
                       column: rawColumn || table[columnName],
@@ -689,14 +703,7 @@ export function parseParams({
     }
   }
   if (constraints.length > 0) {
-    if (result) {
-      result = and(result, ...constraints)
-    } else {
-      result = and(...constraints)
-    }
-  }
-  if (constraints.length === 1 && !result) {
-    ;[result] = constraints
+    result = and(...constraints)
   }
 
   return result

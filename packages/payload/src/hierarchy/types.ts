@@ -113,6 +113,7 @@ export type SanitizedHierarchyConfig = {
 export type SanitizedHierarchyRelatedCollection = {
   fieldName: string
   hasMany: boolean
+  usesHeaderPicker?: true
 }
 
 /**
