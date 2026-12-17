@@ -61,6 +61,11 @@ type Args = {
   adapter: DrizzleAdapter
   aliasTable?: Table
   context: QueryContext
+  /**
+   * Internal exact-membership comparisons (built for `all` / negated operators)
+   * must not widen `equals: false` on a checkbox to also match `null`.
+   */
+  exactEquals?: boolean
   fields: FlattenedField[]
   joins: BuildQueryJoinAliases
   locale?: string
@@ -85,6 +90,7 @@ export function parseParams({
   adapter,
   aliasTable,
   context,
+  exactEquals,
   fields,
   joins,
   locale,
@@ -524,7 +530,12 @@ export function parseParams({
                 // An untouched checkbox is stored as null but displayed (and filtered) as
                 // unchecked, so `equals: false` must match null as well as false. This
                 // mirrors `not_equals: true` above, which already includes null rows.
-                if (field.type === 'checkbox' && operator === 'equals' && queryValue === false) {
+                if (
+                  !exactEquals &&
+                  field.type === 'checkbox' &&
+                  operator === 'equals' &&
+                  queryValue === false
+                ) {
                   constraints.push(
                     or(
                       isNull(resolvedColumn),
@@ -540,7 +551,9 @@ export function parseParams({
                       }),
                     ),
                   )
-                  break
+                  // `continue`, not `break`: later operators on the same field
+                  // (e.g. `exists: true`) must still be processed.
+                  continue
                 }
 
                 if (
@@ -846,6 +859,7 @@ function buildNoRowMatchesCondition({
     adapter,
     aliasTable,
     context,
+    exactEquals: true,
     fields,
     locale,
     parentIsLocalized,
@@ -869,6 +883,7 @@ function buildMatchingRows({
   adapter,
   aliasTable,
   context,
+  exactEquals,
   fields,
   locale,
   parentIsLocalized,
@@ -878,6 +893,7 @@ function buildMatchingRows({
   adapter: DrizzleAdapter
   aliasTable?: Table
   context: QueryContext
+  exactEquals?: boolean
   fields: FlattenedField[]
   locale?: string
   parentIsLocalized: boolean
@@ -890,6 +906,7 @@ function buildMatchingRows({
     adapter,
     aliasTable: getCorrelatedTable({ adapter, aliasTable, tableName }),
     context,
+    exactEquals,
     fields,
     joins: rowJoins,
     locale,
@@ -1352,6 +1369,7 @@ function buildAllCondition({
       adapter,
       aliasTable,
       context,
+      exactEquals: true,
       fields,
       locale,
       parentIsLocalized,
