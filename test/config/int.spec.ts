@@ -138,6 +138,69 @@ test.suite('Config', { config: './config.ts' }, () => {
       expect(await payload.generateFrontendURL({ collection: 'pages', doc: {} })).toBeNull()
       expect(await payload.generateFrontendURL({ collection: 'users', doc: {} })).toBeNull()
     })
+
+    test.describe('frontendURL field', () => {
+      const createdPageIDs: (number | string)[] = []
+
+      test.afterEach(async ({ payload }) => {
+        for (const id of createdPageIDs) {
+          await payload.delete({ id, collection: 'pages', overrideAccess: true })
+        }
+        createdPageIDs.length = 0
+      })
+
+      test('should add the frontend URL to documents read from the database', async ({
+        payload,
+      }) => {
+        const page = await payload.create({ collection: 'pages', data: { title: 'hello' } })
+        createdPageIDs.push(page.id)
+
+        const foundPage = await payload.findByID({ id: page.id, collection: 'pages' })
+
+        expect(page.frontendURL).toBe('/pages/hello')
+        expect(foundPage.frontendURL).toBe('/pages/hello')
+      })
+
+      test('should set the frontend URL to null when generateFrontendURL returns nothing', async ({
+        payload,
+      }) => {
+        const page = await payload.create({ collection: 'pages', data: {} })
+        createdPageIDs.push(page.id)
+
+        expect(page.frontendURL).toBeNull()
+      })
+
+      test('should only add the frontend URL when it is selected', async ({ payload }) => {
+        const page = await payload.create({ collection: 'pages', data: { title: 'hello' } })
+        createdPageIDs.push(page.id)
+
+        const withoutFrontendURL = await payload.findByID({
+          id: page.id,
+          collection: 'pages',
+          select: { title: true },
+        })
+        const withFrontendURL = await payload.findByID({
+          id: page.id,
+          collection: 'pages',
+          select: { frontendURL: true, title: true },
+        })
+        const excludingFrontendURL = await payload.findByID({
+          id: page.id,
+          collection: 'pages',
+          select: { frontendURL: false },
+        })
+
+        expect(withoutFrontendURL).not.toHaveProperty('frontendURL')
+        expect(withFrontendURL.frontendURL).toBe('/pages/hello')
+        expect(excludingFrontendURL).not.toHaveProperty('frontendURL')
+      })
+
+      test('should not add the field to collections without generateFrontendURL', ({ payload }) => {
+        const usersFields = payload.collections.users.config.flattenedFields
+
+        expect(usersFields.some((field) => field.name === 'frontendURL')).toBe(false)
+      })
+    })
   })
 
   test.describe('global config', () => {
@@ -166,6 +229,12 @@ test.suite('Config', { config: './config.ts' }, () => {
       expect(await payload.generateFrontendURL({ global: 'my-global', doc: {} })).toBe(
         'https://my-website.com/',
       )
+    })
+
+    test('should add the frontend URL to the global', async ({ payload }) => {
+      const global = await payload.findGlobal({ slug: 'my-global', overrideAccess: true })
+
+      expect(global.frontendURL).toBe('https://my-website.com/')
     })
   })
 

@@ -128,7 +128,7 @@ The following arguments are provided to `generateFrontendURL`:
 | **`global`** | The sanitized config of the Global.                                            |
 | **`req`**    | The Payload Request object, with the current `locale`, `user` and transaction. |
 
-You can also call it from your own code with `payload.generateFrontendURL({ global: 'home-page', doc, req })`. To learn more, see [Collection frontend URLs](./collections#frontend-url).
+Payload adds the result to the Global as a virtual `frontendURL` field. You can also call it from your own code with `payload.generateFrontendURL({ global: 'home-page', doc, req })`. To learn more, see [Collection frontend URLs](./collections#frontend-url).
 
 ## Admin Options
 
