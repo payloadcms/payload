@@ -1481,7 +1481,7 @@ The deprecated `isHTMLElement` utility has been removed from `@payloadcms/richte
 
 ### Lexical: `internalDocToHref` removed from link converters
 
-The `internalDocToHref` option of `LinkJSXConverter`, `LinkHTMLConverter`, `LinkHTMLConverterAsync` and `LinkFeature` has been removed. Add [`generateFrontendURL`](/docs/configuration/collections#frontend-url) to the linked collections instead. When a link is populated, Payload adds the URL to `fields.doc.frontendURL`, and the converters use it as the `href`.
+The `internalDocToHref` option of `LinkJSXConverter`, `LinkHTMLConverter`, `LinkHTMLConverterAsync` and `LinkFeature` has been removed. Add [`generateFrontendURL`](/docs/configuration/collections#frontend-url) to the linked collections instead. Their documents then get a `frontendURL` field, and the converters use the one of the populated document (`fields.doc.value.frontendURL`) as the `href`.
 
 ```diff
   // collections/Posts.ts
@@ -1502,7 +1502,7 @@ The `internalDocToHref` option of `LinkJSXConverter`, `LinkHTMLConverter`, `Link
   })
 ```
 
-The default converters already handle internal links, so you can usually remove `LinkJSXConverter` from your custom converters. Links are populated at the default `depth` of 1. Internal links without a frontend URL render with an `href` of `#`, or an empty `href` in Markdown.
+The default converters already handle internal links, so you can usually remove `LinkJSXConverter` from your custom converters. Links are populated at the default `depth` of 1. If the linked collection has `defaultPopulate`, add `frontendURL` and the fields your `generateFrontendURL` reads to it. Internal links without a frontend URL render with an `href` of `#`, or an empty `href` in Markdown.
 
 ### Lexical now uses the upstream Markdown package
 

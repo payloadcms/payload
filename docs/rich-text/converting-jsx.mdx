@@ -46,7 +46,7 @@ export const Posts: CollectionConfig = {
 }
 ```
 
-When the link is populated, Payload adds the URL to `fields.doc.frontendURL`, and the JSX, HTML and Markdown converters use it as the `href` as is, so paths stay relative and full URLs stay absolute. The default `depth` of 1 already populates links, so you don't need to raise it. Raising `depth` populates every relationship in the document and can get expensive. To keep links cheap, set [`defaultPopulate`](../queries/select#defaultpopulate-collection-config-property) on the linked collection to only the fields your URL needs, like `{ slug: true }`, or pass [`populate`](../queries/select#populate) per query.
+When the link is populated, the linked document comes with its [`frontendURL`](../configuration/collections#frontend-url) field, and the JSX, HTML and Markdown converters use `fields.doc.value.frontendURL` as the `href` as is, so paths stay relative and full URLs stay absolute. The default `depth` of 1 already populates links, so you don't need to raise it. Raising `depth` populates every relationship in the document and can get expensive. To keep links cheap, set [`defaultPopulate`](../queries/select#defaultpopulate-collection-config-property) on the linked collection to `frontendURL` plus the fields your `generateFrontendURL` reads, like `{ frontendURL: true, slug: true }`, or pass [`populate`](../queries/select#populate) per query.
 
 Without a frontend URL, the converters log an error and fall back to `#` (or an empty href in Markdown).
 
