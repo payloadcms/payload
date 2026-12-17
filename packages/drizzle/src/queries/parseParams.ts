@@ -502,6 +502,45 @@ export function parseParams({
                   break
                 }
 
+                // An untouched checkbox is stored as null but displayed as unchecked, so it
+                // counts as false: `equals: false` matches it and `not_equals: false` does not.
+                if (field.type === 'checkbox' && queryValue === false) {
+                  if (queryOperator === 'equals') {
+                    constraints.push(
+                      or(
+                        isNull(resolvedColumn),
+                        buildOperatorConstraint({
+                          adapter,
+                          column: resolvedColumn,
+                          field,
+                          locale,
+                          originalOperator,
+                          path: relationOrPath,
+                          resolvedOperator: 'equals',
+                          value: queryValue,
+                        }),
+                      ),
+                    )
+                    break
+                  }
+
+                  if (queryOperator === 'not_equals') {
+                    constraints.push(
+                      buildOperatorConstraint({
+                        adapter,
+                        column: resolvedColumn,
+                        field,
+                        locale,
+                        originalOperator,
+                        path: relationOrPath,
+                        resolvedOperator: 'not_equals',
+                        value: queryValue,
+                      }),
+                    )
+                    break
+                  }
+                }
+
                 if (queryOperator === 'not_equals' && queryValue !== null) {
                   constraints.push(
                     or(
