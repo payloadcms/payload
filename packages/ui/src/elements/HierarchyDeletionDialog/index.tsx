@@ -2,10 +2,11 @@
 
 import type { ComponentProps } from 'react'
 
-import React, { useState } from 'react'
+import React from 'react'
+
+import type { HierarchyDeletionPreviewArgs } from './useHierarchyDeletionPreview.js'
 
 import { useTranslation } from '../../providers/Translation/index.js'
-import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { useDialogContext } from '../Dialog/context.js'
 import {
   DialogCancel,
@@ -16,10 +17,11 @@ import {
 } from '../Dialog/index.js'
 import { HierarchyDeletionWarning } from '../HierarchyDeletionWarning/index.js'
 import { Switch } from '../Switch/index.js'
+import { useHierarchyDeletionPreview } from './useHierarchyDeletionPreview.js'
 import './index.css'
 
 type Props = Pick<
-  ComponentProps<typeof HierarchyDeletionWarning>,
+  HierarchyDeletionPreviewArgs,
   | 'bulk'
   | 'collections'
   | 'hasDeletePermission'
@@ -52,15 +54,24 @@ export function HierarchyDeletionDialog({
   viewType,
 }: Props) {
   const { t } = useTranslation()
-  const [previewReady, setPreviewReady] = useState(false)
-  const [selectedTitle, setSelectedTitle] = useState<null | string>(null)
-  const warningID = `${modalSlug}-hierarchy-warning`
-  const isPermanentDeletion = shouldPermanentlyDelete({
-    deletePermanently: permanentlyDelete,
+  const {
+    isPermanentDeletion,
+    openedOn,
+    preview,
+    singleCollection,
+    title: selectedTitle,
+  } = useHierarchyDeletionPreview({
+    bulk,
+    collections,
     hasDeletePermission,
-    hasTrashPermission: hasTrashPermission && collections.every((collection) => collection.trash),
-    isTrashView: viewType === 'trash',
+    hasTrashPermission,
+    isOpen,
+    modalSlug,
+    permanentlyDelete,
+    selections,
+    viewType,
   })
+  const warningID = `${modalSlug}-hierarchy-warning`
   const documentTitle = title || selectedTitle
   const canSkipTrash = Boolean(
     onDeletePermanentlyChange &&
@@ -91,23 +102,17 @@ export function HierarchyDeletionDialog({
       />
       <div className="hierarchy-deletion-dialog__body">
         <HierarchyDeletionWarning
-          bulk={bulk}
           collections={collections}
-          hasDeletePermission={hasDeletePermission}
-          hasTrashPermission={hasTrashPermission}
           id={warningID}
-          isOpen={isOpen}
-          modalSlug={modalSlug}
-          onReadyChange={setPreviewReady}
-          onTitleChange={setSelectedTitle}
-          permanentlyDelete={permanentlyDelete}
-          selections={selections}
-          viewType={viewType}
+          isPermanentDeletion={isPermanentDeletion}
+          openedOn={openedOn}
+          preview={preview}
+          singleCollection={singleCollection}
         />
       </div>
       <DialogFooter>
         <HierarchyDeletionActions
-          confirmDisabled={!previewReady}
+          confirmDisabled={preview?.status !== 'ready'}
           confirmLabel={t(
             isPermanentDeletion
               ? viewType === 'trash'
@@ -122,10 +127,7 @@ export function HierarchyDeletionDialog({
               checked={permanentlyDelete}
               id="delete-forever"
               label={t('general:deletePermanently')}
-              onChange={(checked) => {
-                setPreviewReady(false)
-                onDeletePermanentlyChange?.(checked)
-              }}
+              onChange={(checked) => onDeletePermanentlyChange?.(checked)}
             />
           )}
         </HierarchyDeletionActions>

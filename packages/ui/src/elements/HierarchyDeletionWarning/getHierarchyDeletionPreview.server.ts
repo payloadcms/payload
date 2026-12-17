@@ -1,23 +1,18 @@
 import type { ServerFunction } from 'payload'
 import type {
-  HierarchyDeletionPreviewItem,
   HierarchyDeletionPreviewModes,
   HierarchyDeletionPreviewRequest,
   HierarchyDeletionPreviewRequestsByMode,
 } from 'payload/internal'
-import type { ReactNode } from 'react'
 
 import { APIError } from 'payload'
 import { getHierarchyDeletionPreviews } from 'payload/internal'
-
-import { renderHierarchyDeletionIcons } from './renderHierarchyDeletionIcons.server.js'
 
 type Args = {
   requestsByMode: HierarchyDeletionPreviewRequestsByMode
 }
 
 type Result = {
-  icons: Record<string, ReactNode>
   modes: HierarchyDeletionPreviewModes
 }
 
@@ -56,16 +51,6 @@ function isPreviewRequest(value: unknown): value is HierarchyDeletionPreviewRequ
   )
 }
 
-function getCollectionSlugs(items: HierarchyDeletionPreviewItem[]): string[] {
-  const slugs = new Set<string>()
-  const visit = (item: HierarchyDeletionPreviewItem) => {
-    slugs.add(item.collectionSlug)
-    item.children.forEach(visit)
-  }
-  items.forEach(visit)
-  return [...slugs]
-}
-
 export const getHierarchyDeletionPreviewHandler: ServerFunction<Args, Promise<Result>> = async ({
   req,
   requestsByMode,
@@ -82,15 +67,5 @@ export const getHierarchyDeletionPreviewHandler: ServerFunction<Args, Promise<Re
   }
 
   const modes = await getHierarchyDeletionPreviews({ req, requestsByMode })
-  let icons: Result['icons'] = {}
-  try {
-    icons = renderHierarchyDeletionIcons({
-      collectionSlugs: getCollectionSlugs([...modes.trash.items, ...modes.permanent.items]),
-      req,
-    }).icons
-  } catch {
-    // The document list still works when a custom hierarchy icon fails to render.
-  }
-
-  return { icons, modes }
+  return { modes }
 }

@@ -1,89 +1,22 @@
 'use client'
 
-import type { ClientCollectionConfig, Where } from 'payload'
-import type {
-  HierarchyDeletionPreviewMode,
-  HierarchyDeletionPreviewModes,
-  HierarchyDeletionPreviewRequest,
-  HierarchyDeletionPreviewRequestsByMode,
-  HierarchyDeletionPreviewSelection,
-} from 'payload/internal'
+import type { ClientCollectionConfig } from 'payload'
+import type { HierarchyDeletionPreviewMode } from 'payload/internal'
 
 import { getTranslation } from '@payloadcms/translations'
-import React, { useEffect, useLayoutEffect, useState } from 'react'
+import React, { useState } from 'react'
 
-import { DocumentIcon } from '../../icons/Document/index.js'
-import { FolderIcon } from '../../icons/Folder/index.js'
-import { TagIcon } from '../../icons/Tag/index.js'
 import { WarningIcon } from '../../icons/Warning/index.js'
 import { useConfig } from '../../providers/Config/index.js'
-import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
-import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { getDocumentListItemURL } from '../../views/List/getDocumentListItemURL.js'
+import { CollectionIcon } from '../CollectionIcon/index.js'
 import { Link } from '../Link/index.js'
-import { useModal } from '../Modal/index.js'
 import { ShimmerEffect } from '../ShimmerEffect/index.js'
 import { TreeRow } from '../Tree/TreeRow/index.js'
 import './index.css'
 
 const baseClass = 'hierarchy-deletion-warning'
-const minimumLoadingTime = 350
-
-type Props = {
-  bulk?: boolean
-  collections: ClientCollectionConfig[]
-  hasDeletePermission: boolean
-  hasTrashPermission: boolean
-  id?: string
-  isOpen: boolean
-  modalSlug: string
-  onReadyChange?: (ready: boolean) => void
-  onTitleChange?: (title: null | string) => void
-  permanentlyDelete: boolean
-  search?: string
-  selections: HierarchyDeletionPreviewSelection
-  viewType?: 'trash'
-  where?: Where
-}
-
-function buildPreviewRequest({
-  bulk,
-  collections,
-  deletePermanently,
-  hasDeletePermission,
-  hasTrashPermission,
-  search,
-  selections,
-  viewType,
-  where,
-}: {
-  deletePermanently: boolean
-} & Pick<
-  Props,
-  | 'bulk'
-  | 'collections'
-  | 'hasDeletePermission'
-  | 'hasTrashPermission'
-  | 'search'
-  | 'selections'
-  | 'viewType'
-  | 'where'
->): HierarchyDeletionPreviewRequest {
-  return {
-    bulk,
-    permanentlyDelete: shouldPermanentlyDelete({
-      deletePermanently,
-      hasDeletePermission,
-      hasTrashPermission: collections.every(({ trash }) => Boolean(trash)) && hasTrashPermission,
-      isTrashView: viewType === 'trash',
-    }),
-    search,
-    selections: Object.fromEntries(collections.map(({ slug }) => [slug, selections[slug]])),
-    viewType,
-    where,
-  }
-}
 
 function canAffectUntrashableDocuments({
   allCollections,
@@ -112,22 +45,21 @@ function canAffectUntrashableDocuments({
   return collections.some(visit)
 }
 
-function HierarchyDeletionWarningContent({
+export function HierarchyDeletionWarning({
   id,
-  bulk,
   collections,
-  hasDeletePermission,
-  hasTrashPermission,
-  isOpen,
-  modalSlug,
-  onReadyChange,
-  onTitleChange,
-  permanentlyDelete,
-  search,
-  selections,
-  viewType,
-  where,
-}: Props) {
+  isPermanentDeletion,
+  openedOn,
+  preview: selectedPreview,
+  singleCollection,
+}: {
+  collections: ClientCollectionConfig[]
+  id?: string
+  isPermanentDeletion: boolean
+  openedOn?: number
+  preview?: HierarchyDeletionPreviewMode
+  singleCollection?: ClientCollectionConfig
+}) {
   const { i18n, t } = useTranslation()
   const {
     config: {
@@ -135,156 +67,11 @@ function HierarchyDeletionWarningContent({
       routes: { admin: adminRoute },
     },
   } = useConfig()
-  const { serverFunction } = useServerFunctions()
-  const { modalState } = useModal()
-  const openedOn = modalState[modalSlug]?.openedOn
   const [collapsedBranches, setCollapsedBranches] = useState<{
     ids: Set<string>
     openedOn?: number
   }>(() => ({ ids: new Set() }))
-  const [preview, setPreview] = useState<{
-    icons: Record<string, React.ReactNode>
-    modes: HierarchyDeletionPreviewModes
-    openedOn?: number
-    requestKey: string
-  }>({
-    icons: {},
-    modes: {
-      permanent: {
-        hasMoreRoots: false,
-        hitTotalLimit: false,
-        items: [],
-        status: 'ready',
-      },
-      trash: {
-        hasMoreRoots: false,
-        hitTotalLimit: false,
-        items: [],
-        status: 'ready',
-      },
-    },
-    requestKey: '',
-  })
-
-  const requestParams = {
-    bulk,
-    collections,
-    hasDeletePermission,
-    hasTrashPermission,
-    search,
-    selections,
-    viewType,
-    where,
-  }
-  const previewRequestKey = JSON.stringify({
-    permanent: buildPreviewRequest({
-      ...requestParams,
-      deletePermanently: true,
-    }),
-    trash: buildPreviewRequest({
-      ...requestParams,
-      deletePermanently: false,
-    }),
-  } satisfies HierarchyDeletionPreviewRequestsByMode)
-  const selectedPreview =
-    preview.requestKey === previewRequestKey && (!isOpen || preview.openedOn === openedOn)
-      ? preview.modes[permanentlyDelete ? 'permanent' : 'trash']
-      : undefined
-  const isPermanentDeletion = buildPreviewRequest({
-    ...requestParams,
-    deletePermanently: permanentlyDelete,
-  }).permanentlyDelete
   const showDeletionNotice = canAffectUntrashableDocuments({ allCollections, collections })
-
-  useLayoutEffect(() => {
-    onReadyChange?.(selectedPreview?.status === 'ready')
-  }, [onReadyChange, permanentlyDelete, selectedPreview?.status])
-
-  const selectedIDs = Object.values(selections).flatMap(({ ids = [] }) => ids)
-  const isSingleSelection =
-    selectedIDs.length === 1 && !Object.values(selections).some(({ all }) => all)
-  const singleItem = isSingleSelection ? selectedPreview?.items[0] : undefined
-  const singleCollection = isSingleSelection ? collections[0] : undefined
-
-  useLayoutEffect(() => {
-    onTitleChange?.(isSingleSelection ? (singleItem?.title ?? null) : null)
-  }, [isSingleSelection, onTitleChange, singleItem?.title])
-
-  useEffect(() => {
-    if (!isOpen) {
-      return
-    }
-
-    let cancelled = false
-    let showPreviewTimeout: number | undefined
-    const requestStartedAt = Date.now()
-    const showPreview = ({
-      icons,
-      modes,
-    }: {
-      icons: Record<string, React.ReactNode>
-      modes: HierarchyDeletionPreviewModes
-    }) => {
-      if (cancelled) {
-        return
-      }
-      const updatePreview = () => {
-        if (!cancelled) {
-          setPreview({
-            icons,
-            modes,
-            openedOn,
-            requestKey: previewRequestKey,
-          })
-        }
-      }
-      const remainingTime = minimumLoadingTime - (Date.now() - requestStartedAt)
-
-      if (remainingTime > 0) {
-        showPreviewTimeout = window.setTimeout(updatePreview, remainingTime)
-      } else {
-        updatePreview()
-      }
-    }
-
-    void (async () => {
-      try {
-        const { icons, modes } = (await serverFunction({
-          name: 'get-hierarchy-deletion-preview',
-          args: {
-            requestsByMode: JSON.parse(previewRequestKey) as HierarchyDeletionPreviewRequestsByMode,
-          },
-        })) as {
-          icons: Record<string, React.ReactNode>
-          modes: HierarchyDeletionPreviewModes
-        }
-        showPreview({ icons, modes })
-      } catch {
-        showPreview({
-          icons: {},
-          modes: {
-            permanent: {
-              hasMoreRoots: false,
-              hitTotalLimit: false,
-              items: [],
-              status: 'error',
-            },
-            trash: {
-              hasMoreRoots: false,
-              hitTotalLimit: false,
-              items: [],
-              status: 'error',
-            },
-          },
-        })
-      }
-    })()
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(showPreviewTimeout)
-    }
-  }, [isOpen, openedOn, previewRequestKey, serverFunction])
 
   const renderItems = ({
     depth = 0,
@@ -310,16 +97,6 @@ function HierarchyDeletionWarningContent({
         collapsedBranches.openedOn !== openedOn || !collapsedBranches.ids.has(docKey)
       const toggleLabel = `${t(isExpanded ? 'general:collapse' : 'general:expand')}: ${item.title || collectionLabel}`
 
-      const fallbackIcon = collection?.hierarchy ? (
-        collection.hierarchy.allowHasMany ? (
-          <TagIcon size={24} />
-        ) : (
-          <FolderIcon size={24} />
-        )
-      ) : (
-        <DocumentIcon size={24} />
-      )
-
       return (
         <li className={`${baseClass}__item`} key={docKey}>
           <TreeRow
@@ -342,9 +119,7 @@ function HierarchyDeletionWarningContent({
             toggleLabel={toggleLabel}
           >
             <span aria-hidden="true" className={`${baseClass}__icon`}>
-              <React.Suspense fallback={null}>
-                {preview.icons[item.collectionSlug] ?? fallbackIcon}
-              </React.Suspense>
+              <CollectionIcon collectionSlug={item.collectionSlug} placement="table-cell" />
             </span>
             {item.title ? (
               <Link
@@ -480,8 +255,4 @@ function HierarchyDeletionWarningContent({
     </div>
   )
   /* eslint-enable jsx-a11y/no-noninteractive-tabindex */
-}
-
-export function HierarchyDeletionWarning(props: Props) {
-  return props.collections.length > 0 ? <HierarchyDeletionWarningContent {...props} /> : null
 }
