@@ -37,6 +37,7 @@ Below are all the Rich Text Features Payload offers. Everything is customizable;
 | **`TreeViewFeature`**       | No                  | Provides a debug box under the editor, which allows you to see the current editor state live, the dom, as well as time travel. Very useful for debugging                            |
 | **`TableFeature`**          | No                  | Adds support for tables, with a toolbar button and slash menu entry for creation and editing.                                                                                       |
 | **`TextStateFeature`**      | No                  | Allows you to store key-value attributes within TextNodes and assign them inline styles.                                                                                            |
+| **`MarkdownFeature`**       | No                  | Converts plain text pasted into the editor from Markdown into rich text.                                                                                                            |
 
 ## In depth
 
@@ -413,6 +414,31 @@ For complete documentation including custom block components, the pre-built Code
 
 - Description: Adds support for tables with toolbar button and slash menu entry for creation and editing.
 - Included by default: No
+
+### MarkdownFeature
+
+- Description: Converts plain text pasted into the editor from Markdown, so `# Title`, `**bold**`, lists, fenced code and block tags become rich text. Content is still stored as Lexical JSON. Pastes that carry HTML, Lexical content or files, single URLs (left to the link feature), and pastes into code or into a block's own inputs keep the default paste behavior. Text without Markdown syntax and pastes made with the paste-as-plain-text shortcut (Cmd/Ctrl+Shift+V) are pasted as plain text, keeping the formatting at the cursor. So is text that fails to convert, for example when a block's `jsx.import` throws, and text with a code fence when no enabled feature converts code fences. Pasted blocks get new ids. A paste is a single undo step.
+- Included by default: No
+- Conversion runs in the browser with the client-side Markdown transformers of the enabled features. Blocks are only converted if they set a client converter in `admin.jsx`, as the built-in `CodeBlock` does; a block with only the server-side `jsx` converter used by the [Markdown converters](/docs/rich-text/converting-markdown) is pasted as text. Fence languages must match the code block's language options, for example ` ```typescript `, not ` ```ts `. Typing Markdown needs no extra feature: Markdown shortcuts such as `# ` for a heading or `**bold**` already turn into rich text as you type.
+- Usage example:
+
+```ts
+import {
+  BlocksFeature,
+  CodeBlock,
+  lexicalEditor,
+  MarkdownFeature,
+} from '@payloadcms/richtext-lexical'
+
+lexicalEditor({
+  features: ({ defaultFeatures }) => [
+    ...defaultFeatures,
+    // Fenced code is pasted as a code block when one is available
+    BlocksFeature({ blocks: [CodeBlock()] }),
+    MarkdownFeature(),
+  ],
+})
+```
 
 ### TextStateFeature
 

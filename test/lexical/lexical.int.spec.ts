@@ -1,8 +1,14 @@
 import type {
+  LexicalNode,
   SerializedEditorState,
   SerializedLexicalNode,
   SerializedParagraphNode,
 } from '@payloadcms/richtext-lexical/lexical'
+import type {
+  ElementTransformer,
+  MultilineElementTransformer,
+  TextMatchTransformer,
+} from '@payloadcms/richtext-lexical/lexical/markdown'
 import type {
   Block,
   BlocksField,
@@ -14,9 +20,14 @@ import type {
 } from 'payload'
 
 import {
+  $createServerBlockNode,
+  $createServerInlineBlockNode,
+  $isServerBlockNode,
+  $isServerInlineBlockNode,
   BlocksFeature,
   buildEditorState,
   type DefaultNodeTypes,
+  editorConfigFactory,
   getEnabledNodes,
   HeadingFeature,
   lexicalEditor,
@@ -31,6 +42,7 @@ import {
   type SerializedUploadNode,
   UploadFeature,
 } from '@payloadcms/richtext-lexical'
+import { $getRoot, $isElementNode } from '@payloadcms/richtext-lexical/lexical'
 import { createHeadlessEditor } from '@payloadcms/richtext-lexical/lexical/headless'
 import {
   configToJSONSchema,
@@ -68,10 +80,11 @@ import {
 
 import { convertLexicalNodesToHTMLAsync } from '../../packages/richtext-lexical/src/features/converters/lexicalToHtml/async/index.js'
 import { convertLexicalNodesToHTML } from '../../packages/richtext-lexical/src/features/converters/lexicalToHtml/sync/index.js'
-
+import { $generateMarkdownPasteNodes } from '../../packages/richtext-lexical/src/features/markdown/client/paste/generateMarkdownPasteNodes.js'
 // Diff converters
 import { LinkDiffHTMLConverterAsync } from '../../packages/richtext-lexical/src/field/Diff/converters/link.js'
 import { ListItemDiffHTMLConverterAsync } from '../../packages/richtext-lexical/src/field/Diff/converters/listitem/index.js'
+import { $generateNodesFromMarkdownString } from '../../packages/richtext-lexical/src/lexical/utils/markdown/convertFromMarkdownString.js'
 import { mergeNodeFields } from '../../packages/richtext-lexical/src/utilities/mergeNodeFields.js'
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
@@ -826,6 +839,206 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       const markdown = lexicalDoc.docs[0]?.lexicalWithBlocks_markdown as string
       expect(markdown).toBeDefined()
       expect(markdown).toContain(`![uploads:${createdJPGDocID}]()`)
+    })
+  })
+
+  test.describe('Markdown feature', () => {
+    const getFullyFeaturedEditorConfig = ({ payload }: { payload: Payload }) => {
+      const field = payload.collections[lexicalFullyFeaturedSlug].config.fields.find(
+        (field) => 'name' in field && field.name === 'richText',
+      ) as { editor: LexicalRichTextAdapter }
+      return field.editor.editorConfig
+    }
+
+    test('generates rich text nodes from pasted markdown', ({ payload }) => {
+      const editorConfig = getFullyFeaturedEditorConfig({ payload })
+      const headlessEditor = createHeadlessEditor({ nodes: getEnabledNodes({ editorConfig }) })
+
+      headlessEditor.update(
+        () => {
+          $getRoot()
+            .clear()
+            .append(
+              ...$generateNodesFromMarkdownString({
+                markdown: [
+                  '## Heading',
+                  'Some **bold** text',
+                  'A second line',
+                  '- one',
+                  '- two',
+                  '```typescript',
+                  'const a = 1',
+                  '```',
+                ].join('\n'),
+                transformers: editorConfig.features.markdownTransformers,
+              }),
+            )
+        },
+        { discrete: true },
+      )
+
+      const children = headlessEditor.getEditorState().toJSON().root.children as Array<
+        {
+          children?: Array<{ format?: number; text?: string; type: string }>
+        } & SerializedLexicalNode
+      >
+
+      expect(children.map((child) => child.type)).toEqual(['heading', 'paragraph', 'list', 'block'])
+      // Adjacent lines are not joined: they stay apart, separated by a line break.
+      expect(children[1]?.children?.map((child) => child.type)).toEqual([
+        'text',
+        'text',
+        'text',
+        'linebreak',
+        'text',
+      ])
+      expect(children[1]?.children?.find((child) => child.text === 'bold')?.format).toBe(1)
+      expect(children[1]?.children?.at(-1)?.text).toBe('A second line')
+      expect((children[3] as SerializedBlockNode).fields).toMatchObject({
+        blockType: 'Code',
+        code: 'const a = 1',
+        language: 'typescript',
+      })
+    })
+
+    test('leaves pastes without markdown, or that fail to convert, to the default paste', ({
+      payload,
+    }) => {
+      const editorConfig = getFullyFeaturedEditorConfig({ payload })
+      const headlessEditor = createHeadlessEditor({
+        nodes: getEnabledNodes({ editorConfig }),
+        // Surface errors, as the admin panel editor does, instead of only logging them.
+        onError: (error) => {
+          throw error
+        },
+      })
+      const failingTransformer: ElementTransformer = {
+        type: 'element',
+        dependencies: [],
+        export: () => null,
+        regExp: /^!!/,
+        replace: () => {
+          throw new Error('Cannot import this')
+        },
+      }
+      const generate = (
+        markdown: string,
+        transformers = editorConfig.features.markdownTransformers,
+      ): null | string[] => {
+        const result: { types: null | string[] } = { types: null }
+        headlessEditor.update(
+          () => {
+            const nodes = $generateMarkdownPasteNodes({ markdown, transformers })
+            result.types = nodes?.map((node) => node.getType()) ?? null
+          },
+          { discrete: true },
+        )
+        return result.types
+      }
+
+      expect(generate('first line\nsecond line\n\nthird line')).toBeNull()
+      expect(generate('Some **bold** text')).toEqual(['paragraph'])
+      expect(generate('# Heading')).toEqual(['heading'])
+      expect(
+        generate('!! boom', [failingTransformer, ...editorConfig.features.markdownTransformers]),
+      ).toBeNull()
+      expect(generate('Name\tAge\nBob\t30')).toBeNull()
+
+      // Without a feature that converts code fences, the lines inside one must not be parsed as Markdown.
+      const defaultTransformers = editorConfigFactory.default({ config: payload.config }).features
+        .markdownTransformers
+      expect(generate('```\n# install deps\n```', defaultTransformers)).toBeNull()
+      expect(generate('```typescript\n# install deps\n```')).toEqual(['block'])
+
+      // Fences that custom block converters claim are converted, including their bare closing fence.
+      const mermaidBlockTransformer: MultilineElementTransformer = {
+        type: 'multiline-element',
+        dependencies: [],
+        export: () => null,
+        regExpEnd: /^[ \t]*```$/,
+        regExpStart: /^```mermaid/,
+        replace: (rootNode) => {
+          rootNode.append($createServerBlockNode({ blockName: '', blockType: 'myBlock' }))
+        },
+      }
+      expect(
+        generate('```mermaid\ngraph TD\n```', [mermaidBlockTransformer, ...defaultTransformers]),
+      ).toEqual(['block'])
+
+      const inlineFenceBlockTransformer: TextMatchTransformer = {
+        type: 'text-match',
+        dependencies: [],
+        importRegExp: /```(\w+)```/,
+        regExp: /```(\w+)```$/,
+        replace: (textNode) => {
+          textNode.replace($createServerInlineBlockNode({ blockType: 'myInlineBlock' }))
+        },
+      }
+      expect(
+        generate('```npm``` is installed', [inlineFenceBlockTransformer, ...defaultTransformers]),
+      ).toEqual(['paragraph'])
+    })
+
+    test('gives pasted blocks and inline blocks new ids', ({ payload }) => {
+      const editorConfig = getFullyFeaturedEditorConfig({ payload })
+      const headlessEditor = createHeadlessEditor({ nodes: getEnabledNodes({ editorConfig }) })
+      // Stand-ins for block jsx imports that keep the id written in the Markdown.
+      const blockTransformer: ElementTransformer = {
+        type: 'element',
+        dependencies: [],
+        export: () => null,
+        regExp: /^<FixedIdBlock \/>$/,
+        replace: (parentNode) => {
+          parentNode.replace(
+            $createServerBlockNode({ id: 'fixed-block-id', blockName: '', blockType: 'myBlock' }),
+          )
+        },
+      }
+      const inlineBlockTransformer: TextMatchTransformer = {
+        type: 'text-match',
+        dependencies: [],
+        importRegExp: /<FixedIdInlineBlock \/>/,
+        regExp: /<FixedIdInlineBlock \/>$/,
+        replace: (textNode) => {
+          textNode.replace(
+            $createServerInlineBlockNode({
+              id: 'fixed-inline-block-id',
+              blockType: 'myInlineBlock',
+            }),
+          )
+        },
+      }
+
+      const ids: string[] = []
+      headlessEditor.update(
+        () => {
+          const collectIds = (nodes: LexicalNode[]) => {
+            for (const node of nodes) {
+              if ($isServerBlockNode(node) || $isServerInlineBlockNode(node)) {
+                ids.push(String(node.getFields().id))
+              } else if ($isElementNode(node)) {
+                collectIds(node.getChildren())
+              }
+            }
+          }
+          collectIds(
+            $generateMarkdownPasteNodes({
+              markdown: '<FixedIdBlock />\n\nText <FixedIdInlineBlock /> here',
+              transformers: [
+                blockTransformer,
+                inlineBlockTransformer,
+                ...editorConfig.features.markdownTransformers,
+              ],
+            }) ?? [],
+          )
+        },
+        { discrete: true },
+      )
+
+      expect(ids).toHaveLength(2)
+      for (const id of ids) {
+        expect(id).toMatch(/^[0-9a-f]{24}$/)
+      }
     })
   })
 

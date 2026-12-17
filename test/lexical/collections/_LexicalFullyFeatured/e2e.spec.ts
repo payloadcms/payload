@@ -1,3 +1,5 @@
+import type { LexicalEditor } from '@payloadcms/richtext-lexical/lexical'
+
 import { expect, test } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -5,6 +7,7 @@ import { fileURLToPath } from 'url'
 import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
 import type { Config } from '../../payload-types.js'
 
+import { saveDocAndAssert } from '../../../__helpers/e2e/helpers.js'
 import { closeNav } from '../../../__helpers/e2e/toggleNav.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
@@ -403,6 +406,133 @@ describe('Lexical Fully Featured', () => {
     await expect(lexical.drawer).toBeHidden()
     await inlineBlock.nth(1).click()
     await expect(lexical.drawer.locator('input').first()).toHaveValue('World changed')
+  })
+  describe('Markdown feature', () => {
+    test('pastes plain-text markdown as rich text in one undo step', async ({ page }) => {
+      await lexical.pastePlainText({
+        text: '# Pasted heading\n\nSome **bold** text\n\n- one\n- two',
+      })
+
+      await expect(lexical.editor.locator('h1')).toHaveText('Pasted heading')
+      await expect(lexical.editor.locator('strong')).toHaveText('bold')
+      await expect(lexical.editor.locator('li')).toHaveCount(2)
+
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect(lexical.editor.locator('h1')).toHaveCount(0)
+      await expect(lexical.editor.locator('li')).toHaveCount(0)
+    })
+
+    test('pastes markdown with Windows line endings', async ({ page }) => {
+      await lexical.pastePlainText({
+        text: '# Heading\r\n\r\n```typescript\r\nconst a = 1\r\n```',
+      })
+
+      await expect(lexical.editor.locator('h1')).toHaveText('Heading')
+      await expect(lexical.editor.locator('.LexicalEditorTheme__block')).toHaveCount(1)
+      // Rendered text hides a trailing carriage return, so check the editor state itself.
+      await expect
+        .poll(() =>
+          lexical.editor.evaluate((element) =>
+            JSON.stringify(
+              (element as { __lexicalEditor: LexicalEditor } & HTMLElement).__lexicalEditor
+                .getEditorState()
+                .toJSON(),
+            ),
+          ),
+        )
+        .not.toContain('\\r')
+
+      // The pasted code block is valid, so the document saves.
+      await saveDocAndAssert(page)
+    })
+
+    test('pastes a markdown table where the selection is', async ({ page }) => {
+      await page.keyboard.type('before')
+      await lexical.pastePlainText({ text: '| a | b |\n| --- | --- |\n| 1 | 2 |' })
+
+      const cells = lexical.editor.locator('table').locator('th, td')
+      await expect(cells).toHaveText(['a', 'b', '1', '2'])
+      await expect(lexical.editor.locator('> p').first()).toHaveText('before')
+
+      // As with any pasted block content, the caret ends at the end of what was pasted.
+      await page.keyboard.type('after')
+      // The table import keeps the spaces around cell text, hence the space before the typed text.
+      await expect(cells.last()).toHaveText('2 after')
+    })
+
+    test('pastes text without markdown as plain text, keeping the formatting at the cursor', async ({
+      page,
+    }) => {
+      await page.keyboard.press('ControlOrMeta+b')
+      await lexical.pastePlainText({ text: 'plain words' })
+
+      await expect(lexical.editor.locator('strong')).toHaveText('plain words')
+    })
+
+    test('pastes tab-separated text as plain text, keeping the formatting at the cursor', async ({
+      page,
+    }) => {
+      await page.keyboard.press('ControlOrMeta+b')
+      await lexical.pastePlainText({ text: 'Name\tAge\nBob\t30' })
+
+      await expect(lexical.editor.locator('strong', { hasText: 'Name' })).toBeVisible()
+      await expect(lexical.editor.locator('strong', { hasText: 'Bob' })).toBeVisible()
+    })
+
+    test('pastes markdown literally with the paste as plain text shortcut', async ({ page }) => {
+      // Shift alone, as in Shift+Insert, is an ordinary paste.
+      await page.keyboard.down('Shift')
+      await lexical.pastePlainText({ text: '# converted' })
+      await page.keyboard.up('Shift')
+      await expect(lexical.editor.locator('h1')).toHaveText('converted')
+
+      await page.keyboard.press('Enter')
+      await page.keyboard.down('Shift')
+      await page.keyboard.down('ControlOrMeta')
+      await lexical.pastePlainText({ text: '# install deps\n__init__.py' })
+      await page.keyboard.up('ControlOrMeta')
+      await page.keyboard.up('Shift')
+
+      await expect(lexical.editor.locator('h1')).toHaveCount(1)
+      await expect(lexical.editor).toContainText('# install deps')
+      await expect(lexical.editor).toContainText('__init__.py')
+    })
+
+    test('pastes markdown literally into inline code', async ({ page }) => {
+      await page.keyboard.type('code')
+      await lexical.editor.getByText('code').dblclick()
+      await lexical.inlineToolbar.locator('[data-button-key="inlineCode"]').click()
+      await expect(lexical.editor.locator('code')).toHaveText('code')
+
+      await lexical.pastePlainText({ text: '**not bold**' })
+
+      await expect(lexical.editor.locator('code')).toHaveText('**not bold**')
+      await expect(lexical.editor.locator('strong')).toHaveCount(0)
+    })
+
+    test('leaves URL pastes to the link feature', async ({ page }) => {
+      await page.keyboard.type('Payload')
+      for (let i = 0; i < 'Payload'.length; i++) {
+        await page.keyboard.press('Shift+ArrowLeft')
+      }
+      // The link feature reads Lexical's selection, which follows the DOM selection asynchronously.
+      await expect
+        .poll(() =>
+          lexical.editor.evaluate((element) => {
+            const editor = (element as { __lexicalEditor: LexicalEditor } & HTMLElement)
+              .__lexicalEditor
+            return editor
+              .getEditorState()
+              .read(() => editor.getEditorState()._selection?.getTextContent())
+          }),
+        )
+        .toBe('Payload')
+      await lexical.pastePlainText({ text: 'https://payloadcms.com' })
+
+      const link = lexical.editor.locator('a')
+      await expect(link).toHaveText('Payload')
+      await expect(link).toHaveAttribute('href', 'https://payloadcms.com')
+    })
   })
 })
 
