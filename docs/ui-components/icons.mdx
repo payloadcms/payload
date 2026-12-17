@@ -18,7 +18,7 @@ import { CopyIcon, EditIcon, PlusIcon, SearchIcon } from '@payloadcms/ui'
 
 <ComponentPreview component="Icons" example="gallery" />
 
-Most icons use the theme’s `--color-icon` token independently of the surrounding text color. Set `--color-icon-override` on an icon or a parent to override the default. For example, use `--color-icon-secondary` for a muted gray that adapts to the theme.
+Set `--color-icon` on an icon or a parent to change the icon color independently of the surrounding text. For example, use `--color-icon-secondary` for a muted gray that adapts to the theme.
 
 ```tsx
 import { DocumentIcon, FolderIcon } from '@payloadcms/ui'
@@ -35,15 +35,15 @@ export function FileIcons() {
 
 ```css
 .file-icons {
-  --color-icon-override: var(--color-icon-secondary);
+  --color-icon: var(--color-icon-secondary);
 }
 
 .file-icons:hover {
-  --color-icon-override: var(--color-icon);
+  --color-icon: inherit;
 }
 ```
 
-Warning, error, success, and spinner icons keep their default colors unless you set `--color-icon-override`. For `ErrorIcon` and `SuccessIcon`, this changes the circle. Set `--icon-symbol-color` to a contrasting color for the mark inside it. Active indicator badges keep their status color.
+Some components, including buttons and status icons, set `--color-icon` directly on the SVG. To change those colors, target the icon itself. For `ErrorIcon` and `SuccessIcon`, this changes the circle. Set `--icon-symbol-color` to a contrasting color for the mark inside it. Active indicator badges keep their status color.
 
 Default dimensions vary according to where each icon is used in the Admin Panel; apply a shared class to the surrounding element when your layout requires a consistent size.
 

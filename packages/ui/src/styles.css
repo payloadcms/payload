@@ -11,7 +11,7 @@
 
 @layer payload-default {
   :where(svg.icon) {
-    color: var(--color-icon-override, var(--color-icon));
+    color: var(--color-icon);
   }
 
   /* Screen reader only */

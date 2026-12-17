@@ -230,7 +230,8 @@
   }
 }
 
-.components-view__icon-override {
+.components-view__icon-override > .icon {
+  --color-icon: inherit;
   --icon-symbol-color: var(--color-bg);
 }
 

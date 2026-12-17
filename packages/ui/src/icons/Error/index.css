@@ -1,7 +1,9 @@
 @layer payload-default {
   .icon--error {
+    --color-icon: var(--color-bg-danger);
+
     .icon__circle {
-      fill: var(--color-icon-override, var(--color-bg-danger));
+      fill: var(--color-icon);
     }
 
     .icon__symbol {

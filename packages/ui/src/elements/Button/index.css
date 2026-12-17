@@ -215,8 +215,10 @@
     }
   }
 
-  .btn__icon > .icon,
-  .btn--withPopup > .popup > .popup__trigger-wrap > .popup-button > .icon {
+  :where(
+    .btn__icon > .icon,
+    .btn--withPopup > .popup > .popup__trigger-wrap > .popup-button > .icon
+  ) {
     --color-icon: var(--btn-icon-color);
   }
 

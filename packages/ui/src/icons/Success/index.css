@@ -1,7 +1,9 @@
 @layer payload-default {
   .icon--success {
+    --color-icon: var(--color-bg-success);
+
     .icon__circle {
-      fill: var(--color-icon-override, var(--color-bg-success));
+      fill: var(--color-icon);
     }
 
     .icon__symbol {
