@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildConfig } from './config/build.js'
 import { APIError } from './errors/APIError.js'
-import { getPayload } from './index.js'
+import { getPayload, reload } from './index.js'
 import { routeError } from './utilities/routeError.js'
+
+vi.mock('ws', () => ({ default: class {} }))
 
 describe('getPayload initialization', () => {
   const cacheKeys = new Set<string>()
@@ -98,6 +100,133 @@ describe('getPayload initialization', () => {
     await expect(getPayload(options)).rejects.toBe(failure)
     expect(await getPayload(options)).toBe(payload)
     expect(completed).toHaveBeenCalledTimes(1)
+  })
+
+  it('should serialize explicit reloads with the cached reload and preserve the newer failure', async () => {
+    const { connect, options } = await createOptions()
+    const payload = await getPayload(options)
+    const config = await options.config
+    const afterHotReload = vi.fn()
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const failure = new Error('Second connection failed')
+
+    connect.mockReturnValueOnce(pending).mockRejectedValueOnce(failure)
+
+    requestReload(options.key)
+    const first = getPayload(options)
+
+    await vi.waitFor(() => expect(connect).toHaveBeenCalledTimes(2))
+
+    const second = reload(
+      { ...config, hooks: { ...config.hooks, afterHotReload: [afterHotReload] } },
+      payload,
+      true,
+    )
+    const rejected = expect(second).rejects.toBe(failure)
+
+    finish()
+    await first
+    await rejected
+
+    expect(afterHotReload).not.toHaveBeenCalled()
+    await expect(getPayload(options)).rejects.toBe(failure)
+  })
+
+  it('should let connection and reload hooks acquire the instance without waiting on themselves', async () => {
+    const { connect, options } = await createOptions()
+    const payload = await getPayload(options)
+    const config = await options.config
+    const acquire = async () => {
+      expect(await getPayload(options)).toBe(payload)
+    }
+
+    connect.mockImplementationOnce(acquire)
+    await reload(
+      { ...config, hooks: { ...config.hooks, afterHotReload: [acquire] } },
+      payload,
+      true,
+    )
+  })
+
+  it('should preserve a failed connection across a models-only reload', async () => {
+    const { connect, options } = await createOptions()
+    const payload = await getPayload(options)
+    const failure = new Error('Connection failed')
+    const offline = { ...options, disableDBConnect: true }
+
+    connect.mockRejectedValueOnce(failure)
+    requestReload(options.key)
+    const failedReload = getPayload(options)
+    const waiter = getPayload(offline)
+
+    await expect(failedReload).rejects.toBe(failure)
+    expect(await waiter).toBe(payload)
+    expect(await getPayload(offline)).toBe(payload)
+
+    requestReload(options.key)
+    const invalid = Promise.reject(new Error('Invalid config'))
+
+    await expect(getPayload({ ...offline, config: invalid })).rejects.toThrow('Invalid config')
+    expect(await getPayload(offline)).toBe(payload)
+    await expect(getPayload(options)).rejects.toBe(failure)
+    expect(connect).toHaveBeenCalledTimes(2)
+
+    requestReload(options.key)
+    expect(await getPayload(options)).toBe(payload)
+    expect(connect).toHaveBeenCalledTimes(3)
+  })
+
+  it('should preserve the original failure with a read-only initialization marker', async () => {
+    const { connect, options } = await createOptions()
+
+    await getPayload(options)
+    const failure = Object.defineProperty(new Error('Original failure'), 'payloadInitError', {
+      value: true,
+    })
+
+    connect.mockRejectedValueOnce(failure)
+    requestReload(options.key)
+    for (let i = 0; i < 2; i++) {
+      await expect(getPayload(options)).rejects.toBe(failure)
+    }
+
+    const frozen = Object.freeze(new Error('Immutable error'))
+
+    connect.mockRejectedValueOnce(frozen)
+    requestReload(options.key)
+    await expect(getPayload(options)).rejects.toMatchObject({
+      cause: frozen,
+      payloadInitError: true,
+    })
+  })
+
+  it('should keep a config save that arrived during a failing connection', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('DISABLE_PAYLOAD_HMR', 'false')
+    const { _payload } = global as typeof global & {
+      _payload: Map<string, { ws: { onmessage: (event: { data: string }) => void } }>
+    }
+    const notify = () => {
+      _payload
+        .get(options.key)!
+        .ws.onmessage({ data: JSON.stringify({ type: 'serverComponentChanges' }) })
+    }
+    const { connect, options } = await createOptions()
+
+    const payload = await getPayload(options)
+
+    connect.mockImplementationOnce(async () => {
+      notify()
+      throw new Error('Failed before the saved correction')
+    })
+    notify()
+
+    await expect(getPayload(options)).rejects.toThrow('Failed before the saved correction')
+    expect(await getPayload(options)).toBe(payload)
+    expect(connect).toHaveBeenCalledTimes(3)
   })
 
   it('should wait for a new reload before repeating failed connection work', async () => {

@@ -5,10 +5,8 @@ import { APIError } from 'payload'
 
 import type { MongooseAdapter } from '../index.js'
 
-// A transaction can span several collections. Keep it registered for normal rollback.
+// Keep stale sessions registered until their owners roll them back.
 const staleSessions = new WeakSet<ClientSession>()
-// Locale proxies share transaction state with the original request, but have a different identity.
-const staleTransaction = Symbol('staleTransaction')
 
 export function invalidateActiveTransactions(db: MongooseAdapter): void {
   for (const session of Object.values(db.sessions)) {
@@ -16,24 +14,12 @@ export function invalidateActiveTransactions(db: MongooseAdapter): void {
   }
 }
 
-export function assertValidSession({
-  req,
-  session,
-}: {
-  req?: { [staleTransaction]?: boolean } & Partial<PayloadRequest>
-  session?: ClientSession
-}): void {
-  // A fresh transaction may reuse this request, but completing it must not
-  // authorize the interrupted outer operation to continue without a session.
-  if (
-    (session && staleSessions.has(session)) ||
-    (req?.[staleTransaction] && !session?.inTransaction())
-  ) {
-    if (req) {
-      // A nested rollback removes transactionID before the outer operation resumes.
-      req[staleTransaction] = true
-    }
+export function isStaleSession(session: ClientSession): boolean {
+  return staleSessions.has(session)
+}
 
+export function assertValidSession(session: ClientSession): void {
+  if (isStaleSession(session)) {
     throw new APIError(
       'MongoDB collection binding changed or a model rebuild failed during the transaction. Retry the operation.',
     )
@@ -49,34 +35,32 @@ export async function getSession(
   db: MongooseAdapter,
   req?: Partial<PayloadRequest>,
 ): Promise<ClientSession | undefined> {
-  let transactionID = req?.transactionID
+  const id = req?.transactionID
+  const transactionID = id instanceof Promise ? await id : id
 
-  if (transactionID instanceof Promise) {
-    transactionID = await transactionID
-  }
-
-  db.payload._reload?.check()
-
-  const session = transactionID ? db.sessions[transactionID] : undefined
-
-  assertValidSession({ req, session })
-
-  if (!transactionID || !session) {
+  if (!transactionID) {
+    db.payload._reload?.check()
+    if (req?._transactionError) {
+      throw req._transactionError
+    }
     return
   }
 
-  // Defensive check for race conditions where:
-  // 1. Session was retrieved from db.sessions
-  // 2. Another operation committed/rolled back and ended the session
-  // 3. This operation tries to use the now-ended session
-  // Note: This shouldn't normally happen as sessions are deleted from db.sessions
-  // after commit/rollback, but can occur due to async timing where we hold
-  // a reference to a session object that gets ended before we use it.
-  if (!session.inTransaction()) {
-    // Clean up the orphaned session reference
-    delete db.sessions[transactionID]
-    return undefined
-  }
+  try {
+    db.payload._reload?.check()
+    const session = db.sessions[transactionID]
+    if (!session?.inTransaction()) {
+      delete db.sessions[transactionID]
+      throw new APIError('MongoDB transaction is no longer active.')
+    }
 
-  return session
+    assertValidSession(session)
+    return session
+  } catch (error) {
+    // Nested rollback clears the shared ID before the owner resumes.
+    if (req && error instanceof Error) {
+      req._transactionError = error
+    }
+    throw error
+  }
 }

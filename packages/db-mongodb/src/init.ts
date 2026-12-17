@@ -30,6 +30,10 @@ export const init: Init = async function init(this: MongooseAdapter) {
 
   try {
     if (this.afterCreateConnection) {
+      // The callback can write through the retained connection before it fails.
+      if (this.payload._reload) {
+        this.payload._reload.retry = false
+      }
       await this.afterCreateConnection(this)
     }
 
@@ -167,5 +171,6 @@ const bindingsChanged = ({
   previous: Record<string, CollectionModel>
 }) =>
   Object.entries(previous).some(
-    ([slug, model]) => model.collection.name !== next[slug]?.collection.name,
+    ([slug, model]) =>
+      !Object.hasOwn(next, slug) || model.collection.name !== next[slug]!.collection.name,
   )
