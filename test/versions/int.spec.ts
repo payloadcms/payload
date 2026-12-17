@@ -3921,6 +3921,90 @@ describe('Versions', () => {
         ).rejects.toThrow(Forbidden)
       })
 
+      const seedCollectionRestoreReadAccess = async (): Promise<{
+        docID: number | string
+        versionID: number | string
+      }> => {
+        const doc = await payload.create({
+          collection: restoreAccessCollectionSlug,
+          data: { title: 'historical' },
+        })
+        createdCollectionDocIDs.push(doc.id)
+
+        await payload.update({
+          id: doc.id,
+          collection: restoreAccessCollectionSlug,
+          data: { title: 'current' },
+        })
+
+        const versions = await payload.findVersions({
+          collection: restoreAccessCollectionSlug,
+          limit: 100,
+          where: { parent: { equals: doc.id } },
+        })
+        const target = versions.docs.find((version) => version.version.title === 'historical')
+
+        return { docID: doc.id, versionID: target!.id }
+      }
+
+      it('should throw Forbidden when restoring a collection version without read-version access', async () => {
+        const { docID, versionID } = await seedCollectionRestoreReadAccess()
+
+        await expect(
+          payload.restoreVersion({
+            id: versionID,
+            collection: restoreAccessCollectionSlug,
+            // Allow the update so the read-version check is isolated.
+            context: { readVersionsMode: 'deny', restoreAccessMode: 'allow' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findByID({
+          id: docID,
+          collection: restoreAccessCollectionSlug,
+          draft: true,
+        })
+        expect(current.title).toBe('current')
+      })
+
+      it('should throw Forbidden when collection read-version access filters out the selected version', async () => {
+        const { docID, versionID } = await seedCollectionRestoreReadAccess()
+
+        await expect(
+          payload.restoreVersion({
+            id: versionID,
+            collection: restoreAccessCollectionSlug,
+            // Allow the update so the read-version check is isolated.
+            context: { readVersionsMode: 'constrained', restoreAccessMode: 'allow' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findByID({
+          id: docID,
+          collection: restoreAccessCollectionSlug,
+          draft: true,
+        })
+        expect(current.title).toBe('current')
+      })
+
+      it('should restore a collection version when read-version and update access allow it', async () => {
+        const { versionID } = await seedCollectionRestoreReadAccess()
+
+        const restored = await payload.restoreVersion({
+          id: versionID,
+          collection: restoreAccessCollectionSlug,
+          context: { restoreAccessMode: 'allow' },
+          overrideAccess: false,
+          user,
+        })
+
+        expect(restored.title).toBe('historical')
+      })
+
       it('should deny restoring a published global version when update access denies publishing', async () => {
         await payload.updateGlobal({
           slug: restoreAccessGlobalSlug,

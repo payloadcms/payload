@@ -49,6 +49,7 @@ export const sentryPlugin = (pluginOptions: PluginOptions) => {
         },
       },
       hooks: {
+        ...config.hooks,
         afterError: [
           ...(config.hooks?.afterError ?? []),
           async (args) => {
