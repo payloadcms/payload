@@ -245,6 +245,7 @@
     "tsx": "4.23.15",
     "turbo": "^2.5.4",
     "typescript": "catalog:",
+    "vite": "7.3.5",
     "vitest": "4.1.2",
     "wrangler": "~4.61.1",
     "zod": "4.3.6"
