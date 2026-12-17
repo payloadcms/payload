@@ -57,16 +57,6 @@ export type GenerateImage<T = any> = (
   } & PartialDocumentInfoContext,
 ) => { id: number | string } | number | Promise<{ id: number | string } | number | string> | string
 
-export type GenerateURL<T = any> = (
-  args: {
-    collectionConfig?: CollectionConfig
-    doc: T
-    globalConfig?: GlobalConfig
-    locale?: string
-    req: PayloadRequest
-  } & PartialDocumentInfoContext,
-) => Promise<string> | string
-
 export type SEOPluginConfig = {
   /**
    * Collections to include the SEO fields in
@@ -81,13 +71,6 @@ export type SEOPluginConfig = {
   generateDescription?: GenerateDescription
   generateImage?: GenerateImage
   generateTitle?: GenerateTitle
-  /**
-   * Generates the URL shown in the search preview. Defaults to the `generateFrontendURL` of the
-   * collection or global, with paths resolved against `serverURL`.
-   *
-   * @deprecated Add `generateFrontendURL` to your collections and globals instead. Will be removed in v5.
-   */
-  generateURL?: GenerateURL
   /**
    * Globals to include the SEO fields in
    */

@@ -29,6 +29,8 @@ import { slugField } from '@/fields/slug'
 
 export const Posts: CollectionConfig = {
   slug: 'posts',
+  generateFrontendURL: ({ doc, req }) =>
+    doc.slug ? `/${req.locale}/posts/${encodeURIComponent(doc.slug)}` : null,
   access: {
     create: authenticated,
     delete: authenticated,

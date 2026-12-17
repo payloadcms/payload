@@ -12,7 +12,7 @@ This plugin allows you to easily manage SEO metadata for your application from w
 
 As users are editing documents within the Admin Panel, they have the option to "auto-generate" these fields. When clicked, this plugin will execute your own custom functions that re-generate the title, description, and image. This way you can build your own SEO writing assistance directly into your application. For example, you could append your site name onto the page title, or use the document's excerpt field as the description, or even integrate with some third-party API to generate the image using AI.
 
-To help you visualize what your page might look like in a search engine, a preview is rendered on the page just beneath the meta fields. This preview is updated in real-time as you edit your metadata. There are also visual indicators to help you write effective meta, such as a character counter for the title and description fields. You can even inject your own custom fields into the `meta` field group as your application requires, like `og:title` or `json-ld`. If you've ever used something like Yoast SEO, this plugin might feel very familiar.
+To help you visualize what your page might look like in a search engine, a preview is rendered on the page just beneath the meta fields. This preview is updated in real-time as you edit your metadata, and shows the URL returned by the [`generateFrontendURL`](../configuration/collections#frontend-url) of the collection or global, with paths resolved against your `serverURL`. There are also visual indicators to help you write effective meta, such as a character counter for the title and description fields. You can even inject your own custom fields into the `meta` field group as your application requires, like `og:title` or `json-ld`. If you've ever used something like Yoast SEO, this plugin might feel very familiar.
 
 <Banner type="info">
   This plugin is completely open-source and the [source code can be found
@@ -192,30 +192,6 @@ A function that allows you to return any meta image, including from the document
 
 For a full list of arguments, see the [`generateTitle`](#generatetitle) function.
 
-##### `generateURL`
-
-The search preview shows the URL of your page. By default, it's the URL returned by the [`generateFrontendURL`](../configuration/collections#frontend-url) of the collection or global, with paths resolved against your `serverURL`, so you usually don't need this option.
-
-<Banner type="warning">
-  `generateURL` is deprecated and will be removed in v5. Use
-  `generateFrontendURL` on your collections and globals instead.
-</Banner>
-
-If you pass it, it overrides the default:
-
-```ts
-// payload.config.ts
-{
-  // ...
-  seoPlugin({
-    generateURL: ({ doc, collectionSlug }) =>
-      `https://yoursite.com/${collectionSlug}/${doc?.slug}`,
-  })
-}
-```
-
-For a full list of arguments, see the [`generateTitle`](#generatetitle) function.
-
 #### `interfaceName`
 
 Rename the meta group interface name that is generated for TypeScript and GraphQL.
@@ -270,7 +246,7 @@ MetaTitleField({
 })
 
 PreviewField({
-  // if the `generateUrl` function is configured
+  // if the collection or global has `generateFrontendURL`
   hasGenerateFn: true,
 
   // field paths to match the target field for data
@@ -301,7 +277,6 @@ import type {
   PluginConfig,
   GenerateTitle,
   GenerateDescription,
-  GenerateURL,
 } from '@payloadcms/plugin-seo/types'
 ```
 

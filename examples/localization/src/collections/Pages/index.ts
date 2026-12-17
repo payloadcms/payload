@@ -22,6 +22,8 @@ import {
 } from '@payloadcms/plugin-seo/fields'
 export const Pages: CollectionConfig = {
   slug: 'pages',
+  generateFrontendURL: ({ doc, req }) =>
+    doc.slug ? `/${req.locale}/${encodeURIComponent(doc.slug)}` : null,
   access: {
     create: authenticated,
     delete: authenticated,

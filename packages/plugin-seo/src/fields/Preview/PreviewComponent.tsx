@@ -20,7 +20,7 @@ import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
 import type { PluginSEOTranslationKeys, PluginSEOTranslations } from '../../translations/index.js'
-import type { GenerateURL } from '../../types.js'
+import type { GenerateTitle } from '../../types.js'
 
 type PreviewProps = {
   readonly descriptionPath?: string
@@ -79,7 +79,7 @@ export const PreviewComponent: React.FC<PreviewProps> = (props) => {
         locale: locale?.code,
         title,
       } satisfies Omit<
-        Parameters<GenerateURL>[0],
+        Parameters<GenerateTitle>[0],
         'collectionConfig' | 'globalConfig' | 'hasPublishedDoc' | 'req' | 'versionCount'
       >),
       credentials: 'include',

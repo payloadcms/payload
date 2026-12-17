@@ -31,6 +31,7 @@ import { removeGroupByTrue } from './transforms/remove-group-by-true/index.js'
 import { removeLexicalInternalDocToHref } from './transforms/remove-lexical-internal-doc-to-href/index.js'
 import { removeLocalizeStatusConfig } from './transforms/remove-localize-status-config/index.js'
 import { removePublishSpecificLocale } from './transforms/remove-publish-specific-locale/index.js'
+import { removeSEOGenerateURL } from './transforms/remove-seo-generate-url/index.js'
 import { removeStorageAlwaysInsertFields } from './transforms/remove-storage-always-insert-fields/index.js'
 import { removeVersionsTrue } from './transforms/remove-versions-true/index.js'
 import { renameDiffValueProps } from './transforms/rename-diff-value-props/index.js'
@@ -74,6 +75,7 @@ export const transforms: Transform[] = [
   removePublishSpecificLocale,
   removeStorageAlwaysInsertFields,
   removeLexicalInternalDocToHref,
+  removeSEOGenerateURL,
   renameTypescriptSchemaToJsonSchema,
   renameExperimentalTableFeature,
 ]

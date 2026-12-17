@@ -11,13 +11,7 @@ import {
 } from 'payload'
 import { deepMergeSimple } from 'payload/shared'
 
-import type {
-  GenerateDescription,
-  GenerateImage,
-  GenerateTitle,
-  GenerateURL,
-  SEOPluginConfig,
-} from './types.js'
+import type { GenerateDescription, GenerateImage, GenerateTitle, SEOPluginConfig } from './types.js'
 
 import { MetaDescriptionField } from './fields/MetaDescription/index.js'
 import { MetaImageField } from './fields/MetaImage/index.js'
@@ -51,7 +45,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
             ]
           : []),
         PreviewField({
-          hasGenerateFn: typeof pluginConfig?.generateURL === 'function' || hasGenerateFrontendURL,
+          hasGenerateFn: hasGenerateFrontendURL,
         }),
       ]
 
@@ -347,14 +341,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
 
             let result = ''
 
-            if (pluginConfig.generateURL) {
-              result = await pluginConfig.generateURL({
-                ...data,
-                collectionConfig,
-                globalConfig,
-                req,
-              } satisfies Parameters<GenerateURL>[0])
-            } else if (collectionConfig || globalConfig) {
+            if (collectionConfig || globalConfig) {
               const url = await req.payload.generateFrontendURL({
                 ...(collectionConfig
                   ? { collection: collectionConfig.slug }

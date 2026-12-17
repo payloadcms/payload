@@ -8,7 +8,7 @@ interface FieldFunctionProps {
    */
   descriptionPath?: string
   /**
-   * Tell the component if the generate function is available as configured in the plugin config
+   * Whether the collection or global has `generateFrontendURL`, which generates the URL shown in the preview
    */
   hasGenerateFn?: boolean
   overrides?: Partial<UIField>
