@@ -1,13 +1,12 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
-export const SwapIcon: React.FC<IconProps> = ({ className, color }) => (
+export const SwapIcon: React.FC<{
+  readonly className?: string
+}> = ({ className }) => (
   <svg
-    className={getIconClassName({ name: 'swap', className, color })}
+    className={['icon', 'icon--swap', className].filter(Boolean).join(' ')}
     fill="none"
     height={24}
     viewBox="0 0 24 24"

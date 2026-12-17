@@ -1,5 +1,5 @@
 @layer payload-default {
   .icon--warning {
-    color: var(--color-bg-warning);
+    color: var(--icon-color, var(--color-bg-warning));
   }
 }

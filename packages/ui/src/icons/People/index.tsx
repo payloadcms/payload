@@ -1,8 +1,5 @@
 import React from 'react'
 
-import type { SizedIconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -12,9 +9,12 @@ const paths = {
   24: 'M10 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m1 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m4.5 4.5a2.5 2.5 0 0 0-2.5 2.5c0-.686-.153-1.336-.428-1.918A3.5 3.5 0 0 1 19 15.5v2a.5.5 0 0 1-1 0v-2a2.5 2.5 0 0 0-2.5-2.5m-7 0A2.5 2.5 0 0 0 6 15.5v2a.5.5 0 0 1-1 0v-2a3.5 3.5 0 1 1 7 0v2a.5.5 0 0 1-1 0v-2A2.5 2.5 0 0 0 8.5 13M17 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m1 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
 }
 
-export const PeopleIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
+export const PeopleIcon: React.FC<{
+  readonly className?: string
+  readonly size?: 16 | 24
+}> = ({ className, size = 24 }) => (
   <svg
-    className={getIconClassName({ name: 'people', className, color })}
+    className={['icon', 'icon--people', className].filter(Boolean).join(' ')}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

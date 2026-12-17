@@ -1,8 +1,5 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -13,14 +10,13 @@ const paths = {
   },
 }
 
-export const SidebarIcon: React.FC<
-  {
-    readonly size?: 16
-  } & IconProps
-> = ({ className, color, size = 16 }) => (
+export const SidebarIcon: React.FC<{
+  readonly className?: string
+  readonly size?: 16
+}> = ({ className, size = 16 }) => (
   <svg
     aria-hidden="true"
-    className={getIconClassName({ name: 'sidebar', className, color })}
+    className={['icon', 'icon--sidebar', className].filter(Boolean).join(' ')}
     fill="none"
     focusable="false"
     height={paths[size].height}

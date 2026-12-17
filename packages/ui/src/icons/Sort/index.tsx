@@ -1,13 +1,12 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
-export const SortDownIcon: React.FC<IconProps> = ({ className, color }) => (
+export const SortDownIcon: React.FC<{
+  readonly className?: string
+}> = ({ className }) => (
   <svg
-    className={getIconClassName({ name: 'sort', className, color })}
+    className={['icon', 'icon--sort', className].filter(Boolean).join(' ')}
     fill="none"
     height={24}
     viewBox="0 0 24 24"
@@ -23,9 +22,11 @@ export const SortDownIcon: React.FC<IconProps> = ({ className, color }) => (
   </svg>
 )
 
-export const SortUpIcon: React.FC<IconProps> = ({ className, color }) => (
+export const SortUpIcon: React.FC<{
+  readonly className?: string
+}> = ({ className }) => (
   <svg
-    className={getIconClassName({ name: 'sort', className, color })}
+    className={['icon', 'icon--sort', className].filter(Boolean).join(' ')}
     fill="none"
     height={24}
     viewBox="0 0 24 24"

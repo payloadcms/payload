@@ -1,21 +1,17 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 /**
  * Interaction Enter icon (24px, from Figma FPL icon.24.interaction.enter.small)
  * Used for the Settings menu row in the UserMenu.
  */
-export const InteractionEnterIcon: React.FC<
-  {
-    readonly size?: number
-  } & IconProps
-> = ({ className, color, size = 24 }) => (
+export const InteractionEnterIcon: React.FC<{
+  readonly className?: string
+  readonly size?: number
+}> = ({ className, size = 24 }) => (
   <svg
-    className={getIconClassName({ name: 'interaction-enter', className, color })}
+    className={['icon', 'icon--interaction-enter', className].filter(Boolean).join(' ')}
     fill="none"
     height={size}
     viewBox="0 0 24 24"

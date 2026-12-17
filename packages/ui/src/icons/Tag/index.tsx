@@ -1,9 +1,5 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
-
 // Path data from Figma fpl/icons/src/icons/
 const paths = {
   // icon-16-tag.tsx
@@ -15,12 +11,12 @@ const paths = {
 export type TagIconProps = {
   className?: string
   size?: 16 | 24
-} & Pick<IconProps, 'color'>
+}
 
-export function TagIcon({ className, color, size = 24 }: TagIconProps) {
+export function TagIcon({ className, size = 24 }: TagIconProps) {
   return (
     <svg
-      className={getIconClassName({ name: 'tag', className, color })}
+      className={[className, 'icon icon--tag'].filter(Boolean).join(' ')}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}

@@ -1,8 +1,5 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -13,14 +10,13 @@ const paths = {
  * Language/translate icon (only 24px variant exists in FPL)
  * Keywords: translate, translation, multilingual, localization, global, international, text
  */
-export const LanguageIcon: React.FC<
-  {
-    readonly size?: 24
-  } & IconProps
-> = ({ className, color, size = 24 }) => {
+export const LanguageIcon: React.FC<{
+  readonly className?: string
+  readonly size?: 24
+}> = ({ className, size = 24 }) => {
   return (
     <svg
-      className={getIconClassName({ name: 'language', className, color })}
+      className={['icon', 'icon--language', className].filter(Boolean).join(' ')}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}

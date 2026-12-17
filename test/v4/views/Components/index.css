@@ -208,6 +208,11 @@
   gap: var(--spacer-3);
 }
 
+.components-view__icon-secondary {
+  --icon-color: var(--color-icon-secondary);
+  --icon-symbol-color: var(--color-bg);
+}
+
 .components-view__icon-pair {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

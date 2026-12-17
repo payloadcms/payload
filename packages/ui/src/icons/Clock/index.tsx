@@ -1,12 +1,11 @@
 import React from 'react'
 
-import type { SizedIconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
-
-export const ClockIcon: React.FC<SizedIconProps> = ({ className, color, size = 16 }) => (
+export const ClockIcon: React.FC<{
+  readonly className?: string
+  readonly size?: 16 | 24
+}> = ({ className, size = 16 }) => (
   <svg
-    className={getIconClassName({ name: 'clock', className, color })}
+    className={['icon', 'icon--clock', className].filter(Boolean).join(' ')}
     fill="none"
     height={size}
     viewBox="0 0 14 14"

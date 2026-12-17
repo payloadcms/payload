@@ -1,11 +1,11 @@
 @layer payload-default {
   .icon--error {
     .icon__circle {
-      fill: var(--color-bg-danger);
+      fill: var(--icon-color, var(--color-bg-danger));
     }
 
     .icon__symbol {
-      stroke: var(--color-text-ondanger);
+      stroke: var(--icon-symbol-color, var(--color-text-ondanger));
     }
   }
 }

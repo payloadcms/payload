@@ -1,9 +1,5 @@
 import React from 'react'
 
-import type { SizedIconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
-
 const paths = {
   // Preview visible paths
   visible: {
@@ -21,17 +17,17 @@ const paths = {
   },
 }
 
-export const PreviewIcon: React.FC<
-  {
-    /** When true, shows the hidden preview icon (indicating "click to hide"). When false, shows the visible preview icon. */
-    readonly active?: boolean
-  } & SizedIconProps
-> = ({ active = true, className, color, size = 16 }) => {
+export const PreviewIcon: React.FC<{
+  /** When true, shows the hidden preview icon (indicating "click to hide"). When false, shows the visible preview icon. */
+  readonly active?: boolean
+  readonly className?: string
+  readonly size?: 16 | 24
+}> = ({ active = true, className, size = 16 }) => {
   const pathData = active ? paths.hidden[size] : paths.visible[size]
 
   return (
     <svg
-      className={getIconClassName({ name: 'preview', className, color })}
+      className={['icon', 'icon--preview', className].filter(Boolean).join(' ')}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}

@@ -170,8 +170,8 @@ export const IconsSection: React.FC<{ selectedComponent: string }> = ({ selected
               <Icon />
               Default
             </div>
-            <div>
-              <Icon color="secondary" />
+            <div className="components-view__icon-secondary">
+              <Icon />
               Secondary
             </div>
           </div>

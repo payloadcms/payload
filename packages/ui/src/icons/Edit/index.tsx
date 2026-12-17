@@ -1,8 +1,5 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -11,9 +8,11 @@ const paths = {
 }
 
 const size = 16
-export const EditIcon: React.FC<IconProps> = ({ className, color }) => (
+export const EditIcon: React.FC<{
+  readonly className?: string
+}> = ({ className }) => (
   <svg
-    className={getIconClassName({ name: 'edit', className, color })}
+    className={['icon', 'icon--edit', className].filter(Boolean).join(' ')}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

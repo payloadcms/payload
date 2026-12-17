@@ -18,16 +18,32 @@ import { CopyIcon, EditIcon, PlusIcon, SearchIcon } from '@payloadcms/ui'
 
 <ComponentPreview component="Icons" example="gallery" />
 
-Most icons inherit the surrounding text color. Pass `color="secondary"` for a muted gray that adapts to the theme using `--color-icon-secondary`.
+Most icons inherit the surrounding text color. Set `--icon-color` on an icon or a parent to change the icon color independently of the text. For example, use `--color-icon-secondary` for a muted gray that adapts to the theme.
 
 ```tsx
 import { DocumentIcon, FolderIcon } from '@payloadcms/ui'
 
-const folderIcon = <FolderIcon color="secondary" />
-const documentIcon = <DocumentIcon color="secondary" />
+export function FileIcons() {
+  return (
+    <div className="file-icons">
+      <FolderIcon />
+      <DocumentIcon />
+    </div>
+  )
+}
 ```
 
-Omit `color` to keep the default warning, error, and success colors. Active indicator badges keep their status color even when the icon is muted.
+```css
+.file-icons {
+  --icon-color: var(--color-icon-secondary);
+}
+
+.file-icons:hover {
+  --icon-color: var(--color-icon);
+}
+```
+
+Warning, error, success, and spinner icons keep their default colors unless you set `--icon-color`. For `ErrorIcon` and `SuccessIcon`, this changes the circle. Set `--icon-symbol-color` to a contrasting color for the mark inside it. Active indicator badges keep their status color.
 
 Default dimensions vary according to where each icon is used in the Admin Panel; apply a shared class to the surrounding element when your layout requires a consistent size.
 

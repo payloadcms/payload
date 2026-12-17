@@ -10,6 +10,10 @@
 @import './css/forms.css';
 
 @layer payload-default {
+  :where(svg.icon) {
+    color: var(--icon-color, currentColor);
+  }
+
   /* Screen reader only */
   .sr-only {
     position: absolute;

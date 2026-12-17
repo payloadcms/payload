@@ -1,8 +1,5 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -21,15 +18,16 @@ const sizes = {
 }
 
 export type SpinnerIconProps = {
+  readonly className?: string
   readonly size?: 'lg' | 'md' | 'sm'
-} & IconProps
+}
 
-export const SpinnerIcon: React.FC<SpinnerIconProps> = ({ className, color, size = 'sm' }) => {
+export const SpinnerIcon: React.FC<SpinnerIconProps> = ({ className, size = 'sm' }) => {
   const dimension = sizes[size]
 
   return (
     <svg
-      className={getIconClassName({ name: 'spinner', className, color })}
+      className={['icon icon--spinner', className].filter(Boolean).join(' ')}
       fill="none"
       height={dimension}
       viewBox={`0 0 ${dimension} ${dimension}`}

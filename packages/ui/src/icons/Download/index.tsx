@@ -1,8 +1,5 @@
 import React from 'react'
 
-import type { SizedIconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths: Record<16 | 24, string> = {
@@ -10,10 +7,13 @@ const paths: Record<16 | 24, string> = {
   24: 'M17.5 15a.5.5 0 0 1 .5.5v1a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 16.5v-1a.5.5 0 0 1 1 0v1a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 1 .5-.5M12 5a.5.5 0 0 1 .5.5v7.793l2.646-2.646a.5.5 0 1 1 .707.707l-3.5 3.5a.5.5 0 0 1-.707 0l-3.5-3.5a.5.5 0 1 1 .708-.707l2.646 2.646V5.5A.5.5 0 0 1 12 5',
 }
 
-export const DownloadIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
+export const DownloadIcon: React.FC<{
+  readonly className?: string
+  readonly size?: 16 | 24
+}> = ({ className, size = 24 }) => (
   <svg
     aria-hidden="true"
-    className={getIconClassName({ name: 'download', className, color })}
+    className={['icon', 'icon--download', className].filter(Boolean).join(' ')}
     fill="none"
     focusable="false"
     height={size}

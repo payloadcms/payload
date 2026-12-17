@@ -1,8 +1,5 @@
 import React from 'react'
 
-import type { IconProps } from '../getIconClassName.js'
-
-import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths: Record<24, string> = {
@@ -10,12 +7,13 @@ const paths: Record<24, string> = {
 }
 
 export type SearchIconProps = {
+  readonly className?: string
   readonly size?: 24
-} & IconProps
+}
 
-export const SearchIcon: React.FC<SearchIconProps> = ({ className, color, size = 24 }) => (
+export const SearchIcon: React.FC<SearchIconProps> = ({ className, size = 24 }) => (
   <svg
-    className={getIconClassName({ name: 'search', className, color })}
+    className={['icon', 'icon--search', className].filter(Boolean).join(' ')}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}
