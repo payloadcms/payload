@@ -50,14 +50,6 @@ When the link is populated, Payload adds the URL to `fields.doc.frontendURL`, an
 
 Without a frontend URL, the converters log an error and fall back to `#` (or an empty href in Markdown).
 
-<Banner type="warning">
-  The `internalDocToHref` prop of `LinkJSXConverter`, `LinkHTMLConverter`,
-  `LinkHTMLConverterAsync` and `LinkFeature` is deprecated and will be removed
-  in v5. If you pass it, it's only used for links without
-  `fields.doc.frontendURL`, and the converters log a warning when they ignore
-  it.
-</Banner>
-
 ### Lexical Blocks
 
 If your rich text includes custom Blocks or Inline Blocks, you must supply custom converters that match each block's slug. This converter is not included by default, as Payload doesn't know how to render your custom blocks.

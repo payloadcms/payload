@@ -20,11 +20,7 @@ import { LinkNode } from '../nodes/LinkNode.js'
 import { attachFrontendURL, stripFrontendURLs } from './frontendURL.js'
 import { linkPopulationPromiseHOC } from './graphQLPopulationPromise.js'
 import { i18n } from './i18n.js'
-import {
-  createAutoLinkNodeJSONSchema,
-  createLinkNodeJSONSchema,
-  type SerializedLinkNode,
-} from './schema.js'
+import { createAutoLinkNodeJSONSchema, createLinkNodeJSONSchema } from './schema.js'
 import { transformExtraFields } from './transformExtraFields.js'
 import { linkValidation } from './validate.js'
 
@@ -73,15 +69,6 @@ export type LinkFeatureServerProps = {
         defaultFields: FieldAffectingData[]
       }) => (Field | FieldAffectingData)[])
     | Field[]
-  /**
-   * Resolves an internal link node to a URL string for use in the markdown converter.
-   * Internal links store a doc reference rather than a URL, so without this the markdown
-   * output will have an empty href: `[link text]()`.
-   *
-   * @deprecated Add `generateFrontendURL` to the linked collections instead. Internal links then
-   * use `fields.doc.frontendURL`, and this is only used for links without one. Will be removed in v5.
-   */
-  internalDocToHref?: (args: { linkNode: SerializedLinkNode }) => string
   /**
    * Sets a maximum population depth for the internal doc default field of link, regardless of the remaining depth when the field is reached.
    * This behaves exactly like the maxDepth properties of relationship and upload fields.
@@ -176,9 +163,7 @@ export const LinkFeature = createServerFeature<
         beforeChange: [stripFrontendURLs],
       },
       i18n,
-      markdownTransformers: [
-        createPayloadLinkTransformer({ internalDocToHref: props.internalDocToHref }),
-      ],
+      markdownTransformers: [createPayloadLinkTransformer()],
       nodes: [
         props?.disableAutoLinks === true
           ? null

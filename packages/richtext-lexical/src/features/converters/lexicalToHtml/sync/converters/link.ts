@@ -4,15 +4,9 @@ import { sanitizeUrl } from 'payload/shared'
 import type { SerializedAutoLinkNode, SerializedLinkNode } from '../../../../../types/nodeTypes.js'
 import type { HTMLConverters } from '../types.js'
 
-let hasWarnedAboutInternalDocToHref = false
-
-export const LinkHTMLConverter: (args: {
-  /**
-   * @deprecated Add `generateFrontendURL` to the linked collections instead. Internal links then
-   * use `fields.doc.frontendURL`, and this is only used for links without one. Will be removed in v5.
-   */
-  internalDocToHref?: (args: { linkNode: SerializedLinkNode }) => string
-}) => HTMLConverters<SerializedAutoLinkNode | SerializedLinkNode> = ({ internalDocToHref }) => ({
+export const LinkHTMLConverter: (
+  args?: Record<string, never>,
+) => HTMLConverters<SerializedAutoLinkNode | SerializedLinkNode> = () => ({
   autolink: ({ node, nodesToHTML, providedDirAttribute, providedStyleTag }) => {
     const children = nodesToHTML({
       nodes: node.children,
@@ -32,16 +26,7 @@ export const LinkHTMLConverter: (args: {
       const frontendURL = node.fields.doc?.frontendURL
 
       if (frontendURL !== undefined) {
-        if (internalDocToHref && !hasWarnedAboutInternalDocToHref) {
-          hasWarnedAboutInternalDocToHref = true
-          // eslint-disable-next-line no-console
-          console.warn(
-            'Lexical => HTML converter: Link converter: internalDocToHref is ignored for links that have a frontend URL from generateFrontendURL, and only used for the rest. internalDocToHref is deprecated and will be removed in v5',
-          )
-        }
         href = frontendURL ?? '#'
-      } else if (internalDocToHref) {
-        href = internalDocToHref({ linkNode: node })
       } else {
         // eslint-disable-next-line no-console
         console.error(

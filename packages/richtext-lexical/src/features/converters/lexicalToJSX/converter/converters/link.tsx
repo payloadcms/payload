@@ -1,15 +1,9 @@
 import type { SerializedAutoLinkNode, SerializedLinkNode } from '../../../../../types/nodeTypes.js'
 import type { JSXConverters } from '../types.js'
 
-let hasWarnedAboutInternalDocToHref = false
-
-export const LinkJSXConverter: (args: {
-  /**
-   * @deprecated Add `generateFrontendURL` to the linked collections instead. Internal links then
-   * use `fields.doc.frontendURL`, and this is only used for links without one. Will be removed in v5.
-   */
-  internalDocToHref?: (args: { linkNode: SerializedLinkNode }) => string
-}) => JSXConverters<SerializedAutoLinkNode | SerializedLinkNode> = ({ internalDocToHref }) => ({
+export const LinkJSXConverter: (
+  args?: Record<string, never>,
+) => JSXConverters<SerializedAutoLinkNode | SerializedLinkNode> = () => ({
   autolink: ({ node, nodesToJSX }) => {
     const children = nodesToJSX({
       nodes: node.children,
@@ -37,15 +31,7 @@ export const LinkJSXConverter: (args: {
       const frontendURL = node.fields.doc?.frontendURL
 
       if (frontendURL !== undefined) {
-        if (internalDocToHref && !hasWarnedAboutInternalDocToHref) {
-          hasWarnedAboutInternalDocToHref = true
-          console.warn(
-            'Lexical => JSX converter: Link converter: internalDocToHref is ignored for links that have a frontend URL from generateFrontendURL, and only used for the rest. internalDocToHref is deprecated and will be removed in v5',
-          )
-        }
         href = frontendURL ?? '#'
-      } else if (internalDocToHref) {
-        href = internalDocToHref({ linkNode: node })
       } else {
         console.error(
           'Lexical => JSX converter: Link converter: found internal link without a frontend URL. Add generateFrontendURL to the linked collection and fetch the document with a depth of at least 1 (the default)',
