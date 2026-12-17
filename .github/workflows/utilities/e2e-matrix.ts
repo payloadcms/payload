@@ -17,6 +17,7 @@ export interface TestConfig {
 }
 
 interface MatrixEntry {
+  artifactSuite: string
   suite: string
   shard: number
   'total-shards': number
@@ -34,6 +35,7 @@ function generateMatrix(testConfigs: TestConfig[]): Matrix {
   for (const { file, shards, parallel = false, cacheComponents = false } of testConfigs) {
     for (let shard = 1; shard <= shards; shard++) {
       include.push({
+        artifactSuite: file.replaceAll('/', '__'),
         suite: file,
         shard,
         'total-shards': shards,
