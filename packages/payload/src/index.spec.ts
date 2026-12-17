@@ -100,6 +100,28 @@ describe('getPayload initialization', () => {
     expect(completed).toHaveBeenCalledTimes(1)
   })
 
+  it('should wait for a new reload before repeating failed connection work', async () => {
+    const { connect, options } = await createOptions()
+    const payload = await getPayload(options)
+    const failure = new Error('Connection hook failed')
+    const effect = vi.fn()
+
+    connect.mockImplementationOnce(async () => {
+      effect()
+      throw failure
+    })
+    requestReload(options.key)
+
+    await expect(getPayload(options)).rejects.toBe(failure)
+    await expect(getPayload(options)).rejects.toBe(failure)
+    expect(connect).toHaveBeenCalledTimes(2)
+    expect(effect).toHaveBeenCalledOnce()
+
+    requestReload(options.key)
+    expect(await getPayload(options)).toBe(payload)
+    expect(connect).toHaveBeenCalledTimes(3)
+  })
+
   it('should share reload failures and retry before returning the cached instance', async () => {
     const { options } = await createOptions()
     const payload = await getPayload(options)

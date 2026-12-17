@@ -1,13 +1,20 @@
 import type { CommitTransaction } from 'payload'
 
+import { APIError } from 'payload'
+
 import type { MongooseAdapter } from '../index.js'
 
 import { assertValidSession } from '../utilities/getSession.js'
 
 export const commitTransaction: CommitTransaction = async function commitTransaction(
   this: MongooseAdapter,
-  incomingID = '',
+  incomingID,
 ) {
+  // A nested rollback removes the ID from the shared request before its owner commits.
+  if (incomingID === undefined && this.transactionOptions) {
+    throw new APIError('Cannot commit a MongoDB transaction that was rolled back.')
+  }
+
   const transactionID = incomingID instanceof Promise ? await incomingID : incomingID
 
   if (!this.sessions[transactionID]) {
@@ -23,6 +30,7 @@ export const commitTransaction: CommitTransaction = async function commitTransac
   const session = this.sessions[transactionID]
 
   try {
+    this.payload?._reload?.check()
     assertValidSession({ session })
   } catch (error) {
     await this.rollbackTransaction(transactionID)

@@ -23,21 +23,19 @@ export function assertValidSession({
   req?: { [staleTransaction]?: boolean } & Partial<PayloadRequest>
   session?: ClientSession
 }): void {
-  const stale = session && staleSessions.has(session)
-
-  if (!stale && req?.[staleTransaction] && session?.inTransaction()) {
-    // A retry with a new active transaction can reuse the request.
-    delete req[staleTransaction]
-  }
-
-  if (stale || req?.[staleTransaction]) {
+  // A fresh transaction may reuse this request, but completing it must not
+  // authorize the interrupted outer operation to continue without a session.
+  if (
+    (session && staleSessions.has(session)) ||
+    (req?.[staleTransaction] && !session?.inTransaction())
+  ) {
     if (req) {
       // A nested rollback removes transactionID before the outer operation resumes.
       req[staleTransaction] = true
     }
 
     throw new APIError(
-      'MongoDB collection binding changed during the transaction. Retry the operation.',
+      'MongoDB collection binding changed or a model rebuild failed during the transaction. Retry the operation.',
     )
   }
 }
@@ -51,15 +49,13 @@ export async function getSession(
   db: MongooseAdapter,
   req?: Partial<PayloadRequest>,
 ): Promise<ClientSession | undefined> {
-  if (!req) {
-    return
-  }
-
-  let transactionID = req.transactionID
+  let transactionID = req?.transactionID
 
   if (transactionID instanceof Promise) {
-    transactionID = await req.transactionID
+    transactionID = await transactionID
   }
+
+  db.payload._reload?.check()
 
   const session = transactionID ? db.sessions[transactionID] : undefined
 
