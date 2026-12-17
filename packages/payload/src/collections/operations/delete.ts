@@ -247,7 +247,13 @@ export const deleteOperation = async <
     // afterRead - Fields, afterRead - Collection, afterDelete - Collection
     // /////////////////////////////////////
 
-    const runAfterDeleteWork = async ({ doc }: { doc: Doc }): Promise<ResultDoc> => {
+    const runAfterDeleteWork = async ({
+      doc,
+      skipDeleteHooks = false,
+    }: {
+      doc: Doc
+      skipDeleteHooks?: boolean
+    }): Promise<ResultDoc> => {
       let result = await afterRead({
         collection: collectionConfig,
         context: req.context,
@@ -283,7 +289,7 @@ export const deleteOperation = async <
         }
       }
 
-      if (collectionConfig.hooks?.afterDelete?.length) {
+      if (!skipDeleteHooks && collectionConfig.hooks?.afterDelete?.length) {
         for (const hook of collectionConfig.hooks.afterDelete) {
           result =
             (await hook({
