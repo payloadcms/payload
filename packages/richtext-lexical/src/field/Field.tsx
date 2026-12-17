@@ -76,19 +76,21 @@ const RichTextComponent: React.FC<
   const editDepth = useEditDepth()
   const { isControlledByParent } = useRichTextView()
 
-  const memoizedValidate = useCallback<Validate>(
-    (value, validationOptions) => {
+  const memoizedValidate = useCallback(
+    (value: Parameters<Validate>[0], validationOptions: Parameters<Validate>[1]) => {
       if (typeof validate === 'function') {
         // @ts-expect-error - vestiges of when tsconfig was not strict. Feel free to improve
         return validate(value, { ...validationOptions, required })
       }
-      return true
+      // Return no verdict instead of `true`: `useField` then keeps the error returned by the
+      // server when the field mounts again (e.g. after switching tabs).
+      return undefined
     },
     // Important: do not add props to the dependencies array.
     // This would cause an infinite loop and endless re-rendering.
     // Removing props from the dependencies array fixed this issue: https://github.com/payloadcms/payload/issues/3709
     [validate, required],
-  )
+  ) as Validate
 
   const {
     customComponents: { AfterInput, BeforeInput, Description, Error, Label } = {},
