@@ -48,6 +48,7 @@ import {
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../versions/buildSingleLocalePublishData.js'
+import { assertPublicationIntent } from '../../versions/drafts/assertPublicationIntent.js'
 import { getLatestGlobalVersion } from '../../versions/getLatestGlobalVersion.js'
 import { resolveLocalizedStatus } from '../../versions/resolveLocalizedStatus.js'
 import { saveVersion } from '../../versions/saveVersion.js'
@@ -101,6 +102,8 @@ export const updateOperation = async <
     unpublishAllLocales: Boolean(args.unpublishAllLocales),
   })
 
+  // Read before `publishAllLocales` sets `_status`: the guard below must tell what the caller sent.
+  const statusSubmitted = args.data?._status !== undefined
   const initialAllLocalesPublicationIntent = normalizeAllLocalesPublicationStatus({
     data: args.data,
     status: initialAllLocalesPublicationStatus,
@@ -234,6 +237,16 @@ export const updateOperation = async <
         throw new Forbidden(req.t)
       }
     }
+
+    await assertPublicationIntent({
+      draft: draftArg,
+      globalConfig,
+      publicationRequested:
+        statusSubmitted ||
+        unpublishAllLocales ||
+        (publishAllLocalesArg !== undefined && publishAllLocales),
+      req,
+    })
 
     let globalJSON: JsonObject = {}
 
