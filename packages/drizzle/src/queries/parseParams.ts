@@ -521,6 +521,28 @@ export function parseParams({
                   break
                 }
 
+                // An untouched checkbox is stored as null but displayed (and filtered) as
+                // unchecked, so `equals: false` must match null as well as false. This
+                // mirrors `not_equals: true` above, which already includes null rows.
+                if (field.type === 'checkbox' && operator === 'equals' && queryValue === false) {
+                  constraints.push(
+                    or(
+                      isNull(resolvedColumn),
+                      buildOperatorConstraint({
+                        adapter,
+                        column: resolvedColumn,
+                        field,
+                        locale,
+                        originalOperator,
+                        path: relationOrPath,
+                        resolvedOperator: 'equals',
+                        value: false,
+                      }),
+                    ),
+                  )
+                  break
+                }
+
                 if (
                   (field.type === 'relationship' || field.type === 'upload') &&
                   Array.isArray(queryValue) &&
