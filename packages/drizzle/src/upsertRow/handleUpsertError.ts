@@ -1,22 +1,19 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { CollectionSlug, PayloadRequest } from 'payload'
 
-import { ValidationError } from "payload";
+import { ValidationError } from 'payload'
 
-import type { DrizzleAdapter } from "../types.js";
-
-// The field part stops before D1's trailing ": SQLITE_CONSTRAINT"
-const sqliteUniqueErrorMessage = /UNIQUE constraint failed: ([^.]+)\.([^.,:\s]+)/;
+import type { DrizzleAdapter } from '../types.js'
 
 type HandleUpsertErrorArgs = {
-  adapter: DrizzleAdapter;
-  collectionSlug?: string;
-  data: Record<string, unknown>;
-  error: unknown;
-  globalSlug?: string;
-  id?: number | string;
-  req?: Partial<PayloadRequest>;
-  tableName: string;
-};
+  adapter: DrizzleAdapter
+  collectionSlug?: string
+  data: Record<string, unknown>
+  error: unknown
+  globalSlug?: string
+  id?: number | string
+  req?: Partial<PayloadRequest>
+  tableName: string
+}
 
 /**
  * Handles unique constraint violation errors from PostgreSQL and SQLite,
@@ -33,55 +30,51 @@ export const handleUpsertError = async ({
   req,
   tableName,
 }: HandleUpsertErrorArgs): Promise<never> => {
-  const error = isRecord(caughtError) && "cause" in caughtError ? caughtError.cause : caughtError;
-  const errorRecord = isRecord(error) ? error : undefined;
-  const errorCode = errorRecord?.code;
-  const errorMessage = typeof errorRecord?.message === "string" ? errorRecord.message : undefined;
-
-  // D1 doesn't set libSQL's error codes, so its unique violations can only be told apart by message
-  const isSQLiteUniqueError =
-    errorCode === "SQLITE_CONSTRAINT_UNIQUE" ||
-    (!errorCode && typeof errorMessage === "string" && sqliteUniqueErrorMessage.test(errorMessage));
+  const error = isRecord(caughtError) && 'cause' in caughtError ? caughtError.cause : caughtError
+  const errorRecord = isRecord(error) ? error : undefined
+  const errorCode = errorRecord?.code
+  const errorMessage = typeof errorRecord?.message === 'string' ? errorRecord.message : undefined
 
   // PostgreSQL: 23505, SQLite: SQLITE_CONSTRAINT_UNIQUE
-  if (errorCode === "23505" || isSQLiteUniqueError) {
-    let fieldName: null | string = null;
+  if (errorCode === '23505' || errorCode === 'SQLITE_CONSTRAINT_UNIQUE') {
+    let fieldName: null | string = null
 
-    if (errorCode === "23505") {
+    if (errorCode === '23505') {
       // PostgreSQL - extract field name from constraint
       const constraint =
-        typeof errorRecord?.constraint === "string" ? errorRecord.constraint : undefined;
-      const detail = typeof errorRecord?.detail === "string" ? errorRecord.detail : undefined;
+        typeof errorRecord?.constraint === 'string' ? errorRecord.constraint : undefined
+      const detail = typeof errorRecord?.detail === 'string' ? errorRecord.detail : undefined
 
       if (constraint && adapter.fieldConstraints?.[tableName]?.[constraint]) {
-        fieldName = adapter.fieldConstraints[tableName][constraint];
+        fieldName = adapter.fieldConstraints[tableName][constraint]
       } else {
-        const replacement = `${tableName}_`;
+        const replacement = `${tableName}_`
         if (constraint?.includes(replacement)) {
-          const replacedConstraint = constraint.replace(replacement, "");
+          const replacedConstraint = constraint.replace(replacement, '')
           if (replacedConstraint && adapter.fieldConstraints[tableName]?.[replacedConstraint]) {
-            fieldName = adapter.fieldConstraints[tableName][replacedConstraint];
+            fieldName = adapter.fieldConstraints[tableName][replacedConstraint]
           }
         }
       }
 
       if (!fieldName && detail) {
         // Extract from detail: "Key (field)=(value) already exists."
-        const regex = /Key \(([^)]+)\)=\(([^)]+)\)/;
-        const match: string[] = detail.match(regex);
+        const regex = /Key \(([^)]+)\)=\(([^)]+)\)/
+        const match: string[] = detail.match(regex)
         if (match && match[1]) {
-          fieldName = match[1];
+          fieldName = match[1]
         }
       }
-    } else if (isSQLiteUniqueError) {
+    } else if (errorCode === 'SQLITE_CONSTRAINT_UNIQUE') {
       // SQLite - extract from message: "UNIQUE constraint failed: table.field[, table.field2, ...]"
-      const match: string[] = errorMessage?.match(sqliteUniqueErrorMessage);
+      const regex = /UNIQUE constraint failed: ([^.]+)\.([^.,]+)/
+      const match: string[] = errorMessage?.match(regex)
       if (match && match[2]) {
         if (adapter.fieldConstraints[tableName]) {
-          fieldName = adapter.fieldConstraints[tableName][`${match[2]}_idx`];
+          fieldName = adapter.fieldConstraints[tableName][`${match[2]}_idx`]
         }
         if (!fieldName) {
-          fieldName = match[2];
+          fieldName = match[2]
         }
       }
     }
@@ -92,7 +85,7 @@ export const handleUpsertError = async ({
       data,
       fieldName,
       req,
-    });
+    })
 
     throw new ValidationError(
       {
@@ -102,9 +95,9 @@ export const handleUpsertError = async ({
           {
             message: req?.t
               ? req.t(
-                  isTrashedConflict ? "error:valueMustBeUniqueInTrash" : "error:valueMustBeUnique",
+                  isTrashedConflict ? 'error:valueMustBeUniqueInTrash' : 'error:valueMustBeUnique',
                 )
-              : "Value must be unique",
+              : 'Value must be unique',
             path: fieldName,
             tableName,
           },
@@ -113,15 +106,15 @@ export const handleUpsertError = async ({
         req,
       },
       req?.t,
-    );
+    )
   }
 
   // Re-throw non-constraint errors
-  throw caughtError;
-};
+  throw caughtError
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return typeof value === 'object' && value !== null
 }
 
 async function isUniqueConflictInTrash({
@@ -131,20 +124,20 @@ async function isUniqueConflictInTrash({
   fieldName,
   req,
 }: {
-  collection?: string;
-  data: Record<string, unknown>;
-  fieldName: null | string;
-  id?: number | string;
-  req?: Partial<PayloadRequest>;
+  collection?: string
+  data: Record<string, unknown>
+  fieldName: null | string
+  id?: number | string
+  req?: Partial<PayloadRequest>
 }): Promise<boolean> {
   if (!collection || !fieldName || !req?.payload?.collections[collection]?.config.trash) {
-    return false;
+    return false
   }
 
-  const value = getNestedValue(data, fieldName);
+  const value = getNestedValue(data, fieldName)
 
-  if (value === null || typeof value === "undefined") {
-    return false;
+  if (value === null || typeof value === 'undefined') {
+    return false
   }
 
   try {
@@ -160,28 +153,28 @@ async function isUniqueConflictInTrash({
         and: [
           { [fieldName]: { equals: value } },
           { deletedAt: { exists: true } },
-          ...(typeof id !== "undefined" ? [{ id: { not_equals: id } }] : []),
+          ...(typeof id !== 'undefined' ? [{ id: { not_equals: id } }] : []),
         ],
       },
-    });
+    })
 
-    return docs.length > 0;
+    return docs.length > 0
   } catch {
     // Preserve the original unique-constraint error if the diagnostic lookup fails.
-    return false;
+    return false
   }
 }
 
 function getNestedValue(data: Record<string, unknown>, path: string): unknown {
-  let value: unknown = data;
+  let value: unknown = data
 
-  for (const segment of path.split(".")) {
-    if (value === null || typeof value !== "object" || !Object.hasOwn(value, segment)) {
-      return undefined;
+  for (const segment of path.split('.')) {
+    if (value === null || typeof value !== 'object' || !Object.hasOwn(value, segment)) {
+      return undefined
     }
 
-    value = (value as Record<string, unknown>)[segment];
+    value = (value as Record<string, unknown>)[segment]
   }
 
-  return value;
+  return value
 }
