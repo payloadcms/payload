@@ -463,7 +463,7 @@
     "lexical": "0.50.0",
     "mdast-util-from-markdown": "2.0.2",
     "mdast-util-mdx-jsx": "3.1.3",
-    "micromark-extension-mdx-jsx": "3.0.1",
+    "micromark-extension-mdx-jsx": "3.0.2",
     "qs-esm": "8.0.1",
     "react-error-boundary": "4.1.2",
     "ts-essentials": "10.0.3",
