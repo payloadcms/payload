@@ -235,9 +235,12 @@ export async function buildSearchParam({
             payload,
             where: {
               [subPath]: {
-                // Use the sanitized value/operator pair (e.g. checkbox
-                // `equals: false` becomes `in: [false, null]`), not the raw input.
-                [formattedOperator]: formattedValue,
+                // Forward the raw value with the original operator: the subquery
+                // re-sanitizes against the subfield (e.g. a checkbox subfield's
+                // `equals: false` becomes `in: [false, null]` there). The value
+                // sanitized above is against the relationship field itself and
+                // can be `undefined` for subfield queries like `author.name`.
+                [operator]: val,
               },
             },
           })
