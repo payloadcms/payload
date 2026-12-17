@@ -77,18 +77,27 @@ export const attachFrontendURL = async ({
 
   let frontendURL: null | string | undefined
 
-  if (collection) {
-    frontendURL = await collection.generateFrontendURL?.({
-      collection,
-      doc: doc as Partial<DataFromCollectionSlug<CollectionSlug>>,
-      req,
+  // The doc may be partial (select, defaultPopulate), so a throwing function must not fail the read.
+  try {
+    if (collection) {
+      frontendURL = await collection.generateFrontendURL?.({
+        collection,
+        doc: doc as Partial<DataFromCollectionSlug<CollectionSlug>>,
+        req,
+      })
+    } else if (global) {
+      frontendURL = await global.generateFrontendURL?.({
+        doc: doc as Partial<DataFromGlobalSlug<GlobalSlug>>,
+        global,
+        req,
+      })
+    }
+  } catch (err) {
+    req.payload.logger.error({
+      err,
+      msg: `There was an error generating the frontend URL for ${(collection ?? global)?.slug}`,
     })
-  } else if (global) {
-    frontendURL = await global.generateFrontendURL?.({
-      doc: doc as Partial<DataFromGlobalSlug<GlobalSlug>>,
-      global,
-      req,
-    })
+    frontendURL = null
   }
 
   doc[frontendURLFieldName] = frontendURL || null

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync } from 'fs'
 import path from 'path'
 import { type BlocksField, getPayload } from 'payload'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
@@ -168,6 +168,28 @@ test.suite('Config', { config: './config.ts' }, () => {
         createdPageIDs.push(page.id)
 
         expect(page.frontendURL).toBeNull()
+      })
+
+      test('should log the error and set the frontend URL to null when generateFrontendURL throws', async ({
+        payload,
+      }) => {
+        const logErrorSpy = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+
+        const page = await payload.create({ collection: 'pages', data: { title: 'throw' } })
+        createdPageIDs.push(page.id)
+
+        const foundPage = await payload.findByID({ id: page.id, collection: 'pages' })
+
+        expect(page.frontendURL).toBeNull()
+        expect(foundPage.frontendURL).toBeNull()
+        expect(foundPage.title).toBe('throw')
+        expect(logErrorSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            msg: 'There was an error generating the frontend URL for pages',
+          }),
+        )
+
+        logErrorSpy.mockRestore()
       })
 
       test('should only add the frontend URL when it is selected', async ({ payload }) => {
