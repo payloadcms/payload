@@ -3,7 +3,8 @@ import type { IndexDirection, IndexOptions, Schema } from 'mongoose'
 import type { FlattenedField, Payload, PayloadRequest, SanitizedConfig } from 'payload'
 
 import assert from 'node:assert/strict'
-import { buildConfig, isolateObjectProperty, reload } from 'payload'
+import { buildConfig, getPayload, isolateObjectProperty, killTransaction, reload } from 'payload'
+import { vi } from 'vitest'
 
 import type { SchemaCachePage } from './payload-types.js'
 
@@ -362,15 +363,136 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
         await payload.db.rollbackTransaction(first)
         await payload.db.rollbackTransaction(second)
         await reload(config, payload, true)
-      }
+        const result = await payload.db.collections[numericTargetsSlug]!.deleteMany({
+          title: 'Pending rebuild',
+        })
 
-      const { totalDocs } = await payload.count({
-        collection: numericTargetsSlug,
-        overrideAccess: true,
-        where: { title: { equals: 'Pending rebuild' } },
+        assert.equal(result.deletedCount, 0)
+      }
+    },
+  )
+
+  test.options(
+    'should keep a valid transaction open while an unchanged reload finishes',
+    transactionAdapters,
+    async ({ config, payload }) => {
+      const transactionID = await payload.db.beginTransaction()
+      const original = payload.db.afterOpenConnection
+      let release!: () => void
+      const paused = new Promise<void>((resolve) => {
+        release = resolve
       })
 
-      assert.equal(totalDocs, 0)
+      assert.ok(transactionID)
+
+      const entered = new Promise<void>((resolve) => {
+        payload.db.afterOpenConnection = () => {
+          resolve()
+          return paused
+        }
+      })
+      const pending = reload(config, payload, true)
+
+      try {
+        await Promise.race([entered, pending])
+        await assert.rejects(payload.db.commitTransaction(transactionID), /reloading/)
+        assert.ok(payload.db.sessions[transactionID])
+        release()
+        await pending
+        await payload.db.commitTransaction(transactionID)
+        assert.equal(payload.db.sessions[transactionID], undefined)
+      } finally {
+        release()
+        payload.db.afterOpenConnection = original
+        await pending
+        await payload.db.rollbackTransaction(transactionID)
+      }
+    },
+  )
+
+  test.options(
+    'should retire a transaction on failure between teardown and model initialization',
+    transactionAdapters,
+    async ({ config, payload }) => {
+      const transactionID = await payload.db.beginTransaction()
+
+      assert.ok(transactionID)
+
+      try {
+        const broken = {
+          ...config,
+          get typescript(): never {
+            throw new Error('Config unavailable after teardown')
+          },
+        }
+
+        await assert.rejects(reload(broken, payload, true), /after teardown/)
+        await reload(config, payload, true)
+        await assert.rejects(payload.db.commitTransaction(transactionID), /model rebuild failed/i)
+        await assert.rejects(payload.db.commitTransaction(transactionID), /no longer active/)
+        await assert.rejects(
+          payload.db.count({ collection: numericTargetsSlug, req: { transactionID } }),
+          /no longer active/,
+        )
+      } finally {
+        await payload.db.rollbackTransaction(transactionID)
+        await reload(config, payload, true)
+      }
+    },
+  )
+
+  test.options(
+    'should stop an interrupted parent before its write and allow a fresh read on the same request',
+    transactionAdapters,
+    async ({ config, payload }) => {
+      const updated = remapTargets(config)
+      const target = updated.collections.find(({ slug }) => slug === numericTargetsSlug)
+      const original = payload.db.afterCreateConnection
+      const req: Partial<PayloadRequest> = {}
+      const filter = { title: 'Paused nested write' }
+      const collection = payload.db.collections[numericTargetsSlug]
+
+      assert.ok(target && collection)
+
+      target.hooks = {
+        ...target.hooks,
+        beforeChange: [
+          async ({ req }) => {
+            payload.db.afterCreateConnection = async () => {
+              await assert.rejects(
+                payload.db.count({ collection: numericTargetsSlug, req }),
+                /reloading/,
+              )
+              await killTransaction(req)
+            }
+            await reload(config, payload, true)
+          },
+        ],
+      }
+
+      try {
+        await reload(updated, payload, true)
+        await assert.rejects(
+          payload.create({
+            collection: numericTargetsSlug,
+            data: { id: 131, ...filter },
+            overrideAccess: true,
+            req,
+          }),
+          /reloading/,
+        )
+        assert.equal(await collection.countDocuments(filter), 0)
+        assert.equal(
+          await payload.db.connection.collection('new_targets').countDocuments(filter),
+          0,
+        )
+        await payload.count({ collection: numericTargetsSlug, overrideAccess: true, req })
+      } finally {
+        payload.db.afterCreateConnection = original
+        await reload(config, payload, true)
+        await collection.deleteMany(filter)
+        await payload.db.connection.collection('new_targets').deleteMany(filter)
+      }
     },
   )
 
@@ -389,7 +511,7 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
 
           assert.ok(target)
 
-          const create = (id: number, req?: PayloadRequest) =>
+          const create = (id: number, req?: Partial<PayloadRequest>) =>
             payload.create({
               collection: numericTargetsSlug,
               data: { id, title: `Nested rollback ${id}` },
@@ -397,6 +519,7 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
               req,
             })
 
+          const outerReq: Partial<PayloadRequest> = {}
           let nestedRejected = false
           const rollback = async (req: PayloadRequest) => {
             await reload(config, payload, true)
@@ -426,11 +549,13 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
 
           try {
             await reload(updated, payload, true)
-            await assert.rejects(
-              create(126),
-              phase === 'beforeChange' ? /collection binding changed/i : /rolled back/i,
-            )
+            await assert.rejects(create(126, outerReq), /collection binding changed/i)
             assert.ok(nestedRejected)
+            await payload.count({
+              collection: numericTargetsSlug,
+              overrideAccess: true,
+              req: outerReq,
+            })
             assert.equal(await original.countDocuments({ title: 'Nested rollback 126' }), 0)
             assert.equal(
               await original.countDocuments({ title: 'Nested rollback 129' }),
@@ -445,13 +570,94 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
           } finally {
             await reload(config, payload, true)
             await original.deleteMany({
-              title: { $in: ['Nested rollback 126', 'Nested rollback 129'] },
+              title: { $in: ['Nested rollback 125', 'Nested rollback 126', 'Nested rollback 129'] },
             })
+            await payload.db.connection
+              .collection('new_targets')
+              .deleteMany({ title: 'Nested rollback 126' })
           }
         },
       )
     }
   }
+
+  test('should not replay a failing pre-build callback or expose incomplete models', async ({
+    config,
+    payload,
+  }) => {
+    const { _payload } = global as {
+      _payload: Map<string, { reload: boolean | Promise<void> }>
+    } & typeof global
+    const original = payload.db.afterCreateConnection
+    const fail = vi.fn(() => {
+      throw new Error('Pre-build callback failed')
+    })
+
+    try {
+      payload.db.afterCreateConnection = fail
+      _payload.get('default')!.reload = true
+      await assert.rejects(getPayload({ config }), /Pre-build callback failed/)
+      await assert.rejects(getPayload({ config }), /Pre-build callback failed/)
+      await assert.rejects(
+        getPayload({ config, disableDBConnect: true }),
+        /Pre-build callback failed/,
+      )
+      assert.equal(fail.mock.calls.length, 1)
+    } finally {
+      payload.db.afterCreateConnection = original
+      await reload(config, payload, true)
+    }
+  })
+
+  test('should detect a removed collection with an inherited property name', async ({
+    config,
+    payload,
+  }) => {
+    Object.defineProperty(payload.db.collections, 'constructor', {
+      configurable: true,
+      enumerable: true,
+      value: payload.db.collections[numericTargetsSlug],
+    })
+
+    try {
+      await reload(config, payload, true)
+      assert.equal(Object.hasOwn(payload.db.collections, 'constructor'), false)
+    } finally {
+      Reflect.deleteProperty(payload.db.collections, 'constructor')
+      await reload(config, payload, true)
+    }
+  })
+
+  test('should stop a limited update if its binding changes while selecting IDs', async ({
+    config,
+    payload,
+  }) => {
+    const model = payload.db.collections[numericTargetsSlug]!
+    const query = model.find({ _id: 132 })
+
+    query.pre(async () => {
+      await reload(remapTargets(config), payload, true)
+    })
+    const find = vi.spyOn(model, 'find').mockReturnValueOnce(query)
+
+    try {
+      await model.create({ _id: 132, title: 'Before selection' })
+      await assert.rejects(
+        payload.db.updateMany({
+          collection: numericTargetsSlug,
+          data: { title: 'After selection' },
+          limit: 1,
+          where: { id: { equals: 132 } },
+        }),
+        /collection binding changed/i,
+      )
+      assert.equal((await model.findById(132))?.title, 'Before selection')
+    } finally {
+      find.mockRestore()
+      await model.deleteMany({ _id: 132 })
+      await reload(config, payload, true)
+    }
+  })
 
   test('should block Local API and adapter calls while rebuilding the models', async ({
     config,
@@ -584,14 +790,13 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
     } finally {
       payload.db.afterCreateConnection = original
       await reload(config, payload, true)
+      const filter = { title: 'Interrupted create' }
+      const remapped = await payload.db.connection.collection('new_targets').deleteMany(filter)
+      const originalCollection =
+        await payload.db.collections[numericTargetsSlug]!.deleteMany(filter)
+
+      assert.equal(remapped.deletedCount + originalCollection.deletedCount, 0)
     }
-
-    const model = payload.db.collections[numericTargetsSlug]
-    const filter = { title: 'Interrupted create' }
-
-    assert.ok(model)
-    assert.equal(await payload.db.connection.collection('new_targets').countDocuments(filter), 0)
-    assert.equal(await model.countDocuments(filter), 0)
   })
 
   test('should block Local API and adapter writes after a failed reload until retry', async ({
@@ -624,14 +829,13 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
       )
     } finally {
       await reload(config, payload, true)
-    }
+      const filter = { title: { $in: ['After failure', 'Direct write after failure'] } }
+      const remapped = await payload.db.connection.collection('new_targets').deleteMany(filter)
+      const originalCollection =
+        await payload.db.collections[numericTargetsSlug]!.deleteMany(filter)
 
-    const { totalDocs } = await payload.count({
-      collection: numericTargetsSlug,
-      overrideAccess: true,
-      where: { id: { equals: 127 } },
-    })
-    assert.equal(totalDocs, 0)
+      assert.equal(remapped.deletedCount + originalCollection.deletedCount, 0)
+    }
   })
 
   test('should rebuild block templates after a configuration reload', async ({

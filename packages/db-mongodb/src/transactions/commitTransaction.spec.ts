@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MongooseAdapter } from '../index.js'
 
+import { invalidateActiveTransactions } from '../utilities/getSession.js'
 import { commitTransaction } from './commitTransaction.js'
 import { rollbackTransaction } from './rollbackTransaction.js'
 
@@ -144,6 +145,25 @@ describe('commitTransaction', () => {
     await vi.advanceTimersByTimeAsync(5)
     await rejection
 
+    expect(session.commitTransaction).toHaveBeenCalledOnce()
+    expect(session.endSession).toHaveBeenCalledOnce()
+    expect(adapter.sessions.transaction).toBeUndefined()
+  })
+
+  it('should preserve an unknown outcome if a reload invalidates the session before retry', async () => {
+    const unknown = { errorLabels: ['UnknownTransactionCommitResult'] }
+    const session = {
+      commitTransaction: vi.fn().mockImplementationOnce(() => {
+        invalidateActiveTransactions(adapter)
+        return Promise.reject(unknown)
+      }),
+      endSession: vi.fn().mockResolvedValue(undefined),
+      inTransaction: vi.fn().mockReturnValue(true),
+    }
+    // Only the driver methods used by the commit loop are stubbed.
+    const adapter = { sessions: { transaction: session } } as unknown as MongooseAdapter
+
+    await expect(commitTransaction.call(adapter, 'transaction')).rejects.toBe(unknown)
     expect(session.commitTransaction).toHaveBeenCalledOnce()
     expect(session.endSession).toHaveBeenCalledOnce()
     expect(adapter.sessions.transaction).toBeUndefined()

@@ -512,7 +512,13 @@ let checkedDependencies = false
  */
 export class BasePayload {
   /** @internal Guard Local API calls through references retained across a reload. */
-  declare _reload?: { check: () => void; retry: boolean }
+  declare _reload?: {
+    check: () => void
+    connectionError?: Error
+    modelsReady?: boolean
+    onFailure?: () => void
+    retry: boolean
+  }
 
   /**
    * @description Authorization and Authentication using headers and cookies to run auth user strategies
@@ -1220,8 +1226,9 @@ const initialized = new BasePayload()
 // eslint-disable-next-line no-restricted-exports
 export default initialized
 
-// Only the current connection's hooks and migrations may use the rebuilt models before connect returns.
-const reloadConnection = new AsyncLocalStorage<symbol>()
+// Reload hooks and migrations can acquire their own instance without waiting on themselves.
+const reloadContext = new AsyncLocalStorage<NonNullable<Payload['_reload']>>()
+const pendingReloads = new WeakMap<Payload, Promise<void>>()
 
 export const reload = async (
   config: InitOptions['config'],
@@ -1229,11 +1236,41 @@ export const reload = async (
   skipImportMapGeneration?: boolean,
   options?: InitOptions,
 ): Promise<void> => {
-  const owner = Symbol()
+  if (payload._reload && reloadContext.getStore() === payload._reload) {
+    throw new Error('Cannot start another reload from a reload hook on the same instance.')
+  }
 
-  const state = {
+  // Explicit reloads and the config watcher operate on the same mutable instance.
+  const previous = pendingReloads.get(payload)
+  const run = () => runReload({ config, options, payload, skipImportMapGeneration })
+  // Observe a queued config rejection immediately, then report it through its own reload.
+  const pending = previous ? Promise.allSettled([previous, config]).then(run) : run()
+  pendingReloads.set(payload, pending)
+
+  try {
+    await pending
+  } finally {
+    if (pendingReloads.get(payload) === pending) {
+      pendingReloads.delete(payload)
+    }
+  }
+}
+
+const runReload = async ({
+  config,
+  options,
+  payload,
+  skipImportMapGeneration,
+}: {
+  config: InitOptions['config']
+  options?: InitOptions
+  payload: Payload
+  skipImportMapGeneration?: boolean
+}): Promise<void> => {
+  const previousFailure = payload._reload?.connectionError
+  const state: NonNullable<Payload['_reload']> = {
     check: () => {
-      if (reloadConnection.getStore() !== owner) {
+      if (reloadContext.getStore() !== state) {
         throw new Error('Payload is reloading. Retry the operation after reload completes.')
       }
     },
@@ -1243,11 +1280,20 @@ export const reload = async (
 
   try {
     await reloadConfig({ config: await config, payload, skipImportMapGeneration })
+    state.modelsReady = true
+    state.retry = false
+    if (options?.disableDBConnect && previousFailure) {
+      // Rebuilding models alone cannot recover a failed connection hook.
+      state.connectionError = previousFailure
+      state.check = () => {
+        throw previousFailure
+      }
+      return
+    }
 
     if (!options?.disableDBConnect) {
       // Connection hooks and migrations may already have committed work when connect rejects.
-      state.retry = false
-      await reloadConnection.run(owner, () => payload.db.connect?.({ hotReload: true }))
+      await reloadContext.run(state, () => payload.db.connect?.({ hotReload: true }))
     }
   } catch (cause) {
     const error = asPayloadInitError(cause)
@@ -1255,12 +1301,11 @@ export const reload = async (
     state.check = () => {
       throw error
     }
-
+    // A failed config edit cannot clear a previous connection failure.
+    state.connectionError = state.modelsReady ? error : previousFailure
+    state.onFailure?.()
     throw error
   }
-
-  // A hook failure must reach waiters without replaying completed hooks on the next request.
-  delete payload._reload
 
   ;(global as any)._payload_clientConfigs = {} as Record<keyof SupportedLanguages, ClientConfig>
   ;(global as any)._payload_schemaMap = null
@@ -1269,19 +1314,32 @@ export const reload = async (
   ;(global as any)._payload_doNotCacheSchemaMap = true
   ;(global as any)._payload_doNotCacheClientSchemaMap = true
 
-  for (const hook of payload.config.hooks.afterHotReload ?? []) {
-    await hook({ payload })
+  try {
+    for (const hook of payload.config.hooks.afterHotReload ?? []) {
+      await reloadContext.run(state, () => hook({ payload }))
+    }
+  } finally {
+    // A hook failure must reach waiters without replaying completed hooks on the next request.
+    delete payload._reload
   }
 }
 
 // routeError must log the original failure instead of attempting another initialization.
 const asPayloadInitError = (cause: unknown) => {
-  const error =
-    cause instanceof Error && Object.isExtensible(cause)
-      ? cause
-      : new Error('Payload initialization failed', { cause })
+  if (cause instanceof Error) {
+    try {
+      if ('payloadInitError' in cause && cause.payloadInitError === true) {
+        return cause
+      }
+      return Object.assign(cause, { payloadInitError: true })
+    } catch {
+      // Frozen errors and non-writable markers need a wrapper.
+    }
+  }
 
-  return Object.assign(error, { payloadInitError: true })
+  return Object.assign(new Error('Payload initialization failed', { cause }), {
+    payloadInitError: true,
+  })
 }
 
 const reloadConfig = async ({
@@ -1361,6 +1419,7 @@ type CachedPayload = {
   payload: null | Payload
   promise: null | Promise<Payload>
   reload: boolean | Promise<void>
+  reloadRequested?: boolean
 }
 
 let _cached: Map<string, CachedPayload> = (global as any)._payload
@@ -1424,6 +1483,7 @@ function connectDevReload({
   try {
     cached.devReloadCleanup = strategy.connect(() => {
       if (cached.reload instanceof Promise) {
+        cached.reloadRequested = true
         return
       }
       cached.reload = true
@@ -1493,6 +1553,11 @@ export const getPayload = async (
   }
 
   if (cached.payload) {
+    if (cached.payload._reload && reloadContext.getStore() === cached.payload._reload) {
+      cached.payload._reload.check()
+      return cached.payload
+    }
+
     connectDevReload({ cached, strategyFromOptions: options.devReloadStrategy })
 
     if (cached.reload === true) {
@@ -1512,15 +1577,31 @@ export const getPayload = async (
 
       try {
         await cached.reload
-        cached.reload = false
+        cached.reload = Boolean(cached.reloadRequested)
       } catch (error) {
-        cached.reload = payload._reload?.retry ?? false
+        cached.reload = Boolean(cached.reloadRequested || payload._reload?.retry)
         throw error
+      } finally {
+        delete cached.reloadRequested
       }
-    } else if (cached.reload instanceof Promise) {
-      await cached.reload
     } else {
-      cached.payload._reload?.check()
+      const pending = cached.reload || pendingReloads.get(cached.payload)
+
+      if (pending) {
+        try {
+          await pending
+        } catch (error) {
+          const state = cached.payload._reload
+          if (!options.disableDBConnect || !state?.modelsReady || state.connectionError !== error) {
+            throw error
+          }
+        }
+      }
+
+      const state = cached.payload._reload
+      if (!options.disableDBConnect || !state?.modelsReady || !state.connectionError) {
+        state?.check()
+      }
     }
 
     if (options.cron && !cached.initializedCrons) {
