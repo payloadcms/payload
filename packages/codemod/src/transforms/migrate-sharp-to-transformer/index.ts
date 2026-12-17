@@ -173,6 +173,22 @@ function namedImports({ name, file, module }: { file: SourceFile; module: string
     .filter((specifier) => specifier.getName() === name && !specifier.isTypeOnly())
 }
 
+function getBuildConfigCalls({ node }: { node: Node }) {
+  const imports = namedImports({
+    name: 'buildConfig',
+    file: node.getSourceFile(),
+    module: 'payload',
+  })
+  if (!imports.length) {
+    return []
+  }
+
+  return node.getDescendantsOfKind(SyntaxKind.CallExpression).filter((call) => {
+    const declaration = valueDeclaration({ node: call.getExpression() })
+    return imports.some((specifier) => specifier === declaration)
+  })
+}
+
 function bindingInScope({ name, node }: { name: string; node: Node }) {
   return node
     .getSymbolsInScope(SymbolFlags.Value | SymbolFlags.Alias)
@@ -217,6 +233,41 @@ function importWithoutSemicolon({
   ) {
     added.replaceWithText(addedText.slice(0, -1))
   }
+}
+
+function isStaticOption({ value }: { value?: Node }): boolean {
+  const expression = unwrap({ expression: value })
+  if (
+    Node.isLiteralExpression(expression) ||
+    Node.isTrueLiteral(expression) ||
+    Node.isFalseLiteral(expression) ||
+    Node.isNullLiteral(expression)
+  ) {
+    return true
+  }
+  if (Node.isIdentifier(expression)) {
+    const declaration = valueDeclaration({ node: expression })
+    return (
+      (!declaration && expression.getText() === 'undefined') ||
+      (Node.isVariableDeclaration(declaration) &&
+        declaration.getVariableStatement()?.getDeclarationKind() === VariableDeclarationKind.Const)
+    )
+  }
+  if (Node.isObjectLiteralExpression(expression)) {
+    const properties = propertiesOf({ object: expression })
+    return (
+      !!properties &&
+      [...properties.values()].every((property) => isStaticOption({ value: valueOf({ property }) }))
+    )
+  }
+  if (Node.isArrayLiteralExpression(expression)) {
+    return expression.getElements().every((value) => isStaticOption({ value }))
+  }
+  if (Node.isArrowFunction(expression) || Node.isFunctionExpression(expression)) {
+    // Moving a callback does not run it, but copying it would invalidate any nested config plan.
+    return getBuildConfigCalls({ node: expression }).length === 0
+  }
+  return false
 }
 
 function readImageSizes({
@@ -412,6 +463,16 @@ function migrateConfig({
     if (!hasSharp) {
       continue
     }
+    const movedOptions = [...moved, ...(sizeConfig?.moved ?? [])]
+    const computedOption = movedOptions.find(
+      (property) => !isStaticOption({ value: valueOf({ property }) }),
+    )
+    if (computedOption) {
+      issue(
+        `${label} has a computed Sharp option (${computedOption.getName()}). Move it manually and preserve when it is evaluated.`,
+      )
+      return
+    }
     const collectionFile = collection.getSourceFile()
     if (packageDirectory({ file: collectionFile, packageDirectories }) !== configDirectory) {
       issue(
@@ -478,7 +539,7 @@ function migrateConfig({
 
     const transformers = `[${transformerName}(${options.length ? `{ ${options.join(', ')} }` : ''})]`
     changes.push(() => {
-      for (const property of [...moved, ...(sizeConfig?.moved ?? [])]) {
+      for (const property of movedOptions) {
         property.remove()
       }
       if (upload) {
@@ -541,42 +602,31 @@ export const migrateSharpToTransformer: Transform = {
     const original = files.map((file) => file.getFullText())
     const packageDirectories = new Set(packageJsons.map(({ path }) => dirname(normalize(path))))
     const sourceFiles = new Set(files)
-    const configs = files.flatMap((file) => {
-      const imports = namedImports({ name: 'buildConfig', file, module: 'payload' })
-      if (!imports.length) {
-        return []
-      }
+    const configs = files.flatMap((file) =>
+      getBuildConfigCalls({ node: file }).flatMap((call) => {
+        const config = call.getArguments()[0]?.asKind(SyntaxKind.ObjectLiteralExpression)
+        if (!config) {
+          notes.push(
+            `${file.getFilePath()}: Review the computed buildConfig argument for legacy Sharp options and global upload transformers.`,
+          )
+          return []
+        }
+        const property = propertiesOf({ object: config })?.get('collections')
+        const collections =
+          valueOf({ property })
+            ?.asKind(SyntaxKind.ArrayLiteralExpression)
+            ?.getElements()
+            .map((element) => {
+              const object = collectionObject({ element })
+              if (!object || !sourceFiles.has(object.getSourceFile())) {
+                return { element, object: undefined }
+              }
+              return { element, object }
+            }) ?? []
 
-      return file
-        .getDescendantsOfKind(SyntaxKind.CallExpression)
-        .filter((call) => {
-          const declaration = valueDeclaration({ node: call.getExpression() })
-          return imports.some((specifier) => specifier === declaration)
-        })
-        .flatMap((call) => {
-          const config = call.getArguments()[0]?.asKind(SyntaxKind.ObjectLiteralExpression)
-          if (!config) {
-            notes.push(
-              `${file.getFilePath()}: Review the computed buildConfig argument for legacy Sharp options and global upload transformers.`,
-            )
-            return []
-          }
-          const property = propertiesOf({ object: config })?.get('collections')
-          const collections =
-            valueOf({ property })
-              ?.asKind(SyntaxKind.ArrayLiteralExpression)
-              ?.getElements()
-              .map((element) => {
-                const object = collectionObject({ element })
-                if (!object || !sourceFiles.has(object.getSourceFile())) {
-                  return { element, object: undefined }
-                }
-                return { element, object }
-              }) ?? []
-
-          return [{ collections, config }]
-        })
-    })
+        return [{ collections, config }]
+      }),
+    )
 
     for (const entry of configs) {
       migrateConfig({ ...entry, notes, packageDirectories })

@@ -49,9 +49,14 @@ describe('migrate-sharp-to-transformer', () => {
     const input = await fixture('basic.input.ts')
     const output = await fixture('basic.output.ts')
     const transform = migrateSharpToTransformer
+    const sources = { '/payload.config.ts': output }
 
     expect(await runTransform({ source: input, transform })).toBe(output)
-    expect(await runTransform({ source: output, transform })).toBe(output)
+    expect(await transformFiles({ files: sources })).toEqual({
+      filesChanged: [],
+      notes: [],
+      sources,
+    })
   })
 
   it('leaves unrelated code unchanged', async () => {
@@ -172,13 +177,54 @@ export default buildConfig({ collections: [Media], sharp })
   it('migrates collection Sharp options without a top-level dependency', async () => {
     const input = `import { buildConfig } from 'payload'
 export default buildConfig({
-  collections: [{ slug: 'media', upload: { formatOptions: { format: 'webp' } } }],
+  collections: [{ slug: 'media', upload: {
+    formatOptions: { format: 'webp' },
+    withMetadata: async () => Boolean(process.env.KEEP_METADATA),
+  } }],
 })
 `
 
     expect(await runTransform({ source: input, transform: migrateSharpToTransformer })).toContain(
-      "transformers: [sharpTransformer({ formatOptions: { format: 'webp' } })]",
+      "transformers: [sharpTransformer({ formatOptions: { format: 'webp' }, withMetadata: async () => Boolean(process.env.KEEP_METADATA) })]",
     )
+  })
+
+  it.each([
+    "resizeOptions: { width: ++width }, imageSizes: [{ name: 'thumb', width }]",
+    "imageSizes: [{ name: 'thumb', quality: ++width, width }]",
+  ])('leaves options whose evaluation affects a native size unchanged', async (upload) => {
+    const input = `import { buildConfig } from 'payload'
+import sharp from 'sharp'
+let width = 100
+export default buildConfig({
+  collections: [{ slug: 'media', upload: { ${upload} } }],
+  sharp,
+})
+`
+
+    await expectManualReview({ input, note: 'computed Sharp option' })
+  })
+
+  it.each([
+    'resizeOptions: (() => { config({}); return { width: 100 } })()',
+    'withMetadata: async () => { config({}); return true }',
+  ])('leaves a moved option that contains another buildConfig call unchanged', async (option) => {
+    const sources = {
+      '/a.ts': `import { buildConfig } from 'payload'
+import sharp from 'sharp'
+import { Media } from './media.js'
+export default buildConfig({ collections: [Media], sharp })
+`,
+      '/media.ts': `import { buildConfig as config } from 'payload'
+export const Media = { slug: 'media', upload: { ${option} } }
+`,
+    }
+
+    expect(await transformFiles({ files: sources })).toEqual({
+      filesChanged: [],
+      notes: [expect.stringContaining('computed Sharp option')],
+      sources,
+    })
   })
 
   it('leaves a collection with an upload assignment outside its declaration unchanged', async () => {

@@ -2334,7 +2334,7 @@ Legacy Sharp `fit: 'contain'` pads to the requested dimensions. Keep that settin
   })
 ```
 
-Run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer` for static v3 configs with a top-level `sharp` dependency or collection-level Sharp options. Migrate a collection manually if you share it between configs, change its upload settings after declaration, or import it from another workspace package. Review the migration notes before applying the changes. If a collection declares only `imageSizes`, verify that its transformer or plugin provides them.
+Run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer` for static v3 configs with a top-level `sharp` dependency or collection-level Sharp options. Migrate a collection manually if you share it between configs, change its upload settings after declaration, or import it from another workspace package. If the codemod flags a computed Sharp option, migrate it manually and preserve the order in which the config evaluates its values. If a collection declares only `imageSizes`, verify that its transformer or plugin provides them.
 
 The codemod leaves configs with a global `upload.transformers` list unchanged. If you used the v4 beta, move each transformer to the collections that need it and preserve their order.
 
