@@ -1459,6 +1459,11 @@ export const getConfig: () => Partial<Config> = () => ({
           options: ['a', 'b'],
         },
         {
+          name: 'layout',
+          type: 'blocks',
+          blocks: [blockFirst],
+        },
+        {
           name: 'text',
           type: 'text',
         },

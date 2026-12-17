@@ -206,6 +206,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     data,
     enableAtomicWrites: false,
     fields,
+    isRestoringVersion,
     path,
     tableName,
   })

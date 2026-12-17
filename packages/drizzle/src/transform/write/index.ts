@@ -12,6 +12,7 @@ type Args = {
   data: Record<string, unknown>
   enableAtomicWrites?: boolean
   fields: FlattenedField[]
+  isRestoringVersion?: boolean
   parentIsLocalized?: boolean
   path?: string
   tableName: string
@@ -22,6 +23,7 @@ export const transformForWrite = ({
   data,
   enableAtomicWrites,
   fields,
+  isRestoringVersion,
   parentIsLocalized,
   path = '',
   tableName,
@@ -61,6 +63,7 @@ export const transformForWrite = ({
     enableAtomicWrites,
     fieldPrefix: '',
     fields,
+    isRestoringVersion,
     locales: rowToInsert.locales,
     numbers: rowToInsert.numbers,
     numbersToDelete: rowToInsert.numbersToDelete,

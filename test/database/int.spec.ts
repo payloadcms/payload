@@ -2786,16 +2786,28 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       })
     })
 
-    test('should remove selections added after a global version was saved', async ({ payload }) => {
+    test.describe('global version restores', () => {
       const options = { slug: customGlobalSlug, overrideAccess: true } as const
 
-      try {
-        await payload.updateGlobal({ ...options, data: { choices: [] }, locale: 'en' })
+      test.afterEach(async ({ payload }) => {
+        await payload.db.deleteVersions({ globalSlug: customGlobalSlug, where: {} })
+      })
+
+      async function getLatestVersionID({ payload }: { payload: Payload }) {
         const {
           docs: [version],
         } = await payload.findGlobalVersions(options)
 
         assert(version)
+        return version.id
+      }
+
+      test('should remove selections added after a global version was saved', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({ ...options, data: { choices: [] }, locale: 'en' })
+
+        const id = await getLatestVersionID({ payload })
         const changed = await payload.updateGlobal({
           ...options,
           data: { choices: ['b'] },
@@ -2803,7 +2815,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         })
 
         expect(changed.choices).toEqual(['b'])
-        await payload.restoreGlobalVersion({ ...options, id: version.id })
+        await payload.restoreGlobalVersion({ ...options, id })
 
         const restored = await payload.findGlobal({
           ...options,
@@ -2812,9 +2824,26 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         })
 
         expect(restored.choices ?? []).toEqual([])
-      } finally {
-        await payload.db.deleteVersions({ globalSlug: customGlobalSlug, where: {} })
-      }
+      })
+
+      test('should remove later blocks when restoring an empty global layout', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({ ...options, data: { choices: ['a'], layout: [] } })
+
+        const id = await getLatestVersionID({ payload })
+        const changed = await payload.updateGlobal({
+          ...options,
+          data: { layout: [{ blockType: 'block-first', text: 'Added later' }] },
+        })
+
+        expect(changed.layout).toHaveLength(1)
+        await payload.restoreGlobalVersion({ ...options, id })
+
+        const restored = await payload.findGlobal(options)
+
+        expect(restored.layout).toEqual([])
+      })
     })
 
     test.describe('partial localized updates', () => {

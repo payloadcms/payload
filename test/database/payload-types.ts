@@ -2687,6 +2687,7 @@ export interface Header {
 export interface Global {
   id: string;
   choices?: ('a' | 'b')[] | null;
+  layout?: BlockFirst[] | null;
   text?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -2863,6 +2864,18 @@ export interface HeaderSelect<T extends boolean = true> {
  */
 export interface GlobalSelect<T extends boolean = true> {
   choices?: T;
+  layout?:
+    | T
+    | {
+        'block-first'?:
+          | T
+          | {
+              text?: T;
+              richText?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
   text?: T;
   createdBy?: T;
   updatedBy?: T;

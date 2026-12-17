@@ -57,6 +57,7 @@ type Args = {
    * Tracks whether the current traversion context is from array or block.
    */
   insideArrayOrBlock?: boolean
+  isRestoringVersion?: boolean
   locales: {
     [locale: string]: Record<string, unknown>
   }
@@ -102,6 +103,7 @@ export const traverseFields = ({
   fields,
   forcedLocale,
   insideArrayOrBlock = false,
+  isRestoringVersion,
   locales,
   numbers,
   numbersToDelete,
@@ -210,8 +212,9 @@ export const traverseFields = ({
     }
 
     if (field.type === 'blocks' && !adapter.blocksAsJSON) {
-      // Replacing a parent row must clear its old blocks even if the new row omits them.
-      if (fieldData === undefined && !insideArrayOrBlock) {
+      // Empty block lists can be absent from a raw snapshot. Restores and replacement rows
+      // must clear old blocks even when the field is omitted.
+      if (fieldData === undefined && !insideArrayOrBlock && !isRestoringVersion) {
         return
       }
 
@@ -299,6 +302,7 @@ export const traverseFields = ({
               fields: field.flattenedFields,
               forcedLocale: localeKey,
               insideArrayOrBlock,
+              isRestoringVersion,
               locales,
               numbers,
               numbersToDelete,
@@ -335,6 +339,7 @@ export const traverseFields = ({
             fields: field.flattenedFields,
             forcedLocale,
             insideArrayOrBlock,
+            isRestoringVersion,
             locales,
             numbers,
             numbersToDelete,
@@ -554,6 +559,7 @@ export const traverseFields = ({
           fields,
           forcedLocale,
           insideArrayOrBlock,
+          isRestoringVersion,
           locales,
           numbers,
           numbersToDelete,
