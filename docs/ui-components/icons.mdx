@@ -18,7 +18,7 @@ import { CopyIcon, EditIcon, PlusIcon, SearchIcon } from '@payloadcms/ui'
 
 <ComponentPreview component="Icons" example="gallery" />
 
-Most icons inherit the surrounding text color. Set `--icon-color` on an icon or a parent to change the icon color independently of the text. For example, use `--color-icon-secondary` for a muted gray that adapts to the theme.
+Most icons use `--color-icon-primary` when defined and fall back to the theme’s `--color-icon` token. Changing the surrounding text color alone no longer changes these icons. Set `--icon-color` on an icon or a parent to override the default. For example, use `--color-icon-secondary` for a muted gray that adapts to the theme.
 
 ```tsx
 import { DocumentIcon, FolderIcon } from '@payloadcms/ui'
