@@ -209,6 +209,8 @@ export const arTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'المستخدم بالاسم المعطى مسجل بالفعل.',
     usernameOrPasswordIncorrect: 'اسم المستخدم أو كلمة المرور التي تم تقديمها غير صحيحة.',
     valueMustBeUnique: 'على القيمة أن تكون فريدة',
+    valueMustBeUniqueInTrash:
+      'يجب أن تكون القيمة فريدة. يوجد مستند في سلة المهملات يستخدم هذه القيمة بالفعل.',
     verificationTokenInvalid: 'رمز التحقّق غير صالح.',
   },
   fields: {

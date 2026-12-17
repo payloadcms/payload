@@ -211,6 +211,8 @@ export const daTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Brugernavn allerede registeret.',
     usernameOrPasswordIncorrect: 'Bruger navn eller adgangskode er forkert.',
     valueMustBeUnique: 'Værdien skal være unik',
+    valueMustBeUniqueInTrash:
+      'Værdien skal være unik. Et dokument i papirkurven bruger allerede denne værdi.',
     verificationTokenInvalid: 'Verifikationstoken er ugyldigt.',
   },
   fields: {

@@ -434,6 +434,50 @@ test.suite('trash', { config: './config.ts', resetBetweenTests: false }, () => {
   })
 
   test.describe('LOCAL API', () => {
+    test.describe('unique fields', () => {
+      test('should identify a unique value held by a trashed document during validation', async ({
+        payload,
+      }) => {
+        const slug = 'trashed-post-validation-unique-value'
+        const trashedPost = await payload.create({
+          collection: postsSlug,
+          data: {
+            slug,
+            title: 'Trashed post with a unique value',
+          },
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: trashedPost.id,
+          collection: postsSlug,
+          data: {
+            deletedAt: new Date().toISOString(),
+          },
+          overrideAccess: true,
+        })
+
+        const result = await payload.validate({
+          collection: postsSlug,
+          data: {
+            slug,
+            title: 'Replacement post',
+          },
+          overrideAccess: true,
+        })
+
+        expect(result).toMatchObject({
+          errors: [
+            {
+              message: 'Value must be unique. A document in the trash is already using this value.',
+              path: 'slug',
+            },
+          ],
+          valid: false,
+        })
+      })
+    })
+
     test.describe('find', () => {
       test('should return all docs including soft-deleted docs in find with trash: true', async ({
         payload,
@@ -1448,6 +1492,47 @@ test.suite('trash', { config: './config.ts', resetBetweenTests: false }, () => {
   })
 
   test.describe('REST API', () => {
+    test.describe('unique fields', () => {
+      test('should explain when a unique value is held by a trashed document', async ({
+        payload,
+        restClient,
+      }) => {
+        const slug = 'trashed-post-unique-value'
+        const trashedPost = await payload.create({
+          collection: postsSlug,
+          data: {
+            slug,
+            title: 'Trashed post with a unique value',
+          },
+          overrideAccess: true,
+        })
+
+        const trashResponse = await restClient.PATCH(`/${postsSlug}/${trashedPost.id}`, {
+          body: JSON.stringify({
+            deletedAt: new Date().toISOString(),
+          }),
+        })
+
+        expect(trashResponse.status).toBe(200)
+
+        const response = await restClient.POST(`/${postsSlug}`, {
+          body: JSON.stringify({
+            slug,
+            title: 'Replacement post',
+          }),
+        })
+        const body = await response.json()
+
+        expect(response.status).toBe(400)
+        expect(body.errors[0].data.errors).toEqual([
+          expect.objectContaining({
+            message: 'Value must be unique. A document in the trash is already using this value.',
+            path: 'slug',
+          }),
+        ])
+      })
+    })
+
     test.describe('find endpoint', () => {
       test('should return all docs including soft-deleted docs in find with trash=true', async ({
         restClient,

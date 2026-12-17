@@ -213,6 +213,8 @@ export const azTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Verilən istifadəçi adı ilə artıq qeydiyyatdan keçmişdir.',
     usernameOrPasswordIncorrect: 'Təqdim edilən istifadəçi adı və ya şifrə yanlışdır.',
     valueMustBeUnique: 'Dəyər təkrar olmamalıdır',
+    valueMustBeUniqueInTrash:
+      'Dəyər unikal olmalıdır. Zibil qutusundakı sənəd artıq bu dəyərdən istifadə edir.',
     verificationTokenInvalid: 'Doğrulama tokenı yanlışdır.',
   },
   fields: {

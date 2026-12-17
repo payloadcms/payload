@@ -216,6 +216,8 @@ export const trTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Verilen kullanıcı adına sahip bir kullanıcı zaten kayıtlı.',
     usernameOrPasswordIncorrect: 'Sağlanan kullanıcı adı veya şifre yanlış.',
     valueMustBeUnique: 'Değer benzersiz olmalıdır',
+    valueMustBeUniqueInTrash:
+      'Değer benzersiz olmalıdır. Çöp kutusundaki bir belge bu değeri zaten kullanıyor.',
     verificationTokenInvalid: 'Doğrulama tokeni geçersiz.',
   },
   fields: {

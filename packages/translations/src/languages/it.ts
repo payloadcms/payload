@@ -218,6 +218,8 @@ export const itTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Un utente con il nome utente fornito è già registrato.',
     usernameOrPasswordIncorrect: 'Il nome utente o la password forniti sono incorretti.',
     valueMustBeUnique: 'Il valore deve essere univoco',
+    valueMustBeUniqueInTrash:
+      'Il valore deve essere univoco. Un documento nel cestino sta già utilizzando questo valore.',
     verificationTokenInvalid: 'Il token di verifica non è valido.',
   },
   fields: {

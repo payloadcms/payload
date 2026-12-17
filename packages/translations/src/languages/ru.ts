@@ -217,6 +217,8 @@ export const ruTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Пользователь с данным именем пользователя уже зарегистрирован.',
     usernameOrPasswordIncorrect: 'Указанное имя пользователя или пароль неверны.',
     valueMustBeUnique: 'Значение должно быть уникальным',
+    valueMustBeUniqueInTrash:
+      'Значение должно быть уникальным. Документ в корзине уже использует это значение.',
     verificationTokenInvalid: 'Проверочный токен недействителен.',
   },
   fields: {

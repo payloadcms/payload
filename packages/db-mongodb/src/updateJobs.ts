@@ -176,7 +176,7 @@ export const updateJobs: UpdateJobs = async function updateMany(
       result = await Model.find(query, {}, { ...findOptions, sort })
     }
   } catch (error) {
-    handleError({ collection: collectionConfig.slug, error, req })
+    await handleError({ id, collection: collectionConfig.slug, error, req })
   }
 
   transform({

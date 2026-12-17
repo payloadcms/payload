@@ -216,6 +216,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Vartotojas su nurodytu vartotojo vardu jau užregistruotas.',
     usernameOrPasswordIncorrect: 'Pateiktas vartotojo vardas arba slaptažodis yra neteisingas.',
     valueMustBeUnique: 'Vertė turi būti unikalu.',
+    valueMustBeUniqueInTrash:
+      'Reikšmė turi būti unikali. Šiukšliadėžėje esantis dokumentas jau naudoja šią reikšmę.',
     verificationTokenInvalid: 'Patvirtinimo kodas yra negaliojantis.',
   },
   fields: {
