@@ -1,6 +1,13 @@
 'use client'
 
-import { Button, ChevronIcon, PayloadLink, ReactSelect, useTheme } from '@payloadcms/ui'
+import {
+  Button,
+  ChevronIcon,
+  PayloadLink,
+  ReactSelect,
+  useSearchParams,
+  useTheme,
+} from '@payloadcms/ui'
 import React, { useMemo, useState } from 'react'
 
 import './index.css'
@@ -179,7 +186,10 @@ const categories: { label: string; value: CategoryId }[] = [
 
 export const ComponentsView: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all')
-  const [selectedComponent, setSelectedComponent] = useState<ComponentId>('all')
+  const initialComponent = useSearchParams().get('component')
+  const [selectedComponent, setSelectedComponent] = useState<ComponentId>(
+    () => componentOptions.find(({ value }) => value === initialComponent)?.value ?? 'all',
+  )
   const { setTheme, theme } = useTheme()
 
   const filteredComponents = useMemo(() => {

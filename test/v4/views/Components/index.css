@@ -202,6 +202,26 @@
 }
 
 /* Icon grid */
+.components-view__icon-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--spacer-3);
+}
+
+.components-view__icon-pair {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding-block: var(--spacer-3);
+  font-size: var(--text-body-small-font-size);
+
+  > div {
+    display: grid;
+    grid-template-rows: var(--spacer-6) auto;
+    place-items: center;
+    gap: var(--spacer-1);
+  }
+}
+
 .components-view__icon-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

@@ -9,41 +9,137 @@ import {
   CircledXIcon,
   CirclePlusIcon,
   ClipboardIcon,
+  ClockIcon,
   CloseMenuIcon,
   CodeBlockIcon,
   CopyIcon,
+  DiagramIcon,
   DocumentIcon,
+  DragHandleIcon,
   DuplicateIcon,
   EditIcon,
+  ErrorIcon,
   EyeIcon,
   FilterIcon,
   FolderIcon,
   GearIcon,
   GridViewIcon,
+  InfoIcon,
+  InteractionEnterIcon,
+  KeyIcon,
+  LanguageIcon,
   LineIcon,
   LinkIcon,
+  ListViewIcon,
   LockIcon,
   LockOpenIcon,
   LogOutIcon,
+  MediaIcon,
   MinimizeMaximizeIcon,
   MoreIcon,
   MoveFolderIcon,
   NewTabIcon,
   PeopleIcon,
+  PinIcon,
   PlusIcon,
   RefreshIcon,
+  ReplaceIcon,
   SearchIcon,
   SortDownIcon,
+  SortUpIcon,
   SpinnerIcon,
+  SuccessIcon,
   SwapIcon,
+  TableIcon,
   TagIcon,
   TrashIcon,
+  VariableColorIcon,
+  WarningIcon,
+  WarningTriangleIcon,
   WriteIcon,
   XIcon,
 } from '@payloadcms/ui'
+import { CollapseIcon } from '@payloadcms/ui/icons/Collapse'
+import { CropIcon } from '@payloadcms/ui/icons/Crop'
+import { DownloadIcon } from '@payloadcms/ui/icons/Download'
+import { ExpandIcon } from '@payloadcms/ui/icons/Expand'
+import { ImageStackIcon } from '@payloadcms/ui/icons/ImageStack'
+import { PreviewIcon } from '@payloadcms/ui/icons/Preview'
+import { ResetIcon } from '@payloadcms/ui/icons/Reset'
+import { ScheduleIcon } from '@payloadcms/ui/icons/Schedule'
+import { SidebarIcon } from '@payloadcms/ui/icons/Sidebar'
 import React from 'react'
 
 import { Section } from '../shared.js'
+
+const colorExamples = {
+  AlignJustifiedIcon,
+  ArrowIcon,
+  CalendarIcon,
+  CheckIcon,
+  ChevronIcon,
+  CircledXIcon,
+  CirclePlusIcon,
+  ClipboardIcon,
+  ClockIcon,
+  CloseMenuIcon,
+  CodeBlockIcon,
+  CollapseIcon,
+  CopyIcon,
+  CropIcon,
+  DiagramIcon,
+  DocumentIcon,
+  DownloadIcon,
+  DragHandleIcon,
+  DuplicateIcon,
+  EditIcon,
+  ErrorIcon,
+  ExpandIcon,
+  EyeIcon,
+  FilterIcon,
+  FolderIcon,
+  GearIcon,
+  GridViewIcon,
+  ImageStackIcon,
+  InfoIcon,
+  InteractionEnterIcon,
+  KeyIcon,
+  LanguageIcon,
+  LineIcon,
+  LinkIcon,
+  ListViewIcon,
+  LockIcon,
+  LockOpenIcon,
+  LogOutIcon,
+  MediaIcon,
+  MinimizeMaximizeIcon,
+  MoreIcon,
+  MoveFolderIcon,
+  NewTabIcon,
+  PeopleIcon,
+  PinIcon,
+  PlusIcon,
+  PreviewIcon,
+  RefreshIcon,
+  ReplaceIcon,
+  ResetIcon,
+  ScheduleIcon,
+  SearchIcon,
+  SidebarIcon,
+  SortDownIcon,
+  SortUpIcon,
+  SpinnerIcon,
+  SuccessIcon,
+  SwapIcon,
+  TableIcon,
+  TagIcon,
+  TrashIcon,
+  VariableColorIcon,
+  WarningIcon,
+  WarningTriangleIcon,
+  WriteIcon,
+  XIcon,
+}
 
 const icons = [
   { name: 'Calendar', Icon: CalendarIcon },
@@ -65,6 +161,24 @@ const icons = [
 
 export const IconsSection: React.FC<{ selectedComponent: string }> = ({ selectedComponent }) => (
   <Section columns={1} id="icons" selectedComponent={selectedComponent} title="Icons">
+    <div className="components-view__icon-colors">
+      {Object.entries(colorExamples).map(([name, Icon]) => (
+        <div className="components-view__icon-item" key={name}>
+          <span>{name}</span>
+          <div className="components-view__icon-pair">
+            <div>
+              <Icon />
+              Default
+            </div>
+            <div>
+              <Icon color="secondary" />
+              Secondary
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+    <h3>Sizes and variants</h3>
     <div className="components-view__icon-grid">
       {/* Chevron - direction + size */}
       <div className="components-view__icon-item components-view__icon-item--variants">
