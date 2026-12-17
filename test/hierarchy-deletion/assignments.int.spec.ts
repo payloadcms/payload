@@ -10,12 +10,146 @@ import {
   folderFieldName,
   foldersSlug,
   localizedPagesSlug,
+  pagesSlug,
   tagFieldName,
   tagsSlug,
   usersSlug,
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  for (const denyCollectionRead of [false, true]) {
+    test(`omits unreadable assigned documents and branches with ${denyCollectionRead ? 'collection' : 'document'} read restrictions`, async ({
+      payload,
+    }) => {
+      const user = await payload.create({
+        collection: usersSlug,
+        data: { email: devUser.email, password: devUser.password },
+        overrideAccess: true,
+      })
+      const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+      const folder = await payload.create({
+        collection: foldersSlug,
+        data: { title: 'Visible folder' },
+      })
+      const hiddenPage = await payload.create({
+        collection: localizedPagesSlug,
+        data: { [folderFieldName]: folder.id, title: 'Hidden page' },
+      })
+      const nestedPage = await payload.create({
+        collection: localizedPagesSlug,
+        data: { parent: hiddenPage.id, title: 'Page below unreadable parent' },
+      })
+      const hiddenContent = await payload.create({
+        collection: contentSlug,
+        data: { [folderFieldName]: folder.id, title: 'Hidden content' },
+      })
+      const visibleContent = await payload.create({
+        collection: contentSlug,
+        data: { [folderFieldName]: folder.id, title: 'Visible content' },
+      })
+      const pages = payload.collections[localizedPagesSlug].config
+      const content = payload.collections[contentSlug].config
+      const originalPageRead = pages.access.read
+      const originalContentRead = content.access.read
+      pages.access.read = () => (denyCollectionRead ? false : { id: { not_equals: hiddenPage.id } })
+      content.access.read = () =>
+        denyCollectionRead ? false : { id: { not_equals: hiddenContent.id } }
+      try {
+        await expect(
+          payload.findByID({
+            collection: localizedPagesSlug,
+            id: hiddenPage.id,
+            overrideAccess: false,
+            req,
+          }),
+        ).rejects.toThrow()
+        const selection = { [foldersSlug]: { ids: [folder.id] } }
+        const previews = await getHierarchyDeletionPreviews({
+          req,
+          requestsByMode: {
+            trash: { permanentlyDelete: false, selections: selection },
+            permanent: { permanentlyDelete: true, selections: selection },
+          },
+        })
+        for (const mode of [previews.trash, previews.permanent]) {
+          expect(mode.status).toBe('ready')
+          expect(mode.items[0]?.children.map(({ id }) => id)).toEqual(
+            denyCollectionRead ? [] : [visibleContent.id],
+          )
+          const response = JSON.stringify(mode)
+          for (const hiddenID of [hiddenPage.id, nestedPage.id, hiddenContent.id]) {
+            expect(response).not.toContain(String(hiddenID))
+          }
+        }
+      } finally {
+        pages.access.read = originalPageRead
+        content.access.read = originalContentRead
+      }
+    })
+  }
+
+  test('fails the preview on unexpected document read errors', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
+    const findByID = vi
+      .spyOn(payload, 'findByID')
+      .mockRejectedValue(new Error('Database read failed'))
+    try {
+      const selection = { [foldersSlug]: { ids: [folder.id] } }
+      const previews = await getHierarchyDeletionPreviews({
+        req,
+        requestsByMode: {
+          trash: { permanentlyDelete: false, selections: selection },
+          permanent: { permanentlyDelete: true, selections: selection },
+        },
+      })
+      expect(previews.trash).toMatchObject({ status: 'error', items: [] })
+      expect(previews.permanent).toMatchObject({ status: 'error', items: [] })
+    } finally {
+      findByID.mockRestore()
+    }
+  })
+
+  test('selects only preview fields while respecting title field access', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const page = await payload.create({ collection: pagesSlug, data: { title: 'Private title' } })
+    req.context.denyTitleRead = true
+    const userCollection = payload.collections[usersSlug].config
+    const originalTitle = userCollection.admin.useAsTitle
+    userCollection.admin.useAsTitle = 'email'
+    const findByID = vi.spyOn(payload, 'findByID')
+    try {
+      const userPreview = await getHierarchyDeletionPreview({
+        permanentlyDelete: false,
+        req,
+        selections: { [usersSlug]: { ids: [user.id] } },
+      })
+      expect(userPreview[0]?.title).toBe(user.email)
+      const preview = await getHierarchyDeletionPreview({
+        permanentlyDelete: false,
+        req,
+        selections: { [pagesSlug]: { ids: [page.id] } },
+      })
+      expect(preview[0]).toMatchObject({ id: page.id, title: String(page.id) })
+      const readArgs = findByID.mock.calls.find(([args]) => args.id === page.id)?.[0]
+      expect(readArgs?.overrideAccess).toBe(false)
+      expect(readArgs?.select).toEqual({ id: true, deletedAt: true, title: true })
+    } finally {
+      userCollection.admin.useAsTitle = originalTitle
+      findByID.mockRestore()
+    }
+  })
+
   test('limits each preview branch and marks folders with more affected documents', async ({
     payload,
   }) => {
@@ -140,6 +274,9 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
       )
     expect(assignedQueries.length).toBeGreaterThan(0)
     expect(assignedQueries.every(({ limit }) => limit === 26)).toBe(true)
+    for (const query of assignedQueries) {
+      expect(query.select).toEqual({ id: true, deletedAt: true })
+    }
     find.mockRestore()
   })
 

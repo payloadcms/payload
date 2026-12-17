@@ -4,7 +4,7 @@ import type { JsonObject, PayloadRequest, Where } from '../types/index.js'
 import { executeAccess } from '../auth/executeAccess.js'
 import { combineQueries } from '../database/combineQueries.js'
 import { Forbidden } from '../errors/Forbidden.js'
-import { APIError } from '../errors/index.js'
+import { APIError, NotFound } from '../errors/index.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { mergeListSearchAndWhere } from '../utilities/mergeListSearchAndWhere.js'
@@ -66,7 +66,10 @@ type CandidateResult = { documents: DeletionCandidates; hasMore: boolean }
 type PreviewReadCache = {
   assignedDocuments: Map<string, Promise<CandidateResult>>
   documents: Map<string, Promise<CandidateResult>>
-  readableDocuments: Map<string, Promise<Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'>>>
+  readableDocuments: Map<
+    string,
+    Promise<Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'> | undefined>
+  >
 }
 
 function createPreviewReadCache(): PreviewReadCache {
@@ -121,7 +124,8 @@ async function getReadableDocument({
   collection: SanitizedCollectionConfig
   id: number | string
   req: PayloadRequest
-}): Promise<Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'>> {
+}): Promise<Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'> | undefined> {
+  const titleField = collection.admin.useAsTitle
   try {
     const doc = await req.payload.findByID({
       id,
@@ -130,10 +134,15 @@ async function getReadableDocument({
       draft: hasDraftsEnabled(collection),
       overrideAccess: false,
       req,
+      select: {
+        id: true,
+        deletedAt: true,
+        title: true,
+        ...(titleField ? { [titleField]: true } : {}),
+      },
       trash: true,
     })
     const visibleDoc = doc as PreviewDocument
-    const titleField = collection.admin.useAsTitle
     return {
       isTrashed: Boolean(collection.trash) && typeof visibleDoc.deletedAt === 'string',
       title:
@@ -143,9 +152,11 @@ async function getReadableDocument({
         getLocalizedTitle({ doc: visibleDoc, fieldName: 'title' }) ??
         getLocalizedTitle({ doc: visibleDoc, fieldName: 'id' }),
     }
-  } catch {
-    // The delete hook may reach a document that this user cannot read.
-    return { isTrashed: false, title: null }
+  } catch (error) {
+    if (error instanceof Forbidden || error instanceof NotFound) {
+      return undefined
+    }
+    throw error
   }
 }
 
@@ -221,6 +232,7 @@ async function findAssignedDocuments({
     joins: false,
     limit,
     pagination: false,
+    select: { id: true, deletedAt: true },
     sort: 'id',
     where,
   })
@@ -229,6 +241,7 @@ async function findAssignedDocuments({
         ...query,
         limit,
         pagination: false,
+        select: { parent: true, version: { deletedAt: true } },
         sort: 'parent',
         where: {
           and: [appendVersionToQueryKey(where), { latest: { equals: true } }],
@@ -248,7 +261,7 @@ async function findAssignedDocuments({
     const key = String(parent)
     documents.set(key, {
       id: parent,
-      needsTrash: documents.get(key)?.needsTrash === true || !version.deletedAt,
+      needsTrash: documents.get(key)?.needsTrash === true || !version?.deletedAt,
     })
   }
 
@@ -313,6 +326,13 @@ async function buildHierarchyDeletionPreview({
     visitedHierarchy.add(key)
     itemCount++
 
+    const readableDocument = await cacheQuery(readCache.readableDocuments, key, () =>
+      getReadableDocument({ id, collection, req }),
+    )
+    if (!readableDocument) {
+      return undefined
+    }
+
     const childLimit = DEFAULT_CHILD_LIMIT
 
     const item: HierarchyDeletionPreviewItem = {
@@ -321,9 +341,7 @@ async function buildHierarchyDeletionPreview({
       children: [],
       collectionSlug: collection.slug,
       hasMoreChildren: false,
-      ...(await cacheQuery(readCache.readableDocuments, `${collection.slug}:${id}`, () =>
-        getReadableDocument({ id, collection, req }),
-      )),
+      ...readableDocument,
     }
     const nextPath = new Set(path).add(key)
     const childWhere = { [collection.hierarchy.parentFieldName]: { equals: id } }
@@ -435,15 +453,19 @@ async function buildHierarchyDeletionPreview({
           })
         } else {
           itemCount++
+          const readableDocument = await cacheQuery(readCache.readableDocuments, assignedKey, () =>
+            getReadableDocument({ id: doc.id, collection: relatedCollection, req }),
+          )
+          if (!readableDocument) {
+            continue
+          }
           assignedItem = {
             id: doc.id,
             action,
             children: [],
             collectionSlug,
             hasMoreChildren: false,
-            ...(await cacheQuery(readCache.readableDocuments, `${collectionSlug}:${doc.id}`, () =>
-              getReadableDocument({ id: doc.id, collection: relatedCollection, req }),
-            )),
+            ...readableDocument,
           }
         }
         if (!assignedItem) {
@@ -534,6 +556,7 @@ async function buildHierarchyDeletionPreview({
         collection: collectionSlug,
         locale: req.locale!,
         req,
+        select: { id: true },
         where: combineQueries(
           combineQueries({ id: { equals: root.id } }, deleteAccess),
           updateAccess,
@@ -543,28 +566,34 @@ async function buildHierarchyDeletionPreview({
         throw new Forbidden(req.t)
       }
 
-      const item: HierarchyDeletionPreviewItem | undefined = collection.hierarchy
-        ? await buildPreviewTree({
-            id: root.id,
-            collection,
-            deletionMode,
-            needsTrash: root.needsTrash,
-            path: new Set(),
-          })
-        : {
+      let item: HierarchyDeletionPreviewItem | undefined
+      if (collection.hierarchy) {
+        item = await buildPreviewTree({
+          id: root.id,
+          collection,
+          deletionMode,
+          needsTrash: root.needsTrash,
+          path: new Set(),
+        })
+      } else {
+        itemCount++
+        const readableDocument = await cacheQuery(
+          readCache.readableDocuments,
+          `${collectionSlug}:${root.id}`,
+          () => getReadableDocument({ id: root.id, collection, req }),
+        )
+        if (readableDocument) {
+          item = {
             id: root.id,
             action: deletionMode,
             children: [],
             collectionSlug,
             hasMoreChildren: false,
-            ...(await cacheQuery(readCache.readableDocuments, `${collectionSlug}:${root.id}`, () =>
-              getReadableDocument({ id: root.id, collection, req }),
-            )),
+            ...readableDocument,
           }
-      if (item) {
-        if (!collection.hierarchy) {
-          itemCount++
         }
+      }
+      if (item) {
         topLevelItems.set(`${collectionSlug}:${root.id}`, item)
       }
       if (hitTotalLimit) {
