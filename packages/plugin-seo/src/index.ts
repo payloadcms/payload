@@ -5,7 +5,6 @@ import {
   definePlugin,
   executeAccess,
   Forbidden,
-  getRequestOrigin,
   traverseFields,
   UnauthorizedError,
 } from 'payload'
@@ -23,46 +22,38 @@ import { translations } from './translations/index.js'
 export const seoPlugin = definePlugin<SEOPluginConfig>({
   slug: '@payloadcms/plugin-seo',
   plugin: ({ config, options: pluginConfig }) => {
-    const getSEOFields = ({
-      hasGenerateFrontendURL,
-    }: {
-      hasGenerateFrontendURL: boolean
-    }): GroupField[] => {
-      const defaultFields: Field[] = [
-        OverviewField({}),
-        MetaTitleField({
-          hasGenerateFn: typeof pluginConfig?.generateTitle === 'function',
-        }),
-        MetaDescriptionField({
-          hasGenerateFn: typeof pluginConfig?.generateDescription === 'function',
-        }),
-        ...(pluginConfig?.uploadsCollection
-          ? [
-              MetaImageField({
-                hasGenerateFn: typeof pluginConfig?.generateImage === 'function',
-                relationTo: pluginConfig.uploadsCollection as string,
-              }),
-            ]
-          : []),
-        PreviewField({
-          hasGenerateFn: hasGenerateFrontendURL,
-        }),
-      ]
+    const defaultFields: Field[] = [
+      OverviewField({}),
+      MetaTitleField({
+        hasGenerateFn: typeof pluginConfig?.generateTitle === 'function',
+      }),
+      MetaDescriptionField({
+        hasGenerateFn: typeof pluginConfig?.generateDescription === 'function',
+      }),
+      ...(pluginConfig?.uploadsCollection
+        ? [
+            MetaImageField({
+              hasGenerateFn: typeof pluginConfig?.generateImage === 'function',
+              relationTo: pluginConfig.uploadsCollection as string,
+            }),
+          ]
+        : []),
+      PreviewField({}),
+    ]
 
-      return [
-        {
-          name: 'meta',
-          type: 'group',
-          fields: [
-            ...(pluginConfig?.fields && typeof pluginConfig.fields === 'function'
-              ? pluginConfig.fields({ defaultFields })
-              : defaultFields),
-          ],
-          interfaceName: pluginConfig.interfaceName,
-          label: 'SEO',
-        },
-      ]
-    }
+    const seoFields: GroupField[] = [
+      {
+        name: 'meta',
+        type: 'group',
+        fields: [
+          ...(pluginConfig?.fields && typeof pluginConfig.fields === 'function'
+            ? pluginConfig.fields({ defaultFields })
+            : defaultFields),
+        ],
+        interfaceName: pluginConfig.interfaceName,
+        label: 'SEO',
+      },
+    ]
 
     const collectionConfigBySlug = new Map<string, NonNullable<Config['collections']>[number]>()
     const collectionGenerationTargetSlugs = new Set(pluginConfig.collections ?? [])
@@ -195,10 +186,6 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
           const isEnabled = pluginConfig?.collections?.includes(slug)
 
           if (isEnabled) {
-            const seoFields = getSEOFields({
-              hasGenerateFrontendURL: typeof collection.generateFrontendURL === 'function',
-            })
-
             if (pluginConfig?.tabbedUI) {
               // prevent issues with auth enabled collections having an email field that shouldn't be moved to the SEO tab
               const emailField =
@@ -339,41 +326,6 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
               req,
             })
 
-            let result = ''
-
-            if (collectionConfig || globalConfig) {
-              const url = await req.payload.generateFrontendURL({
-                ...(collectionConfig
-                  ? { collection: collectionConfig.slug }
-                  : { global: globalConfig!.slug }),
-                doc: data.id === undefined ? data.doc : { ...data.doc, id: data.id },
-                req,
-              })
-              const origin = url ? getRequestOrigin({ config: req.payload.config, req }) : ''
-
-              result = url && origin ? new URL(url, origin).href : (url ?? '')
-            }
-
-            return new Response(JSON.stringify({ result }), { status: 200 })
-          },
-          method: 'post',
-          path: '/plugin-seo/generate-url',
-        },
-        {
-          handler: async (req) => {
-            await authorizeGenerate({ req })
-
-            const data: Omit<
-              Parameters<GenerateTitle>[0],
-              'collectionConfig' | 'globalConfig' | 'req'
-            > = await req.json?.()
-
-            const reqData = data ?? req.data
-            const { collectionConfig, globalConfig } = await authorizeGenerateTarget({
-              data: reqData,
-              req,
-            })
-
             const result = pluginConfig.generateImage
               ? await pluginConfig.generateImage({
                   ...data,
@@ -394,10 +346,6 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
           const isEnabled = pluginConfig?.globals?.includes(slug)
 
           if (isEnabled) {
-            const seoFields = getSEOFields({
-              hasGenerateFrontendURL: typeof global.generateFrontendURL === 'function',
-            })
-
             if (pluginConfig?.tabbedUI) {
               const seoTabs: TabsField[] = [
                 {
@@ -491,7 +439,6 @@ const seoGenerationComponentProps = {
   '@payloadcms/plugin-seo/client#MetaDescriptionComponent': 'hasGenerateDescriptionFn',
   '@payloadcms/plugin-seo/client#MetaImageComponent': 'hasGenerateImageFn',
   '@payloadcms/plugin-seo/client#MetaTitleComponent': 'hasGenerateTitleFn',
-  '@payloadcms/plugin-seo/client#PreviewComponent': 'hasGenerateURLFn',
 } as const
 
 const authorizeGenerate = async ({ req }: { req: PayloadRequest }): Promise<void> => {

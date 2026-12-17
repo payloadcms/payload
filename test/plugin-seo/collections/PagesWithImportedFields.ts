@@ -71,7 +71,6 @@ export const PagesWithImportedFields: CollectionConfig = {
               },
             }),
             PreviewField({
-              hasGenerateFn: true,
               titlePath: 'metaAndSEO.title',
               descriptionPath: 'metaAndSEO.innerMeta.description',
             }),

@@ -2536,7 +2536,7 @@ Remove any `apiBasePath` key from your search plugin config.
 
 ### SEO plugin: `generateURL` removed
 
-The `generateURL` option of `seoPlugin` and the `GenerateURL` type have been removed. The search preview now shows the URL returned by [`generateFrontendURL`](/docs/configuration/collections#frontend-url) on the collection or global, with paths resolved against `serverURL`. Move your URL logic there:
+The `generateURL` option of `seoPlugin` and the `GenerateURL` type have been removed. The search preview now shows the URL returned by [`generateFrontendURL`](/docs/configuration/collections#frontend-url) on the collection or global, with paths resolved against `serverURL` or the origin of the Admin Panel. The URL updates when you save the document. Move your URL logic there:
 
 ```diff
   // payload.config.ts
@@ -2562,6 +2562,8 @@ npx @payloadcms/codemod --transform remove-seo-generate-url
 ```
 
 Its notes list every file to finish by hand, including files that import the `GenerateURL` type or pass the options through a spread.
+
+The `hasGenerateFn` option of `PreviewField` no longer does anything, so you can remove it.
 
 ### API keys created before v3.46.0 must be regenerated ([#16628](https://github.com/payloadcms/payload/pull/16628))
 

@@ -23,11 +23,6 @@ const generationEndpoints = [
     expectedResult: 'Example summary',
   },
   {
-    body: { slug: 'example-page' },
-    endpoint: '/plugin-seo/generate-url',
-    expectedResult: '/en/example-page',
-  },
-  {
     body: { title: 'Example page' },
     endpoint: '/plugin-seo/generate-image',
     expectedResult: 'generated-image',
@@ -120,7 +115,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([401, 401, 401, 401])
+    expect(statuses).toEqual([401, 401, 401])
   })
 
   test('should require admin access for generation endpoints', async ({ restClient }) => {
@@ -145,7 +140,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([401, 401, 401, 401])
+    expect(statuses).toEqual([401, 401, 401])
   })
 
   test('should generate metadata for an authenticated admin user', async ({ restClient }) => {
@@ -168,46 +163,6 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
     expect(results).toEqual(
       generationEndpoints.map(({ expectedResult }) => ({ result: expectedResult })),
     )
-  })
-
-  test('should pass the document ID to generateFrontendURL', async ({ payload, restClient }) => {
-    await restClient.login({ slug: 'users' })
-
-    const pagesCollection = payload.collections[pagesSlug].config
-    const { generateFrontendURL } = pagesCollection
-    pagesCollection.generateFrontendURL = ({ doc }) => `/pages/${doc.id}`
-
-    try {
-      const response = await restClient.POST('/plugin-seo/generate-url', {
-        body: JSON.stringify({
-          id: page.id,
-          collectionSlug: pagesSlug,
-          doc: { slug: 'test-page' },
-        }),
-      })
-
-      expect(response.status).toBe(200)
-      expect((await response.json()).result).toMatch(new RegExp(`/pages/${page.id}$`))
-    } finally {
-      pagesCollection.generateFrontendURL = generateFrontendURL
-    }
-  })
-
-  test('should resolve the frontend URL against serverURL', async ({ payload, restClient }) => {
-    await restClient.login({ slug: 'users' })
-
-    const { serverURL } = payload.config
-    payload.config.serverURL = 'https://cms.example.com'
-
-    try {
-      const response = await restClient.POST('/plugin-seo/generate-url', {
-        body: JSON.stringify({ collectionSlug: pagesSlug, doc: { slug: 'example-page' } }),
-      })
-
-      expect((await response.json()).result).toBe('https://cms.example.com/en/example-page')
-    } finally {
-      payload.config.serverURL = serverURL
-    }
   })
 
   test('should generate metadata for collections with manually configured SEO fields', async ({
@@ -275,7 +230,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([403, 403, 403, 403])
+    expect(statuses).toEqual([403, 403, 403])
   })
 
   test('should not generate stored metadata from unreadable collection documents', async ({
@@ -375,7 +330,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([200, 200, 200, 200])
+    expect(statuses).toEqual([200, 200, 200])
   })
 
   test('should generate stored metadata from readable collection documents', async ({
@@ -428,7 +383,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([200, 200, 200, 200])
+    expect(statuses).toEqual([200, 200, 200])
   })
 
   test('should generate metadata for unsaved collection documents with assigned IDs', async ({
@@ -487,7 +442,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([403, 403, 403, 403])
+    expect(statuses).toEqual([403, 403, 403])
   })
 
   test('should generate metadata for readable globals', async ({ restClient }) => {
@@ -508,7 +463,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([200, 200, 200, 200])
+    expect(statuses).toEqual([200, 200, 200])
   })
 
   test('should return different previousValue and value in afterChange hooks when relationship changes', async ({

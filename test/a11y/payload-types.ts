@@ -1081,6 +1081,7 @@ export interface Menu {
     relationTo: 'users';
     value: string | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1099,6 +1100,7 @@ export interface WorkflowMenu {
     relationTo: 'users';
     value: string | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1116,6 +1118,7 @@ export interface MenuSelect<T extends boolean = true> {
       };
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -1128,6 +1131,7 @@ export interface WorkflowMenuSelect<T extends boolean = true> {
   globalText?: T;
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -8,7 +8,8 @@ interface FieldFunctionProps {
    */
   descriptionPath?: string
   /**
-   * Whether the collection or global has `generateFrontendURL`, which generates the URL shown in the preview
+   * @deprecated No longer needed. The preview shows the `frontendURL` of the document whenever its
+   * collection or global has `generateFrontendURL`.
    */
   hasGenerateFn?: boolean
   overrides?: Partial<UIField>
@@ -20,14 +21,9 @@ interface FieldFunctionProps {
   titlePath?: string
 }
 
-type FieldFunction = ({ hasGenerateFn, overrides }: FieldFunctionProps) => UIField
+type FieldFunction = ({ overrides }: FieldFunctionProps) => UIField
 
-export const PreviewField: FieldFunction = ({
-  descriptionPath,
-  hasGenerateFn = false,
-  overrides,
-  titlePath,
-}) => {
+export const PreviewField: FieldFunction = ({ descriptionPath, overrides, titlePath }) => {
   return {
     name: 'preview',
     type: 'ui',
@@ -36,7 +32,6 @@ export const PreviewField: FieldFunction = ({
         Field: {
           clientProps: {
             descriptionPath,
-            hasGenerateURLFn: hasGenerateFn,
             titlePath,
           },
           path: '@payloadcms/plugin-seo/client#PreviewComponent',
