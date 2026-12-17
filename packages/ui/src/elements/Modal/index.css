@@ -17,6 +17,39 @@
     color: inherit;
   }
 
+  /* faceless-ui's base rules, kept in this layer so component styles (e.g. `.drawer`) win. */
+  .payload__modal-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    visibility: hidden;
+    z-index: -1;
+  }
+
+  .payload__modal-container--appear,
+  .payload__modal-container--appearDone,
+  .payload__modal-container--enter,
+  .payload__modal-container--enterDone,
+  .payload__modal-container--exit {
+    pointer-events: all;
+    visibility: visible;
+    z-index: var(--z-modal);
+    overscroll-behavior: contain;
+  }
+
+  :where(.payload__modal-item) {
+    position: absolute;
+    visibility: hidden;
+  }
+
+  .payload__modal-item--appear,
+  .payload__modal-item--appearDone,
+  .payload__modal-item--enter,
+  .payload__modal-item--enterDone,
+  .payload__modal-item--exit {
+    visibility: visible;
+  }
+
   .payload__modal-item {
     min-height: 100%;
     background: transparent;
