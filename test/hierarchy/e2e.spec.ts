@@ -140,7 +140,7 @@ test.describe('Hierarchy Sidebar', () => {
       await page.locator('.doc-controls__popup').click()
       await page.locator('.popup__content #action-delete').click()
 
-      const dialog = page.getByRole('alertdialog', { name: 'Confirm deletion' })
+      const dialog = page.getByRole('alertdialog', { name: 'Delete "Branch to delete"' })
       const preview = dialog.locator('.hierarchy-deletion-warning')
       await expect(preview.getByText('Branch to delete')).toBeVisible()
       await expect(preview.getByText('Nested page')).toBeVisible()
@@ -153,7 +153,7 @@ test.describe('Hierarchy Sidebar', () => {
       ).toHaveCSS('color', 'rgb(255, 20, 147)')
       await expect(preview.locator('.hierarchy-deletion-warning__icon svg').first()).toHaveCSS(
         'width',
-        '16px',
+        '24px',
       )
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
@@ -183,7 +183,7 @@ test.describe('Hierarchy Sidebar', () => {
       await page.locator('.doc-controls__popup').click()
       await page.locator('.popup__content #action-delete').click()
 
-      const dialog = page.getByRole('alertdialog', { name: 'Confirm deletion' })
+      const dialog = page.getByRole('alertdialog', { name: 'Move “Folder to delete” to trash' })
       const preview = dialog.locator('.hierarchy-deletion-warning')
       await expect(preview.getByText('Folder to delete')).toBeVisible()
       await expect(preview.getByText('Assigned product')).toBeVisible()

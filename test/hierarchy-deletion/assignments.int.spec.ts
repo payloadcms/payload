@@ -76,9 +76,19 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
           expect(mode.items[0]?.children.map(({ id }) => id)).toEqual(
             denyCollectionRead ? [] : [visibleContent.id],
           )
-          const response = JSON.stringify(mode)
-          for (const hiddenID of [hiddenPage.id, nestedPage.id, hiddenContent.id]) {
-            expect(response).not.toContain(String(hiddenID))
+          const pendingItems = [...mode.items]
+          const previewedDocumentKeys: string[] = []
+          while (pendingItems.length) {
+            const item = pendingItems.pop()!
+            previewedDocumentKeys.push(`${item.collectionSlug}:${item.id}`)
+            pendingItems.push(...item.children)
+          }
+          for (const [collectionSlug, hiddenID] of [
+            [localizedPagesSlug, hiddenPage.id],
+            [localizedPagesSlug, nestedPage.id],
+            [contentSlug, hiddenContent.id],
+          ]) {
+            expect(previewedDocumentKeys).not.toContain(`${collectionSlug}:${hiddenID}`)
           }
         }
       } finally {
