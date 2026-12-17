@@ -17,7 +17,14 @@ export type TabsPreferences = Array<{
 }>
 
 export type InsideFieldsPreferences = {
+  /**
+   * The tab a `tabs` field shows, as a tab name or index. Takes precedence over `tabIndex`.
+   */
+  activeTab?: number | string
   collapsed: CollapsedPreferences
+  /**
+   * The tab index saved before `activeTab` existed. Only read when `activeTab` is not set.
+   */
   tabIndex: number
 }
 

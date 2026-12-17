@@ -604,6 +604,8 @@ export const ptTranslations: DefaultTranslationsObject = {
     draft: 'Rascunho',
     draftHasPublishedVersion: 'Rascunho (tem versão publicada)',
     draftSavedSuccessfully: 'Rascunho salvo com sucesso.',
+    duplicateScheduledEvent:
+      'Este evento já está agendado para este horário. Escolha outro horário ou exclua o evento existente.',
     lastSavedAgo: 'Última gravação há {{distance}}',
     modifiedOnly: 'Modificado apenas',
     moreVersions: 'Mais versões...',
@@ -631,6 +633,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Reversão não bem-sucedida. Nenhuma versão publicada anteriormente encontrada.',
     saveDraft: 'Salvar rascunho',
+    scheduleAs: 'Agendar como',
     scheduledSuccessfully: 'Agendado com sucesso.',
     schedulePublish: 'Agendar Publicação',
     selectLocales: 'Selecione as localizações para exibir',

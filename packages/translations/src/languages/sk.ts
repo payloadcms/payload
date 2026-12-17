@@ -600,6 +600,8 @@ export const skTranslations: DefaultTranslationsObject = {
     draft: 'Návrh',
     draftHasPublishedVersion: 'Koncept (má publikovanú verziu)',
     draftSavedSuccessfully: 'Návrh úspešne uložený.',
+    duplicateScheduledEvent:
+      'Táto udalosť je už naplánovaná na tento čas. Vyberte iný čas alebo odstráňte existujúcu udalosť.',
     lastSavedAgo: 'Naposledy uložené pred {{distance}}',
     modifiedOnly: 'Iba upravené',
     moreVersions: 'Viac verzií...',
@@ -627,6 +629,7 @@ export const skTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Vrátenie neúspešné. Nebola nájdená žiadna predchádzajúca publikovaná verzia.',
     saveDraft: 'Uložiť návrh',
+    scheduleAs: 'Naplánovať ako',
     scheduledSuccessfully: 'Úspešne naplánované.',
     schedulePublish: 'Naplánovať publikovanie',
     selectLocales: 'Vybrať lokálne verzie na zobrazenie',

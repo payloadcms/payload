@@ -1,12 +1,6 @@
 import type { SQL, Table } from 'drizzle-orm'
 import type { SQLiteTableWithColumns } from 'drizzle-orm/sqlite-core'
-import type {
-  FlattenedBlock,
-  FlattenedField,
-  NumberField,
-  RelationshipField,
-  TextField,
-} from 'payload'
+import type { FlattenedField, NumberField, RelationshipField, TextField } from 'payload'
 
 import { and, eq, getTableName, like, or, sql } from 'drizzle-orm'
 import { type PgTableWithColumns } from 'drizzle-orm/pg-core'
@@ -18,6 +12,7 @@ import { validate as uuidValidate } from 'uuid'
 import type { DrizzleAdapter, GenericColumn } from '../types.js'
 import type { BuildQueryJoinAliases } from './buildQuery.js'
 
+import { getBlockFromField } from '../transform/getBlockFromField.js'
 import { isPolymorphicRelationship } from '../utilities/isPolymorphicRelationship.js'
 import { isUUIDType } from '../utilities/isUUIDType.js'
 import { jsonBuildObject } from '../utilities/json.js'
@@ -159,6 +154,7 @@ export const getTableColumnFromPath = ({
           }
           addJoinTable({
             condition: and(...conditions),
+            fansOut: true,
             isOneToMany: true,
             joins,
             table: adapter.tables[newTableName],
@@ -166,6 +162,7 @@ export const getTableColumnFromPath = ({
         } else {
           addJoinTable({
             condition: eq(arrayParentTable.id, adapter.tables[newTableName]._parentID),
+            fansOut: true,
             isOneToMany: true,
             joins,
             table: adapter.tables[newTableName],
@@ -202,11 +199,11 @@ export const getTableColumnFromPath = ({
           // find the block config using the value
           const blockTypes = Array.isArray(value) ? value : [value]
           blockTypes.forEach((blockType) => {
-            const block =
-              adapter.payload.blocks[blockType] ??
-              ((field.blockReferences ?? field.blocks).find(
-                (block) => typeof block !== 'string' && block.slug === blockType,
-              ) as FlattenedBlock | undefined)
+            const block = getBlockFromField({ adapter, blockType, field })
+
+            if (!block) {
+              throw new APIError('Block was not found', 400)
+            }
 
             newTableName = resolveBlockTableName(
               block,
@@ -217,6 +214,7 @@ export const getTableColumnFromPath = ({
 
             joins.push({
               condition: eq(adapter.tables[tableName].id, newAliasTable._parentID),
+              fansOut: true,
               table: newAliasTable,
             })
             constraints.push({
@@ -262,6 +260,7 @@ export const getTableColumnFromPath = ({
 
             blockJoin = {
               condition: and(...conditions),
+              fansOut: true,
               table: adapter.tables[newTableName],
             }
           } else {
@@ -270,6 +269,7 @@ export const getTableColumnFromPath = ({
                 (aliasTable || adapter.tables[tableName]).id,
                 adapter.tables[newTableName]._parentID,
               ),
+              fansOut: true,
               table: adapter.tables[newTableName],
             }
           }
@@ -286,6 +286,8 @@ export const getTableColumnFromPath = ({
               fields: block.flattenedFields,
               joins: newJoins,
               locale,
+              // Relationship and hasMany rows belong to the document, so they join on its table.
+              parentAliasTable: parentAliasTable ?? aliasTable,
               parentIsLocalized: parentIsLocalized || field.localized,
               pathSegments: pathSegments.slice(1),
               rootTableName,
@@ -353,6 +355,7 @@ export const getTableColumnFromPath = ({
           fields: field.flattenedFields,
           joins,
           locale,
+          parentAliasTable,
           parentIsLocalized: parentIsLocalized || field.localized,
           pathSegments: pathSegments.slice(1),
           rootTableName,
@@ -418,6 +421,7 @@ export const getTableColumnFromPath = ({
                 ),
                 like(aliasRelationshipTable.path, field.on),
               ),
+              fansOut: true,
               joins,
               queryPath: `${constraintPath}${field.name}._rels`,
               table: aliasRelationshipTable,
@@ -517,6 +521,7 @@ export const getTableColumnFromPath = ({
                 arrayAliasTable[onSegments.slice(1).join('_')],
                 aliasTable ? aliasTable.id : adapter.tables[tableName].id,
               ),
+              fansOut: true,
               queryPath: `${constraintPath}${field.name}._array`,
               table: arrayAliasTable,
             })
@@ -535,6 +540,7 @@ export const getTableColumnFromPath = ({
                 newAliasTable[field.on.replaceAll('.', '_')],
                 aliasTable ? aliasTable.id : adapter.tables[tableName].id,
               ),
+              fansOut: true,
               queryPath: `${constraintPath}${field.name}`,
               table: newAliasTable,
             })
@@ -590,7 +596,7 @@ export const getTableColumnFromPath = ({
               .newAliasTable) as PgTableWithColumns<any>
 
           const joinConstraints = [
-            eq(adapter.tables[rootTableName].id, table.parent),
+            eq((parentAliasTable || aliasTable || adapter.tables[rootTableName]).id, table.parent),
             like(table.path, `${constraintPath}${field.name}`),
           ]
 
@@ -603,6 +609,7 @@ export const getTableColumnFromPath = ({
 
             addJoinTable({
               condition: and(...conditions),
+              fansOut: true,
               joins,
               queryPath: `${constraintPath}${field.name}`,
               table,
@@ -610,6 +617,7 @@ export const getTableColumnFromPath = ({
           } else {
             addJoinTable({
               condition: and(...joinConstraints),
+              fansOut: true,
               joins,
               queryPath: `${constraintPath}${field.name}`,
               table,
@@ -669,6 +677,7 @@ export const getTableColumnFromPath = ({
 
             addJoinTable({
               condition: and(...conditions),
+              fansOut: true,
               joins,
               queryPath: `${constraintPath}.${field.name}`,
               table: aliasRelationshipTable,
@@ -683,6 +692,7 @@ export const getTableColumnFromPath = ({
                 ),
                 like(aliasRelationshipTable.path, `${constraintPath}${field.name}`),
               ),
+              fansOut: true,
               joins,
               queryPath: `${constraintPath}.${field.name}`,
               table: aliasRelationshipTable,
@@ -949,12 +959,14 @@ export const getTableColumnFromPath = ({
 
             addJoinTable({
               condition: and(...conditions),
+              fansOut: true,
               joins,
               table: adapter.tables[newTableName],
             })
           } else {
             addJoinTable({
               condition: eq(idColumn, adapter.tables[newTableName].parent),
+              fansOut: true,
               joins,
               table: adapter.tables[newTableName],
             })
@@ -982,6 +994,7 @@ export const getTableColumnFromPath = ({
             fields: field.flattenedFields,
             joins,
             locale,
+            parentAliasTable,
             parentIsLocalized: parentIsLocalized || field.localized,
             pathSegments: pathSegments.slice(1),
             rootTableName,
@@ -1002,6 +1015,7 @@ export const getTableColumnFromPath = ({
           fields: field.flattenedFields,
           joins,
           locale,
+          parentAliasTable,
           parentIsLocalized: parentIsLocalized || field.localized,
           pathSegments: pathSegments.slice(1),
           rootTableName,

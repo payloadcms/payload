@@ -175,7 +175,7 @@ export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
       onDuplicate={onDuplicate}
       onSave={onSave}
     >
-      {DocumentView}
+      <React.Suspense fallback={<LoadingOverlay />}>{DocumentView}</React.Suspense>
     </DocumentDrawerContextProvider>
   )
 }

@@ -605,6 +605,8 @@ export const trTranslations: DefaultTranslationsObject = {
     draft: 'Taslak',
     draftHasPublishedVersion: 'Taslak (yayınlanmış versiyonu var)',
     draftSavedSuccessfully: 'Taslak başarıyla kaydedildi.',
+    duplicateScheduledEvent:
+      'Bu etkinlik zaten bu saat için planlanmış. Farklı bir saat seçin veya mevcut etkinliği silin.',
     lastSavedAgo: 'Son kaydedildi {{distance}} önce',
     modifiedOnly: 'Yalnızca değiştirilmiş',
     moreVersions: 'Daha fazla versiyon...',
@@ -631,6 +633,7 @@ export const trTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Yayınlanana geri döndür',
     revertUnsuccessful: 'Geri alınamadı. Daha önce yayımlanmış bir sürüm bulunamadı.',
     saveDraft: 'Taslağı kaydet',
+    scheduleAs: 'Şu şekilde planla',
     scheduledSuccessfully: 'Başarıyla planlandı.',
     schedulePublish: 'Yayını Planla',
     selectLocales: 'Görüntülenecek yerel ayarları seçin',

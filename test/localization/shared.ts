@@ -29,6 +29,7 @@ export const publicationHookSlug = 'publication-hook'
 export const publicationHookGlobalSlug = 'publication-hook-global'
 
 export const localizedDraftsSlug = 'localized-drafts'
+export const localizedFieldAccessSlug = 'localized-field-access'
 export const usersSlug = 'users'
 export const blocksWithLocalizedSameName = 'blocks-same-name'
 export const cannotCreateDefaultLocale = 'cannot-create-default-locale'
@@ -37,6 +38,7 @@ export const arrayWithFallbackCollectionSlug = 'array-with-fallback-fields'
 export const localeRestrictedSlug = 'locale-restricted'
 
 export const globalWithDraftsSlug = 'global-drafts'
+export const localizedStatusSharedGlobalSlug = 'localized-status-shared-global'
 
 export const localeValidationSlug = 'locale-validation'
 export const localeValidationGlobalSlug = 'locale-validation-global'

@@ -593,6 +593,8 @@ export const koTranslations: DefaultTranslationsObject = {
     draft: '초안',
     draftHasPublishedVersion: '발행된 버전이 있는 초안',
     draftSavedSuccessfully: '초안이 저장되었습니다.',
+    duplicateScheduledEvent:
+      '이 이벤트는 이미 이 시간에 예약되어 있습니다. 다른 시간을 선택하거나 기존 이벤트를 삭제하세요.',
     lastSavedAgo: '마지막으로 저장한지 {{distance}} 전',
     modifiedOnly: '수정된 것만',
     moreVersions: '더 많은 버전...',
@@ -619,6 +621,7 @@ export const koTranslations: DefaultTranslationsObject = {
     revertToPublished: '게시된 상태로 되돌리기',
     revertUnsuccessful: '되돌리기 실패. 이전에 게시된 버전을 찾을 수 없습니다.',
     saveDraft: '초안 저장',
+    scheduleAs: '예약 실행 후 상태',
     scheduledSuccessfully: '성공적으로 예약되었습니다.',
     schedulePublish: '발행 일정',
     selectLocales: '표시할 locale 선택',

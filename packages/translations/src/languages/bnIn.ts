@@ -607,6 +607,8 @@ export const bnInTranslations: DefaultTranslationsObject = {
     draft: 'খসড়া',
     draftHasPublishedVersion: 'খসড়া (প্রকাশিত সংস্করণ রয়েছে)',
     draftSavedSuccessfully: 'খসড়া সফলভাবে সংরক্ষিত হয়েছে।',
+    duplicateScheduledEvent:
+      'এই ইভেন্টটি ইতিমধ্যে এই সময়ের জন্য নির্ধারিত আছে। অন্য সময় বেছে নিন অথবা বিদ্যমান ইভেন্টটি মুছে দিন।',
     lastSavedAgo: 'সর্বশেষ সংরক্ষণ করা হয়েছে {{distance}} আগে',
     modifiedOnly: 'শুধুমাত্র পরিবর্তিত',
     moreVersions: 'আরও সংস্করণ...',
@@ -633,6 +635,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     revertToPublished: 'প্রকাশিত সংস্করণে ফিরে যান',
     revertUnsuccessful: 'পূর্বাবস্থায় ফেরাঁ অসফল। কোনো পূর্বে প্রকাশিত সংস্করণ পাওয়া যায়নি।',
     saveDraft: 'খসড়া সংরক্ষণ করুন',
+    scheduleAs: 'হিসেবে নির্ধারণ করুন',
     scheduledSuccessfully: 'সফলভাবে নির্ধারিত হয়েছে।',
     schedulePublish: 'প্রকাশের সময়সূচী নির্ধারণ করুন',
     selectLocales: 'প্রদর্শনের জন্য লোকেল নির্বাচন করুন',

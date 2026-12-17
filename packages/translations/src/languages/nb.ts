@@ -604,6 +604,8 @@ export const nbTranslations: DefaultTranslationsObject = {
     draft: 'Utkast',
     draftHasPublishedVersion: 'Utkast (har publisert versjon)',
     draftSavedSuccessfully: 'Utkast lagret.',
+    duplicateScheduledEvent:
+      'Denne hendelsen er allerede planlagt på dette tidspunktet. Velg et annet tidspunkt, eller slett den eksisterende hendelsen.',
     lastSavedAgo: 'Sist lagret {{distance}} siden',
     modifiedOnly: 'Kun endret',
     moreVersions: 'Flere versjoner...',
@@ -630,6 +632,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Tilbakestill til publisert',
     revertUnsuccessful: 'Angre ikke vellykket. Ingen tidligere publiserte versjon funnet.',
     saveDraft: 'Lagre utkast',
+    scheduleAs: 'Planlegg som',
     scheduledSuccessfully: 'Planlegging vellykket.',
     schedulePublish: 'Planlegg publisering',
     selectLocales: 'Velg språk å vise',

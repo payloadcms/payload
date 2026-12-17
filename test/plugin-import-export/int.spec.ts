@@ -1659,6 +1659,79 @@ describe('@payloadcms/plugin-import-export', () => {
         expect(data.errors[0].message).toContain('not supported')
         expect(data.errors[0].message).toContain('csv')
       })
+
+      it('should not replace the file of an existing export when a synchronous export is submitted with its ID', async () => {
+        const firstExport = await payload.create({
+          collection: 'posts-no-jobs-queue-export',
+          user,
+          data: {
+            name: 'first-sync-export',
+            collectionSlug: 'posts-no-jobs-queue',
+            drafts: 'yes',
+            fields: ['title'],
+            format: 'csv',
+            sort: 'title',
+          },
+        })
+        const firstExportPath = path.join(dirname, './uploads', firstExport.filename as string)
+        const firstExportContent = fs.readFileSync(firstExportPath, 'utf-8')
+
+        const secondExport = await payload.create({
+          collection: 'posts-no-jobs-queue-export',
+          user,
+          data: {
+            id: firstExport.id,
+            name: 'second-sync-export',
+            collectionSlug: 'posts-no-jobs-queue',
+            drafts: 'yes',
+            fields: ['id', 'title'],
+            format: 'csv',
+          },
+        })
+
+        const firstExportAfter = await payload.findByID({
+          id: firstExport.id,
+          collection: 'posts-no-jobs-queue-export',
+        })
+        const firstExportPathAfter = path.join(
+          dirname,
+          './uploads',
+          firstExportAfter.filename as string,
+        )
+
+        expect(secondExport.id).not.toBe(firstExport.id)
+        expect(firstExportAfter.filename).toBe(firstExport.filename)
+        expect(fs.readFileSync(firstExportPathAfter, 'utf-8')).toBe(firstExportContent)
+      })
+
+      it('should apply submitted export options in a synchronous export', async () => {
+        const exportDoc = await payload.create({
+          collection: 'posts-no-jobs-queue-export',
+          user,
+          data: {
+            name: 'sync-export-options',
+            collectionSlug: 'posts-no-jobs-queue',
+            drafts: 'yes',
+            fields: ['title'],
+            format: 'csv',
+            limit: 3,
+            sort: '-title',
+            where: {
+              title: { contains: 'active 1' },
+            },
+          },
+        })
+
+        const exportPath = path.join(dirname, './uploads', exportDoc.filename as string)
+        const data = await readCSV(exportPath)
+
+        expect(Object.keys(data[0])).toStrictEqual(['title'])
+        expect(data.map((row) => row.title)).toStrictEqual([
+          'Post with no jobs queue active 19',
+          'Post with no jobs queue active 18',
+          'Post with no jobs queue active 17',
+        ])
+      })
     })
 
     describe('json and richText fields CSV serialization', () => {
@@ -2446,6 +2519,50 @@ describe('@payloadcms/plugin-import-export', () => {
         expect(data[0].title).toBe(specialCharsTitle)
         expect(data[0].excerpt).toBe(specialCharsExcerpt)
 
+        await payload.delete({ collection: 'pages', id: page.id })
+      })
+
+      it('should preserve formula-prefixed values as text in CSV files', async () => {
+        const page = await payload.create({
+          collection: 'pages',
+          data: {
+            title: '=Quarterly total',
+            excerpt: '+Projected increase',
+            localized: '-Adjustment',
+            group: {
+              value: '@Owner',
+            },
+            _status: 'published',
+          },
+          locale: 'en',
+        })
+
+        let doc = await payload.create({
+          collection: 'exports',
+          user,
+          data: {
+            collectionSlug: 'pages',
+            fields: ['title', 'excerpt', 'localized', 'group.value'],
+            format: 'csv',
+            locale: 'en',
+            where: { id: { equals: page.id } },
+          },
+        })
+
+        await payload.jobs.run()
+
+        doc = await payload.findByID({ collection: 'exports', id: doc.id })
+        const csvPath = path.join(dirname, './uploads', doc.filename as string)
+        const data = await readCSV(csvPath)
+
+        expect(data[0]).toMatchObject({
+          title: "'=Quarterly total",
+          excerpt: "'+Projected increase",
+          localized: "'-Adjustment",
+          group_value: "'@Owner",
+        })
+
+        await payload.delete({ collection: 'exports', id: doc.id })
         await payload.delete({ collection: 'pages', id: page.id })
       })
 
@@ -6138,6 +6255,51 @@ describe('@payloadcms/plugin-import-export', () => {
             title: { equals: 'Sync Import Relationship Test' },
           },
         })
+      })
+
+      it('should import synchronously when the file is in a temp file and data is empty', async () => {
+        // Client uploads and useTempFiles give req.file an empty `data` buffer and the bytes in `tempFilePath`
+        const csvContent = 'title\n"Temp File Import 1"\n"Temp File Import 2"\n"Temp File Import 3"'
+        const tempFilePath = path.join(dirname, `temp-file-import-${Date.now()}.csv`)
+        await fs.promises.writeFile(tempFilePath, csvContent)
+
+        try {
+          let importDoc = await payload.create({
+            collection: 'imports',
+            data: {
+              collectionSlug: 'posts-imports-only',
+              importMode: 'create',
+            },
+            file: {
+              name: 'temp-file-import.csv',
+              data: Buffer.alloc(0),
+              mimetype: 'text/csv',
+              size: Buffer.byteLength(csvContent),
+              tempFilePath,
+            },
+            overrideAccess: true,
+            user,
+          })
+
+          importDoc = await payload.findByID({
+            id: importDoc.id,
+            collection: 'imports',
+            overrideAccess: true,
+          })
+
+          expect(importDoc.status).toBe('completed')
+          expect(importDoc.summary?.imported).toBe(3)
+          expect(importDoc.summary?.issues).toBe(0)
+        } finally {
+          await fs.promises.rm(tempFilePath, { force: true })
+          await payload.delete({
+            collection: 'posts-imports-only',
+            overrideAccess: true,
+            where: {
+              title: { contains: 'Temp File Import' },
+            },
+          })
+        }
       })
 
       it('should not allow restricted user to import to posts-imports-only (access control)', async () => {

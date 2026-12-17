@@ -612,6 +612,8 @@ export const roTranslations: DefaultTranslationsObject = {
     draft: 'Proiect',
     draftHasPublishedVersion: 'Proiect (are versiune publicată)',
     draftSavedSuccessfully: 'Proiect salvat cu succes.',
+    duplicateScheduledEvent:
+      'Acest eveniment este deja programat pentru această oră. Alegeți altă oră sau ștergeți evenimentul existent.',
     lastSavedAgo: 'Ultima salvare acum {{distance}}',
     modifiedOnly: 'Modificat doar',
     moreVersions: 'Mai multe versiuni...',
@@ -638,6 +640,7 @@ export const roTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Reveniți la publicat',
     revertUnsuccessful: 'Revenire eșuată. Nu s-a găsit nicio versiune publicată anterior.',
     saveDraft: 'Salvați proiectul',
+    scheduleAs: 'Programează ca',
     scheduledSuccessfully: 'Programat cu succes.',
     schedulePublish: 'Programare Publicare',
     selectLocales: 'Selectați localitățile de afișat',

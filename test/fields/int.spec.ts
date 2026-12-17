@@ -1,9 +1,10 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb'
 import type { IndexDirection, IndexOptions } from 'mongoose'
-import type { Payload, ValidationError } from 'payload'
+import type { FlattenedField, Payload, ValidationError } from 'payload'
 
 import path from 'path'
 import { reload } from 'payload'
+import { getDateOnlyComparison } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect } from 'vitest'
 
@@ -12,9 +13,10 @@ import type { BlockField, GroupField } from './payload-types.js'
 
 import { it } from '../__helpers/int/vitest.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
-import { isMongoose } from '../__helpers/shared/isMongoose.js'
+import { isMongoose, mongooseList } from '../__helpers/shared/isMongoose.js'
 import { devUser } from '../credentials.js'
 import { arrayDefaultValue } from './collections/Array/index.js'
+import { blockFieldHookCalls } from './collections/Blocks/hookCalls.js'
 import { blocksDoc } from './collections/Blocks/shared.js'
 import { dateDoc } from './collections/Date/shared.js'
 import { groupDefaultChild, groupDefaultValue } from './collections/Group/index.js'
@@ -39,8 +41,11 @@ import {
   dateFieldsSlug,
   duplicateFieldsSlug,
   groupFieldsSlug,
+  jsonFieldsSlug,
   numberFieldsSlug,
   relationshipFieldsSlug,
+  selectVersionsFieldsSlug,
+  slugFieldsSlug,
   tabsFieldsSlug,
   textFieldsSlug,
 } from './slugs.js'
@@ -51,6 +56,7 @@ let payload: Payload
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const drizzleIt = mongooseList.includes(process.env.PAYLOAD_DATABASE || '') ? it.skip : it
 describe('Fields', () => {
   beforeAll(async () => {
     process.env.SEED_IN_CONFIG_ONINIT = 'false' // Makes it so the payload config onInit seed is not run. Otherwise, the seed would be run unnecessarily twice for the initial test run - once for beforeEach and once for onInit
@@ -620,6 +626,182 @@ describe('Fields', () => {
       expect(missResult).toBeFalsy()
     })
 
+    it('should query hasMany fields with all operator', async () => {
+      // Each hasMany field type stores its values as rows in its own table.
+      const cases = [
+        {
+          all: ['all-a', 'all-b'],
+          collection: 'text-fields',
+          field: 'hasMany',
+          hit: { hasMany: ['all-a', 'all-b', 'all-c'], text: 'required' },
+          miss: { hasMany: ['all-a', 'all-c'], text: 'required' },
+        },
+        {
+          // A comma-delimited string, as a query string sends it
+          all: 'all-a,all-b',
+          collection: 'text-fields',
+          field: 'hasMany',
+          hit: { hasMany: ['all-a', 'all-b'], text: 'required' },
+          miss: { hasMany: ['all-a'], text: 'required' },
+        },
+        {
+          all: [5, 10],
+          collection: 'number-fields',
+          field: 'hasMany',
+          hit: { hasMany: [5, 10, 15] },
+          miss: { hasMany: [5, 15] },
+        },
+        {
+          all: ['one', 'two'],
+          collection: 'select-fields',
+          field: 'selectHasMany',
+          hit: { selectHasMany: ['one', 'two', 'three'] },
+          miss: { selectHasMany: ['one', 'three'] },
+        },
+      ] satisfies {
+        all: unknown
+        collection: 'number-fields' | 'select-fields' | 'text-fields'
+        field: string
+        hit: Record<string, unknown>
+        miss: Record<string, unknown>
+      }[]
+
+      for (const { all, collection, field, hit, miss } of cases) {
+        const [hitDoc, missDoc] = await Promise.all(
+          [hit, miss].map((data) => payload.create({ collection, data })),
+        )
+
+        const { docs } = await payload.find({
+          collection,
+          pagination: false,
+          where: { [field]: { all } },
+        })
+
+        expect(docs.map(({ id }) => id)).toContain(hitDoc.id)
+        expect(docs.map(({ id }) => id)).not.toContain(missDoc.id)
+
+        await payload.delete({ id: hitDoc.id, collection })
+        await payload.delete({ id: missDoc.id, collection })
+      }
+    })
+
+    it('should query with all operator on a field storing a single value', async () => {
+      const doc = await payload.create({
+        collection: 'text-fields',
+        data: { text: 'single value' },
+      })
+
+      const findIDs = async (all: string[]) => {
+        const { docs } = await payload.find({
+          collection: 'text-fields',
+          where: { text: { all } },
+        })
+
+        return docs.map(({ id }) => id)
+      }
+
+      expect(await findIDs(['single value'])).toContain(doc.id)
+      expect(await findIDs(['single value', 'another value'])).not.toContain(doc.id)
+      // MongoDB's `$all` matches no documents when given an empty list.
+      expect(await findIDs([])).toHaveLength(0)
+
+      await payload.delete({ id: doc.id, collection: 'text-fields' })
+    })
+
+    it('should query hasMany text inside array rows with all operator', async () => {
+      const acrossRows = await payload.create({
+        collection: 'text-fields',
+        data: {
+          array: [{ texts: ['all-row-one'] }, { texts: ['all-row-two'] }],
+          text: 'required',
+        },
+      })
+
+      const miss = await payload.create({
+        collection: 'text-fields',
+        data: {
+          array: [{ texts: ['all-row-one'] }],
+          text: 'required',
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: 'text-fields',
+        where: {
+          'array.texts': {
+            all: ['all-row-one', 'all-row-two'],
+          },
+        },
+      })
+
+      expect(docs.map(({ id }) => id)).toEqual([acrossRows.id])
+
+      await payload.delete({ id: acrossRows.id, collection: 'text-fields' })
+      await payload.delete({ id: miss.id, collection: 'text-fields' })
+    })
+
+    // MongoDB rejects a value it cannot cast instead.
+    drizzleIt('should match no documents with an all value the field cannot hold', async () => {
+      // `equals` would compare 'not-a-number' as `NULL`, which matches this document.
+      const doc = await payload.create({
+        collection: 'number-fields',
+        data: {},
+      })
+
+      const { totalDocs } = await payload.find({
+        collection: 'number-fields',
+        where: {
+          number: {
+            all: ['not-a-number'],
+          },
+        },
+      })
+
+      // A number is not a UUID, which Postgres would reject for a UUID ID column.
+      const numberID = await payload.find({
+        collection: 'number-fields',
+        where: {
+          id: {
+            all: [2147483647],
+          },
+        },
+      })
+
+      expect(totalDocs).toBe(0)
+      expect(numberID.totalDocs).toBe(0)
+
+      await payload.delete({ id: doc.id, collection: 'number-fields' })
+    })
+
+    it('should reject an all value that is not a list', async () => {
+      await expect(
+        payload.find({
+          collection: 'text-fields',
+          where: {
+            hasMany: {
+              all: { value: 'apple' },
+            },
+          },
+        }),
+        // Every adapter names the path in its error. An adapter without `all` support throws a
+        // `TypeError` that doesn't.
+      ).rejects.toThrow(/hasMany/)
+    })
+
+    // MongoDB's `$all` accepts `null`, so only the SQL adapters reject it.
+    drizzleIt('should reject null in an all list', async () => {
+      await expect(
+        payload.find({
+          collection: 'text-fields',
+          where: {
+            hasMany: {
+              all: ['apple', null],
+            },
+          },
+        }),
+      ).rejects.toThrow(/hasMany\.all/)
+    })
+
     it('should query multiple hasMany fields', async () => {
       await payload.delete({ collection: 'text-fields', where: {} })
       const hit = await payload.create({
@@ -788,6 +970,9 @@ describe('Fields', () => {
 
       const { docs } = await payload.find({
         collection: 'text-fields',
+        // `not_like` matches almost every document this suite leaves behind, so `hit` can be
+        // past the first page.
+        pagination: false,
         where: {
           text: {
             not_like: 'cat-unique-test',
@@ -1420,6 +1605,39 @@ describe('Fields', () => {
 
       expect(hitResult).toBeDefined()
       expect(missResult).toBeFalsy()
+    })
+
+    it('should combine the all operator with another condition on the same field', async () => {
+      const values: ('one' | 'three' | 'two')[][] = [
+        ['one', 'two', 'three'],
+        ['one', 'two'],
+        ['one', 'three'],
+      ]
+      const [hit, missingThird, missingSecond] = await Promise.all(
+        values.map((selectHasMany) =>
+          payload.create({
+            collection: 'select-fields',
+            data: { selectHasMany },
+          }),
+        ),
+      )
+
+      const { docs } = await payload.find({
+        collection: 'select-fields',
+        pagination: false,
+        where: {
+          and: [{ selectHasMany: { all: ['one', 'two'] } }, { selectHasMany: { equals: 'three' } }],
+        },
+      })
+      const ids = docs.map(({ id }) => id)
+
+      expect(ids).toContain(hit.id)
+      expect(ids).not.toContain(missingThird.id)
+      expect(ids).not.toContain(missingSecond.id)
+
+      for (const { id } of [hit, missingThird, missingSecond]) {
+        await payload.delete({ id, collection: 'select-fields' })
+      }
     })
 
     it('should CRUD within array hasMany', async () => {
@@ -3543,6 +3761,117 @@ describe('Fields', () => {
   })
 
   describe('blocks', () => {
+    const createdBlockIDs: (number | string)[] = []
+
+    afterEach(async () => {
+      for (const id of createdBlockIDs) {
+        await payload.delete({ collection: blockFieldsSlug, id })
+      }
+      createdBlockIDs.length = 0
+    })
+
+    it('should keep block rows within the field configuration', async () => {
+      const doc = await payload.create({
+        collection: blockFieldsSlug,
+        data: { blocks: [{ blockType: 'content', text: 'initial' }] },
+      })
+      createdBlockIDs.push(doc.id)
+
+      await expect(
+        payload.update({
+          collection: blockFieldsSlug,
+          id: doc.id,
+          data: { blocks: [{ blockType: 'relationships' }] } as any,
+        }),
+      ).rejects.toThrow('The following field is invalid: Blocks')
+
+      const updated = await payload.findByID({ collection: blockFieldsSlug, id: doc.id })
+      expect(updated.blocks[0].blockType).toBe('content')
+    })
+
+    it('should keep referenced blocks within the field configuration', async () => {
+      const doc = await payload.create({ collection: blockFieldsSlug, data: {} })
+      createdBlockIDs.push(doc.id)
+
+      await expect(
+        payload.update({
+          collection: blockFieldsSlug,
+          id: doc.id,
+          data: { deduplicatedBlocks: [{ blockType: 'conditionalReference' }] } as any,
+        }),
+      ).rejects.toThrow('The following field is invalid: Deduplicated Blocks')
+
+      const updated = await payload.findByID({ collection: blockFieldsSlug, id: doc.id })
+      expect(updated.deduplicatedBlocks).toHaveLength(0)
+    })
+
+    it('should apply block configuration with custom validation', async () => {
+      const doc = await payload.create({ collection: blockFieldsSlug, data: {} })
+      createdBlockIDs.push(doc.id)
+
+      await expect(
+        payload.update({
+          collection: blockFieldsSlug,
+          id: doc.id,
+          data: { blocksWithCustomValidation: [{ blockType: 'relationships' }] } as any,
+        }),
+      ).rejects.toThrow('The following field is invalid: Blocks With Custom Validation')
+    })
+
+    it('should apply block configuration when a condition is false', async () => {
+      const doc = await payload.create({ collection: blockFieldsSlug, data: {} })
+      createdBlockIDs.push(doc.id)
+
+      await expect(
+        payload.update({
+          collection: blockFieldsSlug,
+          id: doc.id,
+          data: {
+            conditionalGroup: {
+              conditionalConfiguration: [{ blockType: 'ConfigBlockTest' }],
+            },
+            showConditionalFields: false,
+          } as any,
+        }),
+      ).rejects.toThrow(
+        'The following field is invalid: Conditional Group > Conditional Configuration',
+      )
+    })
+
+    it('should only run hooks for configured block types', async () => {
+      const doc = await payload.create({ collection: blockFieldsSlug, data: {} })
+      createdBlockIDs.push(doc.id)
+      blockFieldHookCalls.length = 0
+
+      await payload
+        .update({
+          collection: blockFieldsSlug,
+          id: doc.id,
+          data: {
+            configuration: [{ blockType: 'ConfigBlockTest', deduplicatedText: 'observe' }],
+          } as any,
+        })
+        .catch(() => undefined)
+
+      expect(blockFieldHookCalls).toStrictEqual([])
+    })
+
+    it('should use the inline block schema for reading', async () => {
+      const doc = await payload.create({
+        collection: blockFieldsSlug,
+        data: {
+          inlineCollisionBlocks: [{ blockType: 'ConfigBlockTest', inlineText: 'read-inline' }],
+        } as any,
+      })
+      createdBlockIDs.push(doc.id)
+      blockFieldHookCalls.length = 0
+
+      const readDoc = await payload.findByID({ collection: blockFieldsSlug, id: doc.id })
+
+      expect(blockFieldHookCalls).toStrictEqual(['inlineAfterRead'])
+      expect(readDoc.inlineCollisionBlocks[0].inlineText).toBe('read-inline')
+    })
+
     it('should retrieve doc with blocks', async () => {
       const blockFields = await payload.find({
         collection: 'block-fields',
@@ -3780,6 +4109,29 @@ describe('Fields', () => {
       expect(inMissResult).toBeUndefined()
     })
 
+    it('should query block types from their configured fields', async () => {
+      const doc = await payload.create({
+        collection: blockFieldsSlug,
+        data: {
+          deduplicatedBlocks: [{ blockType: 'ConfigBlockTest', deduplicatedText: 'reference' }],
+          inlineCollisionBlocks: [{ blockType: 'ConfigBlockTest', inlineText: 'inline' }],
+        } as any,
+      })
+      createdBlockIDs.push(doc.id)
+
+      const inlineResult = await payload.find({
+        collection: blockFieldsSlug,
+        where: { 'inlineCollisionBlocks.blockType': { equals: 'ConfigBlockTest' } },
+      })
+      const referenceResult = await payload.find({
+        collection: blockFieldsSlug,
+        where: { 'deduplicatedBlocks.blockType': { equals: 'ConfigBlockTest' } },
+      })
+
+      expect(inlineResult.docs.map(({ id }) => id)).toContain(doc.id)
+      expect(referenceResult.docs.map(({ id }) => id)).toContain(doc.id)
+    })
+
     it('should allow localized array of blocks', async () => {
       const result = await payload.create({
         collection: blockFieldsSlug,
@@ -3879,6 +4231,60 @@ describe('Fields', () => {
   })
 
   describe('json', () => {
+    describe('fallback values', () => {
+      const createdDocs: {
+        collection: typeof jsonFieldsSlug | typeof selectVersionsFieldsSlug
+        id: number | string
+      }[] = []
+
+      afterEach(async () => {
+        for (const doc of createdDocs) {
+          await payload.delete({ ...doc, overrideAccess: true })
+        }
+        createdDocs.length = 0
+      })
+
+      for (const draft of [false, true]) {
+        const operation = draft ? 'draft save' : 'partial update'
+        const collection = draft ? selectVersionsFieldsSlug : jsonFieldsSlug
+
+        it(`should preserve omitted JSON tuples after a ${operation}`, async () => {
+          const doc = await payload.create({
+            collection,
+            data: {
+              customJSON: [
+                [100, 200],
+                [300, 400],
+              ],
+            },
+            draft,
+            overrideAccess: true,
+          })
+          createdDocs.push({ collection, id: doc.id })
+
+          await payload.update({
+            id: doc.id,
+            collection,
+            data: draft ? { hasMany: ['a'] } : { json: { foo: 'bar' } },
+            draft,
+            overrideAccess: true,
+          })
+
+          const stored = await payload.findByID({
+            id: doc.id,
+            collection,
+            draft,
+            overrideAccess: true,
+          })
+
+          expect(stored.customJSON).toStrictEqual([
+            [100, 200],
+            [300, 400],
+          ])
+        })
+      }
+    })
+
     it('should save json data', async () => {
       const json = { foo: 'bar' }
       const doc = await payload.create({
@@ -5015,6 +5421,122 @@ describe('Fields', () => {
   })
 
   describe('date fields with timezones', () => {
+    it('should filter configured calendar-day boundaries across databases', async () => {
+      const documents = await Promise.all(
+        [
+          '2026-03-28T23:59:59.999Z',
+          '2026-03-29T00:00:00.000Z',
+          '2026-03-29T22:59:59.999Z',
+          '2026-03-29T23:00:00.000Z',
+          null,
+        ].map((defaultWithTimezone) =>
+          payload.create({
+            collection: dateFieldsSlug,
+            data: { ...dateDoc, defaultWithTimezone },
+          }),
+        ),
+      )
+
+      try {
+        const documentIDs = new Set(documents.map(({ id }) => id))
+        const findTestIDs = async ({
+          operator,
+          value,
+        }: {
+          operator:
+            | 'equals'
+            | 'greater_than'
+            | 'greater_than_equal'
+            | 'less_than'
+            | 'less_than_equal'
+            | 'not_equals'
+          value: string
+        }) => {
+          const result = await payload.find({
+            collection: dateFieldsSlug,
+            where: { defaultWithTimezone: { [operator]: value } },
+          })
+
+          return result.docs.map(({ id }) => id).filter((id) => documentIDs.has(id))
+        }
+
+        const equalsIDs = await findTestIDs({ operator: 'equals', value: '2026-03-29' })
+
+        expect(equalsIDs).toHaveLength(2)
+        expect(equalsIDs).toEqual(expect.arrayContaining([documents[1]!.id, documents[2]!.id]))
+        const notEqualsIDs = await findTestIDs({ operator: 'not_equals', value: '2026-03-29' })
+
+        expect(notEqualsIDs).toHaveLength(3)
+        expect(notEqualsIDs).toEqual(
+          expect.arrayContaining([documents[0]!.id, documents[3]!.id, documents[4]!.id]),
+        )
+        const greaterThanEqualIDs = await findTestIDs({
+          operator: 'greater_than_equal',
+          value: '2026-03-29',
+        })
+
+        expect(greaterThanEqualIDs).toHaveLength(3)
+        expect(greaterThanEqualIDs).toEqual(
+          expect.arrayContaining(documents.slice(1, 4).map(({ id }) => id)),
+        )
+        expect(await findTestIDs({ operator: 'greater_than', value: '2026-03-29' })).toEqual([
+          documents[3]!.id,
+        ])
+        expect(await findTestIDs({ operator: 'less_than', value: '2026-03-29' })).toEqual([
+          documents[0]!.id,
+        ])
+        const lessThanEqualIDs = await findTestIDs({
+          operator: 'less_than_equal',
+          value: '2026-03-29',
+        })
+
+        expect(lessThanEqualIDs).toHaveLength(3)
+        expect(lessThanEqualIDs).toEqual(
+          expect.arrayContaining(documents.slice(0, 3).map(({ id }) => id)),
+        )
+        expect(
+          await findTestIDs({ operator: 'equals', value: '2026-03-29T00:00:00.000Z' }),
+        ).toEqual([documents[1]!.id])
+      } finally {
+        await Promise.all(
+          documents.map(({ id }) => payload.delete({ collection: dateFieldsSlug, id })),
+        )
+      }
+    })
+
+    it('should use the sole supported timezone for calendar-day boundaries', () => {
+      const comparison = getDateOnlyComparison({
+        config: payload.config,
+        field: {
+          name: 'singletonTimezone',
+          type: 'date',
+          timezone: {
+            defaultTimezone: 'America/New_York',
+            supportedTimezones: [{ label: 'London', value: 'Europe/London' }],
+          },
+        } as FlattenedField,
+        operator: 'equals',
+        value: '2026-03-29',
+      })
+
+      expect(comparison?.constraints.map(({ value }) => value.toISOString())).toEqual([
+        '2026-03-29T00:00:00.000Z',
+        '2026-03-29T23:00:00.000Z',
+      ])
+
+      const earlyDateComparison = getDateOnlyComparison({
+        config: payload.config,
+        field: { name: 'earlyDate', type: 'date' } as FlattenedField,
+        operator: 'equals',
+        value: '0001-01-01',
+      })
+
+      expect(earlyDateComparison?.constraints.map(({ value }) => value.toISOString())).toEqual([
+        '0001-01-01T00:00:00.000Z',
+        '0001-01-02T00:00:00.000Z',
+      ])
+    })
+
     it('should create document with UTC offset timezone', async () => {
       const doc = await payload.create({
         collection: dateFieldsSlug,
@@ -5568,6 +6090,20 @@ describe('Fields', () => {
       })
 
       expect(doc.dateWithMixedTimezones_tz).toEqual('America/New_York')
+    })
+  })
+
+  describe('slug', () => {
+    it('should generate a required slug on create when none is provided', async () => {
+      const doc = await payload.create({
+        collection: slugFieldsSlug,
+        data: { title: 'Generated Slug Title' },
+      })
+
+      expect(doc.slug).toBe('generated-slug-title')
+      expect(doc.customSlugify).toBe('GENERATED SLUG TITLE')
+
+      await payload.delete({ collection: slugFieldsSlug, id: doc.id })
     })
   })
 })

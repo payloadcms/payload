@@ -580,6 +580,8 @@ export const heTranslations: DefaultTranslationsObject = {
     draft: 'טיוטה',
     draftHasPublishedVersion: 'טיוטה (יש גרסה שפורסמה)',
     draftSavedSuccessfully: 'טיוטה נשמרה בהצלחה.',
+    duplicateScheduledEvent:
+      'האירוע הזה כבר מתוזמן למועד זה. יש לבחור מועד אחר או למחוק את האירוע הקיים.',
     lastSavedAgo: 'נשמר לאחרונה לפני {{distance}}',
     modifiedOnly: 'מותאם בלבד',
     moreVersions: 'עוד גרסאות...',
@@ -606,6 +608,7 @@ export const heTranslations: DefaultTranslationsObject = {
     revertToPublished: 'שחזר לגרסה שפורסמה',
     revertUnsuccessful: 'החזרה לא הצליחה. לא נמצאה גרסה שפורסמה בעבר.',
     saveDraft: 'שמור טיוטה',
+    scheduleAs: 'תזמן בתור',
     scheduledSuccessfully: 'תוזמן בהצלחה.',
     schedulePublish: 'לוח זמנים לפרסום',
     selectLocales: 'בחר שפות לתצוגה',

@@ -605,6 +605,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     draft: 'Projektas',
     draftHasPublishedVersion: 'Juodraštis (turi publikuotą versiją)',
     draftSavedSuccessfully: 'Juosmuo sėkmingai išsaugotas.',
+    duplicateScheduledEvent:
+      'Šis įvykis jau suplanuotas šiam laikui. Pasirinkite kitą laiką arba ištrinkite esamą įvykį.',
     lastSavedAgo: 'Paskutinį kartą išsaugota prieš {{distance}}',
     modifiedOnly: 'Tik modifikuotas',
     moreVersions: 'Daugiau versijų...',
@@ -631,6 +633,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Grįžti prie publikuotojo',
     revertUnsuccessful: 'Grįžtama nepavyko. Ankstesnės publikuotos versijos nerasta.',
     saveDraft: 'Išsaugoti juodraštį',
+    scheduleAs: 'Suplanuoti kaip',
     scheduledSuccessfully: 'Sėkmingai suplanuota.',
     schedulePublish: 'Suplanuokite publikaciją',
     selectLocales: 'Pasirinkite lokales, kurias norėtumėte rodyti',

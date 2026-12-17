@@ -606,6 +606,8 @@ export const caTranslations: DefaultTranslationsObject = {
     draft: 'Borrador',
     draftHasPublishedVersion: 'Esborrany (té versió publicada)',
     draftSavedSuccessfully: 'Borrador desat amb èxit.',
+    duplicateScheduledEvent:
+      'Aquest esdeveniment ja està programat per a aquesta hora. Trieu una altra hora o suprimiu l’esdeveniment existent.',
     lastSavedAgo: 'Últim desament fa {{distance}}',
     modifiedOnly: 'Només modificat',
     moreVersions: 'Més versions...',
@@ -632,6 +634,7 @@ export const caTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Revertir a publicat',
     revertUnsuccessful: "No s'ha pogut revertir. No s'ha trobat cap versió publicada anteriorment.",
     saveDraft: 'Desar borrador',
+    scheduleAs: 'Programa com a',
     scheduledSuccessfully: 'Programat amb èxit.',
     schedulePublish: 'Programar publicació',
     selectLocales: 'Selecciona els idiomes per mostrar',

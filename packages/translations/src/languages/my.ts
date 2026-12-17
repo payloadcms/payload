@@ -612,6 +612,8 @@ export const myTranslations: DefaultTranslationsObject = {
     draft: 'မူကြမ်း',
     draftHasPublishedVersion: 'မူကြမ်း (ထုတ်ဝေထားသော ဗားရှင်း ရှိသည်)',
     draftSavedSuccessfully: 'မူကြမ်းကို အောင်မြင်စွာ သိမ်းဆည်းပြီးပါပြီ။',
+    duplicateScheduledEvent:
+      'ဤအစီအစဉ်ကို ဤအချိန်အတွက် စီစဉ်ထားပြီးဖြစ်သည်။ အခြားအချိန်ကို ရွေးချယ်ပါ သို့မဟုတ် ရှိပြီးသားအစီအစဉ်ကို ဖျက်ပါ။',
     lastSavedAgo: 'နောက်ဆုံး သိမ်းချက် {{distance}} ကြာပြီး',
     modifiedOnly: 'ပြောင်းလဲထားသော အရာများသာ',
     moreVersions: 'ပိုမိုများသော ဗားရှင်းများ...',
@@ -638,6 +640,7 @@ export const myTranslations: DefaultTranslationsObject = {
     revertToPublished: 'အများဆိုင်သို့ ပြန်ပြောင်းပါ။',
     revertUnsuccessful: 'ပြန်လည်ပြောင်းခြင်း မအောင်မြင်ပါ။ ယခင်က ထုတ်ဝေထားသော ဗားရှင်း မတွေ့ပါ။',
     saveDraft: 'မှုကြမ်းကို သိမ်းဆည်းမည်။',
+    scheduleAs: 'အဖြစ် အချိန်ဇယားဆွဲမည်',
     scheduledSuccessfully: 'အောင်မြင်စွာ နေ့စွဲထားသည်။',
     schedulePublish: 'ပြဌာန်းထုတ်ဝေချိန်း',
     selectLocales: 'ပြသရန် ဒေသန္တရများကို ရွေးပါ။',

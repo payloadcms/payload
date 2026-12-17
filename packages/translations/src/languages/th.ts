@@ -587,6 +587,8 @@ export const thTranslations: DefaultTranslationsObject = {
     draft: 'ฉบับร่าง',
     draftHasPublishedVersion: 'ร่าง (มีรุ่นที่เผยแพร่แล้ว)',
     draftSavedSuccessfully: 'บันทึกร่างสำเร็จ',
+    duplicateScheduledEvent:
+      'กิจกรรมนี้ถูกกำหนดไว้ในเวลานี้แล้ว โปรดเลือกเวลาอื่นหรือลบกิจกรรมที่มีอยู่',
     lastSavedAgo: 'บันทึกครั้งล่าสุด {{distance}} ที่ผ่านมา',
     modifiedOnly: 'แก้ไขเท่านั้น',
     moreVersions: 'เพิ่มเวอร์ชั่น...',
@@ -614,6 +616,7 @@ export const thTranslations: DefaultTranslationsObject = {
     revertToPublished: 'ย้อนกลับไปเวอร์ชันที่เผยแพร่อยู่',
     revertUnsuccessful: 'ย้อนกลับไม่สำเร็จ ไม่พบเวอร์ชันที่เผยแพร่ก่อนหน้านี้',
     saveDraft: 'บันทึกร่าง',
+    scheduleAs: 'กำหนดเวลาเป็น',
     scheduledSuccessfully: 'ได้ทำการจัดตารางเรียบร้อยแล้ว',
     schedulePublish: 'ตั้งเวลาเผยแพร่',
     selectLocales: 'เลือกภาษาที่ต้องการแสดง',

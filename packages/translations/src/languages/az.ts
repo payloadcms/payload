@@ -605,6 +605,8 @@ export const azTranslations: DefaultTranslationsObject = {
     draft: 'Qaralama',
     draftHasPublishedVersion: 'Qaralamalar (nəşr olunmuş versiyası var)',
     draftSavedSuccessfully: 'Qaralama uğurla yadda saxlandı.',
+    duplicateScheduledEvent:
+      'Bu hadisə artıq bu vaxta planlaşdırılıb. Başqa vaxt seçin və ya mövcud hadisəni silin.',
     lastSavedAgo: '{{distance}} əvvəl son yadda saxlanıldı',
     modifiedOnly: 'Yalnızca dəyişdirilmişdir',
     moreVersions: 'Daha çox versiyalar...',
@@ -631,6 +633,7 @@ export const azTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Dərc edilmişə qayıt',
     revertUnsuccessful: 'Bərpa uğursuz oldu. Əvvəlki nəşr olunmuş versiya tapılmadı.',
     saveDraft: 'Qaralamayı yadda saxla',
+    scheduleAs: 'Bu kimi planlaşdır',
     scheduledSuccessfully: 'Uğurla cədvələ qoyuldu.',
     schedulePublish: 'Nəşr Cədvəli',
     selectLocales: 'Göstərmək üçün lokalları seçin',

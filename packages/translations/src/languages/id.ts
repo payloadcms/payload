@@ -604,6 +604,8 @@ export const idTranslations: DefaultTranslationsObject = {
     draft: 'Draf',
     draftHasPublishedVersion: 'Draf (memiliki versi yang dipublikasikan)',
     draftSavedSuccessfully: 'Draf berhasil disimpan.',
+    duplicateScheduledEvent:
+      'Acara ini sudah dijadwalkan pada waktu ini. Pilih waktu lain atau hapus acara yang sudah ada.',
     lastSavedAgo: 'Terakhir disimpan {{distance}} yang lalu',
     modifiedOnly: 'Hanya yang diubah',
     moreVersions: 'Versi lainnya...',
@@ -631,6 +633,7 @@ export const idTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Pengembalian gagal. Tidak ada versi yang sebelumnya dipublikasikan ditemukan.',
     saveDraft: 'Simpan Draf',
+    scheduleAs: 'Jadwalkan sebagai',
     scheduledSuccessfully: 'Berhasil dijadwalkan.',
     schedulePublish: 'Jadwalkan Publikasi',
     selectLocales: 'Pilih lokal untuk ditampilkan',

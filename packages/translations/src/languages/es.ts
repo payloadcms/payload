@@ -608,6 +608,8 @@ export const esTranslations: DefaultTranslationsObject = {
     draft: 'Borrador',
     draftHasPublishedVersion: 'Borrador (tiene versión publicada)',
     draftSavedSuccessfully: 'Borrador guardado con éxito.',
+    duplicateScheduledEvent:
+      'Este evento ya está programado para esta hora. Elija otra hora o elimine el evento existente.',
     lastSavedAgo: 'Guardado por última vez hace {{distance}}',
     modifiedOnly: 'Modificado solamente',
     moreVersions: 'Más versiones...',
@@ -635,6 +637,7 @@ export const esTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Reversión no exitosa. No se encontró ninguna versión previamente publicada.',
     saveDraft: 'Guardar borrador',
+    scheduleAs: 'Programar como',
     scheduledSuccessfully: 'Programado con éxito.',
     schedulePublish: 'Programar publicación',
     selectLocales: 'Seleccionar idiomas a mostrar',

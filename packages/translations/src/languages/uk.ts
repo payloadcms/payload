@@ -598,6 +598,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     draft: 'Чернетка',
     draftHasPublishedVersion: 'Чернетка (має опубліковану версію)',
     draftSavedSuccessfully: 'Чернетку успішно збережено.',
+    duplicateScheduledEvent:
+      'Цю подію вже заплановано на цей час. Виберіть інший час або видаліть наявну подію.',
     lastSavedAgo: 'Востаннє збережено {{distance}} тому',
     modifiedOnly: 'Модифіковано тільки',
     moreVersions: 'Більше версій...',
@@ -624,6 +626,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Повернутися до опублікованого стану',
     revertUnsuccessful: 'Відкат невдалий. Раніше опублікована версія не знайдена.',
     saveDraft: 'Зберегти чернетку',
+    scheduleAs: 'Запланувати як',
     scheduledSuccessfully: 'Успішно заплановано.',
     schedulePublish: 'Розклад публікації',
     selectLocales: 'Оберіть локаль для відображення',

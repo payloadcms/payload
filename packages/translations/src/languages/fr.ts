@@ -618,6 +618,8 @@ export const frTranslations: DefaultTranslationsObject = {
     draft: 'Brouillon',
     draftHasPublishedVersion: 'Brouillon (a une version publiée)',
     draftSavedSuccessfully: 'Brouillon enregistré avec succès.',
+    duplicateScheduledEvent:
+      'Cet événement est déjà programmé à cette heure. Choisissez une autre heure ou supprimez l’événement existant.',
     lastSavedAgo: 'Dernière sauvegarde il y a {{distance}}',
     modifiedOnly: 'Modifié uniquement',
     moreVersions: 'Plus de versions...',
@@ -645,6 +647,7 @@ export const frTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       "Annulation infructueuse. Aucune version précédemment publiée n'a été trouvée.",
     saveDraft: 'Enregistrer le brouillon',
+    scheduleAs: 'Programmer comme',
     scheduledSuccessfully: 'Programmé avec succès.',
     schedulePublish: 'Programmer la publication',
     selectLocales: 'Sélectionnez les paramètres régionaux à afficher',

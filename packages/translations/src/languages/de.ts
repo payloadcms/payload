@@ -613,6 +613,8 @@ export const deTranslations: DefaultTranslationsObject = {
     draft: 'Entwurf',
     draftHasPublishedVersion: 'Entwurf (hat veröffentlichte Version)',
     draftSavedSuccessfully: 'Entwurf erfolgreich gespeichert.',
+    duplicateScheduledEvent:
+      'Dieses Ereignis ist bereits für diesen Zeitpunkt geplant. Wählen Sie einen anderen Zeitpunkt oder löschen Sie das vorhandene Ereignis.',
     lastSavedAgo: 'Zuletzt vor {{distance}} gespeichert',
     modifiedOnly: 'Nur modifiziert',
     moreVersions: 'Mehr Versionen...',
@@ -640,6 +642,7 @@ export const deTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Zurücksetzen fehlgeschlagen. Keine zuvor veröffentlichte Version gefunden.',
     saveDraft: 'Entwurf speichern',
+    scheduleAs: 'Planen als',
     scheduledSuccessfully: 'Erfolgreich geplant.',
     schedulePublish: 'Veröffentlichungsplanung',
     selectLocales: 'Anzuzeigende Sprachen auswählen',

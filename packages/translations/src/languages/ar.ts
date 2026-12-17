@@ -585,6 +585,8 @@ export const arTranslations: DefaultTranslationsObject = {
     draft: 'مسودّة',
     draftHasPublishedVersion: 'مسودة (لديها نسخة منشورة)',
     draftSavedSuccessfully: 'تمّ حفظ المسودّة بنجاح.',
+    duplicateScheduledEvent:
+      'تمت جدولة هذا الحدث بالفعل في هذا الوقت. اختر وقتًا آخر أو احذف الحدث الموجود.',
     lastSavedAgo: 'تم الحفظ آخر مرة قبل {{distance}}',
     modifiedOnly: 'تم التعديل فقط',
     moreVersions: 'المزيد من الإصدارات...',
@@ -611,6 +613,7 @@ export const arTranslations: DefaultTranslationsObject = {
     revertToPublished: 'الرّجوع للنسخة المنشورة',
     revertUnsuccessful: 'الرجوع غير ناجح. لم يتم العثور على نسخة منشورة سابقة.',
     saveDraft: 'حفظ المسودّة',
+    scheduleAs: 'جدولة كـ',
     scheduledSuccessfully: 'تم الجدولة بنجاح.',
     schedulePublish: 'جدول النشر',
     selectLocales: 'حدّد اللّغات المراد عرضها',

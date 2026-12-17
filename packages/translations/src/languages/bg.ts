@@ -602,6 +602,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     draft: 'Чернова',
     draftHasPublishedVersion: 'Чернова (има публикувана версия)',
     draftSavedSuccessfully: 'Чернова запазена успешно.',
+    duplicateScheduledEvent:
+      'Това събитие вече е насрочено за този час. Изберете друг час или изтрийте съществуващото събитие.',
     lastSavedAgo: 'последно запазено преди {{distance}}',
     modifiedOnly: 'Само променени',
     moreVersions: 'Още версии...',
@@ -628,6 +630,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Върни се до публикуваното',
     revertUnsuccessful: 'Връщане неуспешно. Не е намерена предишно публикувана версия.',
     saveDraft: 'Запази чернова',
+    scheduleAs: 'Насрочи като',
     scheduledSuccessfully: 'Успешно насрочено.',
     schedulePublish: 'Планирано публикуване',
     selectLocales: 'Избери локализации за показване',

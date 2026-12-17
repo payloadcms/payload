@@ -604,6 +604,8 @@ export const taTranslations: DefaultTranslationsObject = {
     draft: 'வரைவு',
     draftHasPublishedVersion: 'வரைவு (வெளியிடப்பட்ட பதிப்பு உள்ளது)',
     draftSavedSuccessfully: 'வரைவு வெற்றிகரமாக சேமிக்கப்பட்டது.',
+    duplicateScheduledEvent:
+      'இந்த நிகழ்வு ஏற்கனவே இந்த நேரத்திற்குத் திட்டமிடப்பட்டுள்ளது. வேறு நேரத்தைத் தேர்ந்தெடுக்கவும் அல்லது ஏற்கனவே உள்ள நிகழ்வை நீக்கவும்.',
     lastSavedAgo: 'கடைசியாக {{distance}} முன்பு சேமிக்கப்பட்டது',
     modifiedOnly: 'மாற்றப்பட்டவை மட்டும்',
     moreVersions: 'மேலும் பதிப்புகள்...',
@@ -631,6 +633,7 @@ export const taTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'மீளமைப்பு வெற்றிகரமாக செயல்படவில்லை. முன்புவே வெளியிடப்பட்ட பதிப்புகள் எதுவும் காணப்படவில்லை.',
     saveDraft: 'வரைவை சேமிக்கவும்',
+    scheduleAs: 'இவ்வாறு அட்டவணைப்படுத்து',
     scheduledSuccessfully: 'அட்டவணைப்படுத்தப்பட்டது வெற்றிகரமாக.',
     schedulePublish: 'வெளியீட்டை அட்டவணைப்படுத்தவும்',
     selectLocales: 'காண்பிக்க மொழிகளைத் தேர்வு செய்க',

@@ -602,6 +602,8 @@ export const enTranslations = {
     draft: 'Draft',
     draftHasPublishedVersion: 'Draft (has published version)',
     draftSavedSuccessfully: 'Draft saved successfully.',
+    duplicateScheduledEvent:
+      'This event is already scheduled for this time. Choose a different time or delete the existing event.',
     lastSavedAgo: 'Last saved {{distance}} ago',
     modifiedOnly: 'Modified only',
     moreVersions: 'More versions...',
@@ -628,6 +630,7 @@ export const enTranslations = {
     revertToPublished: 'Revert to published',
     revertUnsuccessful: 'Revert unsuccessful. No previously published version found.',
     saveDraft: 'Save Draft',
+    scheduleAs: 'Schedule as',
     scheduledSuccessfully: 'Scheduled successfully.',
     schedulePublish: 'Schedule Publish',
     selectLocales: 'Select locales to display',

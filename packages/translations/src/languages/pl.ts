@@ -600,6 +600,8 @@ export const plTranslations: DefaultTranslationsObject = {
     draft: 'Szkic',
     draftHasPublishedVersion: 'Szkic (ma opublikowaną wersję)',
     draftSavedSuccessfully: 'Wersja robocza została pomyślnie zapisana.',
+    duplicateScheduledEvent:
+      'To zdarzenie jest już zaplanowane na ten termin. Wybierz inny termin lub usuń istniejące zdarzenie.',
     lastSavedAgo: 'Ostatnio zapisane {{distance}} temu',
     modifiedOnly: 'Tylko zmodyfikowany',
     moreVersions: 'Więcej wersji...',
@@ -626,6 +628,7 @@ export const plTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Przywróć do opublikowanego',
     revertUnsuccessful: 'Cofnij nieudane. Nie znaleziono wcześniej opublikowanej wersji.',
     saveDraft: 'Zapisz szkic',
+    scheduleAs: 'Zaplanuj jako',
     scheduledSuccessfully: 'Zaplanowano pomyślnie.',
     schedulePublish: 'Zaplanuj publikację',
     selectLocales: 'Wybierz ustawienia regionalne do wyświetlenia',

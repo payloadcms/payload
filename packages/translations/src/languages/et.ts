@@ -594,6 +594,8 @@ export const etTranslations: DefaultTranslationsObject = {
     draft: 'Mustand',
     draftHasPublishedVersion: 'Mustand (on avaldatud versioon)',
     draftSavedSuccessfully: 'Mustand edukalt salvestatud.',
+    duplicateScheduledEvent:
+      'See sündmus on sellele ajale juba ajastatud. Valige teine aeg või kustutage olemasolev sündmus.',
     lastSavedAgo: 'Viimati salvestatud {{distance}} tagasi',
     modifiedOnly: 'Muudetud ainult',
     moreVersions: 'Rohkem versioone...',
@@ -620,6 +622,7 @@ export const etTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Taasta avaldatud seisund',
     revertUnsuccessful: 'Tagasipöördumine ebaõnnestus. Eelnevalt avaldatud versiooni ei leitud.',
     saveDraft: 'Salvesta mustand',
+    scheduleAs: 'Planeeri kui',
     scheduledSuccessfully: 'Planeeritud edukalt.',
     schedulePublish: 'Planeeri avaldamine',
     selectLocales: 'Vali kuvatavad keeled',

@@ -599,6 +599,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     draft: 'Nacrt',
     draftHasPublishedVersion: 'Nacrt (ima objavljenu verziju)',
     draftSavedSuccessfully: 'Nacrt uspešno sačuvan.',
+    duplicateScheduledEvent:
+      'Ovaj događaj je već zakazan za ovo vreme. Izaberite drugo vreme ili izbrišite postojeći događaj.',
     lastSavedAgo: 'Zadnji put sačuvano pre {{distance}}',
     modifiedOnly: 'Samo izmenjen',
     moreVersions: 'Više verzija...',
@@ -625,6 +627,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrati na objavljeno',
     revertUnsuccessful: 'Povratak nije uspeo. Nije pronađena prethodno objavljena verzija.',
     saveDraft: 'Sačuvaj nacrt',
+    scheduleAs: 'Zakaži kao',
     scheduledSuccessfully: 'Uspešno zakazano.',
     schedulePublish: 'Zakaži objavljivanje',
     selectLocales: 'Odaberite jezike',

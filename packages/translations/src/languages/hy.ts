@@ -609,6 +609,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     draft: 'Սևագիր',
     draftHasPublishedVersion: 'Սրաց (ունի հրատարակված տարբերակ)',
     draftSavedSuccessfully: 'Սևագիրը հաջողությամբ պահպանվել է։',
+    duplicateScheduledEvent:
+      'Այս իրադարձությունն արդեն նախատեսված է այս ժամին։ Ընտրեք այլ ժամ կամ ջնջեք առկա իրադարձությունը։',
     lastSavedAgo: 'Վերջին անգամ պահպանվել է {{distance}} առաջ',
     modifiedOnly: 'Միայն փոփոխված',
     moreVersions: 'Ավելի շատ տարբերակներ...',
@@ -635,6 +637,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Հետ բերել հրապարակված վիճակին',
     revertUnsuccessful: 'Վերացումը չհաջողվել: Նախկինում հրապարակված տարբերակներ չեն հայտնաբերվել:',
     saveDraft: 'Պահպանել սևագիրը',
+    scheduleAs: 'Պլանավորել որպես',
     scheduledSuccessfully: 'Հաջողությամբ պլանավորված։',
     schedulePublish: 'Պլանավորել հրապարակումը',
     selectLocales: 'Ընտրեք ցուցադրման լոկալները',
