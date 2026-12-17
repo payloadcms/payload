@@ -2642,6 +2642,55 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       expect(existsTrue.totalDocs).toBe(1)
       expect(existsTrue.docs[0]?.id).toEqual(existsTrueDoc.id)
     })
+
+    // An untouched checkbox is stored as null but displayed as unchecked, so filtering on
+    // false must include it and filtering on not false must not.
+    test('should query untouched checkbox fields as false', async ({ payload }) => {
+      const trueDoc = await payload.create({
+        collection: checkboxFieldsSlug,
+        data: {
+          checkbox: true,
+          checkboxNotRequired: true,
+        },
+        overrideAccess: true,
+      })
+
+      const falseDoc = await payload.create({
+        collection: checkboxFieldsSlug,
+        data: {
+          checkbox: true,
+          checkboxNotRequired: false,
+        },
+        overrideAccess: true,
+      })
+
+      const untouchedDoc = await payload.create({
+        collection: checkboxFieldsSlug,
+        data: {
+          checkbox: true,
+        },
+        overrideAccess: true,
+      })
+
+      const findIDs = async (where: { equals: boolean } | { not_equals: boolean }) => {
+        const result = await payload.find({
+          collection: checkboxFieldsSlug,
+          overrideAccess: true,
+          where: { checkboxNotRequired: where },
+        })
+
+        return result.docs.map(({ id }) => id).sort()
+      }
+
+      await expect(findIDs({ equals: false })).resolves.toEqual(
+        [falseDoc.id, untouchedDoc.id].sort(),
+      )
+      await expect(findIDs({ not_equals: false })).resolves.toEqual([trueDoc.id])
+      await expect(findIDs({ equals: true })).resolves.toEqual([trueDoc.id])
+      await expect(findIDs({ not_equals: true })).resolves.toEqual(
+        [falseDoc.id, untouchedDoc.id].sort(),
+      )
+    })
   })
 
   test.describe('unique indexes', () => {
