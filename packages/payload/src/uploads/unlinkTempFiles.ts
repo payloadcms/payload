@@ -10,11 +10,23 @@ type Args = {
   collectionConfig?: SanitizedCollectionConfig
   config: SanitizedConfig
   req: PayloadRequest
+  /**
+   * Temp file owned by the operation.
+   *
+   * Captured before hooks run, because hooks (such as the cloud storage plugin's
+   * `afterChange`) can clear `req.file` to prevent re-processing and would otherwise
+   * hide the temp file from this cleanup.
+   */
+  tempFilePath?: string
 }
 /**
  * Cleanup temp files after operation lifecycle
  */
-export const unlinkTempFiles: (args: Args) => Promise<void> = async ({ config, req }) => {
+export const unlinkTempFiles: (args: Args) => Promise<void> = async ({
+  config,
+  req,
+  tempFilePath,
+}) => {
   const requestFiles = Object.values(req.files ?? {}).flatMap((file) =>
     Array.isArray(file) ? file : [file],
   )
@@ -30,7 +42,11 @@ export const unlinkTempFiles: (args: Args) => Promise<void> = async ({ config, r
     }
   }
 
-  await mapAsync([...tempFilePaths], async (tempFilePath) => {
-    await fs.unlink(tempFilePath)
+  if (tempFilePath && (config.upload?.useTempFiles || isClientUploadTempFile)) {
+    tempFilePaths.add(tempFilePath)
+  }
+
+  await mapAsync([...tempFilePaths], async (filePath) => {
+    await fs.unlink(filePath)
   })
 }
