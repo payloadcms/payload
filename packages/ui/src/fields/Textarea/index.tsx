@@ -1,16 +1,19 @@
 'use client'
-import type { TextareaFieldClientComponent, TextareaFieldValidation } from 'payload'
+import type { TextareaFieldClientProps, TextareaFieldValidation } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import React, { useCallback, useMemo } from 'react'
 
 import type { TextAreaInputProps } from './types.js'
 
+import { useForm } from '../../forms/Form/context.js'
 import { useField } from '../../forms/useField/index.js'
 import { withCondition } from '../../forms/withCondition/index.js'
 import { useConfig } from '../../providers/Config/index.js'
+import { useEditDepth } from '../../providers/EditDepth/index.js'
 import { useLocale } from '../../providers/Locale/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
+import { generateFieldID } from '../../utilities/generateFieldID.js'
 import { mergeFieldStyles } from '../mergeFieldStyles.js'
 import './index.css'
 import { isFieldRTL } from '../shared/index.js'
@@ -18,7 +21,7 @@ import { TextareaInput } from './Input.js'
 
 export { TextareaInput, TextAreaInputProps }
 
-const TextareaFieldComponent: TextareaFieldClientComponent = (props) => {
+const TextareaFieldComponent: React.FC<TextareaFieldClientProps> = (props) => {
   const {
     field,
     field: {
@@ -70,6 +73,10 @@ const TextareaFieldComponent: TextareaFieldClientComponent = (props) => {
     validate: memoizedValidate,
   })
 
+  const { uuid } = useForm()
+  const editDepth = useEditDepth()
+  const inputID = generateFieldID(path, editDepth, uuid)
+
   const styles = useMemo(() => mergeFieldStyles(field), [field])
 
   return (
@@ -80,6 +87,7 @@ const TextareaFieldComponent: TextareaFieldClientComponent = (props) => {
       Description={Description}
       description={description}
       Error={Error}
+      id={inputID}
       Label={Label}
       label={label}
       localized={localized}

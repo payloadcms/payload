@@ -6,20 +6,26 @@ on:
       preid:
         description: Prerelease identifier
         type: choice
-        # 'beta' is intentionally omitted until the beta relases start,
-        # so a contributor cannot accidentally cut a beta through this flow.
-        # TODO: re-add 'beta' to these options when beta releases begin.
         options:
-          - canary
-        default: canary
+          - beta
+        default: beta
       bump:
-        description: Semver bump
+        description: "Semver bump ('auto' picks it from the commits)"
         type: choice
         options:
+          - auto
           - prerelease
           - prepatch
           - preminor
-        default: prerelease
+        default: auto
+      override_reason:
+        description: "Override reason (required if bump is not 'auto')"
+        type: string
+        default: ''
+      security_release:
+        description: 'Security release: put a critical security fix notice at the top of the release notes'
+        type: boolean
+        default: false
       dry_run:
         description: 'Dry run: log git commands, push nothing'
         type: boolean
@@ -36,8 +42,8 @@ concurrency:
 jobs:
   bump:
     name: release-bump
-    if: github.repository_owner == 'payloadcms'
-    runs-on: ubuntu-24.04
+    if: github.repository == 'payloadcms/payload'
+    runs-on: ubuntu-26.04
     # Scopes the App credentials to this environment, whose branch policy
     # limits them to workflows running on main.
     environment: bump
@@ -51,7 +57,8 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           case "$ACTOR" in
-            denolfe|DanRibbens) ;;
+            denolfe | DanRibbens | AlessioGr | GermanJablo | jacobsfletch | JarrodMFlesch | \
+            JessRynkar | nathanlentz | PatrikKozak | paulpopus | r1tsuu | sling-figma) ;;
             *) echo "::error::$ACTOR is not authorized to dispatch release-bump"; exit 1 ;;
           esac
       - name: Mint App token
@@ -61,7 +68,7 @@ jobs:
           client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: main
           # Full history is required so the rebase-retry loop can rebase onto a
@@ -72,9 +79,11 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
       - name: Bump
-        run: pnpm release-bump --preid "$PREID" --bump "$BUMP" ${DRY_RUN_FLAG:-}
+        run: pnpm release-bump --preid "$PREID" --bump "$BUMP" --override-reason "$OVERRIDE_REASON" ${SECURITY_RELEASE_FLAG:-} ${DRY_RUN_FLAG:-}
         env:
           PREID: ${{ inputs.preid }}
           BUMP: ${{ inputs.bump }}
+          OVERRIDE_REASON: ${{ inputs.override_reason }}
+          SECURITY_RELEASE_FLAG: ${{ inputs.security_release && '--security-release' || '' }}
           DRY_RUN_FLAG: ${{ inputs.dry_run && '--dry-run' || '' }}
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}

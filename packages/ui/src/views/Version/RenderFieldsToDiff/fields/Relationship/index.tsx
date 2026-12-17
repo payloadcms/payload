@@ -1,7 +1,7 @@
 import type {
   PayloadRequest,
   RelationshipField,
-  RelationshipFieldDiffServerComponent,
+  RelationshipFieldDiffServerProps,
   TypeWithID,
 } from 'payload'
 
@@ -19,15 +19,15 @@ export type RelationshipValue =
   | { relationTo: string; value: number | string | TypeWithID }
   | (number | string | TypeWithID)
 
-export const Relationship: RelationshipFieldDiffServerComponent = ({
-  comparisonValue: valueFrom,
+export const Relationship: React.FC<RelationshipFieldDiffServerProps> = ({
   field,
   i18n,
   locale,
   nestingLevel,
   parentIsLocalized,
   req,
-  versionValue: valueTo,
+  valueFrom,
+  valueTo,
 }) => {
   const hasMany =
     ('hasMany' in field && field.hasMany) ||
@@ -166,6 +166,10 @@ export const SingleRelationshipDiff: React.FC<{
     const toHTML = ToComponent ? ReactDOMServer.renderToStaticMarkup(ToComponent) : '<p></p>'
 
     const diff = getHTMLDiffComponents({
+      deletionLabels: {
+        end: i18n.t('version:endDeletedText'),
+        start: i18n.t('version:deletedText'),
+      },
       fromHTML,
       toHTML,
       tokenizeByCharacter: false,
@@ -281,6 +285,10 @@ const ManyRelationshipDiff: React.FC<{
     const toHTML = hasTo ? ReactDOMServer.renderToStaticMarkup(<>{toNodes}</>) : ''
 
     const diff = getHTMLDiffComponents({
+      deletionLabels: {
+        end: i18n.t('version:endDeletedText'),
+        start: i18n.t('version:deletedText'),
+      },
       fromHTML,
       toHTML,
       tokenizeByCharacter: false,

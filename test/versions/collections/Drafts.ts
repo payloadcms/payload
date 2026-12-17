@@ -1,18 +1,22 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, Where } from 'payload'
 
-import { draftCollectionSlug } from '../slugs.js'
+import { recordDraftHook } from '../draftHookCalls.js'
+import { draftCollectionSlug, secondaryAdminUserCollectionSlug } from '../slugs.js'
 
 const DraftPosts: CollectionConfig = {
   slug: draftCollectionSlug,
   access: {
-    update: () => {
-      return {
-        restrictedToUpdate: {
-          not_equals: true,
-        },
+    read: ({ req }) => {
+      if (typeof req.context.draftAccessDescription === 'string') {
+        return {
+          description: {
+            equals: req.context.draftAccessDescription,
+          },
+        }
       }
-    },
-    read: ({ req: { user } }) => {
+
+      const { user } = req
+
       if (user) {
         return true
       }
@@ -33,6 +37,15 @@ const DraftPosts: CollectionConfig = {
       }
     },
     readVersions: ({ req: { user } }) => Boolean(user),
+    update: ({ req: { user } }) => {
+      const constraints: Where[] = [{ restrictedToUpdate: { not_equals: true } }]
+
+      if (user && user.collection === secondaryAdminUserCollectionSlug) {
+        constraints.push({ restrictedToSecondaryCollection: { not_equals: true } })
+      }
+
+      return { and: constraints }
+    },
   },
   admin: {
     components: {
@@ -53,6 +66,18 @@ const DraftPosts: CollectionConfig = {
     defaultColumns: ['title', 'description', 'createdAt', '_status'],
     useAsTitle: 'title',
   },
+  hooks: {
+    beforeValidate: [
+      ({ context, draft }) =>
+        recordDraftHook({ context, draft, stage: 'collection.beforeValidate' }),
+    ],
+    beforeChange: [
+      ({ context, draft }) => recordDraftHook({ context, draft, stage: 'collection.beforeChange' }),
+    ],
+    afterChange: [
+      ({ context, draft }) => recordDraftHook({ context, draft, stage: 'collection.afterChange' }),
+    ],
+  },
   fields: [
     {
       type: 'group',
@@ -61,6 +86,26 @@ const DraftPosts: CollectionConfig = {
           name: 'title',
           type: 'text',
           label: 'Title',
+          hooks: {
+            beforeValidate: [
+              ({ context, draft, value }) => {
+                recordDraftHook({ context, draft, stage: 'field.beforeValidate' })
+                return value
+              },
+            ],
+            beforeChange: [
+              ({ context, draft, value }) => {
+                recordDraftHook({ context, draft, stage: 'field.beforeChange' })
+                return value
+              },
+            ],
+            afterChange: [
+              ({ context, draft, value }) => {
+                recordDraftHook({ context, draft, stage: 'field.afterChange' })
+                return value
+              },
+            ],
+          },
           localized: true,
           required: true,
           unique: true,
@@ -135,6 +180,10 @@ const DraftPosts: CollectionConfig = {
     },
     {
       name: 'restrictedToUpdate',
+      type: 'checkbox',
+    },
+    {
+      name: 'restrictedToSecondaryCollection',
       type: 'checkbox',
     },
   ],

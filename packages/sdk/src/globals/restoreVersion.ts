@@ -1,7 +1,9 @@
-import type { GlobalSlug, PayloadTypesShape, TypedLocale, TypeWithVersion } from 'payload'
+import type { GlobalSlug, PayloadTypesShape, TypedLocale } from 'payload'
 
 import type { PayloadSDK } from '../index.js'
 import type { DataFromGlobalSlug, PopulateType } from '../types.js'
+
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
 
 export type RestoreGlobalVersionByIDOptions<
   T extends PayloadTypesShape,
@@ -41,12 +43,12 @@ export async function restoreGlobalVersion<
   sdk: PayloadSDK<T>,
   options: RestoreGlobalVersionByIDOptions<T, TSlug>,
   init?: RequestInit,
-): Promise<TypeWithVersion<DataFromGlobalSlug<T, TSlug>>> {
+): Promise<DataFromGlobalSlug<T, TSlug>> {
   const response = await sdk.request({
     args: options,
     init,
     method: 'POST',
-    path: `/globals/${options.slug}/versions/${options.id}`,
+    path: `/globals/${encodePathSegment({ segment: options.slug })}/versions/${encodePathSegment({ segment: options.id })}`,
   })
 
   const { doc } = await response.json()

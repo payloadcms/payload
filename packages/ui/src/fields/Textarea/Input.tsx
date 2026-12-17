@@ -16,6 +16,7 @@ import './index.css'
 
 export const TextareaInput: React.FC<TextAreaInputProps> = (props) => {
   const {
+    id: idFromProps,
     AfterInput,
     BeforeInput,
     className,
@@ -40,6 +41,8 @@ export const TextareaInput: React.FC<TextAreaInputProps> = (props) => {
 
   const { i18n } = useTranslation()
 
+  const inputID = idFromProps ?? `field-${path.replace(/\./g, '__')}`
+
   return (
     <div
       className={[
@@ -58,7 +61,7 @@ export const TextareaInput: React.FC<TextAreaInputProps> = (props) => {
         CustomComponent={Label}
         Fallback={
           <FieldLabel
-            htmlFor={`field-${path.replace(/\./g, '__')}`}
+            htmlFor={inputID}
             label={label}
             localized={localized}
             path={path}
@@ -77,7 +80,7 @@ export const TextareaInput: React.FC<TextAreaInputProps> = (props) => {
             className="form-input"
             data-rtl={rtl}
             disabled={readOnly}
-            id={`field-${path.replace(/\./g, '__')}`}
+            id={inputID}
             name={path}
             onChange={onChange}
             placeholder={getTranslation(placeholder, i18n)}

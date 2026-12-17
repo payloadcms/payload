@@ -1,6 +1,6 @@
 import type { CollectionPreferences, ServerFunction, VisibleEntities } from 'payload'
 
-import { canAccessAdmin, isEntityHidden, UnauthorizedError } from 'payload'
+import { canAccessAdmin, isEntityHidden, NotFound, UnauthorizedError } from 'payload'
 import { applyLocaleFiltering } from 'payload/shared'
 
 import type {
@@ -37,6 +37,7 @@ export const renderListHandler: ServerFunction<
       payload: { config },
       user,
     },
+    user: userWithReadAccess,
   } = args
 
   if (!req.user) {
@@ -44,6 +45,11 @@ export const renderListHandler: ServerFunction<
   }
 
   await canAccessAdmin({ req })
+
+  const collectionConfig = payload.collections[collectionSlug]?.config
+  if (!collectionConfig) {
+    throw new NotFound(req.t)
+  }
 
   const clientConfig = getClientConfig({
     config,
@@ -60,6 +66,7 @@ export const renderListHandler: ServerFunction<
       collection: 'payload-preferences',
       depth: 0,
       limit: 1,
+      overrideAccess: true,
       where: {
         and: [
           {
@@ -102,7 +109,7 @@ export const renderListHandler: ServerFunction<
     i18n,
     importMap: payload.importMap,
     initPageResult: {
-      collectionConfig: payload?.collections?.[collectionSlug]?.config,
+      collectionConfig,
       cookies,
       globalConfig: payload.config.globals.find((global) => global.slug === collectionSlug),
       languageOptions: undefined, // TODO
@@ -124,6 +131,7 @@ export const renderListHandler: ServerFunction<
     redirectAfterDuplicate,
     searchParams: {},
     server: req.server,
+    user: userWithReadAccess,
     viewType: 'list',
   })
 

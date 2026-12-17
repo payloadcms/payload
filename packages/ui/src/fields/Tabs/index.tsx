@@ -2,15 +2,14 @@
 import type {
   ClientComponentProps,
   ClientTab,
-  DocumentPreferences,
   SanitizedFieldPermissions,
   StaticDescription,
-  TabsFieldClientComponent,
+  TabsFieldClientProps,
 } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import { getFieldPaths, toKebabCase } from 'payload/shared'
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useId } from 'react'
 
 import { useCollapsible } from '../../elements/Collapsible/provider.js'
 import { RenderCustomComponent } from '../../elements/RenderCustomComponent/index.js'
@@ -20,7 +19,6 @@ import { RenderFields } from '../../forms/RenderFields/index.js'
 import { useField } from '../../forms/useField/index.js'
 import { withCondition } from '../../forms/withCondition/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
-import { usePreferences } from '../../providers/Preferences/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { FieldDescription } from '../FieldDescription/index.js'
 import { fieldBaseClass } from '../shared/index.js'
@@ -32,23 +30,44 @@ const baseClass = 'tabs-field'
 
 export { TabsProvider }
 
-const TabsFieldComponent: TabsFieldClientComponent = (props) => {
+/**
+ * Reads or sets the tab a `tabs` field shows, by tab name or index. Works before the field mounts.
+ * Saves the tab to the document's preferences unless `saveToPreferences` is `false`.
+ */
+export const useTabsField = ({ path }: { path: string }) => {
+  const activeTab = useFormFields(([fields]) => fields[path]?.activeTab)
+  const dispatchFields = useFormFields(([, dispatch]) => dispatch)
+  const { setDocFieldPreferences } = useDocumentInfo()
+
+  const setActiveTab = useCallback(
+    (tab: number | string, { saveToPreferences = true }: { saveToPreferences?: boolean } = {}) => {
+      dispatchFields({ type: 'UPDATE', activeTab: tab, path })
+
+      if (saveToPreferences) {
+        // Undefined outside a document, such as in dashboard widgets
+        setDocFieldPreferences?.(path, { activeTab: tab })
+      }
+    },
+    [dispatchFields, path, setDocFieldPreferences],
+  )
+
+  return { activeTab, setActiveTab }
+}
+
+const TabsFieldComponent: React.FC<TabsFieldClientProps> = (props) => {
   const {
     field: { admin: { className } = {}, tabs = [] },
     forceRender = false,
     indexPath = '',
-    parentPath = '',
-    parentSchemaPath = '',
     path = '',
     permissions,
     readOnly,
     schemaPath = '',
   } = props
 
-  const { getPreference, setPreference } = usePreferences()
-  const { preferencesKey } = useDocumentInfo()
   const { i18n } = useTranslation()
   const { isWithinCollapsible } = useCollapsible()
+  const tabsID = useId()
 
   const tabStates = useFormFields(([fields]) => {
     return tabs.map((tab, index) => {
@@ -62,11 +81,16 @@ const TabsFieldComponent: TabsFieldClientComponent = (props) => {
     })
   })
 
-  const [activeTabIndex, setActiveTabIndex] = useState<number>(
-    () => tabStates.filter(({ passesCondition }) => passesCondition)?.[0]?.index ?? 0,
-  )
-
-  const tabsPrefKey = `tabs-${indexPath}`
+  const { activeTab, setActiveTab } = useTabsField({ path })
+  const requestedTabIndex =
+    typeof activeTab === 'string'
+      ? tabs.findIndex((tab) => 'name' in tab && tab.name === activeTab)
+      : activeTab
+  // A hidden tab stays requested, so it comes back once it's visible again
+  const activeTabIndex =
+    requestedTabIndex !== undefined && tabStates[requestedTabIndex]?.passesCondition
+      ? requestedTabIndex
+      : (tabStates.find(({ passesCondition }) => passesCondition)?.index ?? 0)
 
   const activeTabInfo = tabStates[activeTabIndex]
   const activeTabConfig = activeTabInfo?.tab
@@ -78,74 +102,6 @@ const TabsFieldComponent: TabsFieldClientComponent = (props) => {
       : activeTabDescription
 
   const hasVisibleTabs = tabStates.some(({ passesCondition }) => passesCondition)
-
-  const handleTabChange = useCallback(
-    async (incomingTabIndex: number): Promise<void> => {
-      setActiveTabIndex(incomingTabIndex)
-
-      const existingPreferences: DocumentPreferences = await getPreference(preferencesKey)
-
-      if (preferencesKey) {
-        void setPreference(preferencesKey, {
-          ...existingPreferences,
-          ...(path
-            ? {
-                fields: {
-                  ...(existingPreferences?.fields || {}),
-                  [path]: {
-                    ...existingPreferences?.fields?.[path],
-                    tabIndex: incomingTabIndex,
-                  },
-                },
-              }
-            : {
-                fields: {
-                  ...existingPreferences?.fields,
-                  [tabsPrefKey]: {
-                    ...existingPreferences?.fields?.[tabsPrefKey],
-                    tabIndex: incomingTabIndex,
-                  },
-                },
-              }),
-        })
-      }
-    },
-    [getPreference, preferencesKey, setPreference, path, tabsPrefKey],
-  )
-
-  useEffect(() => {
-    if (preferencesKey) {
-      const getInitialPref = async () => {
-        const existingPreferences: DocumentPreferences = await getPreference(preferencesKey)
-        const initialIndex = path
-          ? existingPreferences?.fields?.[path]?.tabIndex
-          : existingPreferences?.fields?.[tabsPrefKey]?.tabIndex
-
-        const newIndex =
-          typeof initialIndex === 'number' && initialIndex < tabStates.length ? initialIndex : 0
-        setActiveTabIndex(newIndex)
-      }
-      void getInitialPref()
-    }
-  }, [
-    path,
-    getPreference,
-    preferencesKey,
-    tabsPrefKey,
-    tabs,
-    parentPath,
-    parentSchemaPath,
-    tabStates.length,
-  ])
-
-  useEffect(() => {
-    if (activeTabInfo?.passesCondition === false) {
-      const nextTab = tabStates.find(({ passesCondition }) => passesCondition)
-      if (nextTab) {
-        void handleTabChange(nextTab.index)
-      }
-    }
-  }, [activeTabInfo, tabStates, handleTabChange])
 
   return (
     <div
@@ -167,40 +123,51 @@ const TabsFieldComponent: TabsFieldClientComponent = (props) => {
           {tabStates.map(({ index, passesCondition, tab }) => (
             <TabComponent
               hidden={!passesCondition}
+              id={`${tabsID}-tab-${index}`}
               isActive={activeTabIndex === index}
               key={index}
+              panelID={`${tabsID}-panel-${index}`}
               parentPath={path}
-              setIsActive={() => {
-                void handleTabChange(index)
-              }}
+              setIsActive={() => setActiveTab(index)}
               tab={tab}
             />
           ))}
         </TabsList>
         <div className={`${baseClass}__content-wrap`}>
-          {activeTabConfig && (
-            <TabContent
-              description={activeTabStaticDescription}
-              field={activeTabConfig}
-              forceRender={forceRender}
-              hidden={false}
-              parentIndexPath={indexPath}
-              parentPath={path}
-              parentSchemaPath={schemaPath}
-              path={path}
-              permissions={
-                permissions && typeof permissions === 'object' && 'name' in activeTabConfig
-                  ? permissions[activeTabConfig.name] &&
-                    typeof permissions[activeTabConfig.name] === 'object' &&
-                    'fields' in permissions[activeTabConfig.name]
-                    ? permissions[activeTabConfig.name].fields
-                    : permissions[activeTabConfig.name]
-                  : permissions
-              }
-              readOnly={readOnly}
-              tabIndex={activeTabIndex}
-            />
-          )}
+          {tabStates.map(({ index }) => (
+            <div
+              aria-labelledby={`${tabsID}-tab-${index}`}
+              hidden={index !== activeTabIndex}
+              id={`${tabsID}-panel-${index}`}
+              key={index}
+              role="tabpanel"
+              tabIndex={0}
+            >
+              {index === activeTabIndex && activeTabConfig && (
+                <TabContent
+                  description={activeTabStaticDescription}
+                  field={activeTabConfig}
+                  forceRender={forceRender}
+                  hidden={false}
+                  parentIndexPath={indexPath}
+                  parentPath={path}
+                  parentSchemaPath={schemaPath}
+                  path={path}
+                  permissions={
+                    permissions && typeof permissions === 'object' && 'name' in activeTabConfig
+                      ? permissions[activeTabConfig.name] &&
+                        typeof permissions[activeTabConfig.name] === 'object' &&
+                        'fields' in permissions[activeTabConfig.name]
+                        ? permissions[activeTabConfig.name].fields
+                        : permissions[activeTabConfig.name]
+                      : permissions
+                  }
+                  readOnly={readOnly}
+                  tabIndex={activeTabIndex}
+                />
+              )}
+            </div>
+          ))}
         </div>
       </TabsProvider>
     </div>

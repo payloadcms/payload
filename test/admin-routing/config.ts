@@ -9,15 +9,23 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 export default buildConfigWithDefaults({
-  admin: {
-    importMap: {
-      baseDir: path.resolve(dirname),
+  suite: 'admin-routing',
+  config: {
+    admin: {
+      importMap: {
+        baseDir: path.resolve(dirname),
+      },
+    },
+    collections: [Posts],
+    graphQL: {
+      // E2E runs against a production build; keep the playground route reachable there.
+      disablePlaygroundInProduction: false,
     },
   },
-  collections: [Posts],
-  onInit: async (payload) => {
+  seed: async (payload) => {
     const { totalDocs } = await payload.count({
       collection: 'users',
+      overrideAccess: true,
     })
 
     if (totalDocs > 0) {
@@ -30,6 +38,7 @@ export default buildConfigWithDefaults({
         email: devUser.email,
         password: devUser.password,
       },
+      overrideAccess: true,
     })
   },
 })

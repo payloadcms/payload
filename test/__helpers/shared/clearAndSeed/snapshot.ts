@@ -1,12 +1,15 @@
+import type { SQLiteAdapter as SQLiteD1Adapter } from '@payloadcms/db-d1-sqlite'
 import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
-import type { PgTable } from 'drizzle-orm/pg-core'
-import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { Payload } from 'payload'
 
-import { sql } from 'drizzle-orm'
+import { getTableColumns } from 'drizzle-orm'
 
 import { isMongoose } from '../isMongoose.js'
+
+// D1 rejects statements with more than 100 bound parameters
+const d1MaxBoundParameters = 100
 
 export const uploadsDirCache: {
   [key: string]: {
@@ -14,7 +17,8 @@ export const uploadsDirCache: {
     originalDir: string
   }[]
 } = {}
-export const dbSnapshot = {}
+// Rows or documents per table or collection, per snapshot key
+export const dbSnapshot: Record<string, Record<string, Record<string, unknown>[]>> = {}
 
 async function createMongooseSnapshot(collectionsObj, snapshotKey: string) {
   const snapshot = {}
@@ -46,29 +50,75 @@ async function restoreFromMongooseSnapshot(collectionsObj, snapshotKey: string) 
 
 async function createDrizzleSnapshot(db: PostgresAdapter | SQLiteAdapter, snapshotKey: string) {
   const snapshot = {}
+  // Capture the freshly seeded primary state instead of a potentially stale replica.
+  const drizzle = db.primaryDrizzle ?? db.drizzle
 
-  const schema: Record<string, PgTable | SQLiteTable> = db.drizzle._.schema
-  if (!schema) {
+  if (!Object.keys(db.tables).length) {
     return
   }
 
-  for (const tableName in schema) {
-    const table = db.drizzle.query[tableName]['fullSchema'][tableName] //db.drizzle._.schema[tableName]
-    const records = await db.drizzle.select().from(table).execute()
+  for (const [tableName, table] of Object.entries(db.tables)) {
+    const records = await drizzle.select().from(table).execute()
     snapshot[tableName] = records
   }
 
   dbSnapshot[snapshotKey] = snapshot
 }
 
+/**
+ * D1 enforces foreign keys even after `PRAGMA foreign_keys = off`, so inserting tables one by one
+ * fails as soon as a row references one that isn't restored yet. Insert everything in one batch,
+ * which D1 runs as a single transaction, and defer the foreign key checks until it commits.
+ */
+async function restoreFromD1Snapshot({
+  adapter,
+  snapshot,
+}: {
+  adapter: SQLiteD1Adapter
+  snapshot: Record<string, Record<string, unknown>[]>
+}) {
+  const inserts: BatchItem<'sqlite'>[] = []
+
+  for (const [tableName, records] of Object.entries(snapshot)) {
+    const table = adapter.tables[tableName]
+
+    if (!table || !records.length) {
+      continue
+    }
+
+    // Drizzle binds a value for every column of every row, including omitted ones
+    const columnsPerRow = Math.max(1, Object.keys(getTableColumns(table)).length)
+    const rowsPerInsert = Math.max(1, Math.floor(d1MaxBoundParameters / columnsPerRow))
+
+    for (let i = 0; i < records.length; i += rowsPerInsert) {
+      inserts.push(adapter.drizzle.insert(table).values(records.slice(i, i + rowsPerInsert)))
+    }
+  }
+
+  if (!inserts.length) {
+    return
+  }
+
+  await adapter.drizzle.batch([adapter.drizzle.run('PRAGMA defer_foreign_keys = on'), ...inserts])
+}
+
 async function restoreFromDrizzleSnapshot(
-  adapter: PostgresAdapter | SQLiteAdapter,
+  adapter: PostgresAdapter | SQLiteAdapter | SQLiteD1Adapter,
   snapshotKey: string,
 ) {
-  if (!dbSnapshot[snapshotKey]) {
+  const snapshot = dbSnapshot[snapshotKey]
+
+  if (!snapshot) {
     throw new Error('No snapshot found to restore from.')
   }
+
+  if (adapter.packageName === '@payloadcms/db-d1-sqlite') {
+    await restoreFromD1Snapshot({ adapter: adapter as SQLiteD1Adapter, snapshot })
+    return
+  }
+
   const db = adapter.name === 'postgres' ? (adapter as PostgresAdapter) : (adapter as SQLiteAdapter)
+  const drizzle = db.primaryDrizzle ?? db.drizzle
   let disableFKConstraintChecksQuery
   let enableFKConstraintChecksQuery
 
@@ -84,29 +134,26 @@ async function restoreFromDrizzleSnapshot(
   // Temporarily disable foreign key constraint checks
   try {
     await db.execute({
-      drizzle: db.drizzle,
+      drizzle,
       raw: disableFKConstraintChecksQuery,
     })
-    for (const tableName in dbSnapshot[snapshotKey]) {
-      const table = db.drizzle.query[tableName]['fullSchema'][tableName]
-      await db.execute({
-        drizzle: db.drizzle,
-        sql: sql`DELETE FROM ${table}`,
-      }) // This deletes all records from the table. Probably not necessary, as I'm deleting the table before restoring anyways
-
-      const records = dbSnapshot[snapshotKey][tableName]
+    for (const [tableName, records] of Object.entries(snapshot)) {
+      const table = db.tables[tableName]
       if (records.length > 0) {
-        await db.drizzle.insert(table).values(records).execute()
+        await drizzle.insert(table).values(records).execute()
       }
     }
-  } catch (e) {
-    console.error(e)
   } finally {
     // Re-enable foreign key constraint checks
     await db.execute({
-      drizzle: db.drizzle,
+      drizzle,
       raw: enableFKConstraintChecksQuery,
     })
+  }
+
+  if (db.primaryDrizzle) {
+    // Keep subsequent test reads on the primary until the replica catches up.
+    db.lastWriteTimestamp = Date.now()
   }
 }
 

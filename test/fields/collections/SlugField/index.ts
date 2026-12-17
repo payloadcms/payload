@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { slugify } from 'payload/shared'
+
 import { slugFieldSlug } from './shared.js'
 
 const SlugField: CollectionConfig = {
@@ -59,30 +61,41 @@ const SlugField: CollectionConfig = {
       name: 'group',
       type: 'group',
       fields: [
-        {
-          name: 'nestedTitle',
-          type: 'text',
-        },
-        {
-          name: 'nestedSlug',
-          type: 'slug',
-          useAsSlug: 'nestedTitle',
-        },
+        { name: 'title', type: 'text' },
+        { name: 'slug', type: 'slug', useAsSlug: 'title' },
       ],
     },
     {
       name: 'items',
       type: 'array',
       fields: [
+        { name: 'title', type: 'text' },
+        { name: 'uppercase', type: 'checkbox' },
         {
-          name: 'itemTitle',
-          type: 'text',
-        },
-        {
-          name: 'itemSlug',
+          name: 'slug',
           type: 'slug',
-          slugify: ({ valueToSlugify }) => valueToSlugify?.toUpperCase(),
-          useAsSlug: 'itemTitle',
+          slugify: ({ siblingData, valueToSlugify }) =>
+            siblingData?.uppercase ? valueToSlugify?.toUpperCase() : slugify(valueToSlugify),
+          useAsSlug: 'title',
+        },
+      ],
+    },
+    {
+      name: 'content',
+      type: 'blocks',
+      blocks: [
+        {
+          slug: 'section',
+          fields: [
+            { name: 'title', type: 'text' },
+            {
+              name: 'slug',
+              type: 'slug',
+              required: true,
+              slugify: ({ valueToSlugify }) => valueToSlugify?.toUpperCase(),
+              useAsSlug: 'title',
+            },
+          ],
         },
       ],
     },

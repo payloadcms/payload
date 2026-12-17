@@ -1,5 +1,4 @@
 'use client'
-import { Modal, useModal } from '@faceless-ui/modal'
 import React, {
   createContext,
   use,
@@ -16,6 +15,7 @@ import type { Props, TogglerProps } from './types.js'
 import { ChevronIcon } from '../../icons/Chevron/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { Button } from '../Button/index.js'
+import { Modal, useModal } from '../Modal/index.js'
 import './index.css'
 
 const baseClass = 'drawer'
@@ -112,6 +112,7 @@ const DrawerInner: React.FC<Props> = ({
     // IMPORTANT: do not render the drawer until it is explicitly open, this is to avoid large html trees especially when nesting drawers
     return (
       <Modal
+        aria-label={title || undefined}
         className={[className, baseClass, animateIn && `${baseClass}--is-open`]
           .filter(Boolean)
           .join(' ')}
@@ -129,10 +130,12 @@ const DrawerInner: React.FC<Props> = ({
       >
         <div className={`${baseClass}__blur-bg`} />
         <button
+          aria-hidden="true"
           aria-label={t('general:close')}
           className={`${baseClass}__close`}
           id={`close-drawer__${slug}`}
           onClick={() => closeModal(slug)}
+          tabIndex={-1}
           type="button"
         />
         <div className={`${baseClass}__content`}>

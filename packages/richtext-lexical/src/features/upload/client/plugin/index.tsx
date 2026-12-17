@@ -4,7 +4,6 @@ import type { LexicalCommand } from 'lexical'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext.js'
 import { $dfsIterator, $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils'
 import { useBulkUpload, useEffectEvent, useModal } from '@payloadcms/ui'
-import ObjectID from 'bson-objectid'
 import {
   $createRangeSelection,
   $getPreviousSelection,
@@ -20,6 +19,7 @@ import {
   isHTMLElement,
   PASTE_COMMAND,
 } from 'lexical'
+import { generateObjectIdHex } from 'payload/shared'
 import React, { useEffect } from 'react'
 
 import type { PluginComponent } from '../../../typesClient.js'
@@ -82,9 +82,7 @@ export const UploadPlugin: PluginComponent<UploadFeaturePropsClient> = ({ client
   const [editor] = useLexicalComposerContext()
 
   const { enabledCollectionSlugs } = useEnabledRelationships({
-    collectionSlugsBlacklist: clientProps?.disabledCollections,
-    collectionSlugsWhitelist: clientProps?.enabledCollections,
-    uploads: true,
+    enabledCollectionSlugs: clientProps.enabledCollectionSlugs,
   })
 
   const {
@@ -149,11 +147,11 @@ export const UploadPlugin: PluginComponent<UploadFeaturePropsClient> = ({ client
                   node.replace(
                     $createUploadNode({
                       data: {
-                        id: new ObjectID.default().toHexString(),
+                        id: generateObjectIdHex(),
                         fields: {},
                         relationTo: newDoc.collectionSlug,
                         value: newDoc.doc.id,
-                      } as UploadData,
+                      },
                     }),
                   )
                 }
@@ -172,15 +170,20 @@ export const UploadPlugin: PluginComponent<UploadFeaturePropsClient> = ({ client
       throw new Error('UploadPlugin: UploadNode not registered on editor')
     }
 
+    const pendingUploads = new WeakSet<NonNullable<Internal_UploadData['pending']>>()
+
     return mergeRegister(
       /**
        * Handle auto-uploading files if you copy & paste an image dom element from the clipboard
        */
       editor.registerNodeTransform(UploadNode, (node) => {
         const nodeData: Internal_UploadData = node.getData()
-        if (!nodeData?.pending) {
+        if (!nodeData?.pending || pendingUploads.has(nodeData.pending)) {
           return
         }
+
+        // Transforms can run again before the pending node is replaced. Queue each upload once.
+        pendingUploads.add(nodeData.pending)
 
         async function upload() {
           let transformedImage: FileToUpload | null = null
@@ -278,7 +281,7 @@ export const UploadPlugin: PluginComponent<UploadFeaturePropsClient> = ({ client
               files.push({
                 alt: '',
                 file,
-                formID: new ObjectID.default().toHexString(),
+                formID: generateObjectIdHex(),
               })
             })
           }
@@ -342,7 +345,7 @@ export const UploadPlugin: PluginComponent<UploadFeaturePropsClient> = ({ client
               files.push({
                 alt: '',
                 file,
-                formID: new ObjectID.default().toHexString(),
+                formID: generateObjectIdHex(),
               })
             })
           }

@@ -14,6 +14,7 @@ import type {
   StaticLabel,
 } from '../../config/types.js'
 import type { DBIdentifierName } from '../../database/types.js'
+import type { Authorship, SanitizedAuthorship } from '../../fields/baseFields/authorship/types.js'
 import type { Field, FlattenedField } from '../../fields/config/types.js'
 import type {
   GeneratedTypes,
@@ -24,17 +25,38 @@ import type {
   TypedGlobal,
   TypedGlobalSelect,
 } from '../../index.js'
-import type { PayloadRequest, SelectIncludeType, Where, WithSelectFn } from '../../types/index.js'
+import type {
+  FieldOperation,
+  PayloadRequest,
+  SelectIncludeType,
+  Where,
+  WithGenerateFrontendURL,
+  WithSelectFn,
+} from '../../types/index.js'
 import type { IncomingGlobalVersions, SanitizedGlobalVersions } from '../../versions/types.js'
 
 export type DataFromGlobalSlug<TSlug extends GlobalSlug> = TypedGlobal[TSlug]
 
 export type SelectFromGlobalSlug<TSlug extends GlobalSlug> = TypedGlobalSelect[TSlug]
 
+export type GenerateGlobalFrontendURL<TSlug extends GlobalSlug = any> = (args: {
+  /** Partial because previews pass the unsaved form state. */
+  doc: IsAny<TSlug> extends true ? any : Partial<DataFromGlobalSlug<TSlug>>
+  global: SanitizedGlobalConfig
+  req: PayloadRequest
+}) => null | Promise<null | string | undefined> | string | undefined
+
 export type GlobalAccess<TData = any> = {
   read?: Access<TData>
   readVersions?: Access<TData>
   update?: Access<TData>
+  /**
+   * Controls on-demand validation for this global.
+   * Falls back to `update` access when omitted.
+   * The access function receives `req.operation === 'validate'`.
+   * @see https://payloadcms.com/docs/validation/overview#access-control-and-hooks
+   */
+  validate?: Access<TData>
 }
 
 /**
@@ -72,11 +94,17 @@ export type DraftFlagFromGlobalSlug<TSlug extends GlobalSlug> = GeneratedTypes e
       draft?: boolean
     }
 
+type GlobalChangeOperation = Extract<FieldOperation, 'update' | 'validate'>
+
 export type BeforeValidateHook = (args: {
   context: RequestContext
   data?: any
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Hook operation being performed. */
+  operation: GlobalChangeOperation
   originalDoc?: any
   /**
    * Whether access control is being overridden for this operation
@@ -88,8 +116,12 @@ export type BeforeValidateHook = (args: {
 export type BeforeChangeHook = (args: {
   context: RequestContext
   data: any
+  /** Whether this operation saves a draft version. Undefined for validation-only operations. */
+  draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Hook operation being performed. */
+  operation: GlobalChangeOperation
   originalDoc?: any
   /**
    * Whether access control is being overridden for this operation
@@ -102,8 +134,12 @@ export type AfterChangeHook = (args: {
   context: RequestContext
   data: any
   doc: any
+  /** Whether this operation saved a draft version. */
+  draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Hook operation being performed. */
+  operation: 'update'
   /**
    * Whether access control is being overridden for this operation
    */
@@ -173,7 +209,8 @@ export type GlobalAdminOptions = {
    * Specify a navigational group for globals in the admin sidebar.
    * - Provide a string to place the entity in a custom group.
    * - Provide a record to define localized group names.
-   * - Set to `false` to exclude the entity from the sidebar / dashboard without disabling its routes.
+   * - Set to `false` to exclude the global from the sidebar, command palette, and dashboard collection cards.
+   * This does not disable routes or change access control.
    */
   group?: false | Record<string, string> | string
   /**
@@ -208,6 +245,16 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
   _sanitized?: boolean
   access?: GlobalAccess
   admin?: GlobalAdminOptions
+  /**
+   * Automatically track the user that created and last updated this global via
+   * polymorphic `createdBy` / `updatedBy` relationship fields to your auth collections.
+   *
+   * Use `true` (default) to enable both, `false` to disable both, or an object to
+   * toggle each field independently, e.g. `{ updatedBy: false }`.
+   *
+   * @default true
+   */
+  authorship?: Authorship | boolean
   /** Extension point to add your custom data. Server only. */
   custom?: GlobalCustom
   /**
@@ -225,6 +272,8 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
     | false
   hooks?: GlobalHooks
   label?: LabelFunction | StaticLabel
+  /** Read-only Markdown instructions included in this global's MCP and CLI schema responses. */
+  llmInstructions?: string
   /**
    * Enables / Disables the ability to lock documents while editing
    * @default true
@@ -252,14 +301,17 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
       : SelectFromGlobalSlug<TSlug>
   >,
   'select'
->
+> &
+  WithGenerateFrontendURL<GenerateGlobalFrontendURL<TSlug>>
 
 export interface SanitizedGlobalConfig
-  extends Omit<
+  extends
+    Omit<
       GlobalConfig,
       | '_sanitized'
       | 'access'
       | 'admin'
+      | 'authorship'
       | 'custom'
       | 'endpoints'
       | 'hooks'
@@ -269,7 +321,8 @@ export interface SanitizedGlobalConfig
     >,
     Required<Pick<GlobalConfig, 'admin' | 'custom' | 'label'>> {
   _sanitized: true
-  access: Pick<GlobalAccess, 'readVersions'> & Required<Pick<GlobalAccess, 'read' | 'update'>>
+  access: Required<Pick<GlobalAccess, 'read' | 'readVersions' | 'update' | 'validate'>>
+  authorship: SanitizedAuthorship
   endpoints: Endpoint[] | false
   /**
    * Fields in the database schema structure

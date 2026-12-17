@@ -13,15 +13,16 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 export default buildConfigWithDefaults({
-  admin: {
-    importMap: {
-      baseDir: path.resolve(dirname),
+  suite: 'folders',
+  config: {
+    admin: {
+      importMap: {
+        baseDir: path.resolve(dirname),
+      },
     },
-  },
-  collections: [
-    {
-      slug: folderSlug,
-      folders: {
+    collections: [
+      {
+        slug: folderSlug,
         admin: {
           components: {
             Icon: {
@@ -29,47 +30,47 @@ export default buildConfigWithDefaults({
               path: './components/ColoredFolderIcon.tsx#ColoredFolderIcon',
             },
           },
+          useAsTitle: 'name',
         },
-        collectionSpecific: { fieldName: 'folderType' },
-        joinField: { name: 'documentsAndFolders' },
-        parentFieldName: 'folder',
-      },
-      admin: {
-        useAsTitle: 'name',
-      },
-      fields: [
-        { name: 'name', type: 'text', required: true },
-        { name: 'folderSlug', type: 'text' },
-      ],
-      versions: false,
-    },
-    Posts,
-    Media,
-    TranslatedLabels,
-  ],
-  globals: [
-    {
-      slug: 'global',
-      fields: [
-        {
-          name: 'title',
-          type: 'text',
+        fields: [
+          { name: 'name', type: 'text', required: true },
+          { name: 'folderSlug', type: 'text' },
+        ],
+        folders: {
+          collectionSpecific: { fieldName: 'folderType' },
+          parentFieldName: 'folder',
         },
-      ],
-      versions: false,
+        versions: false,
+      },
+      Posts,
+      Media,
+      TranslatedLabels,
+    ],
+    globals: [
+      {
+        slug: 'global',
+        fields: [
+          {
+            name: 'title',
+            type: 'text',
+          },
+        ],
+        versions: false,
+      },
+    ],
+    typescript: {
+      outputFile: path.resolve(dirname, 'payload-types.ts'),
     },
-  ],
-  onInit: async (payload) => {
+  },
+  seed: async (payload) => {
     await payload.create({
       collection: 'users',
       data: {
         email: devUser.email,
         password: devUser.password,
       },
+      overrideAccess: true,
     })
     await seed(payload)
-  },
-  typescript: {
-    outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
 })

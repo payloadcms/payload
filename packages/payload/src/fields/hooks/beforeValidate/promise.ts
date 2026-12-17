@@ -2,12 +2,18 @@ import type { RichTextAdapter } from '../../../admin/RichText.js'
 import type { SanitizedCollectionConfig, TypeWithID } from '../../../collections/config/types.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
 import type { RequestContext } from '../../../index.js'
-import type { JsonObject, JsonValue, PayloadRequest } from '../../../types/index.js'
+import type {
+  BeforeValidateOperation,
+  JsonObject,
+  JsonValue,
+  PayloadRequest,
+} from '../../../types/index.js'
 import type { Block, Field, TabAsField } from '../../config/types.js'
 
-import { MissingEditorProp } from '../../../errors/index.js'
+import { MissingEditorProp, ValidationError } from '../../../errors/index.js'
 import { fieldAffectsData, tabHasName, valueIsValueWithRelation } from '../../config/types.js'
 import { getFieldPaths } from '../../getFieldPaths.js'
+import { getExistingBlockRowDoc } from '../beforeChange/getExistingBlockRowDoc.js'
 import { getExistingRowDoc } from '../beforeChange/getExistingRowDoc.js'
 import { getFallbackValue } from './getFallbackValue.js'
 import { stripNullRows } from './stripNullRows.js'
@@ -25,11 +31,14 @@ type Args<T> = {
    * The original data (not modified by any hooks)
    */
   doc: T
+  docForHooks?: T
+  draft: boolean | undefined
   field: Field | TabAsField
   fieldIndex: number
   global: null | SanitizedGlobalConfig
   id?: number | string
-  operation: 'create' | 'update'
+  onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
+  operation: BeforeValidateOperation
   overrideAccess: boolean
   parentIndexPath: string
   parentIsLocalized: boolean
@@ -58,9 +67,12 @@ export const promise = async <T>({
   context,
   data,
   doc,
+  docForHooks,
+  draft,
   field,
   fieldIndex,
   global,
+  onFieldAccess,
   operation,
   overrideAccess,
   parentIndexPath,
@@ -83,6 +95,9 @@ export const promise = async <T>({
   const pathSegments = path ? path.split('.') : []
   const schemaPathSegments = schemaPath ? schemaPath.split('.') : []
   const indexPathSegments = indexPath ? indexPath.split('-').filter(Boolean)?.map(Number) : []
+  const policyDoc = path === '_status' && docForHooks ? docForHooks : doc
+  const policySiblingDoc =
+    path === '_status' && docForHooks ? (docForHooks as JsonObject) : siblingDoc
 
   if (fieldAffectsData(field)) {
     if (field.name === 'id') {
@@ -292,15 +307,16 @@ export const promise = async <T>({
           collection,
           context,
           data: data as Partial<T>,
+          draft,
           field,
           global,
           indexPath: indexPathSegments,
           operation,
-          originalDoc: doc,
+          originalDoc: policyDoc,
           overrideAccess,
           path: pathSegments,
-          previousSiblingDoc: siblingDoc,
-          previousValue: siblingDoc[field.name],
+          previousSiblingDoc: policySiblingDoc,
+          previousValue: policySiblingDoc[field.name],
           req,
           schemaPath: schemaPathSegments,
           siblingData,
@@ -317,9 +333,11 @@ export const promise = async <T>({
       }
     }
 
+    let accessResult = true
+
     // Execute access control
     if (field.access && field.access[operation]) {
-      const result = overrideAccess
+      accessResult = overrideAccess
         ? true
         : await field.access[operation](
             collection
@@ -328,7 +346,7 @@ export const promise = async <T>({
                   blockData,
                   collection,
                   data: data as Partial<T>,
-                  doc,
+                  doc: policyDoc,
                   req,
                   siblingData,
                 }
@@ -336,22 +354,28 @@ export const promise = async <T>({
                   id,
                   blockData,
                   data: data as Partial<T>,
-                  doc,
+                  doc: policyDoc,
                   global: global!,
                   req,
                   siblingData,
                 },
           )
 
-      if (!result) {
+      if (!accessResult) {
         delete siblingData[field.name!]
       }
     }
 
+    onFieldAccess?.({ accessResult, path })
+
     if (typeof siblingData[field.name!] === 'undefined' && !req.context?.isRestoringVersion) {
-      siblingData[field.name!] = !fallbackResult.executed
-        ? await getFallbackValue({ field, req, siblingDoc })
-        : fallbackResult.value
+      const isDocumentValueAllowed =
+        operation === 'update' || operation === 'validate' || accessResult
+
+      siblingData[field.name!] =
+        !fallbackResult.executed || !isDocumentValueAllowed
+          ? await getFallbackValue({ field, isDocumentValueAllowed, req, siblingDoc })
+          : fallbackResult.value
     }
   }
 
@@ -379,8 +403,10 @@ export const promise = async <T>({
               context,
               data,
               doc,
+              draft,
               fields: field.fields,
               global,
+              onFieldAccess,
               operation,
               overrideAccess,
               parentIndexPath: '',
@@ -413,14 +439,38 @@ export const promise = async <T>({
         const promises: Promise<void>[] = []
 
         filteredRows.forEach((row, rowIndex) => {
-          const rowSiblingDoc = getExistingRowDoc(row, siblingDoc[field.name])
+          const rowSiblingDoc = getExistingBlockRowDoc({
+            existingRows: siblingDoc[field.name],
+            incomingRow: row,
+          })
           const blockTypeToMatch = row.blockType || rowSiblingDoc.blockType
 
+          const fieldBlock = field.blocks.find((fieldBlock) =>
+            typeof fieldBlock === 'string'
+              ? fieldBlock === blockTypeToMatch
+              : fieldBlock.slug === blockTypeToMatch,
+          )
+
+          if (!fieldBlock) {
+            throw new ValidationError(
+              {
+                id,
+                collection: collection?.slug,
+                errors: [
+                  {
+                    message: req.t('validation:invalidBlock', { block: blockTypeToMatch }),
+                    path: `${path}.${rowIndex}.blockType`,
+                  },
+                ],
+                global: global?.slug,
+                req,
+              },
+              req.t,
+            )
+          }
+
           const block: Block | undefined =
-            req.payload.blocks[blockTypeToMatch] ??
-            (field.blocks.find(
-              (curBlock) => typeof curBlock !== 'string' && curBlock.slug === blockTypeToMatch,
-            ) as Block | undefined)
+            typeof fieldBlock === 'string' ? req.payload.blocks[fieldBlock] : fieldBlock
 
           if (block) {
             row.blockType = blockTypeToMatch
@@ -433,8 +483,10 @@ export const promise = async <T>({
                 context,
                 data,
                 doc,
+                draft,
                 fields: block.fields,
                 global,
+                onFieldAccess,
                 operation,
                 overrideAccess,
                 parentIndexPath: '',
@@ -464,8 +516,10 @@ export const promise = async <T>({
         context,
         data,
         doc,
+        draft,
         fields: field.fields,
         global,
+        onFieldAccess,
         operation,
         overrideAccess,
         parentIndexPath: indexPath,
@@ -506,8 +560,10 @@ export const promise = async <T>({
         context,
         data,
         doc,
+        draft,
         fields: field.fields,
         global,
+        onFieldAccess,
         operation,
         overrideAccess,
         parentIndexPath: isNamedGroup ? '' : indexPath,
@@ -539,6 +595,7 @@ export const promise = async <T>({
             collection,
             context,
             data: data as Partial<T>,
+            draft,
             field,
             global,
             indexPath: indexPathSegments,
@@ -592,8 +649,10 @@ export const promise = async <T>({
         context,
         data,
         doc,
+        draft,
         fields: field.fields,
         global,
+        onFieldAccess,
         operation,
         overrideAccess,
         parentIndexPath: isNamedTab ? '' : indexPath,
@@ -616,8 +675,10 @@ export const promise = async <T>({
         context,
         data,
         doc,
+        draft,
         fields: field.tabs.map((tab) => ({ ...tab, type: 'tab' })),
         global,
+        onFieldAccess,
         operation,
         overrideAccess,
         parentIndexPath: indexPath,

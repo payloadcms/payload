@@ -1,6 +1,6 @@
 'use client'
 
-import type { GroupFieldClientComponent } from 'payload'
+import type { GroupFieldClientProps } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import { groupHasName } from 'payload/shared'
@@ -25,10 +25,11 @@ import { GroupProvider, useGroup } from './provider.js'
 
 const baseClass = 'group-field'
 
-export const GroupFieldComponent: GroupFieldClientComponent = (props) => {
+export const GroupFieldComponent: React.FC<GroupFieldClientProps> = (props) => {
   const {
     field,
     field: { admin: { className, description, hideGutter } = {}, fields, label },
+    forceRender = false,
     indexPath,
     parentPath,
     parentSchemaPath,
@@ -53,6 +54,7 @@ export const GroupFieldComponent: GroupFieldClientComponent = (props) => {
   const submitted = useFormSubmitted()
   const errorCount = errorPaths.length
   const fieldHasErrors = submitted && errorCount > 0
+  const hasLabel = Boolean(Label || label)
 
   const isTopLevel = !(isWithinCollapsible || isWithinGroup || isWithinRow)
 
@@ -79,27 +81,29 @@ export const GroupFieldComponent: GroupFieldClientComponent = (props) => {
     >
       <GroupProvider>
         <div className={`${baseClass}__wrap`}>
-          {Boolean(Label || Description || label || fieldHasErrors) && (
+          {Boolean(hasLabel || Description || description || fieldHasErrors) && (
             <div className={`${baseClass}__header`}>
-              <div className={`${baseClass}__title-row`}>
-                {Boolean(Label || Description || label) && (
-                  <RenderCustomComponent
-                    CustomComponent={Label}
-                    Fallback={
-                      <h3 className={`${baseClass}__title`}>
-                        <FieldLabel
-                          as="span"
-                          label={getTranslation(label, i18n)}
-                          localized={false}
-                          path={path}
-                          required={false}
-                        />
-                      </h3>
-                    }
-                  />
-                )}
-                {fieldHasErrors && <ErrorPill count={errorCount} i18n={i18n} withMessage />}
-              </div>
+              {(hasLabel || fieldHasErrors) && (
+                <div className={`${baseClass}__title-row`}>
+                  {hasLabel && (
+                    <RenderCustomComponent
+                      CustomComponent={Label}
+                      Fallback={
+                        <h3 className={`${baseClass}__title`}>
+                          <FieldLabel
+                            as="span"
+                            label={getTranslation(label, i18n)}
+                            localized={false}
+                            path={path}
+                            required={false}
+                          />
+                        </h3>
+                      }
+                    />
+                  )}
+                  {fieldHasErrors && <ErrorPill count={errorCount} i18n={i18n} withMessage />}
+                </div>
+              )}
               <RenderCustomComponent
                 CustomComponent={Description}
                 Fallback={<FieldDescription description={description} path={path} />}
@@ -111,6 +115,7 @@ export const GroupFieldComponent: GroupFieldClientComponent = (props) => {
           {groupHasName(field) ? (
             <RenderFields
               fields={fields}
+              forceRender={forceRender}
               parentIndexPath=""
               parentPath={path}
               parentSchemaPath={schemaPath}
@@ -120,6 +125,7 @@ export const GroupFieldComponent: GroupFieldClientComponent = (props) => {
           ) : (
             <RenderFields
               fields={fields}
+              forceRender={forceRender}
               parentIndexPath={indexPath}
               parentPath={parentPath}
               parentSchemaPath={parentSchemaPath}

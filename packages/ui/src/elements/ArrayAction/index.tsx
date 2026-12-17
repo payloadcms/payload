@@ -6,12 +6,12 @@ import type { ClipboardPasteEligibilityArgs } from '../ClipboardAction/types.js'
 import { ArrowIcon } from '../../icons/Arrow/index.js'
 import { CopyIcon } from '../../icons/Copy/index.js'
 import { DuplicateIcon } from '../../icons/Duplicate/index.js'
-import { MoreIcon } from '../../icons/More/index.js'
 import { PlusIcon } from '../../icons/Plus/index.js'
 import { SwapIcon } from '../../icons/Swap/index.js'
 import { XIcon } from '../../icons/X/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { useCanPasteClipboard } from '../ClipboardAction/useCanPasteClipboard.js'
+import { MoreButton } from '../MoreButton/index.js'
 import { Popup, PopupList } from '../Popup/index.js'
 import './index.css'
 
@@ -24,6 +24,7 @@ export type Props = {
   hasMaxRows: boolean
   index: number
   isSortable?: boolean
+  label: string
   moveRow: (from: number, to: number) => void
   pasteData: ClipboardPasteEligibilityArgs
   pasteRow: (index: number) => void
@@ -39,6 +40,7 @@ export const ArrayAction: React.FC<Props> = ({
   hasMaxRows,
   index,
   isSortable,
+  label,
   moveRow,
   pasteData,
   pasteRow,
@@ -52,9 +54,9 @@ export const ArrayAction: React.FC<Props> = ({
 
   return (
     <Popup
-      button={<MoreIcon />}
-      buttonAriaLabel={t('general:moreOptions')}
+      button={<MoreButton aria-label={`${t('general:moreOptions')}: ${label}`} />}
       buttonClassName={`${baseClass}__button`}
+      buttonType="custom"
       caret={false}
       className={baseClass}
       horizontalAlign="right"
@@ -63,6 +65,7 @@ export const ArrayAction: React.FC<Props> = ({
           refresh()
         }
       }}
+      popupType="menu"
       render={({ close }) => {
         return (
           <PopupList.MenuItem>

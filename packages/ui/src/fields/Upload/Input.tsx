@@ -35,6 +35,7 @@ import { FieldLabel } from '../../fields/FieldLabel/index.js'
 import { useAuth } from '../../providers/Auth/index.js'
 import { useLocale } from '../../providers/Locale/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
+import { abortAndIgnore } from '../../utilities/abortAndIgnore.js'
 import { getFilesFromClipboard } from '../../utilities/getFilesFromClipboard.js'
 import { normalizeRelationshipValue } from '../../utilities/normalizeRelationshipValue.js'
 import { fieldBaseClass } from '../shared/index.js'
@@ -131,8 +132,11 @@ export function UploadInput(props: UploadInputProps) {
     setSelectableCollections,
   } = useBulkUpload()
   const { permissions } = useAuth()
-  const { code } = useLocale()
+  const locale = useLocale()
+  const code = locale?.code
   const { i18n, t } = useTranslation()
+  const labelID = React.useId()
+  const a11yID = label ? labelID : undefined
 
   // This will be used by the bulk upload to allow you to select only collections you have create permissions for
   const collectionSlugsWithCreatePermission = useMemo(() => {
@@ -211,13 +215,6 @@ export function UploadInput(props: UploadInputProps) {
     collectionSlug: activeRelationTo,
   })
 
-  /**
-   * Track the last loaded value to prevent unnecessary reloads
-   */
-  const loadedValueRef = React.useRef<
-    (number | string)[] | null | number | string | ValueWithRelation | ValueWithRelation[]
-  >(null)
-
   const canCreate = useMemo(() => {
     if (!allowCreate) {
       return false
@@ -242,7 +239,12 @@ export function UploadInput(props: UploadInputProps) {
   )
 
   const populateDocs = React.useCallback(
-    async (items: ValueWithRelation[]): Promise<ValueAsDataWithRelation[]> => {
+    async (
+      items: ValueWithRelation[],
+      options?: {
+        signal?: AbortSignal
+      },
+    ): Promise<ValueAsDataWithRelation[]> => {
       if (!items?.length) {
         return []
       }
@@ -294,6 +296,7 @@ export function UploadInput(props: UploadInputProps) {
               'X-Payload-HTTP-Method-Override': 'GET',
             },
             method: 'POST',
+            signal: options?.signal,
           },
         )
         let docs: any[] = []
@@ -396,6 +399,8 @@ export function UploadInput(props: UploadInputProps) {
         setMaxFiles(maxRows)
       }
 
+      // The drawer resets its success callback on close, so register it again on every open
+      setOnSuccess(onUploadSuccess)
       openModal(drawerSlug)
     },
     [
@@ -410,6 +415,8 @@ export function UploadInput(props: UploadInputProps) {
       setInitialFiles,
       setSelectableCollections,
       setMaxFiles,
+      setOnSuccess,
+      onUploadSuccess,
     ],
   )
 
@@ -439,25 +446,48 @@ export function UploadInput(props: UploadInputProps) {
         }
       }
 
-      const itemsToLoad = selectedDocIDs.map((id) => ({
+      if (!selectedDocIDs.length) {
+        return
+      }
+
+      const idsToApply = hasMany ? selectedDocIDs : selectedDocIDs.slice(0, 1)
+
+      const itemsToLoad = idsToApply.map((id) => ({
         relationTo: relationToUse,
         value: id,
       }))
 
       const loadedDocs = await populateDocs(itemsToLoad)
       if (loadedDocs) {
-        setPopulatedDocs((currentDocs) => [...(currentDocs || []), ...loadedDocs])
+        setPopulatedDocs((currentDocs) =>
+          hasMany ? [...(currentDocs || []), ...loadedDocs] : loadedDocs,
+        )
       }
 
-      const newValues = selectedDocIDs.map((id) =>
+      const newValues = idsToApply.map((id) =>
         isPoly ? { relationTo: relationToUse, value: id } : id,
       )
+
+      if (!hasMany) {
+        onChange(newValues[0])
+        closeListDrawer()
+        return
+      }
       // Normalize existing values before merging
       const normalizedExisting = Array.isArray(value) ? value.map(normalizeValue) : []
       onChange([...normalizedExisting, ...newValues])
       closeListDrawer()
     },
-    [activeRelationTo, closeListDrawer, onChange, populateDocs, value, relationTo, normalizeValue],
+    [
+      activeRelationTo,
+      closeListDrawer,
+      hasMany,
+      onChange,
+      populateDocs,
+      value,
+      relationTo,
+      normalizeValue,
+    ],
   )
 
   const onDocCreate = React.useCallback(
@@ -574,6 +604,8 @@ export function UploadInput(props: UploadInputProps) {
   )
 
   useEffect(() => {
+    const abortController = new AbortController()
+
     async function loadInitialDocs() {
       if (value) {
         let itemsToLoad: ValueWithRelation[] = []
@@ -630,24 +662,28 @@ export function UploadInput(props: UploadInputProps) {
         }
 
         if (itemsToLoad.length > 0) {
-          const loadedDocs = await populateDocs(itemsToLoad)
+          try {
+            const loadedDocs = await populateDocs(itemsToLoad, {
+              signal: abortController.signal,
+            })
 
-          if (loadedDocs) {
-            setPopulatedDocs(loadedDocs)
-            loadedValueRef.current = value
+            if (loadedDocs && !abortController.signal.aborted) {
+              setPopulatedDocs(loadedDocs)
+            }
+          } catch (_err) {
+            // Ignore aborted requests from superseded values / unmount
           }
         }
       } else {
         // Clear populated docs when value is cleared
         setPopulatedDocs([])
-        loadedValueRef.current = null
       }
     }
 
-    // Only load if value has changed from what we last loaded
-    const valueChanged = loadedValueRef.current !== value
-    if (valueChanged) {
-      void loadInitialDocs()
+    void loadInitialDocs()
+
+    return () => {
+      abortAndIgnore(abortController)
     }
   }, [populateDocs, value, relationTo])
 
@@ -662,6 +698,7 @@ export function UploadInput(props: UploadInputProps) {
 
   return (
     <div
+      aria-labelledby={a11yID}
       className={[
         fieldBaseClass,
         baseClass,
@@ -672,14 +709,23 @@ export function UploadInput(props: UploadInputProps) {
         .filter(Boolean)
         .join(' ')}
       id={`field-${path?.replace(/\./g, '__')}`}
+      role={a11yID ? 'group' : undefined}
       style={style}
     >
-      <RenderCustomComponent
-        CustomComponent={Label}
-        Fallback={
-          <FieldLabel label={label} localized={localized} path={path} required={required} />
-        }
-      />
+      <div className={`${baseClass}__label`} id={a11yID}>
+        <RenderCustomComponent
+          CustomComponent={Label}
+          Fallback={
+            <FieldLabel
+              as="span"
+              label={label}
+              localized={localized}
+              path={path}
+              required={required}
+            />
+          }
+        />
+      </div>
       {BeforeInput}
       <div className={`${fieldBaseClass}__wrap`}>
         <RenderCustomComponent
@@ -778,6 +824,7 @@ export function UploadInput(props: UploadInputProps) {
                         {t('general:or')}
                       </span>
                       <Button
+                        aria-label={t('upload:pasteFromClipboard')}
                         buttonStyle="secondary"
                         className={`${baseClass}__pasteFromClipboard`}
                         icon="clipboard"

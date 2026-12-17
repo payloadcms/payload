@@ -1,4 +1,3 @@
-// @ts-ignore - ambient type declarations
 import './payload-types.d.ts'
 
 const validField: FieldConfig = {
@@ -122,6 +121,19 @@ const objectFormWithExportName: FieldConfig = {
       Field: {
         exportName: 'Icon',
         path: '/components/icons/Icon',
+      },
+    },
+  },
+}
+
+const objectFormMissingModule: FieldConfig = {
+  name: 'objectFormMissingModule',
+  type: 'text',
+  admin: {
+    components: {
+      Field: {
+        exportName: 'MyField',
+        path: '/components/MissingModule.tsx',
       },
     },
   },

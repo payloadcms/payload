@@ -6,16 +6,23 @@ const dirname = path.dirname(filename)
 
 import type { CollectionConfig } from 'payload'
 
-import { createFolderField } from 'payload'
+import { createFolderField, createTagField } from 'payload'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { seed } from './seed.js'
+import { foldersSlug, folderTagDocumentsSlug } from './shared.js'
 
 // Categories collection with sidebar tab disabled (should appear in nav, not as tab)
 export const Categories: CollectionConfig = {
   slug: 'categories',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#39FF14' }, // Neon Green
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     useAsTitle: 'name',
   },
   fields: [
@@ -27,12 +34,6 @@ export const Categories: CollectionConfig = {
   ],
   hierarchy: {
     admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#39FF14' }, // Neon Green
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
-        },
-      },
       injectSidebarTab: false,
     },
     parentFieldName: 'parent',
@@ -44,6 +45,12 @@ export const Categories: CollectionConfig = {
 export const Pages: CollectionConfig = {
   slug: 'pages',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#FF1493' }, // Neon Pink
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     useAsTitle: 'title',
   },
   fields: [
@@ -58,14 +65,6 @@ export const Pages: CollectionConfig = {
     },
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#FF1493' }, // Neon Pink
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
-        },
-      },
-    },
     parentFieldName: 'parent',
     slugField: 'slug', // Use dedicated slug field for _h_slugPath
   },
@@ -76,6 +75,12 @@ export const Pages: CollectionConfig = {
 export const Regions: CollectionConfig = {
   slug: 'regions',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#ff0077' }, // Neon Cyan
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     group: 'Geography',
     useAsTitle: 'name',
   },
@@ -87,14 +92,6 @@ export const Regions: CollectionConfig = {
     },
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#ff0077' }, // Neon Cyan
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
-        },
-      },
-    },
     parentFieldName: 'parent',
   },
   versions: false,
@@ -104,6 +101,12 @@ export const Regions: CollectionConfig = {
 export const Departments: CollectionConfig = {
   slug: 'departments',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#FF6600' }, // Neon Orange
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     useAsTitle: 'deptName',
   },
   fields: [
@@ -114,14 +117,6 @@ export const Departments: CollectionConfig = {
     },
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#FF6600' }, // Neon Orange
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
-        },
-      },
-    },
     parentFieldName: 'parentDept',
     slugPathFieldName: '_breadcrumbSlug',
     titlePathFieldName: '_breadcrumbTitle',
@@ -155,6 +150,12 @@ export const Divisions: CollectionConfig = {
 export const Organizations: CollectionConfig = {
   slug: 'organizations',
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#00BFFF' }, // Neon Blue
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
     useAsTitle: 'title',
   },
   fields: [
@@ -168,16 +169,18 @@ export const Organizations: CollectionConfig = {
       type: 'text',
     },
     createFolderField({ relationTo: 'folders' }),
+    {
+      name: 'restrictedFolder',
+      type: 'relationship',
+      admin: {
+        components: { Field: '@payloadcms/ui/rsc#HierarchyField' },
+        position: 'sidebar',
+      },
+      label: 'Restricted folder',
+      relationTo: 'folders',
+    },
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#00BFFF' }, // Neon Blue
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
-        },
-      },
-    },
     parentFieldName: 'parent',
   },
   versions: {
@@ -191,20 +194,21 @@ export const Organizations: CollectionConfig = {
 
 // Folders collection with collectionSpecific (enables filter in tree search)
 export const Folders: CollectionConfig = {
-  slug: 'folders',
-  folders: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#BF00FF' }, // Neon Purple
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
-        },
-      },
-    },
-    collectionSpecific: { fieldName: 'allowedTypes' },
-    parentFieldName: 'parentFolder',
+  slug: foldersSlug,
+  trash: true,
+  access: {
+    delete: ({ req }) => req.user?.email !== 'hierarchy-no-delete@payloadcms.com',
+    // Row-level update access: locked folders are read-only
+    update: () => ({ isLocked: { not_equals: true } }),
   },
   admin: {
+    components: {
+      Icon: {
+        clientProps: { color: '#BF00FF' }, // Neon Purple
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+      },
+    },
+    defaultColumns: ['name', 'parentFolder'],
     useAsTitle: 'name',
   },
   fields: [
@@ -213,6 +217,31 @@ export const Folders: CollectionConfig = {
       type: 'text',
       required: true,
     },
+    {
+      name: 'isLocked',
+      type: 'checkbox',
+    },
+  ],
+  folders: {
+    collectionSpecific: { fieldName: 'allowedTypes' },
+    parentFieldName: 'parentFolder',
+  },
+  versions: false,
+}
+
+// Test collection with a hasMany relationship to the collection-specific hierarchy
+export const FolderTagDocuments: CollectionConfig = {
+  slug: folderTagDocumentsSlug,
+  admin: {
+    useAsTitle: 'title',
+  },
+  fields: [
+    {
+      name: 'title',
+      type: 'text',
+      required: true,
+    },
+    createTagField({ relationTo: foldersSlug }),
   ],
   versions: false,
 }
@@ -221,6 +250,13 @@ export const Folders: CollectionConfig = {
 export const Products: CollectionConfig = {
   slug: 'products',
   admin: {
+    components: {
+      Icon: {
+        path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+        serverProps: { color: '#FFFF00' }, // Neon Yellow
+      },
+    },
+    defaultColumns: ['name', 'parentFolder'],
     useAsTitle: 'name',
   },
   fields: [
@@ -238,14 +274,6 @@ export const Products: CollectionConfig = {
     createFolderField({ relationTo: 'folders' }),
   ],
   hierarchy: {
-    admin: {
-      components: {
-        Icon: {
-          clientProps: { color: '#FFFF00' }, // Neon Yellow
-          path: '/components/ColorCircleIcon.tsx#ColorCircleIcon',
-        },
-      },
-    },
     parentFieldName: 'parent',
   },
   versions: {
@@ -254,38 +282,43 @@ export const Products: CollectionConfig = {
 }
 
 export default buildConfigWithDefaults({
-  admin: {
-    importMap: {
-      baseDir: path.resolve(dirname),
+  config: {
+    admin: {
+      importMap: {
+        baseDir: path.resolve(dirname),
+      },
+    },
+    collections: [
+      Categories,
+      Departments,
+      Divisions,
+      Folders,
+      FolderTagDocuments,
+      Organizations,
+      Pages,
+      Products,
+      Regions,
+    ],
+    debug: true,
+    localization: {
+      defaultLocale: 'en',
+      fallback: true,
+      locales: ['en', 'es', 'de'],
+    },
+    typescript: {
+      outputFile: path.resolve(dirname, 'payload-types.ts'),
     },
   },
-  collections: [
-    Categories,
-    Departments,
-    Divisions,
-    Folders,
-    Organizations,
-    Pages,
-    Products,
-    Regions,
-  ],
-  debug: true,
-  localization: {
-    defaultLocale: 'en',
-    fallback: true,
-    locales: ['en', 'es', 'de'],
-  },
-  onInit: async (payload) => {
+  seed: async (payload) => {
     await payload.create({
       collection: 'users',
       data: {
         email: devUser.email,
         password: devUser.password,
       },
+      overrideAccess: true,
     })
     await seed(payload)
   },
-  typescript: {
-    outputFile: path.resolve(dirname, 'payload-types.ts'),
-  },
+  suite: 'hierarchy',
 })

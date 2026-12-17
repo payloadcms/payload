@@ -7,6 +7,83 @@
  */
 
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "UploadTransforms".
+ */
+export type UploadTransforms = {
+  /**
+   * Time range on the original, in milliseconds. Start inclusive, end exclusive.
+   */
+  clip?: {
+    endMs: number;
+    startMs: number;
+  };
+  /**
+   * Rectangle in original-file pixels, applied before resize and encoding.
+   */
+  crop?: {
+    height: number;
+    width: number;
+    x: number;
+    y: number;
+  };
+  /**
+   * Encoding settings for the output format. Does not select the format.
+   */
+  encoding?: {
+    [k: string]: unknown;
+  };
+  /**
+   * Mirror the image on one or both axes.
+   */
+  flip?: {
+    horizontal?: boolean;
+    vertical?: boolean;
+  };
+  /**
+   * Preferred point as percentages of the original, from 0 to 100.
+   */
+  focalPoint?: {
+    x: number;
+    y: number;
+  };
+  /**
+   * Keep or remove metadata embedded in the output file.
+   */
+  metadataPolicy?: {
+    mode: 'preserve' | 'strip';
+  };
+  /**
+   * One-based, inclusive page range on the original document.
+   */
+  pageRange?: {
+    endPage: number;
+    startPage: number;
+  };
+  /**
+   * Video frame to use as the poster, in milliseconds on the original.
+   */
+  posterFrame?: {
+    timestampMs: number;
+  };
+  /**
+   * Target size for visual media.
+   */
+  resize?: {
+    fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
+    height?: number;
+    width?: number;
+    withoutEnlargement?: boolean;
+  };
+  /**
+   * Clockwise rotation in degrees.
+   */
+  rotate?: {
+    angle: number;
+  };
+  [k: string]: unknown;
+} | null;
+/**
  * Supported timezones in IANA format.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -62,19 +139,19 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_861F9846".
+ * via the `definition` "LexicalNodes_45AC9F7D".
  */
-export type LexicalNodes_861F9846 =
+export type LexicalNodes_45AC9F7D =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_861F9846>
+  | SerializedParagraphNode<LexicalNodes_45AC9F7D>
   | SerializedInlineBlockNode<InlineCta>
-  | SerializedAutoLinkNode<LexicalNodes_861F9846, LexicalLinkFields_B540ABDC>
-  | SerializedLinkNode<LexicalNodes_861F9846, LexicalLinkFields_B540ABDC>
+  | SerializedAutoLinkNode<LexicalNodes_45AC9F7D, LexicalLinkFields_B540ABDC>
+  | SerializedLinkNode<LexicalNodes_45AC9F7D, LexicalLinkFields_B540ABDC>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_861F9846>
+  | SerializedQuoteNode<LexicalNodes_45AC9F7D>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -123,23 +200,23 @@ export type LexicalNodes_861F9846 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedListNode<LexicalNodes_861F9846>
-  | SerializedListItemNode<LexicalNodes_861F9846>
-  | SerializedHeadingNode<LexicalNodes_861F9846>;
+  | SerializedListNode<LexicalNodes_45AC9F7D>
+  | SerializedListItemNode<LexicalNodes_45AC9F7D>
+  | SerializedHeadingNode<LexicalNodes_45AC9F7D>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_21934B6C".
+ * via the `definition` "LexicalNodes_534B1FB3".
  */
-export type LexicalNodes_21934B6C =
+export type LexicalNodes_534B1FB3 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_21934B6C>
+  | SerializedParagraphNode<LexicalNodes_534B1FB3>
   | SerializedBlockNode<Callout>
   | SerializedInlineBlockNode<Kbd>
   | SerializedUploadNode<'uploads', LexicalUploadFields_7C90EEAC>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_21934B6C>
+  | SerializedQuoteNode<LexicalNodes_534B1FB3>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -188,28 +265,28 @@ export type LexicalNodes_21934B6C =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_21934B6C, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_21934B6C, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_21934B6C>
-  | SerializedListItemNode<LexicalNodes_21934B6C>
-  | SerializedHeadingNode<LexicalNodes_21934B6C>;
+  | SerializedAutoLinkNode<LexicalNodes_534B1FB3, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_534B1FB3, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_534B1FB3>
+  | SerializedListItemNode<LexicalNodes_534B1FB3>
+  | SerializedHeadingNode<LexicalNodes_534B1FB3>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_58E48BA5".
+ * via the `definition` "LexicalNodes_9CC91930".
  */
-export type LexicalNodes_58E48BA5 =
+export type LexicalNodes_9CC91930 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_58E48BA5>
+  | SerializedParagraphNode<LexicalNodes_9CC91930>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_58E48BA5>
+  | SerializedHeadingNode<LexicalNodes_9CC91930>
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_58E48BA5>
-  | SerializedListNode<LexicalNodes_58E48BA5>
-  | SerializedListItemNode<LexicalNodes_58E48BA5>
-  | SerializedAutoLinkNode<LexicalNodes_58E48BA5, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_58E48BA5, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_9CC91930>
+  | SerializedListNode<LexicalNodes_9CC91930>
+  | SerializedListItemNode<LexicalNodes_9CC91930>
+  | SerializedAutoLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_9CC91930, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -260,18 +337,18 @@ export type LexicalNodes_58E48BA5 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_93AF23E3".
+ * via the `definition` "LexicalNodes_98AC8B7C".
  */
-export type LexicalNodes_93AF23E3 =
+export type LexicalNodes_98AC8B7C =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_93AF23E3>
+  | SerializedParagraphNode<LexicalNodes_98AC8B7C>
   | SerializedBlockNode<Banner>
   | SerializedInlineBlockNode<Highlight>
-  | SerializedUploadNode<'uploads', LexicalUploadFields_8EB91948>
+  | SerializedUploadNode<'uploads', LexicalUploadFields_E4A5E0B1>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_93AF23E3>
+  | SerializedQuoteNode<LexicalNodes_98AC8B7C>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -320,26 +397,26 @@ export type LexicalNodes_93AF23E3 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_93AF23E3, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_93AF23E3, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_93AF23E3>
-  | SerializedListItemNode<LexicalNodes_93AF23E3>
-  | SerializedHeadingNode<LexicalNodes_93AF23E3>;
+  | SerializedAutoLinkNode<LexicalNodes_98AC8B7C, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_98AC8B7C, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_98AC8B7C>
+  | SerializedListItemNode<LexicalNodes_98AC8B7C>
+  | SerializedHeadingNode<LexicalNodes_98AC8B7C>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_7D03D692".
+ * via the `definition` "LexicalNodes_0F926FC7".
  */
-export type LexicalNodes_7D03D692 =
+export type LexicalNodes_0F926FC7 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_7D03D692>
-  | SerializedTableNode<LexicalNodes_7D03D692>
-  | SerializedTableCellNode<LexicalNodes_7D03D692>
-  | SerializedTableRowNode<LexicalNodes_7D03D692>
+  | SerializedParagraphNode<LexicalNodes_0F926FC7>
+  | SerializedTableNode<LexicalNodes_0F926FC7>
+  | SerializedTableCellNode<LexicalNodes_0F926FC7>
+  | SerializedTableRowNode<LexicalNodes_0F926FC7>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_7D03D692>
+  | SerializedQuoteNode<LexicalNodes_0F926FC7>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -388,24 +465,24 @@ export type LexicalNodes_7D03D692 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_7D03D692, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_7D03D692, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_7D03D692>
-  | SerializedListItemNode<LexicalNodes_7D03D692>
-  | SerializedHeadingNode<LexicalNodes_7D03D692>;
+  | SerializedAutoLinkNode<LexicalNodes_0F926FC7, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_0F926FC7, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_0F926FC7>
+  | SerializedListItemNode<LexicalNodes_0F926FC7>
+  | SerializedHeadingNode<LexicalNodes_0F926FC7>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_A36BDBF3".
+ * via the `definition` "LexicalNodes_ECA0811A".
  */
-export type LexicalNodes_A36BDBF3 =
+export type LexicalNodes_ECA0811A =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_A36BDBF3>
+  | SerializedParagraphNode<LexicalNodes_ECA0811A>
   | SerializedBlockNode<Code>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_A36BDBF3>
+  | SerializedQuoteNode<LexicalNodes_ECA0811A>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -454,23 +531,23 @@ export type LexicalNodes_A36BDBF3 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_A36BDBF3, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_A36BDBF3, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_A36BDBF3>
-  | SerializedListItemNode<LexicalNodes_A36BDBF3>
-  | SerializedHeadingNode<LexicalNodes_A36BDBF3>;
+  | SerializedAutoLinkNode<LexicalNodes_ECA0811A, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_ECA0811A, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_ECA0811A>
+  | SerializedListItemNode<LexicalNodes_ECA0811A>
+  | SerializedHeadingNode<LexicalNodes_ECA0811A>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_493FC43B".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_493FC43B =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_493FC43B>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_493FC43B>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -519,11 +596,23 @@ export type LexicalNodes_493FC43B =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_493FC43B, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_493FC43B, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_493FC43B>
-  | SerializedListItemNode<LexicalNodes_493FC43B>
-  | SerializedHeadingNode<LexicalNodes_493FC43B>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_3DE324E4".
+ */
+export type LexicalNodes_3DE324E4 =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_3DE324E4>
+  | SerializedListNode<LexicalNodes_3DE324E4>
+  | SerializedListItemNode<LexicalNodes_3DE324E4>
+  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -578,6 +667,7 @@ export interface Config {
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
     'payload-query-presets': PayloadQueryPreset;
+    'payload-llm-instructions': PayloadLlmInstruction;
   };
   collectionsJoins: {
     talks: {
@@ -593,6 +683,12 @@ export interface Config {
     };
     'text-fields': {
       relatedFrom: 'relationship-fields';
+    };
+    folders: {
+      _h_contents: 'folders' | 'doc-controls' | 'folder-items';
+    };
+    tags: {
+      _h_contents: 'tags' | 'talks' | 'text-fields' | 'tag-items';
     };
   };
   collectionsSelect: {
@@ -643,18 +739,25 @@ export interface Config {
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
     'payload-query-presets': PayloadQueryPresetsSelect<false> | PayloadQueryPresetsSelect<true>;
+    'payload-llm-instructions': PayloadLlmInstructionsSelect<false> | PayloadLlmInstructionsSelect<true>;
   };
   db: {
     defaultIDType: string;
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es' | 'de') | ('en' | 'es' | 'de')[];
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'payload-jobs-stats': PayloadJobsStat;
+  };
+  globalsSelect: {
+    'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
+  };
   locale: 'en' | 'es' | 'de';
   widgets: {
+    welcome: WelcomeWidget;
     collections: CollectionsWidget;
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
+    'upload-dropzone': UploadDropzoneWidget;
   };
   user: User;
   jobs: {
@@ -694,16 +797,25 @@ export interface User {
   id: string;
   name?: string | null;
   roles?: ('admin' | 'user')[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
-  enableAPIKey?: boolean | null;
   apiKey?: string | null;
+  apiKeyLast4?: string | null;
   apiKeyIndex?: string | null;
   email: string;
   resetPasswordToken?: string | null;
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -711,6 +823,13 @@ export interface User {
         id: string;
         createdAt?: string | null;
         expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -726,6 +845,14 @@ export interface DocControl {
   content?: string | null;
   test?: string | null;
   parent?: (string | null) | Folder;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -739,10 +866,55 @@ export interface Folder {
   id: string;
   parent?: (string | null) | Folder;
   name: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'folders';
+          value: string | Folder;
+        }
+      | {
+          relationTo?: 'doc-controls';
+          value: string | DocControl;
+        }
+      | {
+          relationTo?: 'folder-items';
+          value: string | FolderItem;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "folder-items".
+ */
+export interface FolderItem {
+  id: string;
+  title: string;
+  parent?: (string | null) | Folder;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -780,9 +952,17 @@ export interface Drawer {
   /**
    * Use the link and inline block toolbar items to open their drawers.
    */
-  content?: LexicalRichText<LexicalNodes_861F9846> | null;
+  content?: LexicalRichText<LexicalNodes_45AC9F7D> | null;
   status?: ('draft' | 'published') | null;
   publishedAt?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -820,6 +1000,14 @@ export interface TextField {
     hasNextPage?: boolean;
     totalDocs?: number;
   };
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -832,11 +1020,314 @@ export interface Tag {
   _h_tags?: (string | null) | Tag;
   name: string;
   description?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
   allowedCollections?: ('talks' | 'text-fields' | 'tag-items')[] | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'tags';
+          value: string | Tag;
+        }
+      | {
+          relationTo?: 'talks';
+          value: string | Talk;
+        }
+      | {
+          relationTo?: 'text-fields';
+          value: string | TextField;
+        }
+      | {
+          relationTo?: 'tag-items';
+          value: string | TagItem;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "talks".
+ */
+export interface Talk {
+  id: string;
+  /**
+   * Public-facing title of the talk.
+   */
+  title: string;
+  /**
+   * URL slug — leave blank to auto-generate.
+   */
+  slug?: string | null;
+  /**
+   * One-paragraph teaser shown in listings.
+   */
+  shortDescription?: string | null;
+  abstract?: LexicalRichText<LexicalNodes_534B1FB3> | null;
+  track?: ('frontend' | 'backend' | 'devops' | 'design' | 'ai-ml' | 'workshop') | null;
+  /**
+   * Total runtime in minutes.
+   */
+  durationMinutes?: number | null;
+  difficultyLevel?: ('beginner' | 'intermediate' | 'advanced') | null;
+  languages?: ('en' | 'es' | 'de' | 'fr' | 'ja' | 'pt')[] | null;
+  /**
+   * Keywords for search and discoverability.
+   */
+  keywords?: string[] | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  /**
+   * Room or stage name.
+   */
+  room?: string | null;
+  /**
+   * Maximum seats.
+   */
+  capacity?: number | null;
+  /**
+   * Geographic coordinates of the venue.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  venueLocation?: [number, number] | null;
+  registrationDeadline?: string | null;
+  registrationUrl?: string | null;
+  contactEmail?: string | null;
+  /**
+   * Wide image used on the talk landing page.
+   */
+  heroImage?: (string | null) | Upload;
+  slidesUrl?: string | null;
+  recordingUrl?: string | null;
+  /**
+   * Photos and graphics for the talk.
+   */
+  gallery?:
+    | {
+        image: string | Upload;
+        caption?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  sections?: (TalkHero | TalkQuote | TalkCta | TalkImage | TalkQa)[] | null;
+  /**
+   * Links to slides, recording, docs, code.
+   */
+  resources?:
+    | {
+        label: string;
+        url: string;
+        type?: ('slides' | 'recording' | 'docs' | 'code' | 'other') | null;
+        id?: string | null;
+      }[]
+    | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  ogImage?: (string | null) | Upload;
+  customCss?: string | null;
+  /**
+   * JSON-LD schema injected into the page head.
+   */
+  customSchema?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Notes visible only to organizers.
+   */
+  internalNotes?: {
+    reviewerNotes?: string | null;
+    flagged?: boolean | null;
+  };
+  /**
+   * Other talks attendees might enjoy.
+   */
+  relatedTalks?: (string | Talk)[] | null;
+  /**
+   * Talks that list this one as related.
+   */
+  referencedBy?: {
+    docs?: (string | Talk)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * Workflow status (separate from publish state).
+   */
+  status?: ('proposed' | 'accepted' | 'confirmed' | 'cancelled') | null;
+  /**
+   * Primary owner of this talk.
+   */
+  organizer?: (string | null) | User;
+  coOrganizers?: (string | User)[] | null;
+  /**
+   * Hierarchical tags.
+   */
+  _h_tags?: (string | Tag)[] | null;
+  isFeatured?: boolean | null;
+  isVirtual?: boolean | null;
+  /**
+   * Current registered attendees.
+   */
+  attendeeCount?: number | null;
+  /**
+   * Sort priority (1–10).
+   */
+  priority?: number | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "uploads".
+ */
+export interface Upload {
+  id: string;
+  alt?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TalkHero".
+ */
+export interface TalkHero {
+  eyebrow?: string | null;
+  heading: string;
+  subheading?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'talk-hero';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TalkQuote".
+ */
+export interface TalkQuote {
+  quote: string;
+  attribution?: string | null;
+  role?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'talk-quote';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TalkCta".
+ */
+export interface TalkCta {
+  label: string;
+  url: string;
+  style?: ('primary' | 'secondary' | 'ghost') | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'talk-cta';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TalkImage".
+ */
+export interface TalkImage {
+  image: string | Upload;
+  caption?: string | null;
+  align?: ('left' | 'center' | 'right') | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'talk-image';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TalkQa".
+ */
+export interface TalkQa {
+  heading?: string | null;
+  items?:
+    | {
+        question: string;
+        answer: string;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'talk-qa';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tag-items".
+ */
+export interface TagItem {
+  id: string;
+  title: string;
+  description?: string | null;
+  _h_tags?: (string | Tag)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -880,6 +1371,14 @@ export interface RelationshipField {
         relationTo: 'text-fields';
         value: string | TextField;
       } | null);
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -998,6 +1497,14 @@ export interface Orderable {
   _order?: string | null;
   title: string;
   priority?: ('high' | 'medium' | 'low') | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1012,232 +1519,16 @@ export interface SearchBarTest {
   category?: ('news' | 'blog' | 'tutorial' | 'docs') | null;
   status?: ('draft' | 'published' | 'archived') | null;
   priority?: number | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "talks".
- */
-export interface Talk {
-  id: string;
-  /**
-   * Public-facing title of the talk.
-   */
-  title: string;
-  /**
-   * URL slug — leave blank to auto-generate.
-   */
-  slug?: string | null;
-  /**
-   * One-paragraph teaser shown in listings.
-   */
-  shortDescription?: string | null;
-  abstract?: LexicalRichText<LexicalNodes_21934B6C> | null;
-  track?: ('frontend' | 'backend' | 'devops' | 'design' | 'ai-ml' | 'workshop') | null;
-  /**
-   * Total runtime in minutes.
-   */
-  durationMinutes?: number | null;
-  difficultyLevel?: ('beginner' | 'intermediate' | 'advanced') | null;
-  languages?: ('en' | 'es' | 'de' | 'fr' | 'ja' | 'pt')[] | null;
-  /**
-   * Keywords for search and discoverability.
-   */
-  keywords?: string[] | null;
-  startTime?: string | null;
-  endTime?: string | null;
-  /**
-   * Room or stage name.
-   */
-  room?: string | null;
-  /**
-   * Maximum seats.
-   */
-  capacity?: number | null;
-  /**
-   * Geographic coordinates of the venue.
-   *
-   * @minItems 2
-   * @maxItems 2
-   */
-  venueLocation?: [number, number] | null;
-  registrationDeadline?: string | null;
-  registrationUrl?: string | null;
-  contactEmail?: string | null;
-  /**
-   * Wide image used on the talk landing page.
-   */
-  heroImage?: (string | null) | Upload;
-  slidesUrl?: string | null;
-  recordingUrl?: string | null;
-  /**
-   * Photos and graphics for the talk.
-   */
-  gallery?:
-    | {
-        image: string | Upload;
-        caption?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  sections?: (TalkHero | TalkQuote | TalkCta | TalkImage | TalkQa)[] | null;
-  /**
-   * Links to slides, recording, docs, code.
-   */
-  resources?:
-    | {
-        label: string;
-        url: string;
-        type?: ('slides' | 'recording' | 'docs' | 'code' | 'other') | null;
-        id?: string | null;
-      }[]
-    | null;
-  metaTitle?: string | null;
-  metaDescription?: string | null;
-  ogImage?: (string | null) | Upload;
-  customCss?: string | null;
-  /**
-   * JSON-LD schema injected into the page head.
-   */
-  customSchema?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * Notes visible only to organizers.
-   */
-  internalNotes?: {
-    reviewerNotes?: string | null;
-    flagged?: boolean | null;
-  };
-  /**
-   * Other talks attendees might enjoy.
-   */
-  relatedTalks?: (string | Talk)[] | null;
-  /**
-   * Talks that list this one as related.
-   */
-  referencedBy?: {
-    docs?: (string | Talk)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  /**
-   * Workflow status (separate from publish state).
-   */
-  status?: ('proposed' | 'accepted' | 'confirmed' | 'cancelled') | null;
-  /**
-   * Primary owner of this talk.
-   */
-  organizer?: (string | null) | User;
-  coOrganizers?: (string | User)[] | null;
-  /**
-   * Hierarchical tags.
-   */
-  _h_tags?: (string | Tag)[] | null;
-  isFeatured?: boolean | null;
-  isVirtual?: boolean | null;
-  /**
-   * Current registered attendees.
-   */
-  attendeeCount?: number | null;
-  /**
-   * Sort priority (1–10).
-   */
-  priority?: number | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "uploads".
- */
-export interface Upload {
-  id: string;
-  alt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TalkHero".
- */
-export interface TalkHero {
-  eyebrow?: string | null;
-  heading: string;
-  subheading?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'talk-hero';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TalkQuote".
- */
-export interface TalkQuote {
-  quote: string;
-  attribution?: string | null;
-  role?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'talk-quote';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TalkCta".
- */
-export interface TalkCta {
-  label: string;
-  url: string;
-  style?: ('primary' | 'secondary' | 'ghost') | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'talk-cta';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TalkImage".
- */
-export interface TalkImage {
-  image: string | Upload;
-  caption?: string | null;
-  align?: ('left' | 'center' | 'right') | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'talk-image';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TalkQa".
- */
-export interface TalkQa {
-  heading?: string | null;
-  items?:
-    | {
-        question: string;
-        answer: string;
-        id?: string | null;
-      }[]
-    | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'talk-qa';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1246,6 +1537,14 @@ export interface TalkQa {
 export interface UnauthorizedTest {
   id: string;
   title?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1306,6 +1605,14 @@ export interface ArrayField {
         id?: string | null;
       }[]
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1319,12 +1626,19 @@ export interface BlocksField {
    * A block field with multiple block types.
    */
   multipleBlockTypes?:
-    | (TestBlock | HeroBlock | CallToActionBlock | ImageBlock | QuoteBlock | ContentBlock_EE3D21DD | FormBlock)[]
-    | null;
+    (TestBlock | HeroBlock | CallToActionBlock | ImageBlock | QuoteBlock | ContentBlock_EE3D21DD | FormBlock)[] | null;
   blocksWithRequiredField?: TestBlockRequired[] | null;
   blocksWithMinRows?: TestBlock[] | null;
   readOnlyBlocks?: TestBlock[] | null;
   nestedBlocksField?: OuterBlock[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1429,6 +1743,14 @@ export interface CheckboxField {
   enableFeature?: boolean | null;
   enableFeatureRequired: boolean;
   enableFeatureDisabled?: boolean | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1462,6 +1784,14 @@ export interface CodeField {
    * This field is disabled
    */
   disabled?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1477,6 +1807,14 @@ export interface CollapsibleField {
   innerText?: string | null;
   collapsedField?: string | null;
   describedField?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1505,6 +1843,14 @@ export interface DateField {
   withTimezoneDisabled_tz?: SupportedTimezones;
   withTimezoneReadOnly?: string | null;
   withTimezoneReadOnly_tz?: SupportedTimezones;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1526,6 +1872,14 @@ export interface EmailField {
    * The primary contact email for this account
    */
   emailAddressDisabled?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1558,6 +1912,14 @@ export interface GroupField {
   unnamedGroup: {
     unnamedGroupField: string;
   };
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1618,6 +1980,14 @@ export interface JoinField {
       totalDocs?: number;
     };
   };
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1632,6 +2002,14 @@ export interface JoinPost {
    * The parent category (used by join fields)
    */
   category?: (string | null) | JoinField;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1690,6 +2068,14 @@ export interface JsonField {
     | number
     | boolean
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1723,6 +2109,14 @@ export interface NumberField {
    * Listed prices in USD, excluding tax
    */
   pricesReadOnly?: number[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1750,6 +2144,14 @@ export interface PasswordField {
   passwordWithDefault?: string | null;
   confirmPassword?: string | null;
   confirmPasswordDisabled?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1778,6 +2180,14 @@ export interface PointField {
    * @maxItems 2
    */
   locationDisabled?: [number, number] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1819,6 +2229,14 @@ export interface RadioField {
    * Read-only vertical radio field with description text.
    */
   contentTypeVerticalReadOnly?: ('article' | 'video' | 'podcast') | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1831,23 +2249,31 @@ export interface RichTextField {
   /**
    * The main content of the document.
    */
-  content?: LexicalRichText<LexicalNodes_93AF23E3> | null;
+  content?: LexicalRichText<LexicalNodes_98AC8B7C> | null;
   /**
    * Rich text table field used to validate description spacing.
    */
-  table?: LexicalRichText<LexicalNodes_7D03D692> | null;
+  table?: LexicalRichText<LexicalNodes_0F926FC7> | null;
   /**
    * Rich text code block field used to validate description spacing.
    */
-  code?: LexicalRichText<LexicalNodes_A36BDBF3> | null;
+  code?: LexicalRichText<LexicalNodes_ECA0811A> | null;
   /**
    * Rich text typography field used to validate description spacing.
    */
-  typography?: LexicalRichText<LexicalNodes_493FC43B> | null;
+  typography?: LexicalRichText<LexicalNodes_A61051A9> | null;
   /**
    * Rich text list field used to validate description spacing.
    */
-  lists?: LexicalRichText<LexicalNodes_493FC43B> | null;
+  lists?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1880,6 +2306,14 @@ export interface RowField {
   billingCity?: string | null;
   shippingStreet?: string | null;
   shippingCity?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1921,6 +2355,14 @@ export interface SelectField {
    * Has many values to test wrapping
    */
   tagsWithManyValues?: ('technology' | 'design' | 'marketing' | 'engineering' | 'product')[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1951,6 +2393,14 @@ export interface SlugField {
    * This slug starts with a value to show the locked state
    */
   lockedSlug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1961,7 +2411,7 @@ export interface SlugField {
 export interface TabsField {
   id: string;
   title?: string | null;
-  postContent?: LexicalRichText<LexicalNodes_493FC43B> | null;
+  postContent?: LexicalRichText<LexicalNodes_A61051A9> | null;
   featuredImage: string;
   metaTitle?: string | null;
   metaDescription?: string | null;
@@ -1986,6 +2436,14 @@ export interface TabsField {
   pushNotifications?: boolean | null;
   autoBackup?: boolean | null;
   backupFrequency?: ('daily' | 'weekly' | 'monthly') | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2011,29 +2469,14 @@ export interface TextareaField {
    * This field is disabled
    */
   contentDisabled?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folder-items".
- */
-export interface FolderItem {
-  id: string;
-  title: string;
-  parent?: (string | null) | Folder;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tag-items".
- */
-export interface TagItem {
-  id: string;
-  title: string;
-  description?: string | null;
-  _h_tags?: (string | Tag)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2044,6 +2487,14 @@ export interface TagItem {
 export interface Rubbish {
   id: string;
   title: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -2055,6 +2506,14 @@ export interface Rubbish {
 export interface RubbishWithDraft {
   id: string;
   title: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -2071,6 +2530,14 @@ export interface UploadField {
   heroImageReadOnly?: (string | null) | Upload;
   heroImageHasMany?: (string | Upload)[] | null;
   heroImageHasManyReadOnly?: (string | Upload)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2081,6 +2548,14 @@ export interface UploadField {
 export interface Autosave {
   id: string;
   title: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -2139,6 +2614,14 @@ export interface VersionsDiff {
   tabNumber?: number | null;
   upload?: (string | null) | Upload;
   uploadMany?: (string | Upload)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -2172,6 +2655,14 @@ export interface DraftVersion {
   title: string;
   content?: string | null;
   author?: (string | null) | User;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -2220,6 +2711,15 @@ export interface PayloadJob {
     | number
     | boolean
     | null;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   completedAt?: string | null;
   totalTried?: number | null;
   /**
@@ -2247,7 +2747,7 @@ export interface PayloadJob {
         completedAt: string;
         taskSlug: 'inline' | 'schedulePublish';
         taskID: string;
-        input?:
+        input:
           | {
               [k: string]: unknown;
             }
@@ -2275,13 +2775,22 @@ export interface PayloadJob {
           | number
           | boolean
           | null;
+        parent?: {
+          taskSlug?: ('inline' | 'schedulePublish') | null;
+          taskID?: string | null;
+        };
         id?: string | null;
       }[]
     | null;
   taskSlug?: ('inline' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
-  processing?: boolean | null;
+  processingUntil?: string | null;
+  processingToken?: string | null;
+  /**
+   * Used for concurrency control. Jobs with the same key are subject to exclusive/supersedes rules.
+   */
+  concurrencyKey?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2549,21 +3058,46 @@ export interface PayloadQueryPreset {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-llm-instructions".
+ */
+export interface PayloadLlmInstruction {
+  id: string;
+  entitySlug: string;
+  title?: string | null;
+  entityType: 'collection' | 'global';
+  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   roles?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
-  enableAPIKey?: T;
   apiKey?: T;
+  apiKeyLast4?: T;
   apiKeyIndex?: T;
   email?: T;
   resetPasswordToken?: T;
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -2572,6 +3106,11 @@ export interface UsersSelect<T extends boolean = true> {
         id?: T;
         createdAt?: T;
         expiresAt?: T;
+        refreshCount?: T;
+        refreshedAt?: T;
+        label?: T;
+        type?: T;
+        metadata?: T;
       };
 }
 /**
@@ -2583,6 +3122,8 @@ export interface DocControlsSelect<T extends boolean = true> {
   content?: T;
   test?: T;
   parent?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -2680,6 +3221,8 @@ export interface DrawersSelect<T extends boolean = true> {
   content?: T;
   status?: T;
   publishedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2691,6 +3234,8 @@ export interface OrderableSelect<T extends boolean = true> {
   _order?: T;
   title?: T;
   priority?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2704,6 +3249,8 @@ export interface SearchBarTestSelect<T extends boolean = true> {
   category?: T;
   status?: T;
   priority?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2822,6 +3369,8 @@ export interface TalksSelect<T extends boolean = true> {
   isVirtual?: T;
   attendeeCount?: T;
   priority?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2832,6 +3381,8 @@ export interface TalksSelect<T extends boolean = true> {
  */
 export interface UnauthorizedTestSelect<T extends boolean = true> {
   title?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2888,6 +3439,8 @@ export interface ArrayFieldsSelect<T extends boolean = true> {
         name?: T;
         id?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3022,6 +3575,8 @@ export interface BlocksFieldsSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3033,6 +3588,8 @@ export interface CheckboxFieldsSelect<T extends boolean = true> {
   enableFeature?: T;
   enableFeatureRequired?: T;
   enableFeatureDisabled?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3047,6 +3604,8 @@ export interface CodeFieldsSelect<T extends boolean = true> {
   typescript?: T;
   readOnly?: T;
   disabled?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3061,6 +3620,8 @@ export interface CollapsibleFieldsSelect<T extends boolean = true> {
   innerText?: T;
   collapsedField?: T;
   describedField?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3085,6 +3646,8 @@ export interface DateFieldsSelect<T extends boolean = true> {
   withTimezoneDisabled_tz?: T;
   withTimezoneReadOnly?: T;
   withTimezoneReadOnly_tz?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3096,6 +3659,8 @@ export interface EmailFieldsSelect<T extends boolean = true> {
   emailAddress?: T;
   emailAddressRequired?: T;
   emailAddressDisabled?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3126,6 +3691,8 @@ export interface GroupFieldsSelect<T extends boolean = true> {
     | {
         unnamedGroupField?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3145,6 +3712,8 @@ export interface JoinFieldsSelect<T extends boolean = true> {
     | {
         groupedPosts?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3155,6 +3724,8 @@ export interface JoinFieldsSelect<T extends boolean = true> {
 export interface JoinPostsSelect<T extends boolean = true> {
   title?: T;
   category?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -3168,6 +3739,8 @@ export interface JsonFieldsSelect<T extends boolean = true> {
   jsonRequired?: T;
   jsonReadOnly?: T;
   jsonDisabled?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3182,6 +3755,8 @@ export interface NumberFieldsSelect<T extends boolean = true> {
   priceReadOnly?: T;
   prices?: T;
   pricesReadOnly?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3196,6 +3771,8 @@ export interface PasswordFieldsSelect<T extends boolean = true> {
   passwordWithDefault?: T;
   confirmPassword?: T;
   confirmPasswordDisabled?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3207,6 +3784,8 @@ export interface PointFieldsSelect<T extends boolean = true> {
   location?: T;
   locationRequired?: T;
   locationDisabled?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3223,6 +3802,8 @@ export interface RadioFieldsSelect<T extends boolean = true> {
   contentTypeVerticalRequired?: T;
   contentTypeVerticalDisabled?: T;
   contentTypeVerticalReadOnly?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3238,6 +3819,8 @@ export interface RelationshipFieldsSelect<T extends boolean = true> {
   authorDisabled?: T;
   authorReadOnly?: T;
   polymorphic?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3251,6 +3834,8 @@ export interface RichTextFieldsSelect<T extends boolean = true> {
   code?: T;
   typography?: T;
   lists?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -3282,6 +3867,8 @@ export interface RowFieldsSelect<T extends boolean = true> {
   billingCity?: T;
   shippingStreet?: T;
   shippingCity?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3298,6 +3885,8 @@ export interface SelectFieldsSelect<T extends boolean = true> {
   tagsRequired?: T;
   tagsReadOnly?: T;
   tagsWithManyValues?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3318,6 +3907,8 @@ export interface SlugFieldsSelect<T extends boolean = true> {
   placeholderSlug?: T;
   lockedTitle?: T;
   lockedSlug?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3354,6 +3945,8 @@ export interface TabsFieldsSelect<T extends boolean = true> {
   pushNotifications?: T;
   autoBackup?: T;
   backupFrequency?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3368,6 +3961,8 @@ export interface TextFieldsSelect<T extends boolean = true> {
   textReadOnly?: T;
   _h_tags?: T;
   relatedFrom?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3380,6 +3975,8 @@ export interface TextareaFieldsSelect<T extends boolean = true> {
   contentRequired?: T;
   contentReadOnly?: T;
   contentDisabled?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3390,10 +3987,13 @@ export interface TextareaFieldsSelect<T extends boolean = true> {
 export interface FoldersSelect<T extends boolean = true> {
   parent?: T;
   name?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
+  _h_contents?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3402,6 +4002,8 @@ export interface FoldersSelect<T extends boolean = true> {
 export interface FolderItemsSelect<T extends boolean = true> {
   title?: T;
   parent?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3413,11 +4015,14 @@ export interface TagsSelect<T extends boolean = true> {
   _h_tags?: T;
   name?: T;
   description?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
   allowedCollections?: T;
+  _h_contents?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3427,6 +4032,8 @@ export interface TagItemsSelect<T extends boolean = true> {
   title?: T;
   description?: T;
   _h_tags?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3436,6 +4043,8 @@ export interface TagItemsSelect<T extends boolean = true> {
  */
 export interface RubbishSelect<T extends boolean = true> {
   title?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -3446,6 +4055,8 @@ export interface RubbishSelect<T extends boolean = true> {
  */
 export interface RubbishWithDraftsSelect<T extends boolean = true> {
   title?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -3457,6 +4068,8 @@ export interface RubbishWithDraftsSelect<T extends boolean = true> {
  */
 export interface UploadsSelect<T extends boolean = true> {
   alt?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -3466,6 +4079,21 @@ export interface UploadsSelect<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
   focalX?: T;
   focalY?: T;
 }
@@ -3479,6 +4107,8 @@ export interface UploadFieldsSelect<T extends boolean = true> {
   heroImageReadOnly?: T;
   heroImageHasMany?: T;
   heroImageHasManyReadOnly?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3488,6 +4118,8 @@ export interface UploadFieldsSelect<T extends boolean = true> {
  */
 export interface AutosaveSelect<T extends boolean = true> {
   title?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -3552,6 +4184,8 @@ export interface VersionsDiffSelect<T extends boolean = true> {
   tabNumber?: T;
   upload?: T;
   uploadMany?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -3564,6 +4198,8 @@ export interface DraftVersionsSelect<T extends boolean = true> {
   title?: T;
   content?: T;
   author?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -3583,6 +4219,7 @@ export interface PayloadKvSelect<T extends boolean = true> {
 export interface PayloadJobsSelect<T extends boolean = true> {
   input?: T;
   taskStatus?: T;
+  meta?: T;
   completedAt?: T;
   totalTried?: T;
   hasError?: T;
@@ -3598,12 +4235,20 @@ export interface PayloadJobsSelect<T extends boolean = true> {
         output?: T;
         state?: T;
         error?: T;
+        parent?:
+          | T
+          | {
+              taskSlug?: T;
+              taskID?: T;
+            };
         id?: T;
       };
   taskSlug?: T;
   queue?: T;
   waitUntil?: T;
-  processing?: T;
+  processingUntil?: T;
+  processingToken?: T;
+  concurrencyKey?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3675,6 +4320,60 @@ export interface PayloadQueryPresetsSelect<T extends boolean = true> {
   isTemp?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-llm-instructions_select".
+ */
+export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
+  id?: T;
+  entitySlug?: T;
+  title?: T;
+  entityType?: T;
+  additionalInstructions?: T;
+  systemInstructions?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats".
+ */
+export interface PayloadJobsStat {
+  id: string;
+  stats?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats_select".
+ */
+export interface PayloadJobsStatsSelect<T extends boolean = true> {
+  stats?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "welcome_widget".
+ */
+export interface WelcomeWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3802,6 +4501,16 @@ export interface ActivityWidget {
         )[]
       | null;
   };
+  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "upload-dropzone_widget".
+ */
+export interface UploadDropzoneWidget {
+  data?: {
+    excludedCollections?: 'uploads'[] | null;
+  };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
@@ -3817,7 +4526,10 @@ export interface TaskSchedulePublish {
       value: string | DocControl;
     } | null;
     global?: string | null;
-    user?: (string | null) | User;
+    user?: {
+      relationTo: 'users';
+      value: string | User;
+    } | null;
   };
   output?: unknown;
 }
@@ -3918,7 +4630,7 @@ export interface Banner {
   id: string;
   blockType: 'banner';
   style?: ('info' | 'warning' | 'error' | 'success') | null;
-  content?: LexicalRichText<LexicalNodes_58E48BA5> | null;
+  content?: LexicalRichText<LexicalNodes_9CC91930> | null;
   blockName?: string | null;
 }
 /**
@@ -3933,10 +4645,10 @@ export interface Highlight {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalUploadFields_8EB91948".
+ * via the `definition` "LexicalUploadFields_E4A5E0B1".
  */
-export interface LexicalUploadFields_8EB91948 {
-  caption?: LexicalRichText<LexicalNodes_58E48BA5> | null;
+export interface LexicalUploadFields_E4A5E0B1 {
+  caption?: LexicalRichText<LexicalNodes_9CC91930> | null;
   altText?: string | null;
 }
 /**
@@ -4054,6 +4766,7 @@ export interface SerializedLexicalElementBase<TChildren> {
   indent: number;
   textFormat?: number;
   textStyle?: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -4066,6 +4779,7 @@ export interface SerializedTextNode {
   mode: LexicalTextMode;
   style: string;
   text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -4076,11 +4790,13 @@ export interface SerializedTabNode {
   mode: LexicalTextMode;
   style: string;
   text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
 export interface SerializedLineBreakNode {
   type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -4093,11 +4809,13 @@ export interface SerializedParagraphNode<TChildren> extends SerializedLexicalEle
 export type SerializedBlockNode<TFields extends { blockType: string }> = TFields extends unknown ? {
   type: 'block';
   format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
   fields: { id: string; blockName?: string | null } & Omit<TFields, 'id' | 'blockName'>;
 } : never;
 export type SerializedInlineBlockNode<TFields extends { blockType: string }> = TFields extends unknown ? {
   type: 'inlineBlock';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
   fields: { id: string } & Omit<TFields, 'id'>;
 } : never;
@@ -4124,6 +4842,7 @@ export interface SerializedAutoLinkNode<TChildren, TFields = LexicalLinkFields> 
 
 export interface SerializedHorizontalRuleNode {
   type: 'horizontalrule';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -4131,6 +4850,7 @@ export type SerializedUploadNode<TSlugs extends keyof Config['collections'], TFi
   type: 'upload';
   format: LexicalElementFormat;
   id: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
   fields: TFields;
 } & {
@@ -4147,6 +4867,7 @@ export interface SerializedQuoteNode<TChildren> extends SerializedLexicalElement
 export type SerializedRelationshipNode<TSlugs extends keyof Config['collections']> = {
   type: 'relationship';
   format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 } & {
   [TSlug in TSlugs]: {
@@ -4185,6 +4906,7 @@ export interface LexicalRichText<TNode> {
     format: LexicalElementFormat;
     indent: number;
     type: 'root';
+    /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
     version: number;
   };
 }

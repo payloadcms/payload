@@ -2,12 +2,12 @@ import type { Slugify } from 'payload/shared'
 
 import {
   executeAccess,
+  getFieldByPath,
   getSlugFallbackValue,
   getUniqueFieldValue,
   hasDraftsEnabled,
   type ServerFunction,
   type SlugifyServerFunctionArgs,
-  UnauthorizedError,
 } from 'payload'
 import { slugify as defaultSlugify } from 'payload/shared'
 
@@ -37,26 +37,32 @@ export const slugifyHandler: ServerFunction<
     path,
     req,
     schemaPath,
-    siblingData,
+    siblingData = data,
     valueToSlugify,
   } = args
 
-  if (!req.user) {
-    throw new UnauthorizedError()
+  const docConfig = collectionSlug
+    ? req.payload.collections[collectionSlug]?.config
+    : globalSlug
+      ? req.payload.config.globals.find((g) => g.slug === globalSlug)
+      : null
+
+  if (!docConfig) {
+    throw new Error()
   }
 
-  const field = getSchemaMap({
-    collectionSlug,
-    config: req.payload.config,
-    globalSlug,
-    i18n: req.i18n,
-  }).get(schemaPath ?? '')
+  // A data path can't address fields inside blocks, since it has row indexes instead of block types.
+  const field = schemaPath
+    ? getSchemaMap({ collectionSlug, config: req.payload.config, globalSlug, i18n: req.i18n }).get(
+        schemaPath,
+      )
+    : getFieldByPath({ config: req.payload.config, fields: docConfig.flattenedFields, path })?.field
 
-  const customSlugify = (
+  const slugField = field && 'type' in field && field.type === 'slug' ? field : undefined
+  const customSlugify: Slugify | undefined =
     field && 'custom' in field && typeof field.custom?.slugify === 'function'
       ? field.custom.slugify
       : undefined
-  ) as Slugify
 
   const slugify = (valueToSlugify: unknown) =>
     customSlugify
@@ -67,13 +73,8 @@ export const slugifyHandler: ServerFunction<
 
   const collectionConfig = collectionSlug ? req.payload.collections[collectionSlug]?.config : null
 
-  const slugField = field && 'type' in field && field.type === 'slug' ? field : undefined
-
-  // Uniqueness dedupe only applies to a collection's slug field. Globals have no collection to
-  // dedupe against, so their result is returned as-is.
-  const isTopLevelField = !path?.includes('.')
-
-  if (!collectionConfig || !isTopLevelField || !slugField) {
+  // Only top-level collection slugs participate in document uniqueness and counter fallbacks.
+  if (!collectionConfig || !slugField || path.includes('.')) {
     return result
   }
 
@@ -106,6 +107,7 @@ export const slugifyHandler: ServerFunction<
       draftsEnabled: hasDraftsEnabled(collectionConfig),
       field: slugField.name,
       locale: localeToScope,
+      overrideAccess: true,
       req,
       value: result,
     })
@@ -116,6 +118,7 @@ export const slugifyHandler: ServerFunction<
     collection: collectionConfig,
     field: slugField.name,
     locale: localeToScope,
+    overrideAccess: true,
     req,
     slugify,
   })

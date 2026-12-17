@@ -2,7 +2,6 @@ import type { JSX } from 'react'
 
 import { DecoratorBlockNode } from '@lexical/react/LexicalDecoratorBlockNode.js'
 import { addClassNamesToElement } from '@lexical/utils'
-import ObjectID from 'bson-objectid'
 import {
   $applyNodeReplacement,
   type DOMConversionMap,
@@ -13,6 +12,7 @@ import {
   type LexicalNode,
   type NodeKey,
 } from 'lexical'
+import { generateObjectIdHex } from 'payload/shared'
 
 import type { BlockFields, BlockFieldsOptionalID, SerializedBlockNode } from '../schema.js'
 
@@ -54,16 +54,6 @@ export class ServerBlockNode extends DecoratorBlockNode {
   }
 
   static override importJSON(serializedNode: SerializedBlockNode): ServerBlockNode {
-    if (serializedNode.version === 1) {
-      // Convert (version 1 had the fields wrapped in another, unnecessary data property)
-      serializedNode = {
-        ...serializedNode,
-        fields: {
-          ...(serializedNode as any).fields.data,
-        },
-        version: 2,
-      }
-    }
     const node = $createServerBlockNode(serializedNode.fields)
     node.setFormat(serializedNode.format)
     return node
@@ -96,7 +86,6 @@ export class ServerBlockNode extends DecoratorBlockNode {
       ...super.exportJSON(),
       type: 'block',
       fields: this.getFields(),
-      version: 2,
     }
   }
 
@@ -126,7 +115,7 @@ export function $createServerBlockNode(fields: BlockFieldsOptionalID): ServerBlo
     new ServerBlockNode({
       fields: {
         ...fields,
-        id: fields?.id || new ObjectID.default().toHexString(),
+        id: fields?.id || generateObjectIdHex(),
       },
     }),
   )

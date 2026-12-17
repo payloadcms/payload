@@ -43,7 +43,8 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
 
   const { slugify } = useServerFunctions()
 
-  const { code: locale } = useLocale()
+  const currentLocale = useLocale()
+  const locale = currentLocale?.code
 
   const {
     path: fieldPath,
@@ -52,6 +53,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
     value,
   } = useField<string>({ path: path || field.name })
 
+  const fieldID = `field-${fieldPath?.replace(/\./g, '__')}`
   const { getData, getSiblingData } = useForm()
 
   const [isLocked, setIsLocked] = useState(true)
@@ -65,7 +67,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
       e.preventDefault()
 
       const siblingData = getSiblingData(fieldPath)
-      const valueToSlugify = useAsSlug ? siblingData?.[useAsSlug] : undefined
+      const valueToSlugify = useAsSlug ? siblingData[useAsSlug] : undefined
 
       let formattedSlug: null | string | undefined
 
@@ -86,8 +88,12 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
         return
       }
 
-      // Empty only comes back for globals (no counter fallback) — keep the current value. For
-      // collections the server returns the `<singular>-N` fallback when there's no source.
+      // The row may have been moved or removed while the request was pending.
+      if (getSiblingData(fieldPath).id !== siblingData.id) {
+        return
+      }
+
+      // Globals and nested slugs have no counter fallback. Keep the current value if empty.
       if (formattedSlug === null || formattedSlug === undefined || formattedSlug === '') {
         return
       }
@@ -142,11 +148,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
         .filter(Boolean)
         .join(' ')}
     >
-      <FieldLabel
-        htmlFor={`field-${fieldPath?.replace(/\./g, '__')}`}
-        label={label}
-        required={required}
-      />
+      <FieldLabel htmlFor={fieldID} label={label} required={required} />
       <div className={`${baseClass}__wrap`}>
         <FieldError path={fieldPath} showError={showError} />
 
@@ -163,7 +165,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
             aria-label={getTranslation(label, i18n) || path}
             className={`form-input ${baseClass}__input`}
             disabled={isReadOnly}
-            id={`field-${fieldPath?.replace(/\./g, '__')}`}
+            id={fieldID}
             name={fieldPath}
             onChange={handleChange}
             placeholder={getTranslation(placeholder, i18n)}
@@ -179,7 +181,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
                   buttonStyle="ghost"
                   className={`${baseClass}__action-btn`}
                   icon={<RefreshIcon />}
-                  id={`field-${fieldPath?.replace(/\./g, '__')}-generate`}
+                  id={`${fieldID}-generate`}
                   margin={false}
                   onClick={handleGenerate}
                 />
@@ -189,7 +191,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath 
                 buttonStyle="ghost"
                 className={`${baseClass}__action-btn`}
                 icon={isLocked ? <LockIcon size={16} /> : <LockOpenIcon size={16} />}
-                id={`field-${fieldPath?.replace(/\./g, '__')}-lock`}
+                id={`${fieldID}-lock`}
                 margin={false}
                 onClick={toggleLock}
               />

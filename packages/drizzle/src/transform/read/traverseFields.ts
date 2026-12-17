@@ -137,7 +137,7 @@ export const traverseFields = <T extends Record<string, unknown>>({
               const locale = row._locale
               const data = {}
               delete row._locale
-              if (row._uuid) {
+              if (row._uuid !== null && row._uuid !== undefined) {
                 row.id = row._uuid
                 delete row._uuid
               }
@@ -173,7 +173,7 @@ export const traverseFields = <T extends Record<string, unknown>>({
           }, {})
         } else {
           result[field.name] = fieldData.reduce((acc, row, i) => {
-            if (row._uuid) {
+            if (row._uuid !== null && row._uuid !== undefined) {
               row.id = row._uuid
               delete row._uuid
             }
@@ -230,7 +230,7 @@ export const traverseFields = <T extends Record<string, unknown>>({
           result[field.name] = {}
 
           blocksByPath.forEach((row) => {
-            if (row._uuid) {
+            if (row._uuid !== null && row._uuid !== undefined) {
               row.id = row._uuid
               delete row._uuid
             }
@@ -245,18 +245,23 @@ export const traverseFields = <T extends Record<string, unknown>>({
 
           Object.entries(result[field.name]).forEach(([locale, localizedBlocks]) => {
             result[field.name][locale] = localizedBlocks.map((row) => {
-              const block =
-                adapter.payload.blocks[row.blockType] ??
-                (field.blocks.find(
-                  (block) => typeof block !== 'string' && block.slug === row.blockType,
-                ) as FlattenedBlock | undefined)
-
-              const tableName = resolveBlockTableName(
-                block,
-                adapter.tableNameMap.get(`${topLevelTableName}_blocks_${toSnakeCase(block.slug)}`),
+              const fieldBlock = field.blocks.find((block) =>
+                typeof block === 'string' ? block === row.blockType : block.slug === row.blockType,
               )
+              const registeredBlocks: Record<string, FlattenedBlock | undefined> =
+                adapter.payload.blocks
+              const block: FlattenedBlock | undefined =
+                typeof fieldBlock === 'string' ? registeredBlocks[fieldBlock] : fieldBlock
 
               if (block) {
+                const originalTableName = adapter.tableNameMap.get(
+                  `${topLevelTableName}_blocks_${toSnakeCase(block.slug)}`,
+                )
+                if (!originalTableName) {
+                  return {}
+                }
+                const tableName = resolveBlockTableName(block, originalTableName)
+
                 const blockResult = traverseFields<T>({
                   adapter,
                   blocks,
@@ -303,7 +308,7 @@ export const traverseFields = <T extends Record<string, unknown>>({
 
           result[field.name] = blocksByPath.reduce((acc, row, i) => {
             delete row._order
-            if (row._uuid) {
+            if (row._uuid !== null && row._uuid !== undefined) {
               row.id = row._uuid
               delete row._uuid
             }
@@ -312,11 +317,13 @@ export const traverseFields = <T extends Record<string, unknown>>({
               return acc
             }
 
-            const block =
-              adapter.payload.blocks[row.blockType] ??
-              (field.blocks.find(
-                (block) => typeof block !== 'string' && block.slug === row.blockType,
-              ) as FlattenedBlock | undefined)
+            const fieldBlock = field.blocks.find((block) =>
+              typeof block === 'string' ? block === row.blockType : block.slug === row.blockType,
+            )
+            const registeredBlocks: Record<string, FlattenedBlock | undefined> =
+              adapter.payload.blocks
+            const block: FlattenedBlock | undefined =
+              typeof fieldBlock === 'string' ? registeredBlocks[fieldBlock] : fieldBlock
 
             if (block) {
               if (
@@ -428,7 +435,7 @@ export const traverseFields = <T extends Record<string, unknown>>({
 
     if (field.type === 'join') {
       const { count, limit = field.defaultLimit ?? 10 } =
-        joinQuery?.[`${fieldPrefix.replaceAll('_', '.')}${field.name}`] || {}
+        joinQuery?.[`${sanitizedPath}${field.name}`] || {}
 
       // raw hasMany results from SQLite
       if (typeof fieldData === 'string') {
@@ -650,7 +657,7 @@ export const traverseFields = <T extends Record<string, unknown>>({
             blocks,
             config,
             currentTableName,
-            dataRef: groupData as Record<string, unknown>,
+            dataRef: groupData,
             deletions,
             fieldPrefix: groupFieldPrefix,
             fields: field.flattenedFields,

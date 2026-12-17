@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import ts from 'typescript'
 import { fileURLToPath } from 'url'
+import { parseArgs } from 'util'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -85,6 +86,7 @@ const contentAPISuiteTimeout = 120000
 // no JSON report, so the suite is recorded as 0/<collected>.
 const vitestExecMaxBuffer = 64 * 1024 * 1024
 const vitestBinary = './node_modules/.bin/vitest'
+const vitestJSONReportPath = path.join(dirname, '..', '.vitest', 'json', 'summary.json')
 const diagnosticMaxLines = 40
 const diagnosticMaxChars = 4000
 
@@ -398,9 +400,11 @@ function runTestSuite(suiteName: string): SuiteResult {
     total: 0,
   }
 
+  fs.rmSync(vitestJSONReportPath, { force: true })
+
   try {
     const testPath = path.join(dirname, suiteName, 'int.spec.ts')
-    const command = `${vitestBinary} run --project int ${testPath} --reporter=json`
+    const command = `${vitestBinary} run --project int ${testPath} --reporter=json --outputFile.json=${JSON.stringify(vitestJSONReportPath)}`
 
     const output = execSync(command, {
       cwd: path.join(dirname, '..'),
@@ -411,8 +415,7 @@ function runTestSuite(suiteName: string): SuiteResult {
       ...(isContentAPIMode ? { timeout: contentAPISuiteTimeout } : {}),
     })
 
-    // Parse Jest output to extract test counts
-    const parsed = parseTestResults(output)
+    const parsed = parseTestResults(fs.readFileSync(vitestJSONReportPath, 'utf8'))
     result.passed = parsed.passed
     result.total = parsed.total
 
@@ -448,7 +451,10 @@ function runTestSuite(suiteName: string): SuiteResult {
       }
     }
 
-    const parsed = parseTestResults(errorOutput)
+    const report = fs.existsSync(vitestJSONReportPath)
+      ? fs.readFileSync(vitestJSONReportPath, 'utf8')
+      : ''
+    const parsed = parseTestResults(report)
     result.passed = parsed.passed
     result.total = parsed.total
 
@@ -463,6 +469,8 @@ function runTestSuite(suiteName: string): SuiteResult {
       result.diagnostic = extractDiagnostic(errorOutput)
     }
   }
+
+  fs.rmSync(vitestJSONReportPath, { force: true })
 
   result.total = Math.max(0, result.total - getExplicitSkippedTestCount(suiteName))
   result.failed = result.passed < result.total
@@ -480,11 +488,34 @@ function formatDuration(ms: number): string {
   return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`
 }
 
+/** Reads `--shard=<index>/<count>`, which splits the suites across CI jobs like `vitest --shard` */
+function getShard(): { count: number; index: number } {
+  const { values } = parseArgs({ options: { shard: { type: 'string' } } })
+
+  if (!values.shard) {
+    return { count: 1, index: 1 }
+  }
+
+  const match = /^(\d+)\/(\d+)$/.exec(values.shard)
+  const index = Number(match?.[1])
+  const count = Number(match?.[2])
+
+  if (!match || index < 1 || index > count) {
+    throw new Error(`--shard must look like 1/3, got "${values.shard}"`)
+  }
+
+  return { count, index }
+}
+
 function main() {
   console.log('🧪 Running integration tests suite by suite...\n')
 
-  const testDirs = getTestDirectories()
-  console.log(`Found ${testDirs.length} test suites\n`)
+  const shard = getShard()
+  // Every nth suite instead of a contiguous block, so slow neighbors like queues and relationships
+  // land on different shards
+  const testDirs = getTestDirectories().filter((_, i) => i % shard.count === shard.index - 1)
+  const shardLabel = shard.count > 1 ? ` in shard ${shard.index}/${shard.count}` : ''
+  console.log(`Found ${testDirs.length} test suites${shardLabel}\n`)
 
   const results: SuiteResult[] = []
   const overallStart = Date.now()

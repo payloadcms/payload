@@ -5,8 +5,11 @@ import { stringify } from 'csv-stringify/sync'
 import { APIError } from 'payload'
 import { Readable } from 'stream'
 
+import type { ExportDoc } from '../types.js'
+
 import { applyFieldHooks } from '../utilities/applyFieldHooks.js'
 import { buildDisabledFieldRegex } from '../utilities/buildDisabledFieldRegex.js'
+import { escapeCSVFormulaString } from '../utilities/escapeCSVFormulaString.js'
 import { flattenObject } from '../utilities/flattenObject.js'
 import { getExportFieldFunctions } from '../utilities/getExportFieldFunctions.js'
 import { getFilename } from '../utilities/getFilename.js'
@@ -52,8 +55,11 @@ export type CreateExportArgs = {
    * If true, stream the file instead of saving it
    */
   download?: boolean
+  exportDoc: ExportDoc
+  /** Saved document to attach the file to when processing a queued export. */
+  id?: Export['id']
   req: PayloadRequest
-} & Export
+} & Omit<Export, 'id'>
 
 export const createExport = async (args: CreateExportArgs) => {
   const {
@@ -65,6 +71,7 @@ export const createExport = async (args: CreateExportArgs) => {
     download,
     drafts: draftsFromInput,
     exportCollection,
+    exportDoc,
     fields,
     format,
     limit: incomingLimit,
@@ -336,7 +343,7 @@ export const createExport = async (args: CreateExportArgs) => {
           const batchRows = result.docs.map((doc) =>
             filterDisabledCSV(
               flattenObject({
-                data: doc as Record<string, unknown>,
+                data: doc,
                 fields,
                 format,
                 exportFieldHooks,
@@ -351,6 +358,7 @@ export const createExport = async (args: CreateExportArgs) => {
             batchRowsToWrite = await exportHooks.before({
               batchNumber: streamBatchNumber,
               data: batchRows,
+              exportDoc,
               format,
               originalData: originalDocs,
               req,
@@ -399,6 +407,7 @@ export const createExport = async (args: CreateExportArgs) => {
 
           const csvString = stringify(paddedRows, {
             bom: isFirstBatch,
+            cast: { string: escapeCSVFormulaString },
             header: isFirstBatch,
             columns: allColumns,
           })
@@ -409,6 +418,7 @@ export const createExport = async (args: CreateExportArgs) => {
             await exportHooks.after({
               batchNumber: streamBatchNumber,
               data: batchRowsToWrite,
+              exportDoc,
               format,
               originalData: originalDocs,
               req,
@@ -421,7 +431,7 @@ export const createExport = async (args: CreateExportArgs) => {
             (doc) =>
               filterDisabledJSON(
                 applyFieldHooks({
-                  data: doc as Record<string, unknown>,
+                  data: doc,
                   fieldHooks: exportFieldHooks,
                   fields: collectionConfig.flattenedFields,
                   format,
@@ -438,6 +448,7 @@ export const createExport = async (args: CreateExportArgs) => {
             batchRowsToWrite = await exportHooks.before({
               batchNumber: streamBatchNumber,
               data: batchRows,
+              exportDoc,
               format,
               originalData: originalDocs,
               req,
@@ -458,6 +469,7 @@ export const createExport = async (args: CreateExportArgs) => {
             await exportHooks.after({
               batchNumber: streamBatchNumber,
               data: batchRowsToWrite,
+              exportDoc,
               format,
               originalData: originalDocs,
               req,
@@ -532,6 +544,7 @@ export const createExport = async (args: CreateExportArgs) => {
   if (!accessDenied) {
     exportResult = await processor.processExport({
       collectionSlug,
+      exportDoc,
       findArgs: findArgs as ExportFindArgs,
       format,
       hooks: exportHooks,
@@ -585,6 +598,7 @@ export const createExport = async (args: CreateExportArgs) => {
     outputData.push(
       stringify(paddedRows, {
         bom: true,
+        cast: { string: escapeCSVFormulaString },
         header: true,
         columns: finalColumns,
       }),

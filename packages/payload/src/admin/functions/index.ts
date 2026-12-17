@@ -1,6 +1,4 @@
-import type { AcceptedLanguages } from '@payloadcms/translations'
-
-import type { ImportMap } from '../../bin/generateImportMap/index.js'
+import type { ImportMap } from '../../cli/commands/generateImportMap/generateImportMap.js'
 import type { Locale, SanitizedConfig } from '../../config/types.js'
 import type { PaginatedDocs } from '../../database/types.js'
 import type { Slugify } from '../../fields/baseFields/slug/types.js'
@@ -12,26 +10,23 @@ import type {
   GlobalSlug,
   SanitizedPermissions,
 } from '../../index.js'
-import type { PayloadRequest, Sort, Where } from '../../types/index.js'
+import type { JsonObject, PayloadRequest, Sort, Where } from '../../types/index.js'
 import type { ColumnsFromURL } from '../../utilities/transformColumnPreferences.js'
 import type { ComponentRenderer } from '../adapters/render.js'
-import type { ClientComponentProps } from '../forms/Field.js'
 
-export type InitReqResult = {
+export type AdminContext = {
   cookies: Map<string, string>
-  // TODO: Remove in 4.0. Duplicative, already available in req.headers
-  headers: Headers
-  // TODO: Remove in 4.0. Duplicative, already available in req.i18n.language
-  languageCode: AcceptedLanguages
   locale?: Locale
   permissions: SanitizedPermissions
   req: PayloadRequest
+  /** The authenticated user after read access for client-facing consumers. */
+  user?: PayloadRequest['user']
 }
 
 export type DefaultServerFunctionArgs = {
   importMap: ImportMap
   renderComponent?: ComponentRenderer
-} & Pick<InitReqResult, 'cookies' | 'locale' | 'permissions' | 'req'>
+} & Pick<AdminContext, 'cookies' | 'locale' | 'permissions' | 'req' | 'user'>
 
 export type ServerFunctionArgs = {
   args: Record<string, unknown>
@@ -40,6 +35,8 @@ export type ServerFunctionArgs = {
 
 export type ServerFunctionClientArgs = {
   args: Record<string, unknown>
+  /** The locale of the rendered page making this request. */
+  locale?: Locale['code']
   name: string
 }
 
@@ -146,13 +143,15 @@ export type SlugifyServerFunctionArgs = {
    */
   locale?: Locale['code']
   /**
-   * Data path of the slug field, e.g. `slug` or `myArray.0.slug`. Tells the handler whether the slug
-   * sits at the root of the document, which is what uniqueness is scoped to.
+   * Data path of the slug field, including row indexes, e.g. `items.0.slug`.
    */
   path?: FieldPaths['path']
   /**
-   * Schema path of the slug field, used to look its config up — and with it, any custom `slugify`.
-   * A data path cannot address the schema, since row indexes have no equivalent there.
+   * Schema path of the slug field, including block types, e.g. `content.section.slug`.
    */
-  schemaPath?: ClientComponentProps['schemaPath']
-} & Omit<Parameters<Slugify>[0], 'req'>
+  schemaPath?: string
+  /**
+   * Fields alongside the slug. Defaults to `data`, which is the same for a top-level slug.
+   */
+  siblingData?: JsonObject
+} & Omit<Parameters<Slugify>[0], 'req' | 'siblingData'>

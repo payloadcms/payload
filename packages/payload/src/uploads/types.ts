@@ -1,16 +1,31 @@
-import type { ResizeOptions, Sharp, SharpOptions } from 'sharp'
-
 import type { CollectionConfig, TypeWithID } from '../collections/config/types.js'
 import type { PayloadComponent } from '../config/types.js'
 import type { UploadCollectionSlug } from '../index.js'
 import type { PayloadRequest } from '../types/index.js'
-import type { WithMetadata } from './optionallyAppendMetadata.js'
+import type { StagedObject } from './fileVersioning/fileOperationManager.js'
+import type { StoredFileRole } from './fileVersioning/types.js'
+import type { SegmentedUploadCapability, UploadSessionTransferConfig } from './sessions/types.js'
+
+export type OriginalFileData = {
+  _objectKey?: string
+  filename: string
+  filesize: number
+  height?: null | number
+  mimeType: string
+  prefix?: string
+  url: string
+  width?: null | number
+}
 
 export type FileSize = {
+  _objectKey?: string
+  /** `false` when the size has no stored file, because it is built when it is requested. */
+  _stored?: false | null
   filename: null | string
   filesize: null | number
   height: null | number
   mimeType: null | string
+  prefix?: string
   url: null | string
   width: null | number
 }
@@ -20,15 +35,20 @@ export type FileSizes = {
 }
 
 export type FileData = {
+  _objectKey?: string
+  /** `false` when no default file is stored, because it is built when it is requested. */
+  _stored?: false | null
   filename: string
   filesize: number
   focalX?: number
   focalY?: number
   height: number
   mimeType: string
-  sizes: FileSizes
+  original?: null | OriginalFileData
+  prefix?: string
   tempFilePath?: string
   url?: string
+  variants: FileSizes
   width: number
 }
 
@@ -36,21 +56,6 @@ export type ProbedImageSize = {
   height: number
   width: number
 }
-
-/**
- * Params sent to the sharp `toFormat()` function
- * @link https://sharp.pixelplumbing.com/api-output#toformat
- */
-export type ImageUploadFormatOptions = {
-  format: Parameters<Sharp['toFormat']>[0]
-  options?: Parameters<Sharp['toFormat']>[1]
-}
-
-/**
- * Params sent to the sharp trim() function
- * @link https://sharp.pixelplumbing.com/api-resize#trim
- */
-export type ImageUploadTrimOptions = Parameters<Sharp['trim']>[0]
 
 export type GenerateImageName = (args: {
   extension: string
@@ -87,32 +92,11 @@ type ImageSizeBase = {
 }
 
 /**
- * Image size options implemented by Payload's default Sharp image processor.
- */
-export type SharpImageSizeOptions = {
-  /**
-   * @deprecated prefer position
-   */
-  crop?: string // comes from sharp package
-  formatOptions?: ImageUploadFormatOptions
-  trimOptions?: ImageUploadTrimOptions
-  /**
-   * When an uploaded image is smaller than the defined image size, we have 3 options:
-   *
-   * `undefined | false | true`
-   *
-   * 1. `undefined` [default]: uploading images with smaller width AND height than the image size will return null
-   * 2. `false`: always enlarge images to the image size
-   * 3. `true`: if the image is smaller than the image size, return the original image
-   */
-  withoutEnlargement?: ResizeOptions['withoutEnlargement']
-} & Omit<ResizeOptions, 'withoutEnlargement'>
-
-/**
  * Interface to be module-augmented by image processing providers.
  *
- * When no provider is registered, ImageSize uses SharpImageSizeOptions.
- * When providers are registered, ImageSize uses their registered options instead.
+ * When no provider is registered, ImageSize carries no processor-specific options.
+ * When one or more providers are registered (e.g. `@payloadcms/transformer-sharp`),
+ * ImageSize uses the union of their registered options instead.
  *
  * @example
  * declare module 'payload' {
@@ -125,10 +109,32 @@ export type SharpImageSizeOptions = {
 export interface RegisteredImageSizeOptions {}
 
 type ImageSizeOptions = keyof RegisteredImageSizeOptions extends never
-  ? SharpImageSizeOptions
+  ? unknown
   : RegisteredImageSizeOptions[keyof RegisteredImageSizeOptions]
 
 export type ImageSize = ImageSizeBase & ImageSizeOptions
+
+/** A variant that a transformer registers with `registerUploadVariants`. */
+export type UploadVariantRegistration = {
+  /**
+   * The saved `_transforms` keys that this variant is built from, for example `['focalPoint']`.
+   * Without it, the variant is made again each time the file is rebuilt.
+   *
+   * With it, the variant depends only on these keys:
+   * - A change to one of them rebuilds the file, also for `focalPoint` or a custom key, which do
+   *   not change the main file.
+   * - When an update with no new file rebuilds the file and none of these keys changed, the
+   *   stored variant is kept, and its hook is not called. A change to a key that a later stage
+   *   claims when it runs on the variant makes the variant again.
+   *
+   * This is not a claim: another transformer can use or claim the same key, and a key that
+   * changes the file still needs a stage that applies it.
+   *
+   * @experimental This option can change in a minor release while transformers move onto the
+   * planned variants hook.
+   */
+  usesTransformKeys?: string[]
+} & ImageSize
 
 export type GetAdminThumbnail = (args: { doc: Record<string, unknown> }) => false | null | string
 
@@ -159,6 +165,13 @@ type UploadFilePreviewMap = {
   [mimeTypePattern: string]: PayloadComponent
 }
 
+/**
+ * Distinguishes an ordinary public file request (`read`) from Payload's internal
+ * retrieval of a stored file's bytes for a dynamic transformation (`transform`).
+ * Defaults to `read` when omitted, for third-party handler compatibility.
+ */
+export type FileHandlerOperation = 'read' | 'transform'
+
 type Admin = {
   components?: {
     /**
@@ -174,7 +187,16 @@ type Admin = {
      * when nothing matches.
      */
     filePreview?: PayloadComponent | UploadFilePreviewMap
+    /**
+     * Custom actions rendered in the file toolbar after the built-in actions. Shows only for a saved file.
+     */
+    toolbarActions?: PayloadComponent[]
   }
+}
+
+export type ExternalFileHeaderFilterContext = {
+  isSameOrigin: boolean
+  url: string
 }
 
 export type UploadConfig = {
@@ -213,11 +235,6 @@ export type UploadConfig = {
    */
   cacheTags?: boolean
   /**
-   * Sharp constructor options to be passed to the uploaded file.
-   * @link https://sharp.pixelplumbing.com/api-constructor/#sharp
-   */
-  constructorOptions?: SharpOptions
-  /**
    * Enables cropping of images.
    * @default true
    */
@@ -234,21 +251,54 @@ export type UploadConfig = {
    */
   displayPreview?: boolean
   /**
-   *
-   * Accepts existing headers and returns the headers after filtering or modifying.
-   * If using this option, you should handle the removal of any sensitive cookies
-   * (like payload-prefixed cookies) to prevent leaking session information to external
-   * services. By default, Payload automatically filters out payload-prefixed cookies
-   * when this option is NOT defined.
+   * Accepts existing headers and returns the headers after filtering or modifying. The optional
+   * context identifies the destination for the current request, including each redirect hop.
+   * `isSameOrigin` is true only when that destination matches a trusted origin established for a
+   * relative file URL.
+   * If using this option, return only the headers an untrusted host needs. Remove `cookie`,
+   * `authorization` and any other credentials, from Payload or any other auth system. By
+   * default, when this option is NOT defined, Payload sends the request's cookies only to a
+   * trusted origin and sends no cookies to any other host. Absolute file URLs are never trusted.
    *
    * Useful for adding custom headers to fetch from external providers.
    * @default undefined
    */
-  externalFileHeaderFilter?: (headers: Record<string, string>) => Record<string, string>
+  externalFileHeaderFilter?: (
+    headers: Record<string, string>,
+    context?: ExternalFileHeaderFilterContext,
+  ) => Record<string, string>
   /**
    * Field slugs to use for a compound index instead of the default filename index.
    */
   filenameCompoundIndex?: string[]
+  /** @internal Set by cloudStoragePlugin for versioned uploads; adapters do not implement this. */
+  fileOperations?: {
+    /** Copy before the document changes. Must preserve object metadata and reject an occupied key. */
+    copy: (args: {
+      from: string
+      req: PayloadRequest
+      to: string
+      trackStagedObject: (object: StagedObject) => void
+    }) => Promise<void>
+    delete: (args: { key: string; req: PayloadRequest }) => Promise<void>
+    hasLegacyFile?: (args: {
+      doc: Record<string, unknown>
+      req: PayloadRequest
+    }) => Promise<boolean>
+    move?: (args: {
+      from: string
+      req: PayloadRequest
+      to: string
+      trackStagedObject: (object: StagedObject) => void
+    }) => Promise<void>
+    resolveStorageKey: (args: { _objectKey?: string; filename: string; prefix?: string }) => string
+    stage: (args: {
+      data: Record<string, unknown>
+      files: FileToSave[]
+      req: PayloadRequest
+      trackStagedObject: (object: StagedObject) => void
+    }) => Promise<{ metadata: Record<string, unknown> }>
+  }
   /**
    * Require files to be uploaded when creating a document.
    * @default true
@@ -260,17 +310,12 @@ export type UploadConfig = {
    */
   focalPoint?: boolean
   /**
-   * Format options for the uploaded file. Formatting image sizes needs to be done within each formatOptions individually.
-   */
-  formatOptions?: ImageUploadFormatOptions
-  /**
    * Custom handlers to run when a file is fetched.
    *
    * - If a handler returns a Response, the response will be sent to the client and no further handlers will be run.
    * - If a handler returns null, the next handler will be run.
    * - If no handlers return a response the file will be returned by default.
    *
-   * @link https://sharp.pixelplumbing.com/api-output/#toformat
    * @default undefined
    */
   handlers?: ((
@@ -281,11 +326,27 @@ export type UploadConfig = {
       params: {
         collection: string
         filename: string
+        /**
+         * True when the request asks for the original with `?original=true`. The original and
+         * the main file can share a filename, so the filename alone does not say which to serve.
+         */
+        isOriginal?: boolean
+        /** @default 'read' */
+        operation?: FileHandlerOperation
         prefix?: string
         uploadReference?: unknown
       }
     },
   ) => Promise<Response> | Promise<void> | Response | void)[]
+  /**
+   * Whether a registered transformer performs additional processing on the main
+   * uploaded file beyond simple pass-through (e.g. resizing, format conversion,
+   * trimming). Written by a transformer's `init()`; not intended to be set
+   * directly in collection config. Used by the Admin UI to decide whether to
+   * show focal-point controls when no image sizes are configured.
+   * @internal
+   */
+  hasImageAdjustments?: boolean
   /**
    * Set to `true` to prevent the admin UI from showing file inputs during document creation, useful for programmatic file generation.
    */
@@ -294,7 +355,6 @@ export type UploadConfig = {
    * Set to `true` to prevent the admin UI having a way to remove an existing file while editing.
    */
   hideRemoveFile?: boolean
-  imageSizes?: ImageSize[]
   /**
    * Restrict mimeTypes in the file picker. Array of valid mime types or mimetype wildcards
    * @example ['image/*', 'application/pdf']
@@ -319,12 +379,6 @@ export type UploadConfig = {
       }
     | false
   /**
-   * Sharp resize options for the original image.
-   * @link https://sharp.pixelplumbing.com/api-resize#resize
-   * @default undefined
-   */
-  resizeOptions?: ResizeOptions
-  /**
    *  Skip safe fetch when using server-side fetching for external files from these URLs.
    *  @default false
    */
@@ -334,23 +388,16 @@ export type UploadConfig = {
    * @default undefined
    */
   staticDir?: string
-  trimOptions?: ImageUploadTrimOptions
+  /**
+   * Per-collection transfer preferences for segmented browser uploads.
+   * @experimental
+   */
+  transfer?: UploadSessionTransferConfig
   /**
    * Adapter-provided upload instructions.
    * @internal
    */
   uploadInstructions?: UploadInstructionsCapability
-  /**
-   * Optionally append metadata to the image during processing.
-   *
-   * Can be a boolean or a function.
-   *
-   * If true, metadata will be appended to the image.
-   * If false, no metadata will be appended.
-   * If a function, it will receive an object containing the metadata and should return a boolean indicating whether to append the metadata.
-   * @default false
-   */
-  withMetadata?: WithMetadata
 }
 
 export type UploadInstructionsAccess = (args: {
@@ -368,7 +415,6 @@ export type UploadInstructionsRequest = {
 
 export type UploadInstructions = {
   file: {
-    collectionSlug?: UploadCollectionSlug
     filename: string
     mimeType: string
     size: number
@@ -390,6 +436,22 @@ export type UploadInstructions = {
     }
 )
 
+/**
+ * Bytes the browser has sent for one upload request: to Payload for regular uploads, or to the
+ * storage provider for client uploads. Server-side processing is not included.
+ * @experimental
+ */
+export type UploadTransferProgress = {
+  loadedBytes: number
+  totalBytes: number
+}
+
+/**
+ * Reports browser upload progress. Called with cumulative, never decreasing byte counts.
+ * @experimental
+ */
+export type OnUploadProgress = (progress: UploadTransferProgress) => void
+
 export type GenerateUploadInstructions = (
   args: { overrideAccess?: boolean; req: PayloadRequest } & UploadInstructionsRequest,
 ) => Promise<UploadInstructions> | UploadInstructions
@@ -397,6 +459,17 @@ export type GenerateUploadInstructions = (
 export type UploadInstructionsCapability = {
   /** Generates upload instructions. The generator or supporting endpoint must check access. */
   generate: GenerateUploadInstructions
+  /**
+   * Require a receipt signed by `resolveSignedURLKey` before invoking upload handlers. Client
+   * uploads keep an `original` and file history only when a receipt is verified.
+   * @see https://payloadcms.com/docs/upload/storage-adapters#custom-upload-receipts
+   */
+  requiresUploadReceipt?: boolean
+  /**
+   * Native multipart or resumable transfer used by durable upload sessions.
+   * @experimental
+   */
+  segmented?: SegmentedUploadCapability
   /**
    * Whether the Admin panel should use these instructions before saving a document.
    * This can still be useful when upload chunks pass through Payload.
@@ -408,11 +481,50 @@ export type checkFileRestrictionsParams = {
   checkFileContents?: boolean
   collection: CollectionConfig
   file: File
+  /**
+   * The result of an ISO base media box check that the caller ran over byte ranges, for a client
+   * upload whose `file.data` holds only its first bytes. Set, it replaces the check of `file.data`.
+   */
+  hasValidISOBaseMediaBoxes?: boolean
   req: PayloadRequest
+}
+
+/**
+ * A transformer that registered variants on a collection with `registerUploadVariants`.
+ *
+ * @experimental This shape can change in a minor release while transformers move onto the
+ * planned variants hook.
+ */
+export type VariantsOwner = {
+  /** The MIME patterns it makes variants for: its transformer's `mimeTypes`. */
+  mimeTypes: string[]
+  /** The transformer's `slug`. */
+  slug: string
+  /** The names of the variants it makes. */
+  variantNames: string[]
+  /**
+   * The `usesTransformKeys` of each variant that declares them, by variant name. A variant that
+   * is not listed declares none.
+   */
+  variantTransformKeys?: Record<string, string[]>
 }
 
 export type SanitizedUploadConfig = {
   staticDir: UploadConfig['staticDir']
+  /**
+   * The transformers that registered `variants`, in the order they registered. Each variant name
+   * has at most one owner for a MIME type. Written at startup by `registerUploadVariants`.
+   *
+   * @experimental This shape can change in a minor release while transformers move onto the
+   * planned variants hook.
+   */
+  variantOwners?: VariantsOwner[]
+  /**
+   * The collection's image sizes, as written at startup by a registered transformer such as
+   * `sharpTransformer({ collections: { <slug>: { variants } } })`. Names and admin options
+   * only — not authored on the collection.
+   */
+  variants?: ImageSize[]
 } & UploadConfig
 
 export type File = {
@@ -440,16 +552,35 @@ export type File = {
 
 export type FileToSave = {
   /**
-   * The buffer of the file.
+   * Which document field describes this file. Storage uses it to find the file's location,
+   * because the main file and the original can share a filename.
    */
-  buffer: Buffer
-  /**
-   * The path to save the file.
-   */
-  path: string
-}
+  role?: StoredFileRole
+} & (
+  | {
+      /**
+       * The buffer of the file.
+       */
+      buffer: Buffer
+      /**
+       * The path to save the file.
+       */
+      path: string
+    }
+  | {
+      /**
+       * The path to save the file.
+       */
+      path: string
+      /**
+       * An existing file on disk to copy to `path`, instead of `buffer` - avoids loading a file
+       * that's already on disk (e.g. a temp file) fully into memory just to write it back out.
+       */
+      sourcePath: string
+    }
+)
 
-type Crop = {
+export type Crop = {
   height: number
   unit: '%' | 'px'
   width: number

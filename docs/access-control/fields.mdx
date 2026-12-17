@@ -48,6 +48,7 @@ export const Posts: CollectionConfig = {
         create: ({ req: { user } }) => { ... },
         read: ({ req: { user } }) => { ... },
         update: ({ req: { user } }) => { ... },
+        validate: ({ req: { user } }) => { ... },
       },
       // highlight-end
     };
@@ -57,11 +58,12 @@ export const Posts: CollectionConfig = {
 
 The following options are available:
 
-| Function     | Purpose                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| **`create`** | Allows or denies the ability to set a field's value when creating a new document. [More details](#create). |
-| **`read`**   | Allows or denies the ability to read a field's value. [More details](#read).                               |
-| **`update`** | Allows or denies the ability to update a field's value [More details](#update).                            |
+| Function       | Purpose                                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`create`**   | Allows or denies the ability to set a field's value when creating a new document. [More details](#create).                                    |
+| **`read`**     | Allows or denies the ability to read a field's value. [More details](#read).                                                                  |
+| **`update`**   | Allows or denies the ability to update a field's value. [More details](#update).                                                              |
+| **`validate`** | Optionally overrides `update` access for candidate field data during [on-demand validation](../validation/overview#access-control-and-hooks). |
 
 ### Create
 
@@ -81,6 +83,8 @@ Returns a boolean which allows or denies the ability to set a field's value when
 ### Read
 
 Returns a boolean which allows or denies the ability to read a field's value. If `false`, the entire property is omitted from the resulting document.
+
+Read access is also checked when a document is duplicated. The source document is read the same way as with `locale: 'all'`, before any `beforeDuplicate` hooks run, and any value that read would omit is not copied, including fields nested in rich text. The duplicate uses the field's default value instead. During duplication, `doc` and `siblingData` contain the data for all locales.
 
 **Available argument properties:**
 

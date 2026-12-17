@@ -28,10 +28,10 @@ export const getDocPreferences = async ({
   }
 
   if (preferencesKey) {
-    const preferencesResult = (await payload.find({
+    const preference = (await payload.findOne({
       collection: 'payload-preferences',
       depth: 0,
-      limit: 1,
+      overrideAccess: true,
       where: {
         and: [
           {
@@ -51,10 +51,10 @@ export const getDocPreferences = async ({
           },
         ],
       },
-    })) as unknown as { docs: { value: DocumentPreferences }[] }
+    })) as unknown as { value: DocumentPreferences } | null
 
-    if (preferencesResult?.docs?.[0]?.value) {
-      return preferencesResult.docs[0].value
+    if (preference?.value) {
+      return preference.value
     }
   }
 

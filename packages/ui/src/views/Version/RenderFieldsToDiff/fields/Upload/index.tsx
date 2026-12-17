@@ -3,7 +3,7 @@ import type {
   PayloadRequest,
   TypeWithID,
   UploadField,
-  UploadFieldDiffServerComponent,
+  UploadFieldDiffServerProps,
 } from 'payload'
 
 import { getTranslation, type I18nClient } from '@payloadcms/translations'
@@ -21,16 +21,8 @@ type PolyUploadDoc = { relationTo: string; value: (FileData & TypeWithID) | numb
 
 type UploadDoc = NonPolyUploadDoc | PolyUploadDoc
 
-export const Upload: UploadFieldDiffServerComponent = (args) => {
-  const {
-    comparisonValue: valueFrom,
-    field,
-    i18n,
-    locale,
-    nestingLevel,
-    req,
-    versionValue: valueTo,
-  } = args
+export const Upload: React.FC<UploadFieldDiffServerProps> = (args) => {
+  const { field, i18n, locale, nestingLevel, req, valueFrom, valueTo } = args
   const hasMany = 'hasMany' in field && field.hasMany && Array.isArray(valueTo)
   const polymorphic = Array.isArray(field.relationTo)
 
@@ -119,6 +111,10 @@ export const HasManyUploadDiff: React.FC<{
     : null
 
   const diffResult = getHTMLDiffComponents({
+    deletionLabels: {
+      end: i18n.t('version:endDeletedText'),
+      start: i18n.t('version:deletedText'),
+    },
     fromHTML:
       `<div class="${baseClass}-hasMany">` +
       (FromComponents
@@ -203,6 +199,10 @@ export const SingleUploadDiff: React.FC<{
     : '<p>' + '' + '</p>'
 
   const diffResult = getHTMLDiffComponents({
+    deletionLabels: {
+      end: i18n.t('version:endDeletedText'),
+      start: i18n.t('version:deletedText'),
+    },
     fromHTML: fromHtml,
     toHTML: toHtml,
     tokenizeByCharacter: false,

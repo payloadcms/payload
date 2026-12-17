@@ -20,7 +20,6 @@ import { getSelectMenu } from '../__helpers/e2e/selectInput.js'
 import { closeNav, openNav } from '../__helpers/e2e/toggleNav.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../__helpers/shared/rest.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { devUser } from '../credentials.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../playwright.config.js'
@@ -186,6 +185,7 @@ describe('Access Control', () => {
 
       await payload.delete({
         collection: 'field-restricted-update-based-on-data',
+        overrideAccess: true,
         where: {
           id: {
             exists: true,
@@ -236,6 +236,7 @@ describe('Access Control', () => {
 
       await payload.delete({
         collection: 'field-restricted-update-based-on-data',
+        overrideAccess: true,
         where: {
           id: {
             exists: true,
@@ -400,6 +401,7 @@ describe('Access Control', () => {
         data: {
           name: 'name',
         },
+        overrideAccess: true,
       })
     })
 
@@ -451,6 +453,7 @@ describe('Access Control', () => {
         data: {
           name: 'name',
         },
+        overrideAccess: true,
       })
     })
 
@@ -517,6 +520,7 @@ describe('Access Control', () => {
         data: {
           name: 'unrestricted-123',
         },
+        overrideAccess: true,
       })
 
       await page.goto(unrestrictedURL.edit(unrestrictedDoc.id.toString()))
@@ -531,8 +535,8 @@ describe('Access Control', () => {
       await expect(documentDrawer).toBeVisible()
       await expect(documentDrawer.locator('#action-save')).toBeVisible()
 
-      await documentDrawer.locator('#field-name').fill('name')
-      await expect(documentDrawer.locator('#field-name')).toHaveValue('name')
+      await documentDrawer.locator('input[name="name"]').fill('name')
+      await expect(documentDrawer.locator('input[name="name"]')).toHaveValue('name')
 
       await saveDocAndAssert(
         page,
@@ -540,7 +544,7 @@ describe('Access Control', () => {
       )
 
       await expect(documentDrawer.locator('#action-save')).toBeHidden()
-      await expect(documentDrawer.locator('#field-name')).toBeDisabled()
+      await expect(documentDrawer.locator('input[name="name"]')).toBeDisabled()
     })
   })
 
@@ -578,6 +582,7 @@ describe('Access Control', () => {
           data: {
             name: 'unrestricted-123',
           },
+          overrideAccess: true,
         })
         await page.goto(unrestrictedURL.edit(unrestrictedDoc.id.toString()))
         const field = page.locator('#field-userRestrictedDocs')
@@ -588,20 +593,20 @@ describe('Access Control', () => {
         await addDocButton.click()
         const documentDrawer = page.locator('[id^=doc-drawer_user-restricted-collection_1_]')
         await expect(documentDrawer).toBeVisible()
-        await documentDrawer.locator('#field-name').fill('anonymous@email.com')
+        await documentDrawer.locator('input[name="name"]').fill('anonymous@email.com')
         await wait(500)
         await documentDrawer.locator('#action-save').click()
         await expect(page.locator('.payload-toast-container')).toContainText('successfully')
-        await expect(documentDrawer.locator('#field-name')).toBeDisabled()
+        await expect(documentDrawer.locator('input[name="name"]')).toBeDisabled()
         await documentDrawer.locator('button.doc-drawer__header-close').click()
         await expect(documentDrawer).toBeHidden()
         await addDocButton.click()
         const documentDrawer2 = page.locator('[id^=doc-drawer_user-restricted-collection_1_]')
         await expect(documentDrawer2).toBeVisible()
-        await documentDrawer2.locator('#field-name').fill('dev@payloadcms.com')
+        await documentDrawer2.locator('input[name="name"]').fill('dev@payloadcms.com')
         await documentDrawer2.locator('#action-save').click()
         await expect(page.locator('.payload-toast-container')).toContainText('successfully')
-        await expect(documentDrawer2.locator('#field-name')).toBeEnabled()
+        await expect(documentDrawer2.locator('input[name="name"]')).toBeEnabled()
       })
     })
 
@@ -612,6 +617,7 @@ describe('Access Control', () => {
           data: {
             name: 'dev@payloadcms.com',
           },
+          overrideAccess: true,
         })
 
         await page.goto(userRestrictedGlobalURL.global(userRestrictedGlobalSlug))
@@ -629,6 +635,7 @@ describe('Access Control', () => {
           data: {
             name: 'anonymous@payloadcms.com',
           },
+          overrideAccess: true,
         })
 
         await page.goto(userRestrictedGlobalURL.global(userRestrictedGlobalSlug))
@@ -663,6 +670,7 @@ describe('Access Control', () => {
         data: {
           name: 'name',
         },
+        overrideAccess: true,
       })
 
       await payload.update({
@@ -671,12 +679,16 @@ describe('Access Control', () => {
         data: {
           hidden: true,
         },
+        overrideAccess: true,
       })
     })
 
     test('versions tab should not show', async () => {
       await page.goto(restrictedVersionsAdminPanelUrl.edit(existingDoc.id))
-      await page.locator('.doc-tabs__tabs').getByLabel('Versions').click()
+      await page
+        .locator('.doc-tabs__tabs')
+        .getByRole('link', { name: /^Versions\b/ })
+        .click()
       const rows = page.locator('.versions table tbody tr')
       await expect(rows).toHaveCount(1)
     })
@@ -696,6 +708,7 @@ describe('Access Control', () => {
           approvedTitle: 'Title',
           lockTitle: true,
         },
+        overrideAccess: true,
       })
     })
 
@@ -718,8 +731,14 @@ describe('Access Control', () => {
     test('can only unlock self when admin', async () => {
       await page.goto(usersUrl.list)
 
-      const adminUserRow = page.locator('.table tr').filter({ hasText: devUser.email })
-      const nonAdminUserRow = page.locator('.table tr').filter({ hasText: nonAdminEmail })
+      // Scope the match to the email cell so authorship's createdBy/updatedBy
+      // columns can't interfere with locating the correct user row.
+      const adminUserRow = page
+        .locator('.table tr')
+        .filter({ has: page.locator('.cell-email', { hasText: devUser.email }) })
+      const nonAdminUserRow = page
+        .locator('.table tr')
+        .filter({ has: page.locator('.cell-email', { hasText: nonAdminEmail }) })
 
       // Wait for hydration
       await wait(1000)
@@ -811,15 +830,13 @@ describe('Access Control', () => {
     test('public users should not have access to access admin', async () => {
       await page.goto(url.logout)
 
-      const client = new RESTClient({ defaultSlug: 'users', serverURL })
-      await client.logout()
-
       const user = await payload.login({
         collection: publicUsersSlug,
         data: {
           email: publicUserEmail,
           password: devUser.password,
         },
+        overrideAccess: true,
       })
 
       await context.addCookies([
@@ -895,10 +912,11 @@ describe('Access Control', () => {
       const existing = await payload.find({
         collection: authSlug,
         limit: 1,
+        overrideAccess: true,
         where: { email: { equals: 'test@payloadcms.com' } },
       })
       for (const doc of existing.docs) {
-        await payload.delete({ id: doc.id, collection: authSlug })
+        await payload.delete({ id: doc.id, collection: authSlug, overrideAccess: true })
       }
 
       existingDoc = await payload.create({
@@ -907,12 +925,13 @@ describe('Access Control', () => {
           email: 'test@payloadcms.com',
           password: 'test',
         },
+        overrideAccess: true,
       })
     })
 
     afterAll(async () => {
       if (existingDoc?.id) {
-        await payload.delete({ id: existingDoc.id, collection: authSlug })
+        await payload.delete({ id: existingDoc.id, collection: authSlug, overrideAccess: true })
       }
     })
     test('should show email as readonly when user does not have update permission', async () => {
@@ -1797,6 +1816,7 @@ describe('Access Control', () => {
           },
           title: 'Test Document',
         },
+        overrideAccess: true,
       })
 
       await page.goto(blocksFieldAccessUrl.edit(doc.id))
@@ -1840,6 +1860,7 @@ describe('Access Control', () => {
           await payload.delete({
             id,
             collection: differentiatedTrashSlug,
+            overrideAccess: true,
             trash: true,
           })
         }
@@ -1862,6 +1883,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: differentiatedTrashSlug,
             data: { _status: 'published', title: 'Test Doc' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -1878,6 +1900,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: differentiatedTrashSlug,
             data: { _status: 'published', title: 'Test Doc' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -1895,6 +1918,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: differentiatedTrashSlug,
             data: { _status: 'published', title: 'Test Doc For Perma Delete' },
+            overrideAccess: true,
           })
           // Don't add to createdDocIds since we're permanently deleting it
 
@@ -1922,6 +1946,7 @@ describe('Access Control', () => {
               deletedAt: new Date().toISOString(),
               title: 'Admin Trashed Doc View Test',
             },
+            overrideAccess: true,
           })
           // Don't add to createdDocIds since we're permanently deleting it
 
@@ -1972,6 +1997,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: differentiatedTrashSlug,
             data: { _status: 'published', title: 'Test Doc' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -1988,6 +2014,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: differentiatedTrashSlug,
             data: { _status: 'published', title: 'Test Doc' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -2007,6 +2034,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: differentiatedTrashSlug,
             data: { _status: 'published', title: 'Test Doc For Trash' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -2033,6 +2061,7 @@ describe('Access Control', () => {
               deletedAt: new Date().toISOString(),
               title: 'Trashed Doc View Test',
             },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -2071,6 +2100,7 @@ describe('Access Control', () => {
           await payload.delete({
             id,
             collection: restrictedTrashSlug,
+            overrideAccess: true,
             trash: true,
           })
         }
@@ -2086,6 +2116,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: restrictedTrashSlug,
             data: { _status: 'published', title: 'Test Doc' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -2102,6 +2133,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: restrictedTrashSlug,
             data: { _status: 'published', title: 'Test Doc' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -2119,6 +2151,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: restrictedTrashSlug,
             data: { _status: 'published', title: 'Test Doc For Trash' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -2140,6 +2173,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: restrictedTrashSlug,
             data: { _status: 'published', title: 'Test Doc For Perma Delete' },
+            overrideAccess: true,
           })
           // Don't add to createdDocIds since we're permanently deleting it
 
@@ -2180,6 +2214,7 @@ describe('Access Control', () => {
           const doc = await payload.create({
             collection: restrictedTrashSlug,
             data: { _status: 'published', title: 'Test Doc' },
+            overrideAccess: true,
           })
           createdDocIds.push(doc.id)
 
@@ -2204,6 +2239,7 @@ describe('Access Control', () => {
             await payload.delete({
               id,
               collection: differentiatedTrashSlug,
+              overrideAccess: true,
               trash: true,
             })
           }
@@ -2219,6 +2255,7 @@ describe('Access Control', () => {
             const doc = await payload.create({
               collection: differentiatedTrashSlug,
               data: { _status: 'published', title: 'Bulk Test Doc 1' },
+              overrideAccess: true,
             })
             createdDocIds.push(doc.id)
 
@@ -2262,6 +2299,7 @@ describe('Access Control', () => {
             const doc = await payload.create({
               collection: differentiatedTrashSlug,
               data: { _status: 'published', title: 'Bulk Test Doc Regular User' },
+              overrideAccess: true,
             })
             createdDocIds.push(doc.id)
 
@@ -2288,6 +2326,7 @@ describe('Access Control', () => {
             const doc = await payload.create({
               collection: differentiatedTrashSlug,
               data: { _status: 'published', title: 'Bulk Test Doc Regular User 2' },
+              overrideAccess: true,
             })
             createdDocIds.push(doc.id)
 
@@ -2323,6 +2362,7 @@ describe('Access Control', () => {
             await payload.delete({
               id,
               collection: restrictedTrashSlug,
+              overrideAccess: true,
               trash: true,
             })
           }
@@ -2338,6 +2378,7 @@ describe('Access Control', () => {
             const doc = await payload.create({
               collection: restrictedTrashSlug,
               data: { _status: 'published', title: 'Restricted Bulk Test Doc' },
+              overrideAccess: true,
             })
             createdDocIds.push(doc.id)
 
@@ -2381,6 +2422,7 @@ describe('Access Control', () => {
             const doc = await payload.create({
               collection: restrictedTrashSlug,
               data: { _status: 'published', title: 'Restricted Bulk Test Doc Regular User' },
+              overrideAccess: true,
             })
             createdDocIds.push(doc.id)
 
@@ -2416,6 +2458,7 @@ describe('Access Control', () => {
               await payload.delete({
                 id,
                 collection: differentiatedTrashSlug,
+                overrideAccess: true,
                 trash: true,
               })
             } catch (_e) {
@@ -2439,6 +2482,7 @@ describe('Access Control', () => {
                 deletedAt: new Date().toISOString(),
                 title: 'Trash View Bulk Test Admin',
               },
+              overrideAccess: true,
             })
             createdDocIds.push(doc.id)
 
@@ -2487,6 +2531,7 @@ describe('Access Control', () => {
                 deletedAt: new Date().toISOString(),
                 title: 'Trash View Bulk Test Regular',
               },
+              overrideAccess: true,
             })
             createdDocIds.push(doc.id)
 
@@ -2519,5 +2564,6 @@ async function createDoc(data: any): Promise<Record<string, unknown> & TypeWithI
   return payload.create({
     collection: slug,
     data,
+    overrideAccess: true,
   }) as any as Promise<Record<string, unknown> & TypeWithID>
 }

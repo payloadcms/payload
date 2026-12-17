@@ -1,4 +1,5 @@
 import * as p from '@clack/prompts'
+import slugify from '@sindresorhus/slugify'
 import chalk from 'chalk'
 import execa from 'execa'
 import fse from 'fs-extra'
@@ -13,6 +14,7 @@ import type {
   ProjectTemplate,
 } from '../types.js'
 
+import { payloadPackageNames } from '../upgrade-shared/payload-package-names.js'
 import { tryInitRepoAndCommit } from '../utils/git.js'
 import { debug, error, info, warning } from '../utils/log.js'
 import {
@@ -26,6 +28,7 @@ import { ensurePnpmBuildApprovals } from './configure-pnpm-builds.js'
 import { downloadExample } from './download-example.js'
 import { downloadTemplate } from './download-template.js'
 import { generateSecret } from './generate-secret.js'
+import { getInstallCommand, getRunCommand } from './get-package-manager.js'
 import { manageEnvFiles } from './manage-env-files.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -47,15 +50,7 @@ async function installDeps(args: {
   if (cliArgs['--no-deps']) {
     return true
   }
-  let installCmd = 'npm install --legacy-peer-deps'
-
-  if (packageManager === 'yarn') {
-    installCmd = 'yarn'
-  } else if (packageManager === 'pnpm') {
-    installCmd = 'pnpm install'
-  } else if (packageManager === 'bun') {
-    installCmd = 'bun install'
-  }
+  const installCmd = getInstallCommand(packageManager)
 
   await ensurePnpmBuildApprovals({ packageManager, projectDir })
 
@@ -68,6 +63,65 @@ async function installDeps(args: {
     error(`Error installing dependencies${err instanceof Error ? `: ${err.message}` : ''}.`)
     return false
   }
+}
+
+type PayloadGenerateResult = { error: string; ok: false } | { ok: true }
+
+async function runPayloadCommand(args: {
+  command: string
+  packageManager: PackageManager
+  projectDir: string
+}): Promise<PayloadGenerateResult> {
+  const { command, packageManager, projectDir } = args
+
+  try {
+    await execa.command(`${getRunCommand(packageManager)} ${command}`, {
+      cwd: path.resolve(projectDir),
+    })
+    return { ok: true }
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : String(err), ok: false }
+  }
+}
+
+/** Non-fatal: on failure, warn with the command to run later. */
+async function runPayloadGenerate(args: {
+  artifact: string
+  command: string
+  packageManager: PackageManager
+  projectDir: string
+  spinner: ReturnType<typeof p.spinner>
+}): Promise<void> {
+  const { artifact, command, packageManager, projectDir, spinner } = args
+
+  spinner.start(`Generating ${artifact}...`)
+  const result = await runPayloadCommand({ command, packageManager, projectDir })
+  const capitalized = artifact.charAt(0).toUpperCase() + artifact.slice(1)
+
+  if (result.ok) {
+    spinner.stop(`${capitalized} generated`)
+    return
+  }
+
+  spinner.stop(`Could not generate ${artifact}`, 1)
+  warning(`Run '${getRunCommand(packageManager)} ${command}' later. ${result.error}`)
+}
+
+async function runProjectCodegen(args: {
+  packageManager: PackageManager
+  projectDir: string
+  spinner: ReturnType<typeof p.spinner>
+}): Promise<void> {
+  await runPayloadGenerate({
+    ...args,
+    artifact: 'import map',
+    command: 'generate:importmap',
+  })
+  await runPayloadGenerate({
+    ...args,
+    artifact: 'types',
+    command: 'generate:types',
+  })
 }
 
 type TemplateOrExample =
@@ -147,6 +201,7 @@ export async function createProject(
   spinner.stop(`Using Payload version ${payloadVersion}`)
 
   await updatePackageJSON({ latestVersion: payloadVersion, projectDir, projectName })
+  await updateWranglerConfig({ projectDir })
 
   if ('template' in args) {
     if (args.template.type === 'plugin') {
@@ -155,7 +210,8 @@ export async function createProject(
     } else {
       spinner.message('Configuring Payload...')
       await configurePayloadConfig({
-        dbType: dbDetails?.type,
+        // A template that pins its database, like the Cloudflare D1 ones, is already configured for it
+        dbType: dbDetails?.type === args.template.dbType ? undefined : dbDetails?.type,
         projectDirOrConfigPath: { projectDir },
       })
     }
@@ -182,6 +238,8 @@ export async function createProject(
     const result = await installDeps({ cliArgs, packageManager, projectDir })
     if (result) {
       spinner.stop('Successfully installed Payload and dependencies')
+
+      await runProjectCodegen({ packageManager, projectDir, spinner })
     } else {
       spinner.stop('Error installing dependencies', 1)
     }
@@ -228,6 +286,50 @@ export async function updatePackageJSON(args: {
   }
 }
 
+// R2 bucket names are 3 to 63 characters long. The templates' staging bucket adds `-staging`.
+const R2_BUCKET_NAME_MIN_LENGTH = 3
+const R2_BUCKET_NAME_MAX_LENGTH = 63 - '-staging'.length
+
+/**
+ * Returns a valid R2 bucket name for a project slug. The slug already has only lowercase letters,
+ * digits and single hyphens, and starts and ends with a letter or digit, so only its length can
+ * break R2's rules.
+ */
+function getR2BucketName({ name }: { name: string }): string {
+  const bucketName = name.length < R2_BUCKET_NAME_MIN_LENGTH ? `${name}-media` : name
+
+  return bucketName.slice(0, R2_BUCKET_NAME_MAX_LENGTH).replace(/-+$/, '')
+}
+
+/**
+ * Names the Worker, D1 database and R2 bucket in a Cloudflare template's `wrangler.jsonc`, and the
+ * README commands that create them, after the project, so apps created from the same template
+ * don't share them in one Cloudflare account.
+ */
+async function updateWranglerConfig({ projectDir }: { projectDir: string }): Promise<void> {
+  const name = slugify(path.basename(projectDir))
+
+  if (!name || !(await fse.pathExists(path.resolve(projectDir, 'wrangler.jsonc')))) {
+    return
+  }
+
+  const bucketName = getR2BucketName({ name })
+
+  for (const fileName of ['wrangler.jsonc', 'README.md']) {
+    const filePath = path.resolve(projectDir, fileName)
+
+    if (await fse.pathExists(filePath)) {
+      const content = await fse.readFile(filePath, 'utf-8')
+      await fse.writeFile(
+        filePath,
+        content
+          .replaceAll(/("bucket_name":\s*"|r2 bucket create\s+)my-app\b/g, `$1${bucketName}`)
+          .replaceAll(/\bmy-app\b/g, name),
+      )
+    }
+  }
+}
+
 /**
  * Recursively updates a JSON object to replace all instances of `workspace:` with the latest version pinned.
  *
@@ -243,7 +345,7 @@ export function updatePackageJSONDependencies(args: {
     (acc, [key, value]) => {
       if (typeof value === 'string' && value.startsWith('workspace:')) {
         acc[key] = `${latestVersion}`
-      } else if (key === 'payload' || key.startsWith('@payloadcms')) {
+      } else if ((payloadPackageNames as readonly string[]).includes(key)) {
         acc[key] = `${latestVersion}`
       } else {
         acc[key] = value

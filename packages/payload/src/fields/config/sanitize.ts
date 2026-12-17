@@ -283,13 +283,12 @@ export const sanitizeField = ({
 
     // Required by default so the admin marks the slug as required. The value is always populated by
     // the field hooks (source or id fallback), and validations.slug permits empty so the fallback
-    // isn't blocked before it runs. A nested slug has no fallback to fill it, so it is left optional
-    // rather than blocking the save of a row that has no source value yet.
+    // isn't blocked before it runs. A nested slug has no fallback, so it's optional by default.
     if (typeof field.required === 'undefined') {
       field.required = isTopLevelField
     }
 
-    // Uniqueness is a root-level concept here
+    // Uniqueness is only checked for top-level slugs.
     if (typeof field.unique === 'undefined') {
       field.unique = isTopLevelField
     }
@@ -318,6 +317,7 @@ export const sanitizeField = ({
     field.hooks.beforeChange = [
       generateSlug({
         name: field.name,
+        isTopLevelField,
         localized: field.localized,
         slugify: field.slugify,
         useAsSlug,
@@ -327,11 +327,13 @@ export const sanitizeField = ({
 
     // Own the slug on duplicate — the copy takes a fresh `<singular>-<N>` fallback rather than the
     // generic ` - Copy` default, which isn't collision-safe across repeated duplicates of the same
-    // source. Runs per-locale for a localized slug.
-    field.hooks.beforeDuplicate = [
-      generateSlugBeforeDuplicate({ name: field.name }),
-      ...(field.hooks.beforeDuplicate || []),
-    ]
+    // source. Runs per-locale for a localized slug. Nested slugs have no fallback, so they keep the default.
+    if (isTopLevelField) {
+      field.hooks.beforeDuplicate = [
+        generateSlugBeforeDuplicate({ name: field.name }),
+        ...(field.hooks.beforeDuplicate || []),
+      ]
+    }
   }
 
   // Array ID field
@@ -381,6 +383,8 @@ export const sanitizeField = ({
     if (!field.access) {
       field.access = {}
     }
+
+    field.access.validate = field.access.validate ?? field.access.update
 
     setDefaultBeforeDuplicate(field, parentIsLocalized)
   }

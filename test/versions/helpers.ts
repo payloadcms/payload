@@ -146,18 +146,24 @@ export async function cleanupDocuments({
 export async function cleanupGlobal({
   payload,
   globalSlug,
+  deleteRecord = false,
 }: {
+  deleteRecord?: boolean
   globalSlug: GlobalSlug
   payload: Payload
 }) {
   if (isMongoose(payload)) {
-    await payload.db.updateGlobal({
-      slug: globalSlug,
-      data: {
-        title: {},
-        content: {},
-      },
-    })
+    if (deleteRecord) {
+      await payload.db.globals.deleteOne({ globalType: globalSlug })
+    } else {
+      await payload.db.updateGlobal({
+        slug: globalSlug,
+        data: {
+          title: {},
+          content: {},
+        },
+      })
+    }
   } else {
     await payload.db.drizzle.delete(payload.db.tables[toSnakeCase(globalSlug)])
   }

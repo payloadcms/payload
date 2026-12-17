@@ -6,7 +6,7 @@ desc: With Collection-level Access Control you can define which users can create
 keywords: collections, access control, permissions, documentation, Content Management System, cms, headless, javascript, node, react, nextjs
 ---
 
-Collection Access Control is [Access Control](../access-control/overview) used to restrict access to Documents within a [Collection](../getting-started/concepts#collections), as well as what they can and cannot see within the [Admin Panel](../admin/overview) as it relates to that Collection.
+Collection Access Control is [Access Control](../access-control/overview) used to restrict access to Documents within a [Collection](../configuration/collections), as well as what they can and cannot see within the [Admin Panel](../admin/overview) as it relates to that Collection.
 
 To add Access Control to a Collection, use the `access` property in your [Collection Config](../configuration/collections):
 
@@ -39,6 +39,7 @@ export const CollectionWithAccessControl: CollectionConfig = {
     read: () => {...},
     update: () => {...},
     delete: () => {...},
+    validate: () => {...},
 
     // Auth-enabled Collections only
     admin: () => {...},
@@ -53,12 +54,13 @@ export const CollectionWithAccessControl: CollectionConfig = {
 
 The following options are available:
 
-| Function     | Allows/Denies Access                                                 |
-| ------------ | -------------------------------------------------------------------- |
-| **`create`** | Used in the `create` operation. [More details](#create).             |
-| **`read`**   | Used in the `find` and `findByID` operations. [More details](#read). |
-| **`update`** | Used in the `update` operation. [More details](#update).             |
-| **`delete`** | Used in the `delete` operation. [More details](#delete).             |
+| Function       | Allows/Denies Access                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **`create`**   | Used in the `create` operation. [More details](#create).                                                          |
+| **`read`**     | Used in the `find` and `findByID` operations. [More details](#read).                                              |
+| **`update`**   | Used in the `update` operation. [More details](#update).                                                          |
+| **`delete`**   | Used in the `delete` operation. [More details](#delete).                                                          |
+| **`validate`** | Optionally overrides `update` access for [on-demand validation](../validation/overview#access-control-and-hooks). |
 
 If a Collection supports [`Authentication`](../authentication/overview), the following additional options are available:
 
@@ -192,23 +194,39 @@ As your application becomes more complex, you may want to define your function i
 import type { Access } from 'payload'
 import type { User } from '@/payload-types'
 
-export const canUpdateUser: Access<User> = ({ req: { user }, id }) => {
-  // Allow users with a role of 'admin'
-  if (user.roles && user.roles.some((role) => role === 'admin')) {
+export const canUpdateUser: Access<User> = ({ req: { user } }) => {
+  // Deny requests without a logged-in user
+  if (!user) {
+    return false
+  }
+
+  // Allow users with a role of 'admin' to update any user
+  if (user.roles?.includes('admin')) {
     return true
   }
 
-  // allow any other users to update only oneself
-  return user.id === id
+  // Allow any other users to update only themselves
+  return {
+    id: {
+      equals: user.id,
+    },
+  }
 }
 ```
+
+<Banner type="warning">
+  **Important:** Payload only passes `id` when a single document is being
+  updated. Bulk updates and collection-level permission checks call this
+  function without an `id`, so don't compare `id` to restrict access. Return a
+  [Query](../queries/overview) instead, which Payload applies in both cases.
+</Banner>
 
 The following arguments are provided to the `update` function:
 
 | Option     | Description                                                                                                                   |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **`req`**  | The [Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object containing the currently authenticated `user`. |
-| **`id`**   | `id` of document requested to update.                                                                                         |
+| **`id`**   | `id` of the document requested to update. Not provided for bulk updates or collection-level permission checks.                |
 | **`data`** | The data passed to update the document with.                                                                                  |
 | **`slug`** | The slug of the Collection being accessed.                                                                                    |
 
@@ -255,6 +273,7 @@ export const canDeleteCustomer: Access<Customer> = async ({ req, id }) => {
   // Query another Collection using the `id`
   const result = await req.payload.find({
     collection: 'contracts',
+    overrideAccess: true,
     limit: 0,
     depth: 0,
     where: {
@@ -342,6 +361,10 @@ The following arguments are provided to the `unlock` function:
 
 If the Collection has [Versions](../versions/overview) enabled, the `readVersions` Access Control function determines whether or not the currently logged in user can access the version history of a Document.
 
+If `readVersions` is not configured, Payload uses the Collection's `read` Access Control. Boolean results are preserved, and query constraints are automatically adjusted to target fields within the stored version document.
+
+For `findVersionByID`, the inherited `read` function receives the parent Document's `id`, not the version record's `id`.
+
 To add Read Versions Access Control to a Collection, use the `readVersions` property in the [Collection Config](../configuration/collections):
 
 ```ts
@@ -360,9 +383,10 @@ export const CollectionWithVersionsAccess: CollectionConfig = {
 ```
 
 <Banner type="warning">
-  **Note:** Returning a [Query](../queries/overview) will apply the constraint
-  to the [`versions` collection](../versions/overview#database-impact), not the
-  original Collection.
+  **Note:** When you explicitly configure `readVersions`, returning a
+  [Query](../queries/overview) will apply the constraint to the [`versions`
+  collection](../versions/overview#database-impact), not the original
+  Collection.
 </Banner>
 
 The following arguments are provided to the `readVersions` function:

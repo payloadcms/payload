@@ -82,6 +82,7 @@ describe('Hooks', () => {
         data: {
           title: 'some title',
         },
+        overrideAccess: true,
       })
 
       await page.goto(beforeDeleteURL.list)
@@ -108,17 +109,13 @@ describe('Hooks', () => {
               where: {
                 id: { equals: doc.id },
               },
+              overrideAccess: true,
             })
             return docs.totalDocs
           },
           { timeout: TEST_TIMEOUT_LONG },
         )
         .toBe(1)
-
-      await payload.delete({
-        id: doc.id,
-        collection: 'before-delete-hooks',
-      })
     })
 
     test('ensure document with erroring beforeDelete hook cannot be deleted from edit view while public 401 error is shown in toast', async () => {
@@ -127,6 +124,7 @@ describe('Hooks', () => {
         data: {
           title: 'some title',
         },
+        overrideAccess: true,
       })
 
       await page.goto(beforeDeleteURL.edit(doc.id))
@@ -149,17 +147,13 @@ describe('Hooks', () => {
               where: {
                 id: { equals: doc.id },
               },
+              overrideAccess: true,
             })
             return docs.totalDocs
           },
           { timeout: TEST_TIMEOUT_LONG },
         )
         .toBe(1)
-
-      await payload.delete({
-        id: doc.id,
-        collection: 'before-delete-hooks',
-      })
     })
 
     test('ensure private 500 error is not shown when deleting document with erroring beforeDelete hook from list view', async () => {
@@ -168,6 +162,7 @@ describe('Hooks', () => {
         data: {
           title: 'some title',
         },
+        overrideAccess: true,
       })
 
       await page.goto(beforeDelete2URL.list)
@@ -185,11 +180,6 @@ describe('Hooks', () => {
       await expect(page.locator('.payload-toast-container')).not.toContainText(
         `Test error: cannot delete document with ID ${doc.id}`,
       )
-
-      await payload.delete({
-        id: doc.id,
-        collection: 'before-delete-2-hooks',
-      })
     })
 
     test('ensure private 500 error is not shown when deleting document with erroring beforeDelete hook from edit view', async () => {
@@ -198,6 +188,7 @@ describe('Hooks', () => {
         data: {
           title: 'some title',
         },
+        overrideAccess: true,
       })
 
       await page.goto(beforeDelete2URL.edit(doc.id))
@@ -211,11 +202,6 @@ describe('Hooks', () => {
       await expect(page.locator('.payload-toast-container')).not.toContainText(
         `Test error: cannot delete document with ID ${doc.id}`,
       )
-
-      await payload.delete({
-        id: doc.id,
-        collection: 'before-delete-2-hooks',
-      })
     })
   })
 })
@@ -224,11 +210,12 @@ async function clearAllDocs(): Promise<void> {
   await clearCollectionDocs(beforeValidateSlug)
 }
 
-async function clearCollectionDocs(collectionSlug: CollectionSlug): Promise<void> {
+async function clearCollectionDocs(collectionSlug: CollectionSlug<Config>): Promise<void> {
   await payload.delete({
     collection: collectionSlug,
     where: {
       id: { exists: true },
     },
+    overrideAccess: true,
   })
 }

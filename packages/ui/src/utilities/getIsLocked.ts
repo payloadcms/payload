@@ -94,7 +94,7 @@ export const getIsLocked = async ({
     ]
   }
 
-  const { docs } = await req.payload.find({
+  const lockedDocument = await req.payload.findOne({
     collection: 'payload-locked-documents',
     depth: 1,
     overrideAccess: false,
@@ -102,9 +102,9 @@ export const getIsLocked = async ({
     where,
   })
 
-  if (docs.length > 0) {
-    const currentEditor = docs[0].user?.value
-    const lastUpdateTime = new Date(docs[0].updatedAt).getTime()
+  if (lockedDocument) {
+    const currentEditor = lockedDocument.user?.value
+    const lastUpdateTime = new Date(lockedDocument.updatedAt).getTime()
 
     if (extractID(currentEditor) !== req.user.id) {
       return {

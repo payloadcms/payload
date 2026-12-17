@@ -15,11 +15,7 @@ export type RenderTabServerFnReturnType = {
 export const renderTabHandler: ServerFunction<
   RenderTabServerFnArgs,
   RenderTabServerFnReturnType
-> = ({ req, searchParams, tabSlug }) => {
-  if (!req.user) {
-    throw new Error('Unauthorized')
-  }
-
+> = ({ req, searchParams, tabSlug, user }) => {
   const { importMap } = req.payload
   const { tabs } = req.payload.config.admin.components?.sidebar || {}
 
@@ -44,7 +40,7 @@ export const renderTabHandler: ServerFunction<
         payload: req.payload,
         req,
         searchParams: searchParams ?? req.query,
-        user: req.user,
+        user,
       },
     })
 

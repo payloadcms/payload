@@ -20,7 +20,6 @@
     border-radius: var(--field-border-radius);
     background: var(--color-bg-secondary);
     color: var(--field-color-text);
-    font-family: var(--text-body-medium-font-family);
     font-size: var(--text-body-medium-font-size);
     font-weight: var(--text-body-medium-font-weight);
     line-height: var(--text-body-medium-line-height);
@@ -41,12 +40,19 @@
     &:disabled {
       cursor: not-allowed;
       opacity: 0.5;
+
+      html[data-enhanced-contrast] &,
+      :host([data-enhanced-contrast]) & {
+        background: var(--field-color-bg-disabled);
+        border-color: var(--field-color-border-disabled);
+        color: color-mix(in srgb, var(--color-text-secondary) 92%, transparent);
+        opacity: 1;
+      }
     }
   }
 
   .paginator__page-total {
     color: var(--color-text);
-    font-family: var(--text-body-medium-font-family);
     font-size: var(--text-body-medium-font-size);
     font-weight: var(--text-body-medium-font-weight);
     line-height: var(--text-body-medium-line-height);

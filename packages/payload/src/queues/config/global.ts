@@ -34,10 +34,15 @@ export type JobStats = {
 export const getJobStatsGlobal: () => GlobalConfig = () => {
   return {
     slug: jobStatsGlobalSlug,
+    access: {
+      read: () => false,
+      update: () => false,
+    },
     admin: {
       group: 'System',
       hidden: true,
     },
+    authorship: false,
     fields: [
       {
         name: 'stats',

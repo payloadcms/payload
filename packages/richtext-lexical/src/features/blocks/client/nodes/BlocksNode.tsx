@@ -1,11 +1,11 @@
 'use client'
-import ObjectID from 'bson-objectid'
 import {
   $applyNodeReplacement,
   type EditorConfig,
   type LexicalEditor,
   type LexicalNode,
 } from 'lexical'
+import { generateObjectIdHex } from 'payload/shared'
 import React, { type JSX } from 'react'
 
 import type { ViewMapBlockComponentProps } from '../../../../types/index.js'
@@ -31,16 +31,6 @@ export class BlockNode extends ServerBlockNode {
   }
 
   static override importJSON(serializedNode: SerializedBlockNode): BlockNode {
-    if (serializedNode.version === 1) {
-      // Convert (version 1 had the fields wrapped in another, unnecessary data property)
-      serializedNode = {
-        ...serializedNode,
-        fields: {
-          ...(serializedNode as any).fields.data,
-        },
-        version: 2,
-      }
-    }
     const node = $createBlockNode(serializedNode.fields)
     node.setFormat(serializedNode.format)
     return node
@@ -71,7 +61,7 @@ export function $createBlockNode(fields: BlockFieldsOptionalID): BlockNode {
     new BlockNode({
       fields: {
         ...fields,
-        id: fields?.id || new ObjectID.default().toHexString(),
+        id: fields?.id || generateObjectIdHex(),
       },
     }),
   )

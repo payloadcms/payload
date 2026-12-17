@@ -1,7 +1,7 @@
 import type { CollectionConfig, FileData, PayloadRequest, UploadConfig } from 'payload'
 
 import { FileRetrievalError, getFileByPath } from 'payload'
-import { getExternalFile } from 'payload/internal'
+import { downloadFileToBuffer } from 'payload/internal'
 import { formatAdminURL } from 'payload/shared'
 
 type Args = {
@@ -56,8 +56,9 @@ export const getFileFromDoc = async ({ collectionConfig, doc, req }: Args): Prom
 
   if (doc.filename && doc.url) {
     // Cloud storage or external - fetch via Payload's file endpoint
-    // getExternalFile constructs full URL, includes cookies for auth, and
-    // the request goes through Payload's handler chain (including storage adapter)
+    // downloadFileToBuffer sends the request through Payload's handler chain (including the storage
+    // adapter). It sends no cookies, because the URL below is absolute and an absolute URL is
+    // never a trusted origin.
 
     // For relative URLs, construct a full URL using formatAdminURL which properly
     // handles serverURL, basePath, and other config. This is important in job contexts
@@ -71,8 +72,8 @@ export const getFileFromDoc = async ({ collectionConfig, doc, req }: Args): Prom
           serverURL: serverURL || req.origin,
         })
 
-    const file = await getExternalFile({
-      data: { filename: doc.filename, url: fileUrl } as FileData,
+    const file = await downloadFileToBuffer({
+      data: { filename: doc.filename, url: fileUrl },
       req,
       uploadConfig,
     })

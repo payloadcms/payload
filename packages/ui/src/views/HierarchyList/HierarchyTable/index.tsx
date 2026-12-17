@@ -7,16 +7,24 @@ import {
   combineWhereConstraints,
   DEFAULT_HIERARCHY_LIST_LIMIT,
   formatAdminURL,
+  getBestFitFromSizes,
+  HIERARCHY_CONTENTS_FIELD,
+  isImage,
 } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { useCallback, useMemo, useState } from 'react'
 
 import type { CollectionOption } from '../../../elements/CreateDocumentButton/index.js'
 import type { HierarchyDocument } from '../../../elements/Hierarchy/Tree/types.js'
+import type { DocumentLayout } from '../../../elements/LayoutToggle/index.js'
 import type { SlotColumn } from './SlotTable.js'
 import type { RelatedGroup, TableRow } from './types.js'
 
+import { CardGrid } from '../../../elements/CardGrid/index.js'
+import { CollectionIcon } from '../../../elements/CollectionIcon/index.js'
 import { CreateDocumentButton } from '../../../elements/CreateDocumentButton/index.js'
+import { DocumentCard } from '../../../elements/DocumentCard/index.js'
+import { Link } from '../../../elements/Link/index.js'
 import { NoListResults } from '../../../elements/NoListResults/index.js'
 import { SimplePagination } from '../../../elements/Pagination/SimplePagination/index.js'
 import { TableSection } from '../../../elements/TableSection/index.js'
@@ -24,6 +32,7 @@ import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentSelection } from '../../../providers/DocumentSelection/index.js'
 import { useRouteCache } from '../../../providers/RouteCache/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
+import { getHierarchyListURL } from '../getHierarchyListURL.js'
 import { ChildNameCell } from './ChildNameCell.js'
 import { DateCell } from './DateCell.js'
 import { RelatedNameCell } from './RelatedNameCell.js'
@@ -51,9 +60,8 @@ export type HierarchyTableProps = {
   collections?: CollectionOption[]
   collectionSlug: string
   hasCreatePermission?: boolean
-  /** Resolved hierarchy icon component */
-  HierarchyIcon?: React.ReactNode
   hierarchyLabel: string
+  layout?: DocumentLayout
   parentFieldName?: string
   parentId: null | number | string
   /** Base filters for related collections (keyed by collection slug) */
@@ -69,8 +77,8 @@ export function HierarchyTable({
   collections,
   collectionSlug,
   hasCreatePermission,
-  HierarchyIcon,
   hierarchyLabel,
+  layout = 'table',
   parentFieldName,
   parentId,
   relatedBaseFilters,
@@ -82,7 +90,7 @@ export function HierarchyTable({
   const { clearRouteCache } = useRouteCache()
   const {
     config: {
-      routes: { api: apiRoute },
+      routes: { admin: adminRoute, api: apiRoute },
       serverURL,
     },
     getEntityConfig,
@@ -167,7 +175,12 @@ export function HierarchyTable({
         const where = combineWhereConstraints([parentCondition, searchCondition, baseFilter])
 
         const queryString = qs.stringify(
-          { limit: DEFAULT_HIERARCHY_LIST_LIMIT, page, where },
+          {
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+            limit: DEFAULT_HIERARCHY_LIST_LIMIT,
+            page,
+            where,
+          },
           { addQueryPrefix: true },
         )
         const url = formatAdminURL({
@@ -264,7 +277,12 @@ export function HierarchyTable({
         ])
 
         const queryString = qs.stringify(
-          { limit: DEFAULT_HIERARCHY_LIST_LIMIT, page, where },
+          {
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+            limit: DEFAULT_HIERARCHY_LIST_LIMIT,
+            page,
+            where,
+          },
           { addQueryPrefix: true },
         )
         const url = formatAdminURL({
@@ -346,9 +364,8 @@ export function HierarchyTable({
         _collectionLabel: childrenLabel,
         _collectionSlug: collectionSlug,
         _hasChildren: Boolean(doc._hasChildren),
-        _hierarchyIcon: HierarchyIcon,
       })),
-    [HierarchyIcon, allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
+    [allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
   )
 
   const hasChildren = (childPaginationData.totalDocs || 0) > 0
@@ -357,8 +374,8 @@ export function HierarchyTable({
   // Unified groups array
   type GroupState = {
     docs: TableRow[]
-    isChildren: boolean
     isHierarchyEnabled: boolean
+    isHierarchyGroup: boolean
     isLoading: boolean
     label: string
     onCheckboxChange: (row: TableRow) => void
@@ -376,8 +393,8 @@ export function HierarchyTable({
       groups.push({
         slug: collectionSlug,
         docs: childTableData,
-        isChildren: true,
         isHierarchyEnabled: true,
+        isHierarchyGroup: true,
         isLoading: childLoading,
         label: childrenLabel,
         onCheckboxChange: (row: TableRow) =>
@@ -423,8 +440,8 @@ export function HierarchyTable({
       groups.push({
         slug: group.collectionSlug,
         docs: relatedTableData,
-        isChildren: false,
         isHierarchyEnabled: false,
+        isHierarchyGroup: false,
         isLoading: state.isLoading,
         label: relatedLabel,
         onCheckboxChange: (row: TableRow) =>
@@ -467,6 +484,12 @@ export function HierarchyTable({
     toggleSelection,
   ])
 
+  const hierarchyConfig = getEntityConfig({ collectionSlug })?.hierarchy
+  const hierarchyParentFieldName =
+    hierarchyConfig && typeof hierarchyConfig === 'object'
+      ? hierarchyConfig.parentFieldName || 'parent'
+      : 'parent'
+
   // Column definitions
   const columns: SlotColumn<TableRow>[] = useMemo(
     () => [
@@ -475,6 +498,7 @@ export function HierarchyTable({
         Cell: NameCell,
         className: `${baseClass}__col-name`,
         heading: t('general:name'),
+        isLinked: true,
       },
       {
         accessor: 'collection',
@@ -501,6 +525,7 @@ export function HierarchyTable({
           canShowCreateButton
             ? [
                 <CreateDocumentButton
+                  buttonStyle="primary"
                   collections={collections}
                   drawerSlug={`hierarchy-create-empty-${collectionSlug}`}
                   key="create"
@@ -524,27 +549,93 @@ export function HierarchyTable({
             <SimplePagination data={group.paginationData} onChange={group.onPageChange} />
           </TableSection.Header>
           <TableSection.Content>
-            <SlotTable
-              collectionSlug={group.slug}
-              columns={columns}
-              data={group.docs}
-              enableCheckbox={true}
-              enableDragHandle={false}
-              enableHeader={true}
-              enableSelectAll={true}
-              getRowLockedUser={getRowLockedUser}
-              mergeCheckboxHeader={false}
-              onCheckboxChange={group.onCheckboxChange}
-              onSelectAllChange={group.onSelectAllChange}
-              parentId={parentId}
-              selectedIds={
-                new Set(
-                  group.docs
-                    .filter((row) => isSelected({ id: row.id, collectionSlug: group.slug }))
-                    .map((row) => row.id),
-                )
-              }
-            />
+            {layout === 'grid' ? (
+              <CardGrid
+                ariaLabel={group.label}
+                getItemClassName={(row) =>
+                  isSelected({ id: row.id, collectionSlug: group.slug })
+                    ? 'card-grid__item--selected'
+                    : undefined
+                }
+                getKey={(row) => row.id}
+                items={group.docs}
+                renderItem={(row) => {
+                  const config = getEntityConfig({ collectionSlug: group.slug })
+                  const titleField = config?.admin?.useAsTitle || 'id'
+                  const rawTitle = row[titleField]
+                  const title =
+                    typeof rawTitle === 'string' || typeof rawTitle === 'number'
+                      ? String(rawTitle)
+                      : String(row.id)
+                  const editURL = formatAdminURL({
+                    adminRoute,
+                    path: `/collections/${group.slug}/${encodeURIComponent(String(row.id))}`,
+                  })
+                  const hierarchyURL = getHierarchyListURL({
+                    adminRoute,
+                    collectionSlug: group.slug,
+                    parentFieldName: hierarchyParentFieldName,
+                    parentID: row.id,
+                  })
+                  const mimeType = typeof row.mimeType === 'string' ? row.mimeType : undefined
+                  const thumbnailSrc =
+                    !group.isHierarchyGroup && mimeType && isImage(mimeType)
+                      ? getBestFitFromSizes({
+                          sizes: row.sizes as Record<string, { url?: string; width?: number }>,
+                          thumbnailURL: row.thumbnailURL as string,
+                          url: row.url as string,
+                          width: row.width as number,
+                        })
+                      : !group.isHierarchyGroup && typeof row.thumbnailURL === 'string'
+                        ? row.thumbnailURL
+                        : undefined
+                  const isRowLocked = isLocked({ id: row.id, collectionSlug: group.slug })
+
+                  return (
+                    <DocumentCard
+                      href={group.isHierarchyGroup ? hierarchyURL : editURL}
+                      isSelected={isSelected({ id: row.id, collectionSlug: group.slug })}
+                      onSelect={isRowLocked ? undefined : () => group.onCheckboxChange(row)}
+                      placeholder={
+                        <CollectionIcon collectionSlug={group.slug} placement="grid-card" />
+                      }
+                      thumbnail={thumbnailSrc ? { alt: '', src: thumbnailSrc } : undefined}
+                      title={title}
+                    >
+                      {group.isHierarchyGroup ? (
+                        <Link aria-label={t('general:editLabel', { label: title })} href={editURL}>
+                          {t('general:edit')}
+                        </Link>
+                      ) : (
+                        group.label
+                      )}
+                    </DocumentCard>
+                  )
+                }}
+              />
+            ) : (
+              <SlotTable
+                collectionSlug={group.slug}
+                columns={columns}
+                data={group.docs}
+                enableCheckbox={true}
+                enableDragHandle={false}
+                enableHeader={true}
+                enableSelectAll={true}
+                getRowLockedUser={getRowLockedUser}
+                mergeCheckboxHeader={false}
+                onCheckboxChange={group.onCheckboxChange}
+                onSelectAllChange={group.onSelectAllChange}
+                parentId={parentId}
+                selectedIds={
+                  new Set(
+                    group.docs
+                      .filter((row) => isSelected({ id: row.id, collectionSlug: group.slug }))
+                      .map((row) => row.id),
+                  )
+                }
+              />
+            )}
           </TableSection.Content>
         </TableSection>
       ))}

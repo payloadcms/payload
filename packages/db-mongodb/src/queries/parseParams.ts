@@ -1,11 +1,34 @@
 import type { QueryFilter } from 'mongoose'
 import type { FlattenedField, Operator, Payload, Where } from 'payload'
 
-import { deepMergeWithCombinedArrays } from 'payload'
 import { validOperatorSet } from 'payload/shared'
 
 import { buildAndOrConditions } from './buildAndOrConditions.js'
 import { buildSearchParam } from './buildSearchParams.js'
+
+/**
+ * Adds a condition to the query so that every condition must match. Merging could replace or
+ * combine an existing `$and` or `$or` list, so a key that is already set is added to `$and` instead.
+ */
+const addCondition = ({
+  condition,
+  query,
+}: {
+  condition: object
+  query: Record<string, unknown>
+}) => {
+  for (const [key, value] of Object.entries(condition)) {
+    const and = Array.isArray(query.$and) ? query.$and : []
+
+    if (key === '$and' && Array.isArray(value)) {
+      query.$and = [...and, ...value]
+    } else if (key in query) {
+      query.$and = [...and, { [key]: value }]
+    } else {
+      query[key] = value
+    }
+  }
+}
 
 export async function parseParams({
   collectionSlug,
@@ -24,7 +47,7 @@ export async function parseParams({
   payload: Payload
   where: Where
 }): Promise<Record<string, unknown>> {
-  let result = {} as QueryFilter<any>
+  const result = {} as QueryFilter<any>
 
   if (typeof where === 'object') {
     // We need to determine if the whereKey is an AND, OR, or a schema path
@@ -47,7 +70,7 @@ export async function parseParams({
           where: condition,
         })
         if (builtConditions.length > 0 && conditionOperator !== null) {
-          result[conditionOperator] = builtConditions
+          addCondition({ condition: { [conditionOperator]: builtConditions }, query: result })
         }
       } else {
         // It's a path - and there can be multiple comparisons on a single path.
@@ -96,10 +119,7 @@ export async function parseParams({
                 }
               }
             } else if (typeof searchParam?.value === 'object') {
-              result = deepMergeWithCombinedArrays(result, searchParam.value ?? {}, {
-                // dont clone Types.ObjectIDs
-                clone: false,
-              })
+              addCondition({ condition: searchParam.value ?? {}, query: result })
             }
           }
         }

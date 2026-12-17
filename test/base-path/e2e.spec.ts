@@ -2,12 +2,13 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import path from 'path'
-import { wait } from 'payload/shared'
+import { formatAdminURL } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
 import { login } from '../__helpers/e2e/auth/login.js'
 import { goToListDoc } from '../__helpers/e2e/goToListDoc.js'
 import { saveDocAndAssert } from '../__helpers/e2e/helpers.js'
+import { openNav } from '../__helpers/e2e/toggleNav.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
@@ -52,6 +53,32 @@ test.describe('Base Path', () => {
 
     // Verify success state renders — proves the POST went to the correct URL
     await expect(page.locator('.form-header h1')).toHaveText('Email Sent')
+
+    const resendButton = page.getByRole('button', { name: /Resend \(\d+:\d{2}\)/ })
+    await expect(resendButton).toBeDisabled()
+    await expect(page.getByRole('link', { name: 'Back to login' })).toBeVisible()
+
+    const storedRequest = await page.evaluate(() =>
+      JSON.parse(window.sessionStorage.getItem('payload-forgot-password:users') || 'null'),
+    )
+    expect(storedRequest).toEqual({
+      identifier: 'dev@payloadcms.com',
+      resendAvailableAt: expect.any(Number),
+    })
+
+    await page.reload()
+
+    await expect(page.locator('.form-header h1')).toHaveText('Email Sent')
+    const restoredResendButton = page.locator('button.forgot-password__form__submit')
+    await expect(restoredResendButton).toHaveText(/Resend \(\d+:\d{2}\)/)
+    const restoredCountdown = await restoredResendButton.textContent()
+    await expect(restoredResendButton).toBeDisabled()
+    await expect.poll(() => restoredResendButton.textContent()).not.toBe(restoredCountdown)
+    await expect(restoredResendButton).toBeEnabled({ timeout: 20000 })
+    await expect(restoredResendButton).toHaveText('Resend')
+
+    await page.getByRole('link', { name: 'Back to login' }).click()
+    await expect(page).toHaveURL(/\/cms\/admin\/login$/)
   })
 
   test('should navigate to posts collection by clicking nav link', async () => {
@@ -94,5 +121,26 @@ test.describe('Base Path', () => {
 
     // Verify the form is rendered
     await expect(page.locator('#field-title')).toBeVisible()
+  })
+
+  test('should navigate to the account from the avatar with the base path', async () => {
+    await login({ page, serverURL })
+    await openNav(page)
+
+    const accountButton = page.getByRole('button', { name: /^Account(?::|$)/ })
+    await accountButton.focus()
+    await accountButton.press('Enter')
+
+    const profileLink = page.getByRole('menuitem', { name: /^Account:/ })
+    await expect(profileLink).toBeFocused()
+    await expect(profileLink).toHaveAttribute(
+      'href',
+      formatAdminURL({ adminRoute: '/admin', includeBasePath: true, path: '/account' }),
+    )
+
+    await profileLink.press('Enter')
+
+    await expect(page).toHaveURL(url.account)
+    await expect(page.locator('#field-email')).toHaveValue('dev@payloadcms.com')
   })
 })

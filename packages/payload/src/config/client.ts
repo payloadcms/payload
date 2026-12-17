@@ -1,7 +1,7 @@
 import type { I18nClient, TFunction } from '@payloadcms/translations'
 import type { DeepPartial } from 'ts-essentials'
 
-import type { ImportMap } from '../bin/generateImportMap/index.js'
+import type { ImportMap } from '../cli/commands/generateImportMap/generateImportMap.js'
 import type { ClientBlock } from '../fields/config/types.js'
 import type { BlockSlug, User } from '../index.js'
 import type {
@@ -21,7 +21,7 @@ import { type ClientGlobalConfig, createClientGlobalConfigs } from '../globals/c
 export type ServerOnlyRootProperties = keyof Pick<
   SanitizedConfig,
   | 'baseAccess'
-  | 'bin'
+  | 'cli'
   | 'cors'
   | 'csrf'
   | 'custom'
@@ -34,14 +34,16 @@ export type ServerOnlyRootProperties = keyof Pick<
   | 'i18n'
   | 'jobs'
   | 'kv'
+  | 'llmInstructions'
+  | 'localAPI'
   | 'logger'
   | 'onInit'
   | 'plugins'
   | 'queryPresets'
   | 'secret'
-  | 'sharp'
   | 'storage'
   | 'typescript'
+  | 'upload'
 >
 
 export type ServerOnlyRootAdminProperties = keyof Pick<SanitizedConfig['admin'], 'components'>
@@ -72,6 +74,7 @@ export type UnauthenticatedClientConfig = {
       slug: string
     },
   ]
+  cookiePrefix: ClientConfig['cookiePrefix']
   globals: []
   routes: ClientConfig['routes']
   serverURL: ClientConfig['serverURL']
@@ -86,11 +89,10 @@ export const serverOnlyConfigProperties: readonly Partial<ServerOnlyRootProperti
   'db',
   'editor',
   'plugins',
-  'sharp',
   'onInit',
   'secret',
   'hooks',
-  'bin',
+  'cli',
   'i18n',
   'typescript',
   'cors',
@@ -101,8 +103,11 @@ export const serverOnlyConfigProperties: readonly Partial<ServerOnlyRootProperti
   'jobs',
   'logger',
   'kv',
+  'llmInstructions',
+  'localAPI',
   'queryPresets',
   'storage',
+  'upload',
   // `admin`, `onInit`, `localization`, `collections`, and `globals` are all handled separately
 ]
 
@@ -148,6 +153,7 @@ export const createUnauthenticatedClientConfig = ({
         auth: adminUserCollection.auth,
       },
     ],
+    cookiePrefix: clientConfig.cookiePrefix,
     globals: [],
     routes: clientConfig.routes,
     serverURL: clientConfig.serverURL,
@@ -173,6 +179,7 @@ export const createClientConfig = ({
           autoLogin: config.admin.autoLogin,
           autoRefresh: config.admin.autoRefresh,
           avatar: config.admin.avatar,
+          constrainWidth: config.admin.constrainWidth,
           custom: config.admin.custom,
           dateFormat: config.admin.dateFormat,
           importMap: config.admin.importMap,
@@ -274,11 +281,6 @@ export const createClientConfig = ({
 
           if (config.localization.defaultLocale) {
             clientConfig.localization.defaultLocale = config.localization.defaultLocale
-          }
-
-          if (config.localization.defaultLocalePublishOption) {
-            clientConfig.localization.defaultLocalePublishOption =
-              config.localization.defaultLocalePublishOption
           }
 
           if (config.localization.fallback) {

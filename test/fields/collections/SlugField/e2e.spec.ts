@@ -9,12 +9,12 @@ import type { Config } from '../../payload-types.js'
 
 import { checkFocusIndicators } from '../../../__helpers/e2e/checkFocusIndicators.js'
 import { addArrayRow } from '../../../__helpers/e2e/fields/array/index.js'
+import { addBlock } from '../../../__helpers/e2e/fields/blocks/index.js'
 import { changeLocale, saveDocAndAssert } from '../../../__helpers/e2e/helpers.js'
 import { runAxeScan } from '../../../__helpers/e2e/runAxeScan.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../__helpers/shared/rest.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
 import { initPage } from '../../../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
@@ -27,7 +27,6 @@ const dirname = path.resolve(currentFolder, '../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let serverURL: string
 // If we want to make this run in parallel: test.describe.configure({ mode: 'parallel' })
@@ -50,7 +49,6 @@ const regenerateSlug = async (fieldName: string = 'slug') => {
 describe('SlugField', () => {
   beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
-    process.env.SEED_IN_CONFIG_ONINIT = 'false' // Makes it so the payload config onInit seed is not run. Otherwise, the seed would be run unnecessarily twice for the initial test run - once for beforeEach and once for onInit
     ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({
       dirname,
       // prebuild,
@@ -64,16 +62,7 @@ describe('SlugField', () => {
   beforeEach(async () => {
     await reInitializeDB({
       serverURL,
-      snapshotKey: 'fieldsTest',
-      uploadsDir: path.resolve(dirname, './collections/Upload/uploads'),
     })
-
-    if (client) {
-      await client.logout()
-    }
-
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
 
     await ensureCompilationIsDone({ page, serverURL })
   })
@@ -150,7 +139,7 @@ describe('SlugField', () => {
   })
 
   describe('localized slugs', () => {
-    test('should generate slug for localized fields', async () => {
+    test('should preserve a seeded slug until it is regenerated in the active locale', async () => {
       await page.goto(url.create)
       await page.locator('#field-title').fill('Test normal title in default locale')
       await page.locator('#field-localizedTitle').fill('Test title in english')
@@ -163,57 +152,57 @@ describe('SlugField', () => {
       await changeLocale(page, 'es')
 
       await expect(page.locator('#field-localizedTitle')).toBeEmpty()
+      const localizedSlug = page.locator('#field-localizedSlug')
+      await expect(localizedSlug).toHaveValue(/^slug-field-\d+$/)
+      const seededSlug = await localizedSlug.inputValue()
+
       await page.locator('#field-localizedTitle').fill('Title in spanish')
 
       await saveDocAndAssert(page)
 
-      await expect(page.locator('#field-localizedSlug')).toHaveValue('title-in-spanish')
+      await expect(localizedSlug).toHaveValue(seededSlug)
+      await regenerateSlug('localizedSlug')
+      await expect(localizedSlug).toHaveValue('title-in-spanish')
     })
   })
 
-  describe('nested slugs', () => {
-    test('should generate slug from a sibling field within a group', async () => {
-      await page.goto(url.create)
-      await page.locator('#field-title').fill('Test nested title')
-      await page.locator('#field-group__nestedTitle').fill('Nested title')
+  test('should regenerate only the selected row using its sibling values and custom slugify', async () => {
+    await page.goto(url.create)
+    await page.locator('#field-title').fill('Document')
+    await addArrayRow(page, { fieldName: 'items' })
+    await page.locator('#field-items__0__title').fill('First Item')
+    await addArrayRow(page, { fieldName: 'items' })
+    await page.locator('#field-items__1__title').fill('Second Item')
+    await page.locator('#field-items__1__uppercase').check()
 
-      await saveDocAndAssert(page)
+    await saveDocAndAssert(page)
+    await expect(page.locator('#field-items__1__slug')).toHaveValue('SECOND ITEM')
 
-      await expect(page.locator('#field-group__nestedSlug')).toHaveValue('nested-title')
-    })
+    await page.locator('#field-items__1__title').fill('Updated Title')
+    await unlockSlug('items__1__slug')
+    await expect(page.locator('label[for="field-items__1__slug"]')).toBeVisible()
+    const generate = page.locator('#field-items__1__slug-generate')
+    await generate.press('Enter')
+    await expect(generate).toBeFocused()
 
-    test('should generate slug from a sibling field within an array row', async () => {
-      await page.goto(url.create)
-      await page.locator('#field-title').fill('Test array title')
+    await expect(page.locator('#field-items__1__slug')).toHaveValue('UPDATED TITLE')
+    await expect(page.locator('#field-items__0__slug')).toHaveValue('first-item')
+    await expect(page.locator('#field-slug')).toHaveValue('document')
+  })
 
-      await addArrayRow(page, { fieldName: 'items' })
-      await page.locator('#field-items__0__itemTitle').fill('First item')
+  test('should use the custom slugify function when regenerating a block slug', async () => {
+    await page.goto(url.create)
+    await page.locator('#field-title').fill('Document')
+    await addBlock({ blockToSelect: 'Section', fieldName: 'content', page })
+    const title = page.locator('#field-content__0__title')
+    await title.fill('Initial Title')
+    await saveDocAndAssert(page)
+    await expect(page.locator('#field-content__0__slug')).toHaveValue('INITIAL TITLE')
 
-      await addArrayRow(page, { fieldName: 'items' })
-      await page.locator('#field-items__1__itemTitle').fill('Second item')
+    await title.fill('Block Title')
+    await regenerateSlug('content__0__slug')
 
-      await saveDocAndAssert(page)
-
-      await expect(page.locator('#field-items__0__itemSlug')).toHaveValue('FIRST ITEM')
-      await expect(page.locator('#field-items__1__itemSlug')).toHaveValue('SECOND ITEM')
-    })
-
-    test('should generate nested slug on demand from client side', async () => {
-      await page.goto(url.create)
-      await page.locator('#field-title').fill('Test nested title client side')
-
-      await addArrayRow(page, { fieldName: 'items' })
-      await page.locator('#field-items__0__itemTitle').fill('First item')
-
-      await saveDocAndAssert(page)
-
-      await page.locator('#field-items__0__itemTitle').fill('This should have regenerated')
-      await regenerateSlug('items__0__itemSlug')
-
-      await expect(page.locator('#field-items__0__itemSlug')).toHaveValue(
-        'THIS SHOULD HAVE REGENERATED',
-      )
-    })
+    await expect(page.locator('#field-content__0__slug')).toHaveValue('BLOCK TITLE')
   })
 
   describe('read-only slug field', () => {

@@ -11,14 +11,14 @@ import type { Config } from '../../payload-types.js'
 import { checkFocusIndicators } from '../../../__helpers/e2e/checkFocusIndicators.js'
 import { addArrayRow } from '../../../__helpers/e2e/fields/array/index.js'
 import { runAxeScan } from '../../../__helpers/e2e/runAxeScan.js'
+import { openDocDrawer } from '../../../__helpers/e2e/toggleDocDrawer.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../__helpers/shared/rest.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
 import { initPage } from '../../../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
-import { collapsibleFieldsSlug } from '../../slugs.js'
+import { collapsibleFieldsSlug, relationshipFieldsSlug } from '../../slugs.js'
 
 const filename = fileURLToPath(import.meta.url)
 const currentFolder = path.dirname(filename)
@@ -27,7 +27,6 @@ const dirname = path.resolve(currentFolder, '../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let serverURL: string
 let url: AdminUrlUtil
@@ -35,7 +34,6 @@ let url: AdminUrlUtil
 describe('Collapsibles', () => {
   beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
-    process.env.SEED_IN_CONFIG_ONINIT = 'false' // Makes it so the payload config onInit seed is not run. Otherwise, the seed would be run unnecessarily twice for the initial test run - once for beforeEach and once for onInit
     ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({
       dirname,
       // prebuild,
@@ -50,14 +48,7 @@ describe('Collapsibles', () => {
   beforeEach(async () => {
     await reInitializeDB({
       serverURL,
-      snapshotKey: 'fieldsTest',
-      uploadsDir: path.resolve(dirname, './collections/Upload/uploads'),
     })
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
     await ensureCompilationIsDone({ page, serverURL })
   })
 
@@ -105,6 +96,35 @@ describe('Collapsibles', () => {
 
     await expect(customCollapsibleLabel).toBeVisible()
     await expect(customCollapsibleLabel).toHaveCSS('text-transform', 'uppercase')
+  })
+
+  test('should render fields of collapsibles below the fold in a document drawer', async () => {
+    const {
+      docs: [relatedDoc],
+    } = await payload.find({ collection: collapsibleFieldsSlug, limit: 1 })
+    const {
+      docs: [relationshipDoc],
+    } = await payload.find({ collection: relationshipFieldsSlug, limit: 1 })
+    await payload.update({
+      collection: relationshipFieldsSlug,
+      id: relationshipDoc!.id,
+      data: { relationToCollapsible: relatedDoc!.id },
+    })
+
+    await page.goto(new AdminUrlUtil(serverURL, relationshipFieldsSlug).edit(relationshipDoc!.id))
+    await openDocDrawer({
+      page,
+      selector: '#field-relationToCollapsible button.relationship--single-value__drawer-toggler',
+    })
+
+    // The nested collapsible sits below the visible area of the drawer, which is not scrolled
+    const nestedTitleField = page.locator(
+      '[id^=doc-drawer_collapsible-fields_1_] input[name="nestedTitle"]',
+    )
+    await expect(nestedTitleField).toBeVisible()
+
+    await nestedTitleField.fill('nested title in drawer')
+    await expect(nestedTitleField).toHaveValue('nested title in drawer')
   })
 
   describe.skip('A11y', () => {
