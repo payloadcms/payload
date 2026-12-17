@@ -1,5 +1,5 @@
 import type { PaginateOptions } from 'mongoose'
-import type { Init, SanitizedCollectionConfig } from 'payload'
+import type { Init } from 'payload'
 
 import mongoose from 'mongoose'
 import paginate from 'mongoose-paginate-v2'
@@ -10,6 +10,7 @@ import {
 } from 'payload'
 
 import type { MongooseAdapter } from './index.js'
+import type { MongoSchemaBuildContext } from './models/schemaBuildContext.js'
 import type { CollectionModel, GlobalModel } from './types.js'
 
 import { buildCollectionSchema } from './models/buildCollectionSchema.js'
@@ -25,16 +26,18 @@ export const init: Init = async function init(this: MongooseAdapter) {
   // (no URI here; models compile per-connection and do not require an open socket)
   this.connection ??= mongoose.createConnection()
 
-  if (this.afterCreateConnection) {
-    await this.afterCreateConnection(this)
-  }
-
-  const collections: MongooseAdapter['collections'] = {}
-  const versions: MongooseAdapter['versions'] = {}
-  const schemaBuildContext = createMongoSchemaBuildContext({ connection: this.connection })
+  let schemaBuildContext: MongoSchemaBuildContext | undefined
 
   try {
-    this.payload.config.collections.forEach((collection: SanitizedCollectionConfig) => {
+    if (this.afterCreateConnection) {
+      await this.afterCreateConnection(this)
+    }
+
+    const collections: MongooseAdapter['collections'] = {}
+    const versions: MongooseAdapter['versions'] = {}
+    schemaBuildContext = createMongoSchemaBuildContext({ connection: this.connection })
+
+    for (const collection of this.payload.config.collections) {
       const schemaOptions = this.collectionsSchemaOptions?.[collection.slug]
 
       const schema = buildCollectionSchema({
@@ -95,11 +98,11 @@ export const init: Init = async function init(this: MongooseAdapter) {
         Record<string, unknown>,
         CollectionModel
       >(modelName, schema, collectionName)
-    })
+    }
 
     const globals = buildGlobalModel({ adapter: this, schemaBuildContext }) as GlobalModel
 
-    this.payload.config.globals.forEach((global) => {
+    for (const global of this.payload.config.globals) {
       if (global.versions) {
         const versionModelName = getDBName({ config: global, versions: true })
 
@@ -134,7 +137,7 @@ export const init: Init = async function init(this: MongooseAdapter) {
           versionModelName,
         )
       }
-    })
+    }
 
     // Publish the complete model set together, including removals and version history.
     if (
@@ -147,8 +150,12 @@ export const init: Init = async function init(this: MongooseAdapter) {
     this.collections = collections
     this.globals = globals
     this.versions = versions
+  } catch (error) {
+    // A later reload may restore the old bindings before a pending transaction resumes.
+    invalidateActiveTransactions(this)
+    throw error
   } finally {
-    schemaBuildContext.clear()
+    schemaBuildContext?.clear()
   }
 }
 

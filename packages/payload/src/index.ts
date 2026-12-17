@@ -512,7 +512,7 @@ let checkedDependencies = false
  */
 export class BasePayload {
   /** @internal Guard Local API calls through references retained across a reload. */
-  declare _checkReload?: () => void
+  declare _reload?: { check: () => void; retry: boolean }
 
   /**
    * @description Authorization and Authentication using headers and cookies to run auth user strategies
@@ -1231,22 +1231,28 @@ export const reload = async (
 ): Promise<void> => {
   const owner = Symbol()
 
-  payload._checkReload = () => {
-    if (reloadConnection.getStore() !== owner) {
-      throw new Error('Payload is reloading. Retry the operation after reload completes.')
-    }
+  const state = {
+    check: () => {
+      if (reloadConnection.getStore() !== owner) {
+        throw new Error('Payload is reloading. Retry the operation after reload completes.')
+      }
+    },
+    retry: true,
   }
+  payload._reload = state
 
   try {
     await reloadConfig({ config: await config, payload, skipImportMapGeneration })
 
     if (!options?.disableDBConnect) {
+      // Connection hooks and migrations may already have committed work when connect rejects.
+      state.retry = false
       await reloadConnection.run(owner, () => payload.db.connect?.({ hotReload: true }))
     }
   } catch (cause) {
     const error = asPayloadInitError(cause)
 
-    payload._checkReload = () => {
+    state.check = () => {
       throw error
     }
 
@@ -1254,7 +1260,7 @@ export const reload = async (
   }
 
   // A hook failure must reach waiters without replaying completed hooks on the next request.
-  delete payload._checkReload
+  delete payload._reload
 
   ;(global as any)._payload_clientConfigs = {} as Record<keyof SupportedLanguages, ClientConfig>
   ;(global as any)._payload_schemaMap = null
@@ -1508,12 +1514,13 @@ export const getPayload = async (
         await cached.reload
         cached.reload = false
       } catch (error) {
-        // Only retry an incomplete initialization. Post-reload hooks run once per change.
-        cached.reload = Boolean(payload._checkReload)
+        cached.reload = payload._reload?.retry ?? false
         throw error
       }
     } else if (cached.reload instanceof Promise) {
       await cached.reload
+    } else {
+      cached.payload._reload?.check()
     }
 
     if (options.cron && !cached.initializedCrons) {
