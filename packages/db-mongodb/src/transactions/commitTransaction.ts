@@ -1,11 +1,7 @@
 import type { ClientSession } from 'mongodb'
 import type { CommitTransaction } from 'payload'
 
-import { APIError } from 'payload'
-
 import type { MongooseAdapter } from '../index.js'
-
-import { assertValidSession, isStaleSession } from '../utilities/getSession.js'
 
 const unknownCommitRetryTimeoutMilliseconds = 120_000
 const unknownCommitRetryInitialDelayMilliseconds = 5
@@ -14,15 +10,12 @@ const unknownCommitRetryGrowth = 1.5
 
 export const commitTransaction: CommitTransaction = async function commitTransaction(
   this: MongooseAdapter,
-  incomingID,
+  incomingID = '',
 ) {
   const transactionID = incomingID instanceof Promise ? await incomingID : incomingID
 
-  if (!transactionID) {
-    return
-  }
   if (!this.sessions[transactionID]) {
-    throw new APIError('MongoDB transaction is no longer active.')
+    return
   }
 
   if (!this.sessions[transactionID]?.inTransaction()) {
@@ -35,18 +28,6 @@ export const commitTransaction: CommitTransaction = async function commitTransac
   }
 
   const session = this.sessions[transactionID]
-
-  try {
-    this.payload?._reload?.check()
-    assertValidSession(session)
-  } catch (error) {
-    // A pending reload may keep the same bindings. Leave that transaction retryable.
-    if (isStaleSession(session)) {
-      await this.rollbackTransaction(transactionID)
-    }
-    throw error
-  }
-
   const retryTimeoutMilliseconds =
     session.timeoutMS && session.timeoutMS > 0
       ? Math.min(session.timeoutMS, unknownCommitRetryTimeoutMilliseconds)
@@ -83,13 +64,6 @@ export const commitTransaction: CommitTransaction = async function commitTransac
       }
 
       await new Promise((resolve) => setTimeout(resolve, retryDelayMilliseconds))
-
-      // The first attempt may have succeeded. Preserve its unknown outcome instead
-      // of committing against a retired binding or claiming the write was aborted.
-      if (isStaleSession(session)) {
-        await endRegisteredSession({ adapter: this, session, transactionID })
-        throw error
-      }
 
       // The retry delay can resume late if the event loop is busy.
       if (Date.now() >= retryDeadline) {

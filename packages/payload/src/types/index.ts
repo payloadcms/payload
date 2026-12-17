@@ -35,8 +35,6 @@ export interface PayloadRequestAPI {
 }
 
 export type CustomPayloadRequestProperties = {
-  /** @internal Failure of an interrupted transaction shared with a nested operation. */
-  _transactionError?: Error
   context: RequestContext
   /** The locale that should be used for a field when it is not translated to the requested locale */
   fallbackLocale?: TypedFallbackLocale

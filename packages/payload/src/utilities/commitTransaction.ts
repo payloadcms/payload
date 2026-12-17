@@ -12,10 +12,6 @@ export async function commitTransaction(
 ): Promise<void> {
   const { payload, transactionID } = req
 
-  if (!transactionID && req._transactionError) {
-    throw req._transactionError
-  }
-
   await payload.db.commitTransaction(transactionID!)
   delete req.transactionID
   await commitFileOperations({ req: req as PayloadRequest })

@@ -4,7 +4,6 @@ import type { PayloadRequest } from '../types/index.js'
 import { getDataLoader } from '../collections/dataloader.js'
 import { getLocalI18n } from '../translations/getLocalI18n.js'
 import { sanitizeFallbackLocale } from '../utilities/sanitizeFallbackLocale.js'
-import { isolateObjectProperty } from './isolateObjectProperty.js'
 
 function getRequestContext(
   req: Partial<PayloadRequest> = { context: null } as unknown as PayloadRequest,
@@ -109,14 +108,6 @@ export const createPayloadRequest: CreatePayloadRequest = async ({
   urlSuffix,
   user,
 }): Promise<PayloadRequest> => {
-  payload._reload?.check()
-
-  // A separate operation may reuse the request while its interrupted owner unwinds.
-  if (!req.transactionID && req._transactionError) {
-    req = isolateObjectProperty(req, '_transactionError')
-    delete req._transactionError
-  }
-
   const localization = payload.config?.localization
 
   if (localization) {
