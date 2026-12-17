@@ -8,14 +8,12 @@ export default buildConfig({
       slug: 'media',
       fields: [],
       upload: {
-        crop: false,
-        imageSizes: [{ name: 'square', height: 400, width: 400 }],
         staticDir: 'media',
-        transformers: [sharpTransformer({ resizeOptions: {
-                    width: 200,
-                    height: 200,
-                  }, sharp })],
       },
     },
-  ]
+  ],
+  upload: { transformers: [sharpTransformer({ sharp, collections: { media: { resizeOptions: {
+        width: 200,
+        height: 200,
+    }, variants: [{ name: 'square', height: 400, width: 400 }], crop: false } } })] },
 })
