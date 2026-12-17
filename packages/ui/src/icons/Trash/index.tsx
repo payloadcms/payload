@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -19,18 +18,18 @@ export function TrashIcon({
   color,
   size = 24,
   small,
-}: SizedIconProps & {
+}: {
   /**
    * @deprecated Use `size={16}` instead. This renders a compact 24x24 variant for legacy compatibility.
    */
   readonly small?: boolean
-}) {
+} & SizedIconProps) {
   const viewBoxSize = small ? 24 : size
   const pathKey = small ? 'small' : size
 
   return (
     <svg
-      className={getIconClassName({ className, color, name: 'trash' })}
+      className={getIconClassName({ name: 'trash', className, color })}
       fill="none"
       height={viewBoxSize}
       viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}

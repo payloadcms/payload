@@ -1,6 +1,6 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
+
+import type { SizedIconProps } from '../getIconClassName.js'
 
 import { getIconClassName } from '../getIconClassName.js'
 
@@ -12,7 +12,7 @@ const paths = {
 export const MediaIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
   <svg
     aria-hidden="true"
-    className={getIconClassName({ className, color, name: 'media' })}
+    className={getIconClassName({ name: 'media', className, color })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

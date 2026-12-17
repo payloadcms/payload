@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 type Direction = 'down' | 'left' | 'right' | 'up'
@@ -23,12 +22,12 @@ const rotations: Record<Direction, number> = {
 }
 
 export const ArrowIcon: React.FC<
-  SizedIconProps & {
+  {
     readonly direction?: Direction
-  }
+  } & SizedIconProps
 > = ({ className, color, direction = 'up', size = 24 }) => (
   <svg
-    className={getIconClassName({ className, color, name: 'arrow' })}
+    className={getIconClassName({ name: 'arrow', className, color })}
     fill="none"
     height={size}
     style={{

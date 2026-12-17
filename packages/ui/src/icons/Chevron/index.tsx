@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 type Direction = 'down' | 'left' | 'right' | 'up'
@@ -20,10 +19,10 @@ const rotations: Record<Direction, number> = {
   up: 180,
 }
 
-export type ChevronIconProps = SizedIconProps & {
+export type ChevronIconProps = {
   readonly ariaLabel?: string
   readonly direction?: Direction
-}
+} & SizedIconProps
 
 export const ChevronIcon: React.FC<ChevronIconProps> = ({
   ariaLabel,
@@ -34,7 +33,7 @@ export const ChevronIcon: React.FC<ChevronIconProps> = ({
 }) => (
   <svg
     aria-label={ariaLabel}
-    className={getIconClassName({ className, color, name: 'chevron' })}
+    className={getIconClassName({ name: 'chevron', className, color })}
     fill="none"
     height={size}
     style={{ transform: rotations[direction] ? `rotate(${rotations[direction]}deg)` : undefined }}

@@ -1,9 +1,8 @@
-import type { IconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { IconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 /**
@@ -11,12 +10,12 @@ import './index.css'
  * Used for the Settings menu row in the UserMenu.
  */
 export const InteractionEnterIcon: React.FC<
-  IconProps & {
+  {
     readonly size?: number
-  }
+  } & IconProps
 > = ({ className, color, size = 24 }) => (
   <svg
-    className={getIconClassName({ className, color, name: 'interaction-enter' })}
+    className={getIconClassName({ name: 'interaction-enter', className, color })}
     fill="none"
     height={size}
     viewBox="0 0 24 24"

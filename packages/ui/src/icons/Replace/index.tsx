@@ -1,14 +1,13 @@
-import type { IconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { IconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 export const ReplaceIcon: React.FC<IconProps> = ({ className, color }) => (
   <svg
-    className={getIconClassName({ className, color, name: 'replace' })}
+    className={getIconClassName({ name: 'replace', className, color })}
     fill="none"
     height={24}
     viewBox="0 0 24 24"

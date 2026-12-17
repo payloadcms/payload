@@ -1,6 +1,6 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
+
+import type { SizedIconProps } from '../getIconClassName.js'
 
 import { getIconClassName } from '../getIconClassName.js'
 
@@ -12,12 +12,12 @@ const paths = {
 }
 
 export const PinIcon: React.FC<
-  SizedIconProps & {
+  {
     readonly isFilled?: boolean
-  }
+  } & SizedIconProps
 > = ({ className, color, isFilled = false, size = 16 }) => (
   <svg
-    className={getIconClassName({ className, color, name: 'pin' })}
+    className={getIconClassName({ name: 'pin', className, color })}
     fill="none"
     height={size}
     viewBox="0 0 14 14"

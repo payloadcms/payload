@@ -1,6 +1,6 @@
-import type { IconProps } from '../getIconClassName.js'
-
 import React from 'react'
+
+import type { IconProps } from '../getIconClassName.js'
 
 import { getIconClassName } from '../getIconClassName.js'
 

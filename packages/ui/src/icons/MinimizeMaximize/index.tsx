@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 // Minimized state paths - corners pointing outward (expand)
@@ -19,16 +18,16 @@ const maximizedPaths = {
 }
 
 export const MinimizeMaximizeIcon: React.FC<
-  SizedIconProps & {
+  {
     readonly isMinimized?: boolean
-  }
+  } & SizedIconProps
 > = ({ className, color, isMinimized, size = 24 }) => {
   const pathData = isMinimized ? minimizedPaths[size] : maximizedPaths[size]
 
   return (
     <svg
       className={[
-        getIconClassName({ color, name: 'minimize-maximize' }),
+        getIconClassName({ name: 'minimize-maximize', color }),
         isMinimized ? 'icon--minimize-maximize--minimized' : 'icon--minimize-maximize--maximized',
         className,
       ]

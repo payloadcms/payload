@@ -1,6 +1,6 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
+
+import type { SizedIconProps } from '../getIconClassName.js'
 
 import { getIconClassName } from '../getIconClassName.js'
 

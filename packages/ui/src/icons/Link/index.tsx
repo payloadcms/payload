@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -14,7 +13,7 @@ const paths = {
 export const LinkIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
   <svg
     aria-hidden="true"
-    className={getIconClassName({ className, color, name: 'link' })}
+    className={getIconClassName({ name: 'link', className, color })}
     fill="none"
     focusable="false"
     height={size}

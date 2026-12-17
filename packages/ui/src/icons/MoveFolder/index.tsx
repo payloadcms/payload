@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -15,7 +14,7 @@ const paths = {
 export function MoveFolderIcon({ className, color, size = 24 }: SizedIconProps) {
   return (
     <svg
-      className={getIconClassName({ className, color, name: 'move-folder' })}
+      className={getIconClassName({ name: 'move-folder', className, color })}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}

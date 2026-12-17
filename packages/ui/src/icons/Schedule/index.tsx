@@ -1,6 +1,6 @@
-import type { IconProps } from '../getIconClassName.js'
-
 import React from 'react'
+
+import type { IconProps } from '../getIconClassName.js'
 
 import { getIconClassName } from '../getIconClassName.js'
 
@@ -11,14 +11,14 @@ const maskPath =
   'M24 24H0V0H24V24ZM18 3.5C16.067 3.5 14.5 5.067 14.5 7C14.5 8.933 16.067 10.5 18 10.5C19.933 10.5 21.5 8.933 21.5 7C21.5 5.067 19.933 3.5 18 3.5Z'
 
 export const ScheduleIcon: React.FC<
-  IconProps & {
+  {
     readonly active?: boolean
     readonly size?: 24
-  }
+  } & IconProps
 > = ({ active = false, className, color, size = 24 }) => {
   return (
     <svg
-      className={getIconClassName({ className, color, name: 'schedule' })}
+      className={getIconClassName({ name: 'schedule', className, color })}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}

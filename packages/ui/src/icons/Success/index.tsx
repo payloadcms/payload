@@ -1,9 +1,8 @@
-import type { IconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { IconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -15,12 +14,12 @@ const paths = {
 }
 
 export const SuccessIcon: React.FC<
-  IconProps & {
+  {
     readonly size?: 26
-  }
+  } & IconProps
 > = ({ className, color, size = 26 }) => (
   <svg
-    className={getIconClassName({ className, color, name: 'success' })}
+    className={getIconClassName({ name: 'success', className, color })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

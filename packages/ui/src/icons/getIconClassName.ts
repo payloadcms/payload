@@ -5,11 +5,11 @@ export type IconProps = {
   readonly color?: 'secondary'
 }
 
-export type SizedIconProps = IconProps & {
+export type SizedIconProps = {
   readonly size?: 16 | 24
-}
+} & IconProps
 
-export function getIconClassName({ className, color, name }: IconProps & { name?: string }) {
+export function getIconClassName({ name, className, color }: { name?: string } & IconProps) {
   return ['icon', name && `icon--${name}`, color === 'secondary' && 'icon--secondary', className]
     .filter(Boolean)
     .join(' ')

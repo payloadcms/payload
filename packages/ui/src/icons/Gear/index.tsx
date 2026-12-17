@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths = {
@@ -20,13 +19,13 @@ const viewBoxes = {
 }
 
 export const GearIcon: React.FC<
-  SizedIconProps & {
+  {
     readonly ariaLabel?: string
-  }
+  } & SizedIconProps
 > = ({ ariaLabel, className, color, size = 24 }) => (
   <svg
     aria-label={ariaLabel}
-    className={getIconClassName({ className, color, name: 'gear' })}
+    className={getIconClassName({ name: 'gear', className, color })}
     fill="none"
     height={size}
     viewBox={viewBoxes[size]}

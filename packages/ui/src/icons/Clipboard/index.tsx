@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 // Note: No 16px variant exists in Figma, so we scale the 24px path
@@ -12,7 +11,7 @@ const path =
 
 export const ClipboardIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
   <svg
-    className={getIconClassName({ className, color, name: 'clipboard' })}
+    className={getIconClassName({ name: 'clipboard', className, color })}
     fill="none"
     height={size}
     viewBox="0 0 24 24"

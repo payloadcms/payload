@@ -1,9 +1,8 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
 const paths: Record<16 | 24, string> = {
@@ -13,7 +12,7 @@ const paths: Record<16 | 24, string> = {
 
 export const VariableColorIcon: React.FC<SizedIconProps> = ({ className, color, size = 24 }) => (
   <svg
-    className={getIconClassName({ className, color, name: 'variable-color' })}
+    className={getIconClassName({ name: 'variable-color', className, color })}
     fill="none"
     height={size}
     viewBox={`0 0 ${size} ${size}`}

@@ -1,18 +1,17 @@
-import type { SizedIconProps } from '../getIconClassName.js'
-
 import React from 'react'
 
-import { getIconClassName } from '../getIconClassName.js'
+import type { SizedIconProps } from '../getIconClassName.js'
 
+import { getIconClassName } from '../getIconClassName.js'
 import './index.css'
 
-type Props = SizedIconProps & {
+type Props = {
   /**
    * When true, adds a circular cutout in the top-right corner and renders a red indicator badge.
    * The cutout creates space for the badge to sit cleanly without overlapping the icon.
    */
   readonly hasBadgeCutout?: boolean
-}
+} & SizedIconProps
 
 const paths = {
   16: 'M5.5 13a.5.5 0 0 0 .5-.5v-1q-.001-.033-.007-.065a1.998 1.998 0 0 0 0-3.872Q6 7.533 6 7.5v-4a.5.5 0 0 0-1 0v4q0 .033.006.063a2 2 0 0 0 0 3.872Q5 11.468 5 11.5v1a.5.5 0 0 0 .5.5m5 0a.5.5 0 0 0 .5-.5v-4q-.001-.033-.007-.063a1.998 1.998 0 0 0 0-3.872Q11 4.532 11 4.5v-1a.5.5 0 0 0-1 0v1q0 .033.006.064a1.998 1.998 0 0 0 0 3.873Q10 8.467 10 8.5v4a.5.5 0 0 0 .5.5m0-5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-5 3a1 1 0 1 1 0-2 1 1 0 0 1 0 2',
@@ -32,7 +31,7 @@ export const FilterIcon: React.FC<Props> = ({ className, color, hasBadgeCutout, 
 
   return (
     <svg
-      className={getIconClassName({ className, color, name: 'filter' })}
+      className={getIconClassName({ name: 'filter', className, color })}
       fill="none"
       height={size}
       viewBox={`0 0 ${size} ${size}`}
