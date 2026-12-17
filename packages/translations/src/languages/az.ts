@@ -590,6 +590,8 @@ export const azTranslations: DefaultTranslationsObject = {
     yes: 'Bəli',
   },
   hierarchy: {
+    deleteContents: 'Bu elementlərin həmişəlik silinməsi onların məzmununu da siləcək.',
+    deleteItemContents: 'Bu {{label}} elementini sildikdə, onun məzmunu da silinəcək:',
     folderLocation: 'Qovluğun yeri',
     goTo: '"{{name}}" -a keçin',
     invalidParent: 'Başqa üst sənəd seçin. Bu seçim dövrə yaradacaq.',
@@ -598,6 +600,7 @@ export const azTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Daha çox sənəd göstərilmir',
     moveTo: 'Köçür...',
     moveToRoot: 'Kökə köçün',
+    moveToTrash: 'Zibil qutusuna köçür',
     noParent: 'Heç bir Valideyn',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '{{count}} sənəd göstərilir',
@@ -605,6 +608,11 @@ export const azTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}}-dan silin',
     searchLabel: 'Axtar {{label}}',
     searchResults: '{{count}} tapıldı',
+    trashContents: 'Bu elementlərin zibil qutusuna köçürülməsi onların məzmununu da köçürəcək.',
+    trashItemContents:
+      'Bu {{label}} elementini zibil qutusuna köçürdükdə, onun məzmunu da köçürüləcək:',
+    trashSelection: 'Seçilmiş elementləri zibil qutusuna köçür',
+    trashTitle: '“{{title}}” sənədini zibil qutusuna köçür',
     untrashableDocuments:
       'Zibil qutusunu dəstəkləməyən kolleksiyalardakı sənədlər həmişəlik silinir.',
   },

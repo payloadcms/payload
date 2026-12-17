@@ -585,6 +585,8 @@ export const viTranslations: DefaultTranslationsObject = {
     yes: 'Có',
   },
   hierarchy: {
+    deleteContents: 'Xóa vĩnh viễn các mục này cũng sẽ xóa nội dung của chúng.',
+    deleteItemContents: 'Khi xóa {{label}} này, bạn cũng sẽ xóa cả nội dung của nó:',
     folderLocation: 'Vị trí thư mục',
     goTo: 'Đi đến "{{name}}"',
     invalidParent: 'Chọn tài liệu cha khác. Lựa chọn này sẽ tạo ra vòng lặp.',
@@ -593,6 +595,7 @@ export const viTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Còn tài liệu chưa được hiển thị',
     moveTo: 'Chuyển đến...',
     moveToRoot: 'Di chuyển đến Gốc',
+    moveToTrash: 'Chuyển vào thùng rác',
     noParent: 'Không có bố mẹ',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Hiển thị {{count}} tài liệu',
@@ -600,6 +603,11 @@ export const viTranslations: DefaultTranslationsObject = {
     removeFrom: 'Xóa khỏi {{label}}',
     searchLabel: 'Tìm kiếm {{label}}',
     searchResults: 'Tìm thấy {{count}}',
+    trashContents: 'Chuyển các mục này vào Thùng rác cũng sẽ chuyển nội dung của chúng.',
+    trashItemContents:
+      'Khi chuyển {{label}} này vào thùng rác, bạn cũng sẽ chuyển cả nội dung của nó:',
+    trashSelection: 'Chuyển các mục đã chọn vào thùng rác',
+    trashTitle: 'Chuyển “{{title}}” vào thùng rác',
     untrashableDocuments:
       'Tài liệu trong các bộ sưu tập không hỗ trợ thùng rác sẽ bị xóa vĩnh viễn.',
   },

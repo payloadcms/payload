@@ -1,7 +1,10 @@
 import type { PayloadRequest } from 'payload'
 import type { ReactNode } from 'react'
 
-import { renderCollectionIcon } from '../CollectionIcon/index.server.js'
+import React from 'react'
+
+// eslint-disable-next-line payload/no-imports-from-exports-dir -- Preserve the client boundary in server-rendered icons
+import { CollectionIcon } from '../../exports/client/index.js'
 
 type Args = {
   collectionSlugs: string[]
@@ -25,12 +28,9 @@ export const renderHierarchyDeletionIcons = ({ collectionSlugs, req }: Args): Re
       continue
     }
 
-    icons[collectionSlug] = renderCollectionIcon({
-      collectionConfig: collection,
-      importMap: req.payload.importMap,
-      placement: 'table-cell',
-      sizeVariant: 'small',
-    })
+    icons[collectionSlug] = (
+      <CollectionIcon collectionSlug={collectionSlug} placement="table-cell" />
+    )
   }
 
   return { icons }

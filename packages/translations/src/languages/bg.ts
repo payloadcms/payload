@@ -585,6 +585,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     yes: 'Да',
   },
   hierarchy: {
+    deleteContents: 'Окончателното изтриване на тези елементи ще изтрие и съдържанието им.',
+    deleteItemContents: 'Когато изтриете този {{label}}, ще изтриете и съдържанието му:',
     folderLocation: 'Местоположение на папката',
     goTo: 'Отидете на "{{name}}"',
     invalidParent: 'Изберете друг родителски документ. Този избор би създал цикъл.',
@@ -593,6 +595,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Има още непоказани документи',
     moveTo: 'Преместване към...',
     moveToRoot: 'Преместване към Корена',
+    moveToTrash: 'Преместване в кошчето',
     noParent: 'Без родител',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Показва се {{count}} документ',
@@ -600,6 +603,11 @@ export const bgTranslations: DefaultTranslationsObject = {
     removeFrom: 'Премахване от {{label}}',
     searchLabel: 'Търсене {{label}}',
     searchResults: 'Намерени: {{count}}',
+    trashContents: 'Преместването на тези елементи в кошчето ще премести и съдържанието им.',
+    trashItemContents:
+      'Когато преместите този {{label}} в кошчето, ще преместите и съдържанието му:',
+    trashSelection: 'Преместване на избраните елементи в кошчето',
+    trashTitle: 'Преместване на „{{title}}“ в кошчето',
     untrashableDocuments:
       'Документите в колекции, които не поддържат кошчето, се изтриват окончателно.',
   },

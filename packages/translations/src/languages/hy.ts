@@ -589,6 +589,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     yes: 'Այո',
   },
   hierarchy: {
+    deleteContents: 'Այս տարրերը ընդմիշտ ջնջելիս կջնջվի նաև դրանց բովանդակությունը։',
+    deleteItemContents: 'Այս {{label}}-ը ջնջելիս կջնջվի նաև դրա բովանդակությունը՝',
     folderLocation: 'Պանակի տեղադրություն',
     goTo: 'Անցեք "{{name}}"',
     invalidParent: 'Ընտրեք մեկ այլ ծնող փաստաթուղթ։ Այս ընտրությունը կստեղծի փակ շղթա։',
@@ -597,6 +599,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Այլ փաստաթղթեր ցուցադրված չեն',
     moveTo: 'Տեղափոխել դեպի...',
     moveToRoot: 'Տեղափոխվեք արմատ՝',
+    moveToTrash: 'Տեղափոխել աղբարկղ',
     noParent: 'Ոչ ծնող',
     noResults: '«{{query}}»-ի համար արդյունքներ չկան',
     previewDocumentsShown_one: '{{count}} փաստաթուղթ է ցուցադրվում',
@@ -604,6 +607,10 @@ export const hyTranslations: DefaultTranslationsObject = {
     removeFrom: 'Հեռացնել {{label}}-ից',
     searchLabel: 'Որոնել {{label}}',
     searchResults: 'Գտնվել է {{count}}',
+    trashContents: 'Այս տարրերը աղբարկղ տեղափոխելիս կտեղափոխվի նաև դրանց բովանդակությունը։',
+    trashItemContents: 'Այս {{label}}-ը աղբարկղ տեղափոխելիս կտեղափոխվի նաև դրա բովանդակությունը՝',
+    trashSelection: 'Ընտրված տարրերը տեղափոխել աղբարկղ',
+    trashTitle: '«{{title}}»-ը տեղափոխել աղբարկղ',
     untrashableDocuments: 'Աղբարկղ չաջակցող հավաքածուների փաստաթղթերն ընդմիշտ ջնջվում են։',
   },
   llmInstructions: {

@@ -582,6 +582,8 @@ export const isTranslations: DefaultTranslationsObject = {
     yes: 'Já',
   },
   hierarchy: {
+    deleteContents: 'Ef þessum atriðum er eytt varanlega verður innihaldi þeirra einnig eytt.',
+    deleteItemContents: 'Þegar þú eyðir þessu atriði ({{label}}) eyðist innihald þess líka:',
     folderLocation: 'Staðsetning möppu',
     goTo: 'Farðu á "{{name}}"',
     invalidParent: 'Veldu annað yfirskjal. Þetta val myndi mynda lykkju.',
@@ -590,6 +592,7 @@ export const isTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Fleiri skjöl eru ekki sýnd',
     moveTo: 'Flytja í...',
     moveToRoot: 'Færa í rót',
+    moveToTrash: 'Færa í ruslið',
     noParent: 'Engin foreldri',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Sýni {{count}} skjal',
@@ -597,6 +600,11 @@ export const isTranslations: DefaultTranslationsObject = {
     removeFrom: 'Fjarlægja úr {{label}}',
     searchLabel: 'Leita {{label}}',
     searchResults: 'Fann {{count}}',
+    trashContents: 'Ef þessi atriði eru færð í ruslið verður innihald þeirra einnig fært.',
+    trashItemContents:
+      'Þegar þú færir þetta atriði ({{label}}) í ruslið færist innihald þess líka:',
+    trashSelection: 'Færa valin atriði í ruslið',
+    trashTitle: 'Færa „{{title}}“ í ruslið',
     untrashableDocuments: 'Skjölum í söfnum sem styðja ekki ruslið er eytt varanlega.',
   },
   llmInstructions: {

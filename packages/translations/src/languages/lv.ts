@@ -583,6 +583,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     yes: 'Jā',
   },
   hierarchy: {
+    deleteContents: 'Neatgriezeniski dzēšot šos vienumus, tiks dzēsts arī to saturs.',
+    deleteItemContents: 'Dzēšot šo vienumu ({{label}}), tiks dzēsts arī tā saturs:',
     folderLocation: 'Mapes atrašanās vieta',
     goTo: 'Dodieties uz "{{name}}"',
     invalidParent: 'Izvēlieties citu vecākdokumentu. Šī izvēle izveidotu ciklu.',
@@ -591,6 +593,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Vēl citi dokumenti nav parādīti',
     moveTo: 'Pārvietot uz...',
     moveToRoot: 'Pāriet uz Sakni',
+    moveToTrash: 'Pārvietot uz atkritni',
     noParent: 'Nav vecāku',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Parādīts {{count}} dokuments',
@@ -598,6 +601,11 @@ export const lvTranslations: DefaultTranslationsObject = {
     removeFrom: 'Noņemt no {{label}}',
     searchLabel: 'Meklēt {{label}}',
     searchResults: 'Atrasts: {{count}}',
+    trashContents: 'Pārvietojot šos vienumus uz atkritni, tiks pārvietots arī to saturs.',
+    trashItemContents:
+      'Pārvietojot šo vienumu ({{label}}) uz atkritni, tiks pārvietots arī tā saturs:',
+    trashSelection: 'Pārvietot atlasītos vienumus uz atkritni',
+    trashTitle: 'Pārvietot “{{title}}” uz atkritni',
     untrashableDocuments:
       'Dokumenti kolekcijās, kas neatbalsta atkritni, tiek neatgriezeniski dzēsti.',
   },

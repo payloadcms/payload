@@ -586,6 +586,8 @@ export const svTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    deleteContents: 'Om du raderar dessa objekt permanent raderas även deras innehåll.',
+    deleteItemContents: 'När du raderar detta objekt ({{label}}) raderas även innehållet:',
     folderLocation: 'Mappens plats',
     goTo: 'Gå till "{{name}}"',
     invalidParent: 'Välj ett annat överordnat dokument. Det här valet skulle skapa en loop.',
@@ -594,6 +596,7 @@ export const svTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Fler dokument visas inte',
     moveTo: 'Flytta till...',
     moveToRoot: 'Flytta till Roten',
+    moveToTrash: 'Flytta till papperskorgen',
     noParent: 'Ingen förälder',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Visar {{count}} dokument',
@@ -601,6 +604,11 @@ export const svTranslations: DefaultTranslationsObject = {
     removeFrom: 'Ta bort från {{label}}',
     searchLabel: 'Sök {{label}}',
     searchResults: 'Hittade {{count}}',
+    trashContents: 'Om du flyttar dessa objekt till papperskorgen flyttas även deras innehåll.',
+    trashItemContents:
+      'När du flyttar detta objekt ({{label}}) till papperskorgen flyttas även innehållet:',
+    trashSelection: 'Flytta markerade objekt till papperskorgen',
+    trashTitle: 'Flytta ”{{title}}” till papperskorgen',
     untrashableDocuments: 'Dokument i samlingar som inte stöder papperskorgen raderas permanent.',
   },
   llmInstructions: {

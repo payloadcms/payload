@@ -765,6 +765,12 @@ describe('Trash', () => {
 
         await expect(page.locator(`#perma-delete-${trashedPostDocOne.id}`)).toBeVisible()
         await expect(
+          page.locator(`#perma-delete-${trashedPostDocOne.id} .hierarchy-deletion-warning`),
+        ).toHaveCount(0)
+        await expect(
+          page.locator(`#perma-delete-${trashedPostDocOne.id} [data-dialog-action="confirm"]`),
+        ).toBeEnabled()
+        await expect(
           page.locator(`#perma-delete-${trashedPostDocOne.id} .dialog__body`),
         ).toContainText('You are about to permanently delete the Post')
 

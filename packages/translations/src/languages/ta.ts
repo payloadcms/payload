@@ -577,6 +577,8 @@ export const taTranslations: DefaultTranslationsObject = {
     yes: 'ஆம்',
   },
   hierarchy: {
+    deleteContents: 'இந்த உருப்படிகளை நிரந்தரமாக நீக்கினால் அவற்றின் உள்ளடக்கங்களும் நீக்கப்படும்.',
+    deleteItemContents: 'இந்த {{label}} என்பதை நீக்கும்போது, அதன் உள்ளடக்கமும் நீக்கப்படும்:',
     folderLocation: 'கோப்புறையின் இருப்பிடம்',
     goTo: '"{{name}}"க்கு செல்லுங்கள்',
     invalidParent: 'வேறொரு பெற்றோர் ஆவணத்தைத் தேர்ந்தெடுக்கவும். இந்தத் தேர்வு ஒரு சுழற்சியை உருவாக்கும்.',
@@ -585,6 +587,7 @@ export const taTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'மேலும் ஆவணங்கள் காட்டப்படவில்லை',
     moveTo: 'அடைப்பதற்கு...',
     moveToRoot: 'ரூட்டிற்கு நகருங்கள்',
+    moveToTrash: 'குப்பைக்கு நகர்த்து',
     noParent: 'பெற்றோர் இல்லை',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '{{count}} ஆவணம் காட்டப்படுகிறது',
@@ -592,6 +595,10 @@ export const taTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} இந்த தொகுப்பிலிருந்து நீக்கவும்',
     searchLabel: '{{label}} ஐ தேடு',
     searchResults: '{{count}} கிடைத்தன',
+    trashContents: 'இந்த உருப்படிகளைக் குப்பைக்கு நகர்த்தினால் அவற்றின் உள்ளடக்கங்களும் நகர்த்தப்படும்.',
+    trashItemContents: 'இந்த {{label}} என்பதைக் குப்பைக்கு நகர்த்தும்போது, அதன் உள்ளடக்கமும் நகர்த்தப்படும்:',
+    trashSelection: 'தேர்ந்தெடுத்த உருப்படிகளைக் குப்பைக்கு நகர்த்து',
+    trashTitle: '“{{title}}” என்பதைக் குப்பைக்கு நகர்த்து',
     untrashableDocuments: 'குப்பைத்தொட்டியை ஆதரிக்காத தொகுப்புகளில் உள்ள ஆவணங்கள் நிரந்தரமாக நீக்கப்படும்.',
   },
   llmInstructions: {

@@ -589,6 +589,9 @@ export const caTranslations: DefaultTranslationsObject = {
     yes: 'Sí',
   },
   hierarchy: {
+    deleteContents:
+      'Si suprimiu permanentment aquests elements, també se suprimirà el seu contingut.',
+    deleteItemContents: 'Quan suprimeixis aquest {{label}}, també en suprimiràs el contingut:',
     folderLocation: 'Ubicació de la carpeta',
     goTo: 'Vés a "{{name}}"',
     invalidParent: 'Trieu un altre document pare. Aquesta selecció crearia un cicle.',
@@ -597,6 +600,7 @@ export const caTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'No es mostren més documents',
     moveTo: 'Mou a...',
     moveToRoot: "Mou a l'arrel",
+    moveToTrash: 'Mou a la paperera',
     noParent: 'Sense Pare',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Es mostra {{count}} document',
@@ -604,6 +608,11 @@ export const caTranslations: DefaultTranslationsObject = {
     removeFrom: 'Elimina de {{label}}',
     searchLabel: 'Cerca {{label}}',
     searchResults: 'S’han trobat {{count}}',
+    trashContents: 'Si moveu aquests elements a la paperera, també es mourà el seu contingut.',
+    trashItemContents:
+      'Quan moguis aquest {{label}} a la paperera, també hi mouràs el seu contingut:',
+    trashSelection: 'Mou els elements seleccionats a la paperera',
+    trashTitle: 'Mou «{{title}}» a la paperera',
     untrashableDocuments:
       'Els documents de les col·leccions que no admeten la paperera se suprimeixen permanentment.',
   },

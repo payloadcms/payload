@@ -583,6 +583,8 @@ export const slTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
+    deleteContents: 'S trajnim izbrisom teh elementov bo izbrisana tudi njihova vsebina.',
+    deleteItemContents: 'Ko ta element ({{label}}) izbrišete, izbrišete tudi njegovo vsebino:',
     folderLocation: 'Lokacija mape',
     goTo: 'Pojdite na "{{name}}"',
     invalidParent: 'Izberite drug nadrejeni dokument. Ta izbira bi ustvarila zanko.',
@@ -591,6 +593,7 @@ export const slTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Drugi dokumenti niso prikazani',
     moveTo: 'Premakni v...',
     moveToRoot: 'Premakni v Root',
+    moveToTrash: 'Premakni v koš',
     noParent: 'Brez nadrejenega',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Prikazan je {{count}} dokument',
@@ -598,6 +601,11 @@ export const slTranslations: DefaultTranslationsObject = {
     removeFrom: 'Odstrani iz {{label}}',
     searchLabel: 'Iskanje {{label}}',
     searchResults: 'Najdeno: {{count}}',
+    trashContents: 'S premikom teh elementov v koš bo premaknjena tudi njihova vsebina.',
+    trashItemContents:
+      'Ko ta element ({{label}}) premaknete v koš, premaknete tudi njegovo vsebino:',
+    trashSelection: 'Premakni izbrane elemente v koš',
+    trashTitle: 'Premakni »{{title}}« v koš',
     untrashableDocuments: 'Dokumenti v zbirkah, ki ne podpirajo koša, se trajno izbrišejo.',
   },
   llmInstructions: {

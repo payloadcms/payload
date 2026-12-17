@@ -572,6 +572,8 @@ export const arTranslations: DefaultTranslationsObject = {
     yes: 'نعم',
   },
   hierarchy: {
+    deleteContents: 'سيؤدي حذف هذه العناصر نهائيًا إلى حذف محتوياتها أيضًا.',
+    deleteItemContents: 'عند حذف {{label}} هذا، ستحذف محتوياته أيضًا:',
     folderLocation: 'موقع المجلد',
     goTo: 'اذهب إلى "{{name}}"',
     invalidParent: 'اختر عنصرًا أبًا آخر. سيؤدي هذا الاختيار إلى إنشاء حلقة.',
@@ -580,6 +582,7 @@ export const arTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'لم يتم عرض مستندات أخرى',
     moveTo: 'الانتقال إلى...',
     moveToRoot: 'الانتقال إلى الجذر',
+    moveToTrash: 'نقل إلى سلة المهملات',
     noParent: 'لا والدين',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'عرض {{count}} مستند',
@@ -587,6 +590,10 @@ export const arTranslations: DefaultTranslationsObject = {
     removeFrom: 'إزالة من {{label}}',
     searchLabel: 'البحث {{label}}',
     searchResults: 'تم العثور على {{count}}',
+    trashContents: 'سيؤدي نقل هذه العناصر إلى سلة المهملات إلى نقل محتوياتها أيضًا.',
+    trashItemContents: 'عند نقل {{label}} هذا إلى سلة المهملات، ستنقل محتوياته أيضًا:',
+    trashSelection: 'نقل العناصر المحددة إلى سلة المهملات',
+    trashTitle: 'نقل «{{title}}» إلى سلة المهملات',
     untrashableDocuments: 'تُحذف المستندات في المجموعات التي لا تدعم سلة المهملات نهائيًا.',
   },
   llmInstructions: {

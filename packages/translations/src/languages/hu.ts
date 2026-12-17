@@ -593,6 +593,8 @@ export const huTranslations: DefaultTranslationsObject = {
     yes: 'Igen',
   },
   hierarchy: {
+    deleteContents: 'Ezen elemek végleges törlése a tartalmukat is törli.',
+    deleteItemContents: 'Ha törli ezt az elemet ({{label}}), a tartalma is törlődik:',
     folderLocation: 'Mappa helye',
     goTo: 'Ugrás ide: "{{name}}"',
     invalidParent: 'Válasszon másik szülődokumentumot. Ez a választás hurkot hozna létre.',
@@ -601,6 +603,7 @@ export const huTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'További dokumentumok nincsenek megjelenítve',
     moveTo: 'Áthelyezés ide...',
     moveToRoot: 'Áthelyezés a gyökérhez',
+    moveToTrash: 'Áthelyezés a kukába',
     noParent: 'Nincs Szülő',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '{{count}} dokumentum látható',
@@ -608,6 +611,10 @@ export const huTranslations: DefaultTranslationsObject = {
     removeFrom: 'Eltávolítás innen: {{label}}',
     searchLabel: 'Keresés {{label}}',
     searchResults: 'Találatok száma: {{count}}',
+    trashContents: 'Ezen elemek kukába helyezése a tartalmukat is áthelyezi.',
+    trashItemContents: 'Ha ezt az elemet ({{label}}) a kukába helyezi, a tartalma is átkerül:',
+    trashSelection: 'Kijelölt elemek áthelyezése a kukába',
+    trashTitle: '„{{title}}” áthelyezése a kukába',
     untrashableDocuments: 'A lomtárat nem támogató gyűjtemények dokumentumai véglegesen törlődnek.',
   },
   llmInstructions: {

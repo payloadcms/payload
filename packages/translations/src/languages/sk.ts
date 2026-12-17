@@ -581,6 +581,8 @@ export const skTranslations: DefaultTranslationsObject = {
     yes: 'Áno',
   },
   hierarchy: {
+    deleteContents: 'Trvalým odstránením týchto položiek sa odstráni aj ich obsah.',
+    deleteItemContents: 'Odstránením tejto položky ({{label}}) odstránite aj jej obsah:',
     folderLocation: 'Umiestnenie priečinka',
     goTo: 'Prejdite na "{{name}}"',
     invalidParent: 'Vyberte iný nadradený dokument. Tento výber by vytvoril cyklus.',
@@ -589,6 +591,7 @@ export const skTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Ďalšie dokumenty nie sú zobrazené',
     moveTo: 'Presunúť do...',
     moveToRoot: 'Presunúť do koreňa',
+    moveToTrash: 'Presunúť do koša',
     noParent: 'Žiadny rodič',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Zobrazuje sa {{count}} dokument',
@@ -596,6 +599,10 @@ export const skTranslations: DefaultTranslationsObject = {
     removeFrom: 'Odstrániť z {{label}}',
     searchLabel: 'Vyhľadávanie {{label}}',
     searchResults: 'Nájdené: {{count}}',
+    trashContents: 'Presunutím týchto položiek do koša sa presunie aj ich obsah.',
+    trashItemContents: 'Presunutím tejto položky ({{label}}) do koša presuniete aj jej obsah:',
+    trashSelection: 'Presunúť vybrané položky do koša',
+    trashTitle: 'Presunúť „{{title}}“ do koša',
     untrashableDocuments: 'Dokumenty v kolekciách, ktoré nepodporujú kôš, sa natrvalo odstránia.',
   },
   llmInstructions: {

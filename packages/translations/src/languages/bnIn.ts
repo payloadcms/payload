@@ -585,6 +585,8 @@ export const bnInTranslations: DefaultTranslationsObject = {
     yes: 'হ্যাঁ',
   },
   hierarchy: {
+    deleteContents: 'এই আইটেমগুলি স্থায়ীভাবে মুছে ফেললে সেগুলির বিষয়বস্তুও মুছে যাবে।',
+    deleteItemContents: 'এই {{label}} মুছে ফেললে এর বিষয়বস্তুও মুছে যাবে:',
     folderLocation: 'ফোল্ডারের অবস্থান',
     goTo: '"{{name}}" তে যান',
     invalidParent: 'অন্য একটি মূল নথি বেছে নিন। এই নির্বাচন একটি চক্র তৈরি করবে।',
@@ -593,6 +595,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'আরও ডকুমেন্ট দেখানো হয়নি',
     moveTo: 'সরানো হোক...',
     moveToRoot: 'রুটে সরান',
+    moveToTrash: 'ট্র্যাশে সরান',
     noParent: 'কোন মাতা-পিতা নেই',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '{{count}}টি ডকুমেন্ট দেখানো হচ্ছে',
@@ -600,6 +603,10 @@ export const bnInTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} থেকে সরান',
     searchLabel: '{{label}} অনুসন্ধান করুন',
     searchResults: '{{count}}টি পাওয়া গেছে',
+    trashContents: 'এই আইটেমগুলি ট্র্যাশে সরালে সেগুলির বিষয়বস্তুও সরানো হবে।',
+    trashItemContents: 'এই {{label}} ট্র্যাশে সরালে এর বিষয়বস্তুও সরানো হবে:',
+    trashSelection: 'নির্বাচিত আইটেমগুলি ট্র্যাশে সরান',
+    trashTitle: '“{{title}}” ট্র্যাশে সরান',
     untrashableDocuments: 'যেসব সংগ্রহ ট্র্যাশ সমর্থন করে না, সেগুলির নথি স্থায়ীভাবে মুছে ফেলা হয়।',
   },
   llmInstructions: {

@@ -559,6 +559,8 @@ export const zhTranslations: DefaultTranslationsObject = {
     yes: '是的',
   },
   hierarchy: {
+    deleteContents: '永久删除这些项目也会删除其内容。',
+    deleteItemContents: '删除此{{label}}时，其内容也将被删除：',
     folderLocation: '文件夹位置',
     goTo: '前往“{{name}}”',
     invalidParent: '请选择其他父文档。此选择会形成循环。',
@@ -567,6 +569,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: '还有未显示的文档',
     moveTo: '移动到……',
     moveToRoot: '移至根目录',
+    moveToTrash: '移至回收站',
     noParent: '无父项',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '显示 {{count}} 个文档',
@@ -574,6 +577,10 @@ export const zhTranslations: DefaultTranslationsObject = {
     removeFrom: '从 {{label}} 中移除',
     searchLabel: '搜索 {{label}}',
     searchResults: '找到 {{count}} 项',
+    trashContents: '将这些项目移至回收站也会移动其内容。',
+    trashItemContents: '将此{{label}}移至回收站时，其内容也会一并移入：',
+    trashSelection: '将所选项目移至回收站',
+    trashTitle: '将“{{title}}”移至回收站',
     untrashableDocuments: '不支持垃圾箱的集合中的文档会被永久删除。',
   },
   llmInstructions: {

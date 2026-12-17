@@ -590,6 +590,9 @@ export const ruTranslations: DefaultTranslationsObject = {
     yes: 'Да',
   },
   hierarchy: {
+    deleteContents: 'При безвозвратном удалении этих элементов также будет удалено их содержимое.',
+    deleteItemContents:
+      'При удалении этого элемента ({{label}}) его содержимое также будет удалено:',
     folderLocation: 'Расположение папки',
     goTo: 'Перейти к "{{name}}"',
     invalidParent: 'Выберите другой родительский документ. Этот выбор создаст цикл.',
@@ -598,6 +601,7 @@ export const ruTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Другие документы не показаны',
     moveTo: 'Переместить в...',
     moveToRoot: 'Перейти в Корень',
+    moveToTrash: 'Переместить в корзину',
     noParent: 'Нет родителя',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Показан {{count}} документ',
@@ -605,6 +609,11 @@ export const ruTranslations: DefaultTranslationsObject = {
     removeFrom: 'Удалить из {{label}}',
     searchLabel: 'Поиск {{label}}',
     searchResults: 'Найдено: {{count}}',
+    trashContents: 'При перемещении этих элементов в корзину также будет перемещено их содержимое.',
+    trashItemContents:
+      'При перемещении этого элемента ({{label}}) в корзину его содержимое также будет перемещено:',
+    trashSelection: 'Переместить выбранные элементы в корзину',
+    trashTitle: 'Переместить «{{title}}» в корзину',
     untrashableDocuments: 'Документы в коллекциях, не поддерживающих корзину, удаляются навсегда.',
   },
   llmInstructions: {

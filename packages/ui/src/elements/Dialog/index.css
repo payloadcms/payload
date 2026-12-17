@@ -82,11 +82,19 @@
   }
 
   .dialog:has(.dialog__header) .dialog__body {
-    padding-top: var(--spacer-2);
+    padding-block-start: var(--dialog-body-padding, var(--spacer-2));
   }
 
   .dialog:has(.dialog__footer) .dialog__body {
-    padding-bottom: var(--spacer-2);
+    padding-block-end: var(--dialog-body-padding, var(--spacer-2));
+  }
+
+  .dialog__body--padding-full {
+    --dialog-body-padding: var(--spacer-3);
+  }
+
+  .dialog__footer--wrap {
+    flex-wrap: wrap;
   }
 
   .dialog__footer {

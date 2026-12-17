@@ -584,6 +584,8 @@ export const enTranslations = {
     yes: 'Yes',
   },
   hierarchy: {
+    deleteContents: 'Permanently deleting these items will also delete their contents.',
+    deleteItemContents: 'When you delete this {{label}}, you’ll also delete its contents:',
     folderLocation: 'Folder location',
     goTo: 'Go to "{{name}}"',
     invalidParent: 'Choose a different parent. This selection would create a loop.',
@@ -592,6 +594,7 @@ export const enTranslations = {
     moreDocumentsNotShown: 'More documents not shown',
     moveTo: 'Move to...',
     moveToRoot: 'Move to Root',
+    moveToTrash: 'Move to trash',
     noParent: 'No Parent',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Showing {{count}} document',
@@ -599,6 +602,10 @@ export const enTranslations = {
     removeFrom: 'Remove from {{label}}',
     searchLabel: 'Search {{label}}',
     searchResults: 'Found {{count}}',
+    trashContents: 'Moving these items to Trash will also move their contents.',
+    trashItemContents: 'When you move this {{label}} to the trash, you’ll also move its contents:',
+    trashSelection: 'Move selected items to trash',
+    trashTitle: 'Move “{{title}}” to trash',
     untrashableDocuments: 'Documents in collections without Trash support are permanently deleted.',
   },
   llmInstructions: {

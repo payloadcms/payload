@@ -589,6 +589,8 @@ export const ptTranslations: DefaultTranslationsObject = {
     yes: 'Sim',
   },
   hierarchy: {
+    deleteContents: 'Eliminar permanentemente estes itens também eliminará o seu conteúdo.',
+    deleteItemContents: 'Ao excluir este item ({{label}}), você também excluirá seu conteúdo:',
     folderLocation: 'Localização da pasta',
     goTo: 'Ir para "{{name}}"',
     invalidParent: 'Escolha outro documento pai. Esta seleção criaria um ciclo.',
@@ -597,6 +599,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Há mais documentos não apresentados',
     moveTo: 'Mover para...',
     moveToRoot: 'Mover para Raiz',
+    moveToTrash: 'Mover para a lixeira',
     noParent: 'Sem Parentesco',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'A mostrar {{count}} documento',
@@ -604,6 +607,11 @@ export const ptTranslations: DefaultTranslationsObject = {
     removeFrom: 'Remover de {{label}}',
     searchLabel: 'Pesquisar {{label}}',
     searchResults: 'Encontrados: {{count}}',
+    trashContents: 'Mover estes itens para o lixo também moverá o seu conteúdo.',
+    trashItemContents:
+      'Ao mover este item ({{label}}) para a lixeira, você também moverá seu conteúdo:',
+    trashSelection: 'Mover os itens selecionados para a lixeira',
+    trashTitle: 'Mover “{{title}}” para a lixeira',
     untrashableDocuments:
       'Documentos em coleções que não oferecem suporte à lixeira são excluídos permanentemente.',
   },

@@ -1,12 +1,15 @@
 'use client'
 import React from 'react'
 
+import type { Props as ButtonProps } from '../../Button/types.js'
+
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { Button } from '../../Button/index.js'
 import { useModal } from '../../Modal/index.js'
 import { useDialogContext } from '../context.js'
 
 export type DialogConfirmProps = {
+  readonly buttonStyle?: ButtonProps['buttonStyle']
   readonly disabled?: boolean
   readonly label?: string
   readonly loadingLabel?: string
@@ -14,6 +17,7 @@ export type DialogConfirmProps = {
 }
 
 export const DialogConfirm: React.FC<DialogConfirmProps> = ({
+  buttonStyle,
   disabled,
   label,
   loadingLabel,
@@ -37,6 +41,7 @@ export const DialogConfirm: React.FC<DialogConfirmProps> = ({
 
   return (
     <Button
+      buttonStyle={buttonStyle}
       disabled={disabled || isConfirming}
       extraButtonProps={{ 'data-dialog-action': 'confirm' }}
       id={`${slug}-confirm`}

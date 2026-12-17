@@ -557,6 +557,8 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     yes: '是',
   },
   hierarchy: {
+    deleteContents: '永久刪除這些項目也會刪除其內容。',
+    deleteItemContents: '刪除此{{label}}時，其內容也將被刪除：',
     folderLocation: '資料夾位置',
     goTo: '前往「{{name}}」',
     invalidParent: '請選擇其他父文件。此選擇會形成循環。',
@@ -565,6 +567,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: '還有未顯示的文件',
     moveTo: '移動到...',
     moveToRoot: '移至根目錄',
+    moveToTrash: '移至垃圾桶',
     noParent: '無父項',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '顯示 {{count}} 份文件',
@@ -572,6 +575,10 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     removeFrom: '從 {{label}} 移除',
     searchLabel: '搜尋 {{label}}',
     searchResults: '找到 {{count}} 項',
+    trashContents: '將這些項目移至垃圾桶也會移動其內容。',
+    trashItemContents: '將此{{label}}移至垃圾桶時，其內容也會一併移入：',
+    trashSelection: '將所選項目移至垃圾桶',
+    trashTitle: '將「{{title}}」移至垃圾桶',
     untrashableDocuments: '不支援垃圾桶的集合中的文件會被永久刪除。',
   },
   llmInstructions: {

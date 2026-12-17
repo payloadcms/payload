@@ -591,6 +591,8 @@ export const roTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
+    deleteContents: 'Ștergerea definitivă a acestor elemente va șterge și conținutul lor.',
+    deleteItemContents: 'Când ștergi acest element ({{label}}), ștergi și conținutul său:',
     folderLocation: 'Locația folderului',
     goTo: 'Mergi la "{{name}}"',
     invalidParent: 'Alegeți un alt document părinte. Această selecție ar crea o buclă.',
@@ -599,6 +601,7 @@ export const roTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Alte documente nu sunt afișate',
     moveTo: 'Mută în...',
     moveToRoot: 'Mutați la Rădăcină',
+    moveToTrash: 'Mută în coșul de gunoi',
     noParent: 'Fără părinte',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Se afișează {{count}} document',
@@ -606,6 +609,11 @@ export const roTranslations: DefaultTranslationsObject = {
     removeFrom: 'Elimină din {{label}}',
     searchLabel: 'Caută {{label}}',
     searchResults: 'Rezultate găsite: {{count}}',
+    trashContents: 'Mutarea acestor elemente în coșul de gunoi va muta și conținutul lor.',
+    trashItemContents:
+      'Când muți acest element ({{label}}) în coșul de gunoi, muți și conținutul său:',
+    trashSelection: 'Mută elementele selectate în coșul de gunoi',
+    trashTitle: 'Mută „{{title}}” în coșul de gunoi',
     untrashableDocuments:
       'Documentele din colecțiile care nu acceptă coșul de gunoi sunt șterse definitiv.',
   },

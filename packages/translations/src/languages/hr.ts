@@ -584,6 +584,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
+    deleteContents: 'Trajnim brisanjem ovih stavki izbrisat će se i njihov sadržaj.',
+    deleteItemContents: 'Kada izbrišete ovu stavku ({{label}}), ćete izbrisati i njezin sadržaj:',
     folderLocation: 'Lokacija mape',
     goTo: 'Idite na "{{name}}"',
     invalidParent: 'Odaberite drugi nadređeni dokument. Ovaj bi odabir stvorio petlju.',
@@ -592,6 +594,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Dodatni dokumenti nisu prikazani',
     moveTo: 'Premjesti u...',
     moveToRoot: 'Premjesti na korijen',
+    moveToTrash: 'Premjesti u smeće',
     noParent: 'Bez nadređenog',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Prikazuje se {{count}} dokument',
@@ -599,6 +602,11 @@ export const hrTranslations: DefaultTranslationsObject = {
     removeFrom: 'Ukloni iz {{label}}',
     searchLabel: 'Pretraži {{label}}',
     searchResults: 'Pronađeno: {{count}}',
+    trashContents: 'Premještanjem ovih stavki u smeće premjestit će se i njihov sadržaj.',
+    trashItemContents:
+      'Kada premjestite ovu stavku ({{label}}) u smeće, premjestit ćete i njezin sadržaj:',
+    trashSelection: 'Premjesti odabrane stavke u smeće',
+    trashTitle: 'Premjesti „{{title}}” u smeće',
     untrashableDocuments: 'Dokumenti u zbirkama koje ne podržavaju koš trajno se brišu.',
   },
   llmInstructions: {

@@ -1,3 +1,5 @@
+import type { Request } from '@playwright/test'
+
 import { expect, test } from '@playwright/test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -5,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
 import type { Config } from './payload-types.js'
 
+import { runAxeScan } from '../__helpers/e2e/runAxeScan.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
@@ -64,7 +67,7 @@ test('bulk deleting a hierarchy item trashes it and its descendants', async ({ p
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
     await expect(confirmation).toContainText('trash')
-    await expect(confirmation.locator('#delete-forever')).toBeVisible()
+    await expect(confirmation.locator('.dialog__footer #delete-forever')).toBeVisible()
     await confirmation.locator('[data-dialog-action="confirm"]').click()
 
     await expect
@@ -131,7 +134,7 @@ test('shows when additional affected documents are omitted from the preview', as
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
     const preview = confirmation.locator('.hierarchy-deletion-warning')
     await expect(preview.locator('.hierarchy-deletion-warning__row')).toHaveCount(26)
-    await expect(preview.getByText('Showing 26 documents')).toBeVisible()
+    await expect(preview.locator('.hierarchy-deletion-warning__count')).toHaveCount(0)
     await expect(preview.getByText('More documents not shown')).toBeVisible()
     await expect(
       confirmation.getByText(
@@ -204,10 +207,17 @@ test('bulk deleting a hierarchy page previews and trashes its descendants', asyn
   }
 })
 
-test('switches between prefetched deletion previews without another request', async ({ page }) => {
+test('shows a compact hierarchy confirmation with accessible branch toggles', async ({
+  page,
+}, testInfo) => {
   const parent = await payload.create({
     collection: foldersSlug,
     data: { title: 'Permanent preview folder' },
+    overrideAccess: true,
+  })
+  await payload.create({
+    collection: foldersSlug,
+    data: { [folderFieldName]: parent.id, title: 'Empty nested folder' },
     overrideAccess: true,
   })
   const child = await payload.create({
@@ -228,6 +238,21 @@ test('switches between prefetched deletion previews without another request', as
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    const emptyBranch = confirmation
+      .locator('.hierarchy-deletion-warning__item')
+      .filter({
+        has: page.getByRole('link', { name: /^Empty nested folder/ }),
+      })
+      .last()
+    await expect(emptyBranch.getByText('No documents', { exact: true })).toBeVisible()
+    await emptyBranch
+      .getByRole('button', { name: 'Collapse: Empty nested folder', exact: true })
+      .click()
+    await expect(emptyBranch.getByText('No documents', { exact: true })).toHaveCount(0)
+    await emptyBranch
+      .getByRole('button', { name: 'Expand: Empty nested folder', exact: true })
+      .click()
+    await expect(emptyBranch.getByText('No documents', { exact: true })).toBeVisible()
     await expect(
       confirmation.getByRole('link', {
         name: /Permanent preview folder.*Open in new tab/,
@@ -253,24 +278,105 @@ test('switches between prefetched deletion previews without another request', as
     await expect(documentTab.getByRole('heading', { name: child.title, exact: true })).toBeVisible()
     await documentTab.close()
     await expect(confirmation).toBeVisible()
-    const headings = confirmation.locator('.hierarchy-deletion-warning__headings')
-    await expect(headings.getByText('Document', { exact: true })).toBeVisible()
-    await expect(headings.getByText('Collection', { exact: true })).toBeVisible()
-    await expect(headings.getByText('Actions', { exact: true })).toBeVisible()
+    await expect(confirmation.locator('.hierarchy-deletion-warning__headings')).toHaveCount(0)
+    await expect(confirmation.locator('.tree-connectors')).toHaveCount(0)
+    await expect(childRow).toHaveAttribute('data-layout', 'floating')
+    await expect(childRow).toHaveCSS('min-block-size', '32px')
+    await expect(childRow.locator('.hierarchy-deletion-warning__icon')).toHaveCSS(
+      'inline-size',
+      '24px',
+    )
+    await expect(childRow.locator('.deletion-page-icon .icon--document')).toHaveAttribute(
+      'width',
+      '24',
+    )
+    await expect(childRow.locator('.deletion-page-icon .icon--document')).toBeVisible()
+    const collapseParent = confirmation.getByRole('button', {
+      name: `Collapse: ${parent.title}`,
+      exact: true,
+    })
+    await expect(collapseParent).toHaveClass(/tree-row__default-toggle/)
+    await expect(collapseParent).toHaveAttribute('aria-expanded', 'true')
+    await collapseParent.focus()
+    await page.keyboard.press('Enter')
+    await expect(childRow).toHaveCount(0)
+    const expandParent = confirmation.getByRole('button', {
+      name: `Expand: ${parent.title}`,
+      exact: true,
+    })
+    await expect(expandParent).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(childRow).toBeVisible()
+    await expect(collapseParent).toHaveCSS('inline-size', '24px')
+    const parentRow = confirmation.locator('.hierarchy-deletion-warning__row').filter({
+      has: page.getByRole('button', { name: `Collapse: ${parent.title}`, exact: true }),
+    })
+    await expect(parentRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await childRow.hover()
+    await expect(childRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await collapseParent.hover()
+    await expect(parentRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(collapseParent).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(collapseParent).toHaveCSS('block-size', '24px')
+    for (const [selector, expectedOffset] of [
+      ['.tree-row__default-toggle', 6],
+      ['.hierarchy-deletion-warning__icon', 30],
+      ['.hierarchy-deletion-warning__title', 62],
+    ] as const) {
+      await expect
+        .poll(async () => {
+          const rowLeft = await parentRow.evaluate(
+            (element) => element.getBoundingClientRect().left,
+          )
+          const contentLeft = await parentRow
+            .locator(selector)
+            .evaluate((element) => element.getBoundingClientRect().left)
+          return Math.abs(contentLeft - rowLeft - expectedOffset)
+        })
+        .toBeLessThan(1)
+    }
     await expect
       .poll(async () => {
-        const documentHeadingLeft = await headings
-          .getByText('Document', { exact: true })
-          .evaluate((element) => element.getBoundingClientRect().left)
-        const iconLeft = await confirmation
+        const parentIcon = await parentRow
           .locator('.hierarchy-deletion-warning__icon')
-          .first()
           .evaluate((element) => element.getBoundingClientRect().left)
-        return Math.abs(documentHeadingLeft - iconLeft)
+        const childIcon = await childRow
+          .locator('.hierarchy-deletion-warning__icon')
+          .evaluate((element) => element.getBoundingClientRect().left)
+        return Math.abs(childIcon - parentIcon - 24)
       })
       .toBeLessThan(1)
-    await expect(childRow.locator('.deletion-page-icon .icon--document')).toBeVisible()
+    await expect
+      .poll(async () => {
+        const parentLabel = await parentRow
+          .locator('.hierarchy-deletion-warning__collection-cell')
+          .evaluate((element) => element.getBoundingClientRect().right)
+        const childLabel = await childRow
+          .locator('.hierarchy-deletion-warning__collection-cell')
+          .evaluate((element) => element.getBoundingClientRect().right)
+        return Math.abs(parentLabel - childLabel)
+      })
+      .toBeLessThan(1)
+
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
+    const html = page.locator('html')
+    const hadEnhancedContrast = (await html.getAttribute('data-enhanced-contrast')) !== null
+    await html.evaluate((element) => element.setAttribute('data-enhanced-contrast', ''))
+    try {
+      const scan = await runAxeScan({
+        include: ['#hierarchy-list-confirm-delete-many-docs'],
+        page,
+        testInfo,
+      })
+      // eslint-disable-next-line payload/no-flaky-assertions -- Axe returns a completed scan snapshot.
+      expect(scan.violations).toEqual([])
+    } finally {
+      await html.evaluate(
+        (element, enabled) => element.toggleAttribute('data-enhanced-contrast', enabled),
+        hadEnhancedContrast,
+      )
+    }
+
     await expect(
       confirmation.getByText(
         'Documents in collections without Trash support are permanently deleted.',
@@ -280,64 +386,68 @@ test('switches between prefetched deletion previews without another request', as
     await page.setViewportSize({ height: 800, width: 390 })
     const preview = confirmation.locator('.hierarchy-deletion-warning')
     const previewScroll = preview.locator('.hierarchy-deletion-warning__scroll')
-    const refreshButton = preview.getByRole('button', { name: 'Refresh' })
-    await expect(headings).toBeVisible()
     await expect(previewScroll).toHaveAttribute('tabindex', '0')
     await expect(previewScroll).toHaveCSS('scrollbar-width', 'thin')
-    await expect(refreshButton).toBeVisible()
-    await expect
-      .poll(() =>
-        refreshButton.evaluate((element) => element.getBoundingClientRect().right <= innerWidth),
-      )
-      .toBe(true)
+    await expect(preview.getByRole('button', { name: 'Refresh' })).toHaveCount(0)
     await expect
       .poll(() => previewScroll.evaluate((element) => element.scrollWidth - element.clientWidth))
-      .toBeGreaterThan(0)
-    const refreshButtonLeft = await refreshButton.evaluate(
-      (element) => element.getBoundingClientRect().left,
-    )
+      .toBeLessThanOrEqual(1)
+    await expect(confirmation.locator('.dialog__footer #delete-forever')).toBeVisible()
+    await expect
+      .poll(() => confirmation.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1)
     await previewScroll.focus()
-    await expect
-      .poll(() =>
-        previewScroll.evaluate((element) => {
-          element.scrollLeft = element.scrollWidth
-          return element.scrollLeft
-        }),
-      )
-      .toBeGreaterThan(0)
-    await expect
-      .poll(() => refreshButton.evaluate((element) => element.getBoundingClientRect().left))
-      .toBe(refreshButtonLeft)
+    await expect(previewScroll).toBeFocused()
+    await expect(childRow.getByRole('link', { name: /About page.*Open in new tab/ })).toBeVisible()
     await page.setViewportSize({ height: 800, width: 1280 })
 
-    const skipTrashCheckbox = confirmation.locator('#delete-forever')
-    const skipTrashRow = confirmation.locator('.checkbox-input')
-    await expect(skipTrashRow.locator('label')).toHaveText('Skip trash and delete permanently')
-    await expect(skipTrashRow).toHaveCSS('cursor', 'default')
-    await expect(skipTrashCheckbox).toHaveCSS('cursor', 'pointer')
-    await expect(skipTrashRow.locator('label')).toHaveCSS('cursor', 'pointer')
-
-    const anotherPreviewRequest = page
-      .waitForRequest((request) => request.method() === 'POST', {
-        timeout: 1000,
-      })
-      .then(
-        () => true,
-        () => false,
-      )
-
-    await confirmation.locator('#delete-forever').check()
+    await expect(confirmation.locator('.dialog__footer #delete-forever')).toBeVisible()
+    await expect(confirmation.locator('.dialog')).toHaveClass(/dialog--medium/)
+    await expect(confirmation.locator('.dialog__body')).toHaveClass(/dialog__body--padding-full/)
+    await expect(confirmation.locator('.dialog__body')).toHaveCSS('padding-block', '16px')
+    await expect(confirmation.getByRole('heading')).toHaveText(`Move “${parent.title}” to trash`)
+    await expect(confirmation.locator('.hierarchy-deletion-warning__description')).toHaveText(
+      'When you move this Folder to the trash, you’ll also move its contents:',
+    )
+    await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveText('Move to trash')
+    await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveClass(
+      /btn--style-destructive/,
+    )
+    const permanentToggle = confirmation.getByRole('checkbox', {
+      name: 'Skip trash and delete permanently',
+    })
+    await expect(confirmation.locator('.hierarchy-deletion-warning #delete-forever')).toHaveCount(0)
+    const newPreviewRequests: Request[] = []
+    const countPreviewRequest = (request: Request) => {
+      newPreviewRequests.push(request)
+    }
+    page.on('request', countPreviewRequest)
+    await permanentToggle.focus()
+    await page.keyboard.press('Space')
+    await expect(permanentToggle).toBeChecked()
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText(
       'Permanently Delete',
     )
-    await confirmation.locator('#delete-forever').uncheck()
+    await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveText('Delete')
+    await expect(confirmation.getByRole('heading')).toHaveText(`Delete "${parent.title}"`)
+    await expect(confirmation.locator('.hierarchy-deletion-warning__description')).toHaveText(
+      'When you delete this Folder, you’ll also delete its contents:',
+    )
+    await page.keyboard.press('Space')
+    await expect(permanentToggle).not.toBeChecked()
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText('Trash')
-    await confirmation.locator('#delete-forever').check()
-    await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText(
-      'Permanently Delete',
-    )
-    await expect.poll(() => anotherPreviewRequest).toBe(false)
-
+    await expect(confirmation.getByRole('heading')).toHaveText(`Move “${parent.title}” to trash`)
+    page.off('request', countPreviewRequest)
+    await expect
+      .poll(
+        () =>
+          newPreviewRequests.filter(
+            (request) =>
+              request.method() === 'POST' &&
+              request.postData()?.includes('get-hierarchy-deletion-preview'),
+          ).length,
+      )
+      .toBe(0)
     await confirmation.locator('[data-dialog-action="confirm"]').click()
     await expect
       .poll(
@@ -348,9 +458,9 @@ test('switches between prefetched deletion previews without another request', as
               trash: true,
               where: { id: { equals: child.id } },
             })
-          ).docs.length,
+          ).docs[0]?.deletedAt,
       )
-      .toBe(0)
+      .toBeTruthy()
   } finally {
     await payload
       .delete({
@@ -371,9 +481,7 @@ test('switches between prefetched deletion previews without another request', as
   }
 })
 
-test('refreshes the deletion preview after a document moves to another folder', async ({
-  page,
-}) => {
+test('refreshes the deletion preview when reopening after a document moves', async ({ page }) => {
   const source = await payload.create({
     collection: foldersSlug,
     data: { title: 'Source folder' },
@@ -397,7 +505,7 @@ test('refreshes the deletion preview after a document moves to another folder', 
     await page.locator('.popup__content #action-delete').click()
 
     const confirmation = page.getByRole('alertdialog', {
-      name: 'Confirm deletion',
+      name: `Move “${source.title}” to trash`,
     })
     const documentRow = confirmation.locator('.hierarchy-deletion-warning__row', {
       hasText: document.title,
@@ -412,7 +520,9 @@ test('refreshes the deletion preview after a document moves to another folder', 
     })
     await expect(documentRow).toBeVisible()
 
-    await confirmation.getByRole('button', { name: 'Refresh' }).click()
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.locator('.doc-controls__popup').click()
+    await page.locator('.popup__content #action-delete').click()
     await expect(documentRow).toHaveCount(0)
     await expect(confirmation.locator('[data-dialog-action="confirm"]')).toBeEnabled()
   } finally {
@@ -464,7 +574,7 @@ test('explains why assigned content is deleted permanently when Trash is unavail
     await page.locator('.popup__content #action-delete').click()
 
     const confirmation = page.getByRole('alertdialog', {
-      name: 'Confirm deletion',
+      name: `Move “${folder.title}” to trash`,
     })
     const row = confirmation.locator('.hierarchy-deletion-warning__row', {
       hasText: content.title,
@@ -477,15 +587,60 @@ test('explains why assigned content is deleted permanently when Trash is unavail
         'Documents in collections without Trash support are permanently deleted.',
       ),
     ).toBeVisible()
-    await expect(confirmation.locator('.checkbox-input label')).toHaveText(
-      'Skip trash and delete permanently',
-    )
-
-    await confirmation.locator('#delete-forever').check()
+    const footerToggle = confirmation.locator('.dialog__footer #delete-forever')
+    await expect(footerToggle).toBeVisible()
     await expect(
-      confirmation.getByText(
-        'Documents in collections without Trash support are permanently deleted.',
+      row.locator('.hierarchy-deletion-warning__warning-icon .icon--warning'),
+    ).toBeVisible()
+    await expect(
+      confirmation.locator('.hierarchy-deletion-warning__notice .icon--warning'),
+    ).toBeVisible()
+    await expect(row.locator('.hierarchy-deletion-warning__warning-icon')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    const initialDialogHeight = await confirmation.evaluate(
+      (element) => element.getBoundingClientRect().height,
+    )
+    await footerToggle.check()
+    const permanentConfirmation = page.getByRole('alertdialog', {
+      name: `Delete "${folder.title}"`,
+    })
+    await expect(
+      permanentConfirmation.locator(
+        '.hierarchy-deletion-warning__row .hierarchy-deletion-warning__warning-icon',
       ),
+    ).toHaveCount(0)
+    await expect(permanentConfirmation.locator('.hierarchy-deletion-warning__notice')).toHaveText(
+      'Documents in collections without Trash support are permanently deleted.',
+    )
+    await expect(
+      permanentConfirmation.locator('.hierarchy-deletion-warning__notice .icon--trash'),
+    ).toHaveCount(0)
+    await expect(
+      permanentConfirmation.locator('.hierarchy-deletion-warning__notice .icon--warning'),
+    ).toBeVisible()
+    await expect
+      .poll(async () =>
+        Math.abs(
+          (await permanentConfirmation.evaluate(
+            (element) => element.getBoundingClientRect().height,
+          )) - initialDialogHeight,
+        ),
+      )
+      .toBeLessThan(1)
+    await expect(permanentConfirmation.locator('[data-dialog-action="confirm"]')).toHaveText(
+      'Delete',
+    )
+    await permanentConfirmation.locator('.dialog__footer #delete-forever').uncheck()
+    await expect(confirmation.locator('.hierarchy-deletion-warning__notice')).toHaveText(
+      'Documents in collections without Trash support are permanently deleted.',
+    )
+    await expect(
+      confirmation.locator('.hierarchy-deletion-warning__notice .icon--warning'),
+    ).toBeVisible()
+    await expect(
+      confirmation.locator('.hierarchy-deletion-warning__notice .icon--trash'),
     ).toHaveCount(0)
   } finally {
     await payload
@@ -502,7 +657,7 @@ test('explains why assigned content is deleted permanently when Trash is unavail
   }
 })
 
-test('keeps confirmation disabled while the deletion preview loads or fails', async ({ page }) => {
+test('keeps the preview height stable while loading, loaded, or failed', async ({ page }) => {
   const folder = await payload.create({
     collection: foldersSlug,
     data: { title: 'Preview gate folder' },
@@ -513,6 +668,7 @@ test('keeps confirmation disabled while the deletion preview loads or fails', as
     releasePreview = resolve
   })
   let interceptedPreviews = 0
+  let failPreview = false
 
   await page.route('**/*', async (route) => {
     const request = route.request()
@@ -522,13 +678,18 @@ test('keeps confirmation disabled while the deletion preview loads or fails', as
     ) {
       interceptedPreviews += 1
       await blockedPreview
-      await route.abort().catch(() => {})
+      if (failPreview) {
+        await route.abort().catch(() => {})
+      } else {
+        await route.continue()
+      }
       return
     }
     await route.continue()
   })
 
   try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await initPage({ page, serverURL })
     await page.goto(new AdminUrlUtil(serverURL, foldersSlug).hierarchy)
     const rowCheckbox = page.locator(`tr[data-id="${folder.id}"]`).getByRole('checkbox')
@@ -538,14 +699,84 @@ test('keeps confirmation disabled while the deletion preview loads or fails', as
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
     const confirmButton = confirmation.locator('[data-dialog-action="confirm"]')
+    const preview = confirmation.locator('.hierarchy-deletion-warning__scroll')
+    const panel = confirmation.locator('.hierarchy-deletion-warning__table')
+    const skeletons = confirmation.locator('.hierarchy-deletion-warning__skeleton-row')
     await expect.poll(() => interceptedPreviews).toBeGreaterThan(0)
     await expect(confirmButton).toBeDisabled()
+    await expect(preview).toHaveAttribute('aria-busy', 'true')
+    await expect(preview).toHaveCSS('overflow-y', 'clip')
+    await expect(panel).toHaveCSS('block-size', '234px')
+    await expect(preview).toHaveCSS('padding-block', '4px')
+    await expect(skeletons).toHaveCount(7)
+    await expect(
+      confirmation.locator('.hierarchy-deletion-warning__loading [role="status"]'),
+    ).toHaveText('Loading')
+    await expect(skeletons.first().locator('.shimmer-effect__shine').first()).toHaveCSS(
+      'animation-name',
+      'none',
+    )
+    const loadingModalHeight = await confirmation.evaluate(
+      (element) => element.getBoundingClientRect().height,
+    )
 
     releasePreview()
-    await expect(confirmation.locator('.hierarchy-deletion-warning__status')).toHaveText(
+    await expect(skeletons).toHaveCount(0)
+    await expect(preview).toHaveAttribute('aria-busy', 'false')
+    await expect(preview).toHaveCSS('overflow-y', 'auto')
+    const emptyLabel = preview.getByText('No documents', { exact: true })
+    await expect(emptyLabel).toBeVisible()
+    await expect
+      .poll(async () => {
+        const labelLeft = await emptyLabel.evaluate(
+          (element) => element.getBoundingClientRect().left,
+        )
+        const parentIconLeft = await preview
+          .locator('.hierarchy-deletion-warning__row .hierarchy-deletion-warning__icon')
+          .first()
+          .evaluate((element) => element.getBoundingClientRect().left)
+        return Math.abs(labelLeft - parentIconLeft - 32)
+      })
+      .toBeLessThan(1)
+
+    await expect(
+      confirmation.getByRole('link', { name: /Preview gate folder.*Open in new tab/ }),
+    ).toBeVisible()
+    await expect(confirmButton).toBeEnabled()
+    await expect(panel).toHaveCSS('block-size', '234px')
+    await expect(preview).toHaveCSS('padding-block', '4px')
+    await expect
+      .poll(async () =>
+        Math.abs(
+          (await confirmation.evaluate((element) => element.getBoundingClientRect().height)) -
+            loadingModalHeight,
+        ),
+      )
+      .toBeLessThan(1)
+
+    failPreview = true
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(confirmation.locator('.hierarchy-deletion-warning__status > span')).toHaveText(
       'An unknown error has occurred.',
     )
     await expect(confirmButton).toBeDisabled()
+    await expect(panel).toHaveCSS('block-size', '234px')
+    await expect(preview).toHaveCSS('padding-block', '4px')
+    await expect
+      .poll(async () =>
+        Math.abs(
+          (await confirmation.evaluate((element) => element.getBoundingClientRect().height)) -
+            loadingModalHeight,
+        ),
+      )
+      .toBeLessThan(1)
+    failPreview = false
+    await expect(confirmation.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0)
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(confirmButton).toBeEnabled()
+    await expect(confirmation.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0)
   } finally {
     releasePreview()
     await page.unroute('**/*').catch(() => {})
@@ -591,6 +822,11 @@ test('shows an unrelated selected document alongside a selected folder', async (
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    await expect(confirmation.locator('#delete-forever')).toHaveCount(0)
+    await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveText('Delete')
+    await expect(confirmation.locator('.hierarchy-deletion-warning__notice')).toHaveText(
+      'Documents in collections without Trash support are permanently deleted.',
+    )
     const preview = confirmation.locator('.hierarchy-deletion-warning')
     await expect(preview.getByText(folder.title)).toBeVisible()
     await expect(preview.getByText(content.title)).toBeVisible()
@@ -615,6 +851,59 @@ test('shows an unrelated selected document alongside a selected folder', async (
       .catch(() => {})
     await payload
       .delete({ collection: contentSlug, id: content.id, overrideAccess: true })
+      .catch(() => {})
+  }
+})
+
+test('fits seven preview rows without scrolling and scrolls for an eighth', async ({ page }) => {
+  const folder = await payload.create({
+    collection: foldersSlug,
+    data: { title: 'Seven-row preview' },
+    overrideAccess: true,
+  })
+
+  try {
+    for (let index = 0; index < 6; index++) {
+      await payload.create({
+        collection: contentSlug,
+        data: { [folderFieldName]: folder.id, title: `Preview document ${index + 1}` },
+        overrideAccess: true,
+      })
+    }
+
+    await initPage({ page, serverURL })
+    await page.goto(new AdminUrlUtil(serverURL, foldersSlug).hierarchy)
+    await expect(async () => {
+      const checkbox = page.locator(`tr[data-id="${folder.id}"]`).getByRole('checkbox')
+      await checkbox.uncheck()
+      await checkbox.check()
+      await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+    }).toPass()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+
+    const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
+    const rows = confirmation.locator('.hierarchy-deletion-warning__row')
+    const scroll = confirmation.locator('.hierarchy-deletion-warning__scroll')
+    await expect(rows).toHaveCount(7)
+    await expect
+      .poll(() => scroll.evaluate((element) => element.scrollHeight - element.clientHeight))
+      .toBe(0)
+
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await payload.create({
+      collection: contentSlug,
+      data: { [folderFieldName]: folder.id, title: 'Eighth preview row' },
+      overrideAccess: true,
+    })
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(rows).toHaveCount(8)
+    await expect
+      .poll(() => scroll.evaluate((element) => element.scrollHeight - element.clientHeight))
+      .toBeGreaterThan(0)
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+  } finally {
+    await payload
+      .delete({ collection: foldersSlug, id: folder.id, overrideAccess: true, trash: true })
       .catch(() => {})
   }
 })

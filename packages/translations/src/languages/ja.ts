@@ -584,6 +584,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     yes: 'はい',
   },
   hierarchy: {
+    deleteContents: 'これらの項目を完全に削除すると、その内容も削除されます。',
+    deleteItemContents: 'この{{label}}を削除すると、その内容も削除されます：',
     folderLocation: 'フォルダーの場所',
     goTo: '「{{name}}」へ移動してください。',
     invalidParent: '別の親ドキュメントを選択してください。この選択では循環が発生します。',
@@ -592,6 +594,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: '表示されていないドキュメントがあります',
     moveTo: '移動先...',
     moveToRoot: 'ルートに移動',
+    moveToTrash: 'ゴミ箱に移動',
     noParent: '親なし',
     noResults: '「{{query}}」に一致する結果がありません',
     previewDocumentsShown_one: '{{count}} 件のドキュメントを表示',
@@ -599,6 +602,10 @@ export const jaTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} から削除',
     searchLabel: '{{label}}を検索する',
     searchResults: '{{count}}件見つかりました',
+    trashContents: 'これらの項目をゴミ箱に移動すると、その内容も移動されます。',
+    trashItemContents: 'この{{label}}をゴミ箱に移動すると、その内容も移動されます：',
+    trashSelection: '選択した項目をゴミ箱に移動',
+    trashTitle: '「{{title}}」をゴミ箱に移動',
     untrashableDocuments: 'ゴミ箱に対応していないコレクションのドキュメントは完全に削除されます。',
   },
   llmInstructions: {

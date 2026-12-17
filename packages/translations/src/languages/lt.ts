@@ -589,6 +589,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     yes: 'Taip',
   },
   hierarchy: {
+    deleteContents: 'Visam laikui ištrynus šiuos elementus, bus ištrintas ir jų turinys.',
+    deleteItemContents: 'Ištrinant šį elementą ({{label}}), bus ištrintas ir jo turinys:',
     folderLocation: 'Aplanko vieta',
     goTo: 'Eikite į "{{name}}"',
     invalidParent: 'Pasirinkite kitą pirminį dokumentą. Šis pasirinkimas sukurtų ciklą.',
@@ -597,6 +599,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Daugiau dokumentų nerodoma',
     moveTo: 'Perkelti į...',
     moveToRoot: 'Perkelti į šaknį',
+    moveToTrash: 'Perkelti į šiukšlinę',
     noParent: 'Be tėvų',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Rodomas {{count}} dokumentas',
@@ -604,6 +607,11 @@ export const ltTranslations: DefaultTranslationsObject = {
     removeFrom: 'Pašalinti iš {{label}}',
     searchLabel: 'Ieškoti {{label}}',
     searchResults: 'Rasta: {{count}}',
+    trashContents: 'Perkėlus šiuos elementus į šiukšlinę, bus perkeltas ir jų turinys.',
+    trashItemContents:
+      'Perkeliant šį elementą ({{label}}) į šiukšlinę, bus perkeltas ir jo turinys:',
+    trashSelection: 'Perkelti pasirinktus elementus į šiukšlinę',
+    trashTitle: 'Perkelti „{{title}}“ į šiukšlinę',
     untrashableDocuments:
       'Kolekcijų, kuriose nepalaikoma šiukšliadėžė, dokumentai ištrinami visam laikui.',
   },

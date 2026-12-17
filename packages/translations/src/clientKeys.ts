@@ -201,6 +201,11 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'fields:toggleBlock',
   'fields:uploadNewLabel',
 
+  'hierarchy:moveToTrash',
+  'hierarchy:trashSelection',
+  'hierarchy:trashTitle',
+  'hierarchy:deleteContents',
+  'hierarchy:deleteItemContents',
   'hierarchy:folderLocation',
   'hierarchy:goTo',
   'hierarchy:itemsMovedTo',
@@ -214,6 +219,8 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'hierarchy:removeFrom',
   'hierarchy:searchLabel',
   'hierarchy:searchResults',
+  'hierarchy:trashContents',
+  'hierarchy:trashItemContents',
   'hierarchy:untrashableDocuments',
 
   'general:accessibilitySettings',

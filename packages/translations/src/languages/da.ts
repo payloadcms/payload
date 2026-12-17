@@ -584,6 +584,8 @@ export const daTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    deleteContents: 'Hvis du sletter disse elementer permanent, slettes deres indhold også.',
+    deleteItemContents: 'Når du sletter dette {{label}}, slettes indholdet også:',
     folderLocation: 'Mappeplacering',
     goTo: 'Gå til "{{name}}"',
     invalidParent: 'Vælg et andet overordnet dokument. Dette valg ville skabe en løkke.',
@@ -592,6 +594,7 @@ export const daTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Flere dokumenter vises ikke',
     moveTo: 'Flyt til...',
     moveToRoot: 'Flyt til Rod',
+    moveToTrash: 'Flyt til papirkurven',
     noParent: 'Ingen Forælder',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Viser {{count}} dokument',
@@ -599,6 +602,10 @@ export const daTranslations: DefaultTranslationsObject = {
     removeFrom: 'Fjern fra {{label}}',
     searchLabel: 'Søg {{label}}',
     searchResults: 'Fandt {{count}}',
+    trashContents: 'Hvis du flytter disse elementer til papirkurven, flyttes deres indhold også.',
+    trashItemContents: 'Når du flytter dette {{label}} til papirkurven, flyttes indholdet også:',
+    trashSelection: 'Flyt valgte elementer til papirkurven',
+    trashTitle: 'Flyt “{{title}}” til papirkurven',
     untrashableDocuments:
       'Dokumenter i samlinger, der ikke understøtter papirkurven, slettes permanent.',
   },

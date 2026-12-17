@@ -580,6 +580,8 @@ export const etTranslations: DefaultTranslationsObject = {
     yes: 'Jah',
   },
   hierarchy: {
+    deleteContents: 'Nende üksuste jäädavalt kustutamisel kustutatakse ka nende sisu.',
+    deleteItemContents: 'Kui kustutad selle üksuse ({{label}}), kustutatakse ka selle sisu:',
     folderLocation: 'Kausta asukoht',
     goTo: 'Mine "{{name}}" juurde',
     invalidParent: 'Valige teine ülemdokument. See valik tekitaks tsükli.',
@@ -588,6 +590,7 @@ export const etTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Rohkem dokumente ei kuvata',
     moveTo: 'Liiguta...',
     moveToRoot: 'Liikuge juurikasse',
+    moveToTrash: 'Teisalda prügikasti',
     noParent: 'Ei Vanem',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Kuvatakse {{count}} dokument',
@@ -595,6 +598,11 @@ export const etTranslations: DefaultTranslationsObject = {
     removeFrom: 'Eemalda {{label}}-st',
     searchLabel: 'Otsi {{label}}',
     searchResults: 'Leitud: {{count}}',
+    trashContents: 'Nende üksuste prügikasti teisaldamisel teisaldatakse ka nende sisu.',
+    trashItemContents:
+      'Kui teisaldad selle üksuse ({{label}}) prügikasti, teisaldatakse ka selle sisu:',
+    trashSelection: 'Teisalda valitud üksused prügikasti',
+    trashTitle: 'Teisalda „{{title}}“ prügikasti',
     untrashableDocuments: 'Prügikasti mittetoetavate kogude dokumendid kustutatakse jäädavalt.',
   },
   llmInstructions: {

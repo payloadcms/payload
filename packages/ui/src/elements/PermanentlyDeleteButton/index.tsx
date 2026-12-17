@@ -178,27 +178,37 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
                   />
                 </span>
               )}
-              <HierarchyDeletionWarning
-                bulk
-                collections={[collectionConfig]}
-                hasDeletePermission
-                hasTrashPermission
-                id={warningID}
-                isOpen={isModalOpen(modalSlug)}
-                modalSlug={modalSlug}
-                onReadyChange={setPreviewReady}
-                permanentlyDelete
-                selections={{ [collectionSlug]: { ids: [id] } }}
-                viewType="trash"
-              />
+              {collectionConfig.hierarchy && (
+                <HierarchyDeletionWarning
+                  bulk
+                  collections={[collectionConfig]}
+                  hasDeletePermission
+                  hasTrashPermission
+                  id={warningID}
+                  isOpen={isModalOpen(modalSlug)}
+                  modalSlug={modalSlug}
+                  onReadyChange={setPreviewReady}
+                  permanentlyDelete
+                  selections={{ [collectionSlug]: { ids: [id] } }}
+                  viewType="trash"
+                />
+              )}
             </Fragment>
           }
+          bodyPadding={collectionConfig.hierarchy ? 'full' : undefined}
           className={collectionConfig.hierarchy ? 'hierarchy-deletion-dialog' : undefined}
+          confirmButtonStyle={collectionConfig.hierarchy ? 'destructive' : undefined}
           confirmDisabled={Boolean(collectionConfig.hierarchy) && !previewReady}
           confirmingLabel={t('general:deleting')}
-          heading={t('general:confirmDeletion')}
+          confirmLabel={collectionConfig.hierarchy ? t('general:permanentlyDelete') : undefined}
+          heading={
+            collectionConfig.hierarchy
+              ? t('general:deleteLabel', { label: `"${titleFromProps || title || id}"` })
+              : t('general:confirmDeletion')
+          }
           modalSlug={modalSlug}
           onConfirm={handleDelete}
+          size={collectionConfig.hierarchy ? 'medium' : undefined}
         />
       </Fragment>
     )

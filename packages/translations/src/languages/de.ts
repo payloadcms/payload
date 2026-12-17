@@ -600,6 +600,9 @@ export const deTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    deleteContents: 'Wenn Sie diese Elemente endgültig löschen, wird auch ihr Inhalt gelöscht.',
+    deleteItemContents:
+      'Wenn du dieses Element ({{label}}) löschst, wird auch sein Inhalt gelöscht:',
     folderLocation: 'Ordnerpfad',
     goTo: 'Gehen Sie zu "{{name}}"',
     invalidParent:
@@ -609,6 +612,7 @@ export const deTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Weitere Dokumente werden nicht angezeigt',
     moveTo: 'Verschieben nach...',
     moveToRoot: 'Zur Root verschieben',
+    moveToTrash: 'In den Papierkorb verschieben',
     noParent: 'Kein Elternteil',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '{{count}} Dokument wird angezeigt',
@@ -616,6 +620,12 @@ export const deTranslations: DefaultTranslationsObject = {
     removeFrom: 'Aus {{label}} entfernen',
     searchLabel: 'Suche {{label}}',
     searchResults: '{{count}} gefunden',
+    trashContents:
+      'Wenn Sie diese Elemente in den Papierkorb verschieben, wird auch ihr Inhalt verschoben.',
+    trashItemContents:
+      'Wenn du dieses Element ({{label}}) in den Papierkorb verschiebst, wird auch sein Inhalt verschoben:',
+    trashSelection: 'Ausgewählte Elemente in den Papierkorb verschieben',
+    trashTitle: '„{{title}}“ in den Papierkorb verschieben',
     untrashableDocuments: 'Dokumente in Sammlungen ohne Papierkorb werden dauerhaft gelöscht.',
   },
   llmInstructions: {

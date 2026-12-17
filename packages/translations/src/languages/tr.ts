@@ -591,6 +591,8 @@ export const trTranslations: DefaultTranslationsObject = {
     yes: 'Evet',
   },
   hierarchy: {
+    deleteContents: 'Bu öğeleri kalıcı olarak silmek, içeriklerini de siler.',
+    deleteItemContents: 'Bu {{label}} öğesini sildiğinizde içeriği de silinir:',
     folderLocation: 'Klasör konumu',
     goTo: '"{{name}}" öğesine gidin',
     invalidParent: 'Başka bir üst belge seçin. Bu seçim bir döngü oluşturur.',
@@ -599,6 +601,7 @@ export const trTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Diğer belgeler gösterilmiyor',
     moveTo: 'Taşı...',
     moveToRoot: 'Kök Dizinine Taşı',
+    moveToTrash: 'Çöp kutusuna taşı',
     noParent: 'Üst Yok',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '{{count}} belge gösteriliyor',
@@ -606,6 +609,10 @@ export const trTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}} öğesinden kaldır',
     searchLabel: '{{label}} Ara',
     searchResults: '{{count}} bulundu',
+    trashContents: 'Bu öğeleri çöp kutusuna taşımak, içeriklerini de taşır.',
+    trashItemContents: 'Bu {{label}} öğesini çöp kutusuna taşıdığınızda içeriği de taşınır:',
+    trashSelection: 'Seçili öğeleri çöp kutusuna taşı',
+    trashTitle: '“{{title}}” öğesini çöp kutusuna taşı',
     untrashableDocuments:
       'Çöp kutusunu desteklemeyen koleksiyonlardaki belgeler kalıcı olarak silinir.',
   },

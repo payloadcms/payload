@@ -581,6 +581,8 @@ export const koTranslations: DefaultTranslationsObject = {
     yes: '네',
   },
   hierarchy: {
+    deleteContents: '이 항목들을 영구 삭제하면 해당 내용도 삭제됩니다.',
+    deleteItemContents: '이 {{label}}을(를) 삭제하면 해당 콘텐츠도 함께 삭제됩니다:',
     folderLocation: '폴더 위치',
     goTo: '"{{name}}"로 이동하십시오.',
     invalidParent: '다른 상위 문서를 선택하세요. 이 항목을 선택하면 순환이 발생합니다.',
@@ -589,6 +591,7 @@ export const koTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: '표시되지 않은 문서가 더 있습니다',
     moveTo: '이동하기...',
     moveToRoot: '루트로 이동',
+    moveToTrash: '휴지통으로 이동',
     noParent: '부모 없음',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: '문서 {{count}}개 표시',
@@ -596,6 +599,10 @@ export const koTranslations: DefaultTranslationsObject = {
     removeFrom: '{{label}}에서 제거',
     searchLabel: '{{label}} 검색',
     searchResults: '{{count}}개 찾음',
+    trashContents: '이 항목들을 휴지통으로 이동하면 해당 내용도 이동됩니다.',
+    trashItemContents: '이 {{label}}을(를) 휴지통으로 이동하면 해당 콘텐츠도 함께 이동됩니다:',
+    trashSelection: '선택한 항목을 휴지통으로 이동',
+    trashTitle: '“{{title}}”을(를) 휴지통으로 이동',
     untrashableDocuments: '휴지통을 지원하지 않는 컬렉션의 문서는 영구적으로 삭제됩니다.',
   },
   llmInstructions: {

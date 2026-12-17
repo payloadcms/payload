@@ -589,6 +589,8 @@ export const idTranslations: DefaultTranslationsObject = {
     yes: 'Ya',
   },
   hierarchy: {
+    deleteContents: 'Menghapus item ini secara permanen juga akan menghapus isinya.',
+    deleteItemContents: 'Saat Anda menghapus {{label}} ini, isinya juga akan dihapus:',
     folderLocation: 'Lokasi folder',
     goTo: 'Buka "{{name}}"',
     invalidParent: 'Pilih dokumen induk lain. Pilihan ini akan membuat siklus.',
@@ -597,6 +599,7 @@ export const idTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Dokumen lain tidak ditampilkan',
     moveTo: 'Pindahkan ke...',
     moveToRoot: 'Pindah ke Root',
+    moveToTrash: 'Pindahkan ke sampah',
     noParent: 'Tanpa Orang Tua',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Menampilkan {{count}} dokumen',
@@ -604,6 +607,11 @@ export const idTranslations: DefaultTranslationsObject = {
     removeFrom: 'Hapus dari {{label}}',
     searchLabel: 'Cari {{label}}',
     searchResults: 'Ditemukan {{count}}',
+    trashContents: 'Memindahkan item ini ke Sampah juga akan memindahkan isinya.',
+    trashItemContents:
+      'Saat Anda memindahkan {{label}} ini ke sampah, isinya juga akan dipindahkan:',
+    trashSelection: 'Pindahkan item terpilih ke sampah',
+    trashTitle: 'Pindahkan “{{title}}” ke sampah',
     untrashableDocuments:
       'Dokumen dalam koleksi yang tidak mendukung Tempat Sampah dihapus secara permanen.',
   },

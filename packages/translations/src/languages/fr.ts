@@ -599,6 +599,9 @@ export const frTranslations: DefaultTranslationsObject = {
     yes: 'Oui',
   },
   hierarchy: {
+    deleteContents: 'La suppression définitive de ces éléments supprimera également leur contenu.',
+    deleteItemContents:
+      'Lorsque vous supprimez cet élément ({{label}}), vous supprimez également son contenu :',
     folderLocation: 'Emplacement du dossier',
     goTo: 'Aller à « {{name}} »',
     invalidParent: 'Choisissez un autre document parent. Ce choix créerait une boucle.',
@@ -607,6 +610,7 @@ export const frTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'D’autres documents ne sont pas affichés',
     moveTo: 'Déplacer vers...',
     moveToRoot: 'Déplacer vers la Racine',
+    moveToTrash: 'Déplacer vers la corbeille',
     noParent: 'Aucun parent',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Affichage de {{count}} document',
@@ -614,6 +618,12 @@ export const frTranslations: DefaultTranslationsObject = {
     removeFrom: 'Retirer de {{label}}',
     searchLabel: 'Recherche {{label}}',
     searchResults: '{{count}} trouvés',
+    trashContents:
+      'Le déplacement de ces éléments vers la corbeille déplacera également leur contenu.',
+    trashItemContents:
+      'Lorsque vous déplacez cet élément ({{label}}) vers la corbeille, vous déplacez également son contenu :',
+    trashSelection: 'Déplacer les éléments sélectionnés vers la corbeille',
+    trashTitle: 'Déplacer « {{title}} » vers la corbeille',
     untrashableDocuments:
       'Les documents des collections qui ne prennent pas en charge la corbeille sont supprimés définitivement.',
   },

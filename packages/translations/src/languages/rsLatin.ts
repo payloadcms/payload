@@ -584,6 +584,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     yes: 'Da',
   },
   hierarchy: {
+    deleteContents: 'Trajnim brisanjem ovih stavki izbrisaće se i njihov sadržaj.',
+    deleteItemContents: 'Kada izbrišete ovu stavku ({{label}}), ćete izbrisati i njen sadržaj:',
     folderLocation: 'Lokacija fascikle',
     goTo: 'Idite na "{{name}}"',
     invalidParent: 'Izaberite drugi nadređeni dokument. Ovaj izbor bi stvorio petlju.',
@@ -592,6 +594,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Još dokumenata nije prikazano',
     moveTo: 'Premesti u...',
     moveToRoot: 'Premesti se na koren',
+    moveToTrash: 'Premesti u korpu',
     noParent: 'Bez roditelja',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Prikazuje se {{count}} dokument',
@@ -599,6 +602,11 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     removeFrom: 'Ukloni iz {{label}}',
     searchLabel: 'Pretraga {{label}}',
     searchResults: 'Pronađeno: {{count}}',
+    trashContents: 'Premeštanjem ovih stavki u otpad premestiće se i njihov sadržaj.',
+    trashItemContents:
+      'Kada premestite ovu stavku ({{label}}) u korpu, premestićete i njen sadržaj:',
+    trashSelection: 'Premesti izabrane stavke u korpu',
+    trashTitle: 'Premesti „{{title}}” u korpu',
     untrashableDocuments:
       'Dokumenti u kolekcijama koje ne podržavaju korpu za otpatke trajno se brišu.',
   },

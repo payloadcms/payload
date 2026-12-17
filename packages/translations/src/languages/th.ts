@@ -564,6 +564,8 @@ export const thTranslations: DefaultTranslationsObject = {
     yes: 'ใช่',
   },
   hierarchy: {
+    deleteContents: 'การลบรายการเหล่านี้อย่างถาวรจะลบเนื้อหาภายในด้วย',
+    deleteItemContents: 'เมื่อคุณลบ{{label}}นี้ เนื้อหาภายในจะถูกลบด้วย:',
     folderLocation: 'ตำแหน่งโฟลเดอร์',
     goTo: 'ไปที่ "{{name}}"',
     invalidParent: 'เลือกเอกสารแม่รายการอื่น การเลือกนี้จะทำให้เกิดวงวน',
@@ -572,6 +574,7 @@ export const thTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'มีเอกสารเพิ่มเติมที่ไม่แสดง',
     moveTo: 'ย้ายไปยัง...',
     moveToRoot: 'ย้ายไปที่ราก',
+    moveToTrash: 'ย้ายไปถังขยะ',
     noParent: 'ไม่มีผู้ปกครอง',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'แสดงเอกสาร {{count}} รายการ',
@@ -579,6 +582,10 @@ export const thTranslations: DefaultTranslationsObject = {
     removeFrom: 'ลบออกจาก {{label}}',
     searchLabel: 'ค้นหา {{label}}',
     searchResults: 'พบ {{count}} รายการ',
+    trashContents: 'การย้ายรายการเหล่านี้ไปยังถังขยะจะย้ายเนื้อหาภายในด้วย',
+    trashItemContents: 'เมื่อคุณย้าย{{label}}นี้ไปถังขยะ เนื้อหาภายในจะถูกย้ายไปด้วย:',
+    trashSelection: 'ย้ายรายการที่เลือกไปถังขยะ',
+    trashTitle: 'ย้าย “{{title}}” ไปถังขยะ',
     untrashableDocuments: 'เอกสารในคอลเลกชันที่ไม่รองรับถังขยะจะถูกลบอย่างถาวร',
   },
   llmInstructions: {

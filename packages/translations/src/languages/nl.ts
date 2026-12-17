@@ -593,6 +593,9 @@ export const nlTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    deleteContents: 'Als u deze items permanent verwijdert, wordt ook hun inhoud verwijderd.',
+    deleteItemContents:
+      'Als je dit item ({{label}}) verwijdert, verwijder je ook de inhoud permanent:',
     folderLocation: 'Maplocatie',
     goTo: 'Ga naar "{{name}}"',
     invalidParent: 'Kies een ander bovenliggend document. Deze keuze zou een lus veroorzaken.',
@@ -601,6 +604,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Meer documenten worden niet getoond',
     moveTo: 'Verplaatsen naar...',
     moveToRoot: 'Verplaats naar Root',
+    moveToTrash: 'Naar prullenbak verplaatsen',
     noParent: 'Geen Ouder',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Toont {{count}} document',
@@ -608,6 +612,12 @@ export const nlTranslations: DefaultTranslationsObject = {
     removeFrom: 'Verwijderen uit {{label}}',
     searchLabel: 'Zoek {{label}}',
     searchResults: '{{count}} gevonden',
+    trashContents:
+      'Als u deze items naar de prullenbak verplaatst, wordt ook hun inhoud verplaatst.',
+    trashItemContents:
+      'Als je dit item ({{label}}) naar de prullenbak verplaatst, verplaats je ook de inhoud:',
+    trashSelection: 'Geselecteerde items naar prullenbak verplaatsen',
+    trashTitle: '‘{{title}}’ naar prullenbak verplaatsen',
     untrashableDocuments:
       'Documenten in collecties die de prullenbak niet ondersteunen, worden permanent verwijderd.',
   },

@@ -580,6 +580,9 @@ export const ukTranslations: DefaultTranslationsObject = {
     yes: 'Так',
   },
   hierarchy: {
+    deleteContents: 'Остаточне видалення цих елементів також видалить їхній вміст.',
+    deleteItemContents:
+      'Коли ви видаляєте цей елемент ({{label}}), його вміст також буде видалено назавжди:',
     folderLocation: 'Розташування папки',
     goTo: 'Перейти до "{{name}}"',
     invalidParent: 'Виберіть інший батьківський документ. Цей вибір створить цикл.',
@@ -588,6 +591,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'Інші документи не показано',
     moveTo: 'Перемістити до...',
     moveToRoot: 'Перейти до кореня',
+    moveToTrash: 'Перемістити до кошика',
     noParent: 'Без батьківського елемента',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'Показано {{count}} документ',
@@ -595,6 +599,11 @@ export const ukTranslations: DefaultTranslationsObject = {
     removeFrom: 'Видалити з {{label}}',
     searchLabel: 'Пошук {{label}}',
     searchResults: 'Знайдено: {{count}}',
+    trashContents: 'Переміщення цих елементів у кошик також перемістить їхній вміст.',
+    trashItemContents:
+      'Коли ви переміщуєте цей елемент ({{label}}) до кошика, його вміст також переміщується:',
+    trashSelection: 'Перемістити вибрані елементи до кошика',
+    trashTitle: 'Перемістити «{{title}}» до кошика',
     untrashableDocuments: 'Документи в колекціях, які не підтримують кошик, видаляються назавжди.',
   },
   llmInstructions: {

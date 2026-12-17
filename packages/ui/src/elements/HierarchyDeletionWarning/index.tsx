@@ -14,18 +14,17 @@ import React, { useEffect, useLayoutEffect, useState } from 'react'
 
 import { DocumentIcon } from '../../icons/Document/index.js'
 import { FolderIcon } from '../../icons/Folder/index.js'
-import { RefreshIcon } from '../../icons/Refresh/index.js'
-import { SpinnerIcon } from '../../icons/Spinner/index.js'
 import { TagIcon } from '../../icons/Tag/index.js'
+import { WarningIcon } from '../../icons/Warning/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { getDocumentListItemURL } from '../../views/List/getDocumentListItemURL.js'
-import { Button } from '../Button/index.js'
 import { Link } from '../Link/index.js'
 import { useModal } from '../Modal/index.js'
-import { Spinner } from '../Spinner/index.js'
+import { ShimmerEffect } from '../ShimmerEffect/index.js'
+import { TreeRow } from '../Tree/TreeRow/index.js'
 import './index.css'
 
 const baseClass = 'hierarchy-deletion-warning'
@@ -40,7 +39,7 @@ type Props = {
   isOpen: boolean
   modalSlug: string
   onReadyChange?: (ready: boolean) => void
-  permanentDeleteCheckbox?: React.ReactNode
+  onTitleChange?: (title: null | string) => void
   permanentlyDelete: boolean
   search?: string
   selections: HierarchyDeletionPreviewSelection
@@ -86,10 +85,6 @@ function buildPreviewRequest({
   }
 }
 
-function countPreviewItems(items: HierarchyDeletionPreviewMode['items']): number {
-  return items.reduce((count, item) => count + 1 + countPreviewItems(item.children), 0)
-}
-
 function canAffectUntrashableDocuments({
   allCollections,
   collections,
@@ -126,7 +121,7 @@ function HierarchyDeletionWarningContent({
   isOpen,
   modalSlug,
   onReadyChange,
-  permanentDeleteCheckbox,
+  onTitleChange,
   permanentlyDelete,
   search,
   selections,
@@ -143,12 +138,14 @@ function HierarchyDeletionWarningContent({
   const { serverFunction } = useServerFunctions()
   const { modalState } = useModal()
   const openedOn = modalState[modalSlug]?.openedOn
-  const [refreshCount, setRefreshCount] = useState(0)
+  const [collapsedBranches, setCollapsedBranches] = useState<{
+    ids: Set<string>
+    openedOn?: number
+  }>(() => ({ ids: new Set() }))
   const [preview, setPreview] = useState<{
     icons: Record<string, React.ReactNode>
     modes: HierarchyDeletionPreviewModes
     openedOn?: number
-    refreshCount: number
     requestKey: string
   }>({
     icons: {},
@@ -166,7 +163,6 @@ function HierarchyDeletionWarningContent({
         status: 'ready',
       },
     },
-    refreshCount: 0,
     requestKey: '',
   })
 
@@ -194,13 +190,25 @@ function HierarchyDeletionWarningContent({
     preview.requestKey === previewRequestKey && (!isOpen || preview.openedOn === openedOn)
       ? preview.modes[permanentlyDelete ? 'permanent' : 'trash']
       : undefined
-  const isRefreshing = Boolean(selectedPreview && preview.refreshCount !== refreshCount)
-  const showUntrashableNotice =
-    !permanentlyDelete && canAffectUntrashableDocuments({ allCollections, collections })
+  const isPermanentDeletion = buildPreviewRequest({
+    ...requestParams,
+    deletePermanently: permanentlyDelete,
+  }).permanentlyDelete
+  const showDeletionNotice = canAffectUntrashableDocuments({ allCollections, collections })
 
   useLayoutEffect(() => {
-    onReadyChange?.(selectedPreview?.status === 'ready' && !isRefreshing)
-  }, [isRefreshing, onReadyChange, permanentlyDelete, selectedPreview?.status])
+    onReadyChange?.(selectedPreview?.status === 'ready')
+  }, [onReadyChange, permanentlyDelete, selectedPreview?.status])
+
+  const selectedIDs = Object.values(selections).flatMap(({ ids = [] }) => ids)
+  const isSingleSelection =
+    selectedIDs.length === 1 && !Object.values(selections).some(({ all }) => all)
+  const singleItem = isSingleSelection ? selectedPreview?.items[0] : undefined
+  const singleCollection = isSingleSelection ? collections[0] : undefined
+
+  useLayoutEffect(() => {
+    onTitleChange?.(isSingleSelection ? (singleItem?.title ?? null) : null)
+  }, [isSingleSelection, onTitleChange, singleItem?.title])
 
   useEffect(() => {
     if (!isOpen) {
@@ -226,7 +234,6 @@ function HierarchyDeletionWarningContent({
             icons,
             modes,
             openedOn,
-            refreshCount,
             requestKey: previewRequestKey,
           })
         }
@@ -277,151 +284,198 @@ function HierarchyDeletionWarningContent({
       cancelled = true
       window.clearTimeout(showPreviewTimeout)
     }
-  }, [isOpen, openedOn, previewRequestKey, refreshCount, serverFunction])
+  }, [isOpen, openedOn, previewRequestKey, serverFunction])
 
-  const renderItem = (
-    item: HierarchyDeletionPreviewMode['items'][number],
-    isSelectedItem = false,
-  ): React.ReactNode => {
-    const collection = allCollections.find(({ slug }) => slug === item.collectionSlug)
-    const collectionLabel = collection
-      ? getTranslation(collection.labels.singular, i18n)
-      : item.collectionSlug
-    const actionLabel =
-      item.action === 'delete' ? t('general:permanentlyDelete') : t('general:trash')
-    const fallbackIcon = collection?.hierarchy ? (
-      collection.hierarchy.allowHasMany ? (
-        <TagIcon size={16} />
-      ) : (
-        <FolderIcon size={16} />
+  const renderItems = ({
+    depth = 0,
+    items,
+  }: {
+    depth?: number
+    items: HierarchyDeletionPreviewMode['items']
+  }): React.ReactNode =>
+    items.map((item) => {
+      const collection = allCollections.find(({ slug }) => slug === item.collectionSlug)
+      const collectionLabel = collection
+        ? getTranslation(collection.labels.singular, i18n)
+        : item.collectionSlug
+      const actionLabel =
+        item.action === 'delete' ? t('general:permanentlyDelete') : t('general:trash')
+      const docKey = `${item.collectionSlug}-${item.id}`
+      const isExpandable = Boolean(
+        item.children.length > 0 ||
+        item.hasMoreChildren ||
+        (collection?.hierarchy && !collection.hierarchy.allowHasMany),
       )
-    ) : (
-      <DocumentIcon size={16} />
-    )
+      const isExpanded =
+        collapsedBranches.openedOn !== openedOn || !collapsedBranches.ids.has(docKey)
+      const toggleLabel = `${t(isExpanded ? 'general:collapse' : 'general:expand')}: ${item.title || collectionLabel}`
 
-    return (
-      <li className={`${baseClass}__item`} key={`${item.collectionSlug}-${item.id}`}>
-        <div className={`${baseClass}__row`}>
-          <span aria-hidden="true" className={`${baseClass}__icon`}>
-            <React.Suspense fallback={null}>
-              {preview.icons[item.collectionSlug] ?? fallbackIcon}
-            </React.Suspense>
-          </span>
-          {item.title ? (
-            <Link
-              aria-label={`${item.title} (${collectionLabel}, ${t('fields:openInNewTab')})`}
-              className={`${baseClass}__title ${baseClass}__title-link`}
-              href={getDocumentListItemURL({
-                adminRoute,
-                collectionSlug: item.collectionSlug,
-                documentID: item.id,
-                hierarchyParentFieldName:
-                  !item.isTrashed && collection?.hierarchy
-                    ? collection.hierarchy.parentFieldName
-                    : undefined,
-                viewType: item.isTrashed ? 'trash' : 'list',
-              })}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {item.title}
-            </Link>
-          ) : (
-            <span className={`${baseClass}__title`}>{collectionLabel}</span>
-          )}
-          <span className={`${baseClass}__collection-cell`}>
-            <span className={`${baseClass}__field-label`}>{t('general:collection')}: </span>
-            <span className={`${baseClass}__collection`}>{collectionLabel}</span>
-          </span>
-          <span className={`${baseClass}__action-cell`}>
-            <span className={`${baseClass}__field-label`}>{t('commandPalette:actions')}: </span>
-            <span className={`${baseClass}__action`}>{actionLabel}</span>
-          </span>
-        </div>
-        {(item.children.length > 0 ||
-          item.hasMoreChildren ||
-          (isSelectedItem &&
-            collection?.hierarchy &&
-            collection.hierarchy.allowHasMany === false)) && (
-          <ul className={`${baseClass}__items`}>
-            {item.children.length > 0 ? (
-              item.children.map((child) => renderItem(child))
-            ) : !item.hasMoreChildren ? (
-              <li className={`${baseClass}__empty`}>{t('general:noDocuments')}</li>
-            ) : null}
-            {item.hasMoreChildren && (
-              <li className={`${baseClass}__empty`}>{t('hierarchy:moreDocumentsNotShown')}</li>
+      const fallbackIcon = collection?.hierarchy ? (
+        collection.hierarchy.allowHasMany ? (
+          <TagIcon size={24} />
+        ) : (
+          <FolderIcon size={24} />
+        )
+      ) : (
+        <DocumentIcon size={24} />
+      )
+
+      return (
+        <li className={`${baseClass}__item`} key={docKey}>
+          <TreeRow
+            className={`${baseClass}__row`}
+            depth={depth}
+            hasChildren={isExpandable}
+            isExpanded={isExpanded}
+            layout="floating"
+            onToggle={() =>
+              setCollapsedBranches((current) => {
+                const ids = new Set(current.openedOn === openedOn ? current.ids : [])
+                if (ids.has(docKey)) {
+                  ids.delete(docKey)
+                } else {
+                  ids.add(docKey)
+                }
+                return { ids, openedOn }
+              })
+            }
+            toggleLabel={toggleLabel}
+          >
+            <span aria-hidden="true" className={`${baseClass}__icon`}>
+              <React.Suspense fallback={null}>
+                {preview.icons[item.collectionSlug] ?? fallbackIcon}
+              </React.Suspense>
+            </span>
+            {item.title ? (
+              <Link
+                aria-label={`${item.title} (${collectionLabel}, ${t('fields:openInNewTab')})`}
+                className={`${baseClass}__title ${baseClass}__title-link`}
+                href={getDocumentListItemURL({
+                  adminRoute,
+                  collectionSlug: item.collectionSlug,
+                  documentID: item.id,
+                  hierarchyParentFieldName:
+                    !item.isTrashed && collection?.hierarchy
+                      ? collection.hierarchy.parentFieldName
+                      : undefined,
+                  viewType: item.isTrashed ? 'trash' : 'list',
+                })}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {item.title}
+              </Link>
+            ) : (
+              <span className={`${baseClass}__title`}>{collectionLabel}</span>
             )}
-          </ul>
-        )}
-      </li>
-    )
-  }
+            <span className={`${baseClass}__collection-cell`}>
+              <span className="sr-only">{t('general:collection')}: </span>
+              {!isPermanentDeletion && item.action === 'delete' && (
+                <span aria-hidden="true" className={`${baseClass}__warning-icon`}>
+                  <WarningIcon size={16} />
+                </span>
+              )}
+              <span className={`${baseClass}__collection`} title={collectionLabel}>
+                {collectionLabel}
+              </span>
+            </span>
+            <span className={`${baseClass}__action-cell sr-only`}>
+              <span className="sr-only">{t('commandPalette:actions')}: </span>
+              <span className={`${baseClass}__action`}>{actionLabel}</span>
+            </span>
+          </TreeRow>
+          {isExpandable && isExpanded && (
+            <ul className={`${baseClass}__items`}>
+              {renderItems({
+                depth: depth + 1,
+                items: item.children,
+              })}
+              {(item.hasMoreChildren || item.children.length === 0) && (
+                <li className={`${baseClass}__continuation`}>
+                  <TreeRow className={`${baseClass}__empty`} depth={depth + 1} layout="floating">
+                    <span className={`${baseClass}__empty-label`}>
+                      {item.hasMoreChildren
+                        ? t('hierarchy:moreDocumentsNotShown')
+                        : t('general:noDocuments')}
+                    </span>
+                  </TreeRow>
+                </li>
+              )}
+            </ul>
+          )}
+        </li>
+      )
+    })
 
-  /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the horizontally scrollable preview. */
+  /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the scrollable preview. */
   return (
     <div className={baseClass}>
+      <p className={`${baseClass}__description`}>
+        {singleCollection
+          ? t(
+              isPermanentDeletion ? 'hierarchy:deleteItemContents' : 'hierarchy:trashItemContents',
+              {
+                label: getTranslation(singleCollection.labels.singular, i18n),
+              },
+            )
+          : t(isPermanentDeletion ? 'hierarchy:deleteContents' : 'hierarchy:trashContents')}
+      </p>
       <div className={`${baseClass}__table`}>
         <div
-          aria-busy={isRefreshing}
+          aria-busy={!selectedPreview}
           aria-label={t('general:documents')}
           className={`${baseClass}__scroll`}
           id={id}
           role="region"
           tabIndex={0}
         >
-          <div aria-hidden="true" className={`${baseClass}__headings`}>
-            <span className={`${baseClass}__document-heading`}>{t('general:document')}</span>
-            <span>{t('general:collection')}</span>
-            <span>{t('commandPalette:actions')}</span>
-          </div>
           <ul className={`${baseClass}__items`}>
             {selectedPreview?.status === 'ready' ? (
               <>
-                {selectedPreview.items.map((item) => renderItem(item, true))}
+                {renderItems({ items: selectedPreview.items })}
                 {(selectedPreview.hasMoreRoots || selectedPreview.hitTotalLimit) && (
                   <li className={`${baseClass}__empty`}>{t('hierarchy:moreDocumentsNotShown')}</li>
                 )}
               </>
-            ) : (
+            ) : selectedPreview?.status === 'error' ? (
               <li className={`${baseClass}__status`} role="status">
-                {selectedPreview?.status === 'error' ? t('error:unknown') : <Spinner />}
+                <span>{t('error:unknown')}</span>
+              </li>
+            ) : (
+              <li className={`${baseClass}__loading`}>
+                <span className="sr-only" role="status">
+                  {t('general:loading')}
+                </span>
+                <div aria-hidden="true">
+                  {Array.from({ length: 7 }, (_, index) => (
+                    <div className={`${baseClass}__skeleton-row`} key={index}>
+                      <ShimmerEffect
+                        className={`${baseClass}__skeleton-icon`}
+                        disableInlineStyles
+                      />
+                      <ShimmerEffect
+                        className={`${baseClass}__skeleton-title`}
+                        disableInlineStyles
+                      />
+                      <ShimmerEffect
+                        className={`${baseClass}__skeleton-collection`}
+                        disableInlineStyles
+                      />
+                    </div>
+                  ))}
+                </div>
               </li>
             )}
           </ul>
         </div>
-
-        <div className={`${baseClass}__preview-footer`}>
-          {selectedPreview?.status === 'ready' && (
-            <span className={`${baseClass}__count`} role="status">
-              {t('hierarchy:previewDocumentsShown', {
-                count: countPreviewItems(selectedPreview.items),
-              })}
-            </span>
-          )}
-          <Button
-            buttonStyle="ghost"
-            className={`${baseClass}__refresh`}
-            disabled={!selectedPreview || isRefreshing}
-            icon={isRefreshing ? <SpinnerIcon size="sm" /> : <RefreshIcon size={16} />}
-            iconPosition="left"
-            margin={false}
-            onClick={() => setRefreshCount((count) => count + 1)}
-          >
-            {t('general:refresh')}
-          </Button>
-        </div>
       </div>
-
-      {(showUntrashableNotice || permanentDeleteCheckbox) && (
-        <div className={`${baseClass}__delete-options`}>
-          {permanentDeleteCheckbox}
-          {showUntrashableNotice && (
-            <p className={`${baseClass}__notice`} role="status">
-              {t('hierarchy:untrashableDocuments')}
-            </p>
-          )}
-        </div>
+      {showDeletionNotice && (
+        <p className={`${baseClass}__notice`} role="status">
+          <span aria-hidden="true" className={`${baseClass}__warning-icon`}>
+            <WarningIcon size={16} />
+          </span>
+          <span>{t('hierarchy:untrashableDocuments')}</span>
+        </p>
       )}
     </div>
   )

@@ -568,6 +568,8 @@ export const heTranslations: DefaultTranslationsObject = {
     yes: 'כן',
   },
   hierarchy: {
+    deleteContents: 'מחיקה לצמיתות של פריטים אלה תמחק גם את התוכן שלהם.',
+    deleteItemContents: 'מחיקת {{label}} זה תמחק גם את התוכן שלו:',
     folderLocation: 'מיקום התיקייה',
     goTo: 'עבור אל "{{name}}"',
     invalidParent: 'יש לבחור מסמך אב אחר. בחירה זו תיצור לולאה.',
@@ -576,6 +578,7 @@ export const heTranslations: DefaultTranslationsObject = {
     moreDocumentsNotShown: 'מסמכים נוספים אינם מוצגים',
     moveTo: 'העבר אל...',
     moveToRoot: 'העבר לשורש',
+    moveToTrash: 'העברה לאשפה',
     noParent: 'אין הורה',
     noResults: 'No results for "{{query}}"',
     previewDocumentsShown_one: 'מוצג {{count}} מסמך',
@@ -583,6 +586,10 @@ export const heTranslations: DefaultTranslationsObject = {
     removeFrom: 'הסר מ-{{label}}',
     searchLabel: 'חפש {{label}}',
     searchResults: 'נמצאו {{count}}',
+    trashContents: 'העברת פריטים אלה לפח תעביר גם את התוכן שלהם.',
+    trashItemContents: 'העברת {{label}} זה לאשפה תעביר גם את התוכן שלו:',
+    trashSelection: 'העברת הפריטים שנבחרו לאשפה',
+    trashTitle: 'העברת ״{{title}}״ לאשפה',
     untrashableDocuments: 'מסמכים באוספים שאינם תומכים בפח האשפה נמחקים לצמיתות.',
   },
   llmInstructions: {
