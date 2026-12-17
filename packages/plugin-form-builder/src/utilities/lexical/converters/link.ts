@@ -35,7 +35,7 @@ export const createLinkHTMLConverter = ({ baseURL }: { baseURL: string }): HTMLC
     let href: string =
       node.fields.linkType === 'custom'
         ? (node.fields.url ?? '')
-        : getInternalHref({ baseURL, frontendURL: node.fields.doc?.frontendURL })
+        : getInternalHref({ baseURL, frontendURL: node.fields.doc?.value?.frontendURL })
 
     if (submissionData) {
       href = replaceDoubleCurlys(href, submissionData)
