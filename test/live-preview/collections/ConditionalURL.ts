@@ -1,7 +1,9 @@
 import type { CollectionConfig } from 'payload'
 
+import { conditionalURLSlug } from '../shared.js'
+
 export const ConditionalURL: CollectionConfig = {
-  slug: 'conditional-url',
+  slug: conditionalURLSlug,
   admin: {
     livePreview: {
       url: ({ frontendURL }) => frontendURL,

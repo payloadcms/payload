@@ -78,19 +78,7 @@ export const handlePreview = async ({
 
   if (typeof generatePreviewURL === 'function' && operation !== 'create') {
     try {
-      const frontendURL = await req.payload
-        .generateFrontendURL({
-          ...(collectionSlug ? { collection: collectionSlug } : { global: globalSlug! }),
-          doc: data,
-          req,
-        })
-        .catch((err: unknown) => {
-          req.payload.logger.error({
-            err,
-            msg: `There was an error generating the frontend URL for ${collectionSlug || globalSlug}`,
-          })
-          return null
-        })
+      const frontendURL = typeof data.frontendURL === 'string' ? data.frontendURL : null
       const result = await generatePreviewURL(data, {
         frontendURL,
         locale: req.locale,

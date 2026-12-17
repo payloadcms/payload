@@ -11,7 +11,7 @@ import { expect } from 'vitest'
 
 import type { Media, Page, Post, Tenant } from './payload-types.js'
 
-import { pagesSlug, postsSlug, tenantsSlug } from './shared.js'
+import { conditionalURLSlug, pagesSlug, postsSlug, tenantsSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -974,29 +974,31 @@ test.suite('Collections - Live Preview', suiteOptions, () => {
     expect(merge3.layout).toHaveLength(0)
   })
 
-  test('should still call the preview functions when generateFrontendURL throws', async ({
+  test('should pass the frontendURL of the document to the preview functions', async ({
     payload,
   }) => {
-    const pagesCollection = payload.collections[pagesSlug].config
-    const { generateFrontendURL } = pagesCollection
-    pagesCollection.generateFrontendURL = () => {
-      throw new Error('Frontend URL error')
+    const doc = await payload.create({
+      collection: conditionalURLSlug,
+      data: { enabled: true },
+      overrideAccess: true,
+    })
+
+    const req = await createPayloadRequest({ payload })
+    const args = {
+      collectionSlug: conditionalURLSlug,
+      config: payload.config,
+      data: doc,
+      operation: 'update' as const,
+      req,
     }
 
-    try {
-      const req = await createPayloadRequest({ payload })
-      const args = {
-        collectionSlug: pagesSlug,
-        config: payload.config,
-        data: { slug: 'hello' },
-        operation: 'update' as const,
-        req,
-      }
+    const { previewURL } = await handlePreview(args)
+    const { livePreviewURL } = await handleLivePreview(args)
 
-      expect((await handlePreview(args)).previewURL).toBe('/live-preview/hello')
-      expect((await handleLivePreview(args)).livePreviewURL).toContain('/live-preview')
-    } finally {
-      pagesCollection.generateFrontendURL = generateFrontendURL
-    }
+    await payload.delete({ id: doc.id, collection: conditionalURLSlug, overrideAccess: true })
+
+    expect(doc.frontendURL).toBe('/live-preview/static')
+    expect(previewURL).toBe('/live-preview/static')
+    expect(livePreviewURL).toBe('/live-preview/static')
   })
 })
