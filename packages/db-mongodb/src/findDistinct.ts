@@ -85,54 +85,55 @@ export const findDistinct: FindDistinct = async function (this: MongooseAdapter,
 
   const page = args.page || 1
 
-  let sortProperty = Object.keys(sort)[0]! // assert because buildSortParam always returns at least 1 key.
-  const sortDirection = sort[sortProperty] === 'asc' ? 1 : -1
+  const sortKey = Object.keys(sort)[0]! // buildSortParam always returns at least one key.
+  const sortDirection = sort[sortKey] === 'asc' ? 1 : -1
+  let sortProperty = sortKey === args.field ? fieldPath : sortKey
 
   let currentFields = collectionConfig.flattenedFields
   let foundField: FlattenedField | null = null
 
-  let rels: {
+  const pathsToUnwind: {
     fieldPath: string
-    relationTo: string
+    relationTo?: string
   }[] = []
 
-  let tempPath = ''
-  let insideRelation = false
+  let currentPath = ''
+  let lastRelationshipPath: string | undefined
 
   const segments = args.field.split('.')
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i]
     const field = currentFields.find((e) => e.name === segment)
-    if (rels.length) {
-      insideRelation = true
-    }
-
     if (!field) {
       break
     }
 
-    if (tempPath) {
-      tempPath = `${tempPath}.${field.name}`
-    } else {
-      tempPath = field.name
-    }
+    currentPath = currentPath ? `${currentPath}.${field.name}` : field.name
 
     if ('flattenedFields' in field) {
+      if (field.localized && args.locale) {
+        currentPath += `.${args.locale}`
+      }
+      if (field.type === 'array' && i < segments.length - 1) {
+        pathsToUnwind.push({ fieldPath: currentPath })
+      }
       currentFields = field.flattenedFields
       continue
     }
 
     if (
+      i < segments.length - 1 &&
       (field.type === 'relationship' || field.type === 'upload') &&
       typeof field.relationTo === 'string'
     ) {
       if (i === segments.length - 2 && segments[i + 1] === 'id') {
         foundField = field
-        fieldPath = tempPath
+        fieldPath = currentPath
         break
       }
-      rels.push({ fieldPath: tempPath, relationTo: field.relationTo })
+      lastRelationshipPath = currentPath
+      pathsToUnwind.push({ fieldPath: currentPath, relationTo: field.relationTo })
       currentFields = this.payload.collections[field.relationTo]?.config
         .flattenedFields as FlattenedField[]
       continue
@@ -143,22 +144,22 @@ export const findDistinct: FindDistinct = async function (this: MongooseAdapter,
   const resolvedField = foundField || fieldPathResult?.field
   const isHasManyValue = resolvedField && 'hasMany' in resolvedField && resolvedField
 
-  let relationLookup: null | PipelineStage[] = null
+  const pathStages: PipelineStage[] = []
 
-  if (!insideRelation) {
-    rels = []
-  }
-
-  if (rels.length) {
-    if (sortProperty.startsWith('_')) {
+  if (pathsToUnwind.length) {
+    if (lastRelationshipPath && sortProperty.startsWith('_')) {
       const sortWithoutRelationPrefix = sortProperty.replace(/^_+/, '')
-      const lastFieldPath = rels.at(-1)?.fieldPath as string
-      if (sortWithoutRelationPrefix.startsWith(lastFieldPath)) {
+      if (sortWithoutRelationPrefix.startsWith(lastRelationshipPath)) {
         sortProperty = sortWithoutRelationPrefix
       }
     }
-    relationLookup = []
-    for (const { fieldPath, relationTo } of rels) {
+    // Expand each array in path order, before looking up relationships in its rows.
+    for (const { fieldPath, relationTo } of pathsToUnwind) {
+      if (!relationTo) {
+        pathStages.push({ $unwind: { path: `$${fieldPath}`, preserveNullAndEmptyArrays: true } })
+        continue
+      }
+
       sortAggregation = sortAggregation.filter((each) => {
         if ('$lookup' in each && each.$lookup.as.replace(/^_+/, '') === fieldPath) {
           return false
@@ -181,7 +182,7 @@ export const findDistinct: FindDistinct = async function (this: MongooseAdapter,
           })
         : null
 
-      relationLookup.push({
+      pathStages.push({
         $lookup: {
           as: fieldPath,
           from: foreignModel.collection.name,
@@ -213,7 +214,7 @@ export const findDistinct: FindDistinct = async function (this: MongooseAdapter,
               }),
         },
       })
-      relationLookup.push({ $unwind: `$${fieldPath}` })
+      pathStages.push({ $unwind: `$${fieldPath}` })
     }
   }
 
@@ -247,22 +248,16 @@ export const findDistinct: FindDistinct = async function (this: MongooseAdapter,
     }
   }
 
+  const groupPipeline: PipelineStage[] = [
+    { $match: query },
+    ...sortAggregation,
+    ...pathStages,
+    ...($unwind ? [{ $unwind }] : []),
+    { $group },
+  ]
+
   const pipeline: PipelineStage[] = [
-    {
-      $match: query,
-    },
-    ...(sortAggregation.length > 0 ? sortAggregation : []),
-    ...(relationLookup?.length ? relationLookup : []),
-    ...($unwind
-      ? [
-          {
-            $unwind,
-          },
-        ]
-      : []),
-    {
-      $group,
-    },
+    ...groupPipeline,
     {
       $sort: getSortAggregation({
         fieldPath,
@@ -289,26 +284,7 @@ export const findDistinct: FindDistinct = async function (this: MongooseAdapter,
     })
     pipeline.push({ $limit: args.limit })
 
-    // Build count pipeline with the same structure as the main pipeline
-    // to ensure relationship lookups are included
-    const countPipeline: PipelineStage[] = [
-      {
-        $match: query,
-      },
-      ...(sortAggregation.length > 0 ? sortAggregation : []),
-      ...(relationLookup?.length ? relationLookup : []),
-      ...($unwind
-        ? [
-            {
-              $unwind,
-            },
-          ]
-        : []),
-      {
-        $group,
-      },
-      { $count: 'count' },
-    ]
+    const countPipeline: PipelineStage[] = [...groupPipeline, { $count: 'count' }]
 
     const totalDocs = await Model.aggregate(countPipeline, {
       session,
