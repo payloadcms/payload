@@ -119,13 +119,6 @@ export const updateMany: UpdateMany = async function updateMany(
         return null
       }
 
-      // Selecting IDs yields to reload. Check the session and binding again before writing.
-      if ((await getSession(this, req)) !== baseOptions.session) {
-        throw new Error('MongoDB transaction changed during the update.')
-      }
-      if (this.collections[collectionSlug]?.collection.name !== Model.collection.name) {
-        throw new Error('MongoDB collection binding changed during the update.')
-      }
       query = { _id: { $in: documentsToUpdate.map((doc) => doc._id) } }
     }
 

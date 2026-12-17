@@ -6,7 +6,6 @@ import type { NonNever } from 'ts-essentials'
 
 import { spawn } from 'child_process'
 import crypto from 'crypto'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 import WebSocket from 'ws'
@@ -408,15 +407,6 @@ let checkedDependencies = false
  * @description Payload
  */
 export class BasePayload {
-  /** @internal Guard Local API calls through references retained across a reload. */
-  declare _reload?: {
-    check: () => void
-    connectionError?: Error
-    modelsReady?: boolean
-    onFailure?: () => void
-    retry: boolean
-  }
-
   /**
    * @description Authorization and Authentication using headers and cookies to run auth user strategies
    * @returns permissions: Permissions
@@ -1056,131 +1046,12 @@ const initialized = new BasePayload()
 // eslint-disable-next-line no-restricted-exports
 export default initialized
 
-// Reload hooks and migrations can acquire their own instance without waiting on themselves.
-const reloadContext = new AsyncLocalStorage<NonNullable<Payload['_reload']>>()
-const pendingReloads = new WeakMap<Payload, Promise<void>>()
-
 export const reload = async (
-  config: InitOptions['config'],
+  config: SanitizedConfig,
   payload: Payload,
   skipImportMapGeneration?: boolean,
   options?: InitOptions,
 ): Promise<void> => {
-  if (payload._reload && reloadContext.getStore() === payload._reload) {
-    throw new Error('Cannot start another reload from a reload hook on the same instance.')
-  }
-
-  // Explicit reloads and the config watcher operate on the same mutable instance.
-  const previous = pendingReloads.get(payload)
-  const run = () => runReload({ config, options, payload, skipImportMapGeneration })
-  // Observe a queued config rejection immediately, then report it through its own reload.
-  const pending = previous ? Promise.allSettled([previous, config]).then(run) : run()
-  pendingReloads.set(payload, pending)
-
-  try {
-    await pending
-  } finally {
-    if (pendingReloads.get(payload) === pending) {
-      pendingReloads.delete(payload)
-    }
-  }
-}
-
-const runReload = async ({
-  config,
-  options,
-  payload,
-  skipImportMapGeneration,
-}: {
-  config: InitOptions['config']
-  options?: InitOptions
-  payload: Payload
-  skipImportMapGeneration?: boolean
-}): Promise<void> => {
-  const previousFailure = payload._reload?.connectionError
-  const state: NonNullable<Payload['_reload']> = {
-    check: () => {
-      if (reloadContext.getStore() !== state) {
-        throw new Error('Payload is reloading. Retry the operation after reload completes.')
-      }
-    },
-    retry: true,
-  }
-  payload._reload = state
-
-  try {
-    await reloadConfig({ config: await config, payload, skipImportMapGeneration })
-    state.modelsReady = true
-    state.retry = false
-    if (options?.disableDBConnect && previousFailure) {
-      // Rebuilding models alone cannot recover a failed connection hook.
-      state.connectionError = previousFailure
-      state.check = () => {
-        throw previousFailure
-      }
-      return
-    }
-
-    if (!options?.disableDBConnect) {
-      // Connection hooks and migrations may already have committed work when connect rejects.
-      await reloadContext.run(state, () => payload.db.connect?.({ hotReload: true }))
-    }
-  } catch (cause) {
-    const error = asPayloadInitError(cause)
-
-    state.check = () => {
-      throw error
-    }
-    // A failed config edit cannot clear a previous connection failure.
-    state.connectionError = state.modelsReady ? error : previousFailure
-    state.onFailure?.()
-    throw error
-  }
-
-  ;(global as any)._payload_clientConfigs = {} as Record<keyof SupportedLanguages, ClientConfig>
-  ;(global as any)._payload_schemaMap = null
-  ;(global as any)._payload_clientSchemaMap = null
-  ;(global as any)._payload_doNotCacheClientConfig = true // This will help refreshing the client config cache more reliably. If you remove this, please test HMR + client config refreshing (do new fields appear in the document?)
-  ;(global as any)._payload_doNotCacheSchemaMap = true
-  ;(global as any)._payload_doNotCacheClientSchemaMap = true
-
-  try {
-    for (const hook of payload.config.hooks.afterHotReload ?? []) {
-      await reloadContext.run(state, () => hook({ payload }))
-    }
-  } finally {
-    // A hook failure must reach waiters without replaying completed hooks on the next request.
-    delete payload._reload
-  }
-}
-
-// routeError must log the original failure instead of attempting another initialization.
-const asPayloadInitError = (cause: unknown) => {
-  if (cause instanceof Error) {
-    try {
-      if ('payloadInitError' in cause && cause.payloadInitError === true) {
-        return cause
-      }
-      return Object.assign(cause, { payloadInitError: true })
-    } catch {
-      // Frozen errors and non-writable markers need a wrapper.
-    }
-  }
-
-  return Object.assign(new Error('Payload initialization failed', { cause }), {
-    payloadInitError: true,
-  })
-}
-
-const reloadConfig = async ({
-  config,
-  payload,
-  skipImportMapGeneration,
-}: {
-  config: SanitizedConfig
-  payload: Payload
-  skipImportMapGeneration?: boolean
-}): Promise<void> => {
   if (typeof payload.db.destroy === 'function') {
     // Only destroy db, as we then later only call payload.db.init and not payload.init
     await payload.db.destroy({ hotReload: true })
@@ -1236,6 +1107,21 @@ const reloadConfig = async ({
   if (payload.db?.init) {
     await payload.db.init()
   }
+
+  if (!options?.disableDBConnect && payload.db.connect) {
+    await payload.db.connect({ hotReload: true })
+  }
+
+  ;(global as any)._payload_clientConfigs = {} as Record<keyof SupportedLanguages, ClientConfig>
+  ;(global as any)._payload_schemaMap = null
+  ;(global as any)._payload_clientSchemaMap = null
+  ;(global as any)._payload_doNotCacheClientConfig = true // This will help refreshing the client config cache more reliably. If you remove this, please test HMR + client config refreshing (do new fields appear in the document?)
+  ;(global as any)._payload_doNotCacheSchemaMap = true
+  ;(global as any)._payload_doNotCacheClientSchemaMap = true
+
+  for (const hook of config.hooks.afterHotReload ?? []) {
+    await hook({ payload })
+  }
 }
 
 let _cached: Map<
@@ -1245,7 +1131,6 @@ let _cached: Map<
     payload: null | Payload
     promise: null | Promise<Payload>
     reload: boolean | Promise<void>
-    reloadRequested?: boolean
     ws: null | WebSocket
   }
 > = (global as any)._payload
@@ -1303,16 +1188,22 @@ export const getPayload = async (
   }
 
   if (cached.payload) {
-    if (cached.payload._reload && reloadContext.getStore() === cached.payload._reload) {
-      cached.payload._reload.check()
-      return cached.payload
+    if (options.cron && !cached.initializedCrons) {
+      // getPayload called with crons enabled, but existing cached version does not have crons initialized. => Initialize crons in existing cached version
+      cached.initializedCrons = true
+      await cached.payload._initializeCrons()
     }
 
     if (cached.reload === true) {
-      const payload = cached.payload
+      let resolve!: () => void
 
-      // Share the reload result so no caller can use a partially initialized instance.
-      // Passing false forces import map regeneration after a config change in development.
+      // getPayload is called multiple times, in parallel. However, we only want to run `await reload` once. By immediately setting cached.reload to a promise,
+      // we can ensure that all subsequent calls will wait for the first reload to finish. So if we set it here, the 2nd call of getPayload
+      // will reach `if (cached.reload instanceof Promise) {` which then waits for the first reload to finish.
+      cached.reload = new Promise((res) => (resolve = res))
+
+      // Reload the payload instance after a config change (triggered by HMR in development).
+      // The second parameter (false) forces import map regeneration rather than deciding based on options.importMap.
       //
       // Why we always regenerate import map: getPayload() may be called from multiple sources (admin panel, frontend, etc.)
       // that share the same cache but may pass different importMap values. Since call order is unpredictable,
@@ -1321,43 +1212,18 @@ export const getPayload = async (
       // Example scenario: If the frontend calls getPayload() without importMap first, followed by the admin
       // panel calling it with importMap, we'd incorrectly skip generation for the admin panel's needs.
       // By always regenerating on reload, we ensure the import map stays in sync with the updated config.
-      cached.reload = reload(options.config, payload, false, options)
-
       try {
-        await cached.reload
-        cached.reload = Boolean(cached.reloadRequested)
-      } catch (error) {
-        cached.reload = Boolean(cached.reloadRequested || payload._reload?.retry)
-        throw error
+        await reload(await options.config, cached.payload, false, options)
       } finally {
-        delete cached.reloadRequested
-      }
-    } else {
-      const pending = cached.reload || pendingReloads.get(cached.payload)
-
-      if (pending) {
-        try {
-          await pending
-        } catch (error) {
-          const state = cached.payload._reload
-          if (!options.disableDBConnect || !state?.modelsReady || state.connectionError !== error) {
-            throw error
-          }
-        }
-      }
-
-      const state = cached.payload._reload
-      if (!options.disableDBConnect || !state?.modelsReady || !state.connectionError) {
-        state?.check()
+        // Release waiting callers even if the reload fails, so the next config change can retry it.
+        resolve()
+        cached.reload = false
       }
     }
 
-    if (options.cron && !cached.initializedCrons) {
-      // getPayload called with crons enabled, but existing cached version does not have crons initialized. => Initialize crons in existing cached version
-      cached.initializedCrons = true
-      await cached.payload._initializeCrons()
+    if (cached.reload instanceof Promise) {
+      await cached.reload
     }
-
     if (options?.importMap) {
       cached.payload.importMap = options.importMap
     }
@@ -1382,6 +1248,14 @@ export const getPayload = async (
         cached.ws = new WebSocket(getNextJsHMRURL())
 
         cached.ws.onmessage = (event) => {
+          if (cached.reload instanceof Promise) {
+            // If there is an in-progress reload in the same getPayload
+            // cache instance, do not set reload to true again, which would
+            // trigger another reload.
+            // Instead, wait for the in-progress reload to finish.
+            return
+          }
+
           if (typeof event.data === 'string') {
             const data = JSON.parse(event.data)
 
@@ -1390,11 +1264,7 @@ export const getPayload = async (
               data.type === 'serverComponentChanges' ||
               data.action === 'serverComponentChanges'
             ) {
-              if (cached.reload instanceof Promise) {
-                cached.reloadRequested = true
-              } else {
-                cached.reload = true
-              }
+              cached.reload = true
             }
           }
         }
@@ -1414,7 +1284,9 @@ export const getPayload = async (
       _cached.delete(cacheKey)
     }
 
-    throw asPayloadInitError(e)
+    // add identifier to error object, so that our error logger in routeError.ts does not attempt to re-initialize getPayload
+    ;(e as { payloadInitError?: boolean }).payloadInitError = true
+    throw e
   }
 
   if (options?.importMap) {

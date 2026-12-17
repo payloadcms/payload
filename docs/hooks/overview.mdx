@@ -135,12 +135,6 @@ export default buildConfig({
 })
 ```
 
-If a hook throws, callers waiting for the reload receive the error. The updated config stays active. Payload runs these hooks again on the next config change, so a later request does not repeat work that earlier hooks already completed.
-
-Payload serializes reloads on the same instance and keeps config changes received during a reload. If a connection hook, migration, or MongoDB `afterCreateConnection` callback fails, check for completed work before saving the config again or requesting an explicit reload. Payload won't automatically replay these callbacks on the next request.
-
-After a failed connection, callers using `disableDBConnect` can still access the config if model initialization finished. Database operations remain blocked until a reload with a successful connection.
-
 The reload waits for this hook before it serves the next request, so keep it fast. For heavy work, start a child process with `payload.bin()` or don't await your work.
 
 ## Awaited vs. non-blocking hooks
