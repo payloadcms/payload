@@ -2129,6 +2129,274 @@ test.describe('Lexical link fields interface generation', () => {
       Object.keys((defs[name] as { properties: Record<string, unknown> }).properties).sort()
     expect(propsOf(linkFieldsNames[0]!)).not.toEqual(propsOf(linkFieldsNames[1]!))
   })
+
+  test('preserves custom linkType options in JSON schema, input validation, and generated types', async () => {
+    const config = sanitizeConfig({
+      collections: [
+        {
+          slug: 'articles',
+          fields: [
+            {
+              name: 'content',
+              type: 'richText',
+              editor: lexicalEditor({
+                features: [
+                  LinkFeature({
+                    fields: ({ defaultFields }) =>
+                      defaultFields.map((field) => {
+                        if (field.name === 'linkType' && field.type === 'radio') {
+                          return {
+                            ...field,
+                            options: [...field.options, { label: 'Email', value: 'email' }],
+                          }
+                        }
+
+                        return field
+                      }),
+                  }),
+                ],
+              }),
+            },
+          ],
+        },
+      ],
+    } as unknown as Config)
+    ;(config as unknown as { db: { defaultIDType: string } }).db = {
+      defaultIDType: 'text',
+    }
+
+    const { jsonSchema } = configToJSONSchema(config, 'text')
+    const defs = jsonSchema.$defs!
+    const linkFieldsNames = Object.keys(defs).filter((k) =>
+      /^LexicalLinkFields_[0-9A-F]{8}$/.test(k),
+    )
+    expect(linkFieldsNames).toHaveLength(1)
+
+    const linkFieldsDef = defs[linkFieldsNames[0]!] as {
+      properties: { linkType: { enum: string[] } }
+    }
+    expect(linkFieldsDef.properties.linkType.enum).toEqual(['custom', 'internal', 'email'])
+
+    const { types: generatedTypes } = await generateTypes(config, {
+      log: false,
+      returnString: true,
+    })
+    expect(generatedTypes).toMatch(
+      new RegExp(
+        `interface ${linkFieldsNames[0]} \\{[\\s\\S]*linkType: 'custom' \\| 'internal' \\| 'email'`,
+      ),
+    )
+    expect(generatedTypes).toContain(linkFieldsNames[0]!)
+
+    const req = {
+      payload: {
+        collections: { articles: { config: config.collections[0] } },
+        config,
+        db: { defaultIDType: 'text' },
+      },
+    } as unknown as Parameters<typeof validateCollectionData>[0]['req']
+
+    expect(() =>
+      validateCollectionData({
+        slug: 'articles',
+        data: {
+          content: {
+            root: {
+              type: 'root',
+              children: [
+                {
+                  type: 'paragraph',
+                  children: [
+                    {
+                      type: 'link',
+                      children: [{ ...helloTextNode }],
+                      direction: null,
+                      fields: {
+                        linkType: 'email',
+                        newTab: false,
+                        url: 'mailto:hello@example.com',
+                      },
+                      format: '',
+                      indent: 0,
+                    },
+                  ],
+                  direction: null,
+                  format: '',
+                  indent: 0,
+                  textFormat: 0,
+                  textStyle: '',
+                },
+              ],
+              direction: null,
+              format: '',
+              indent: 0,
+            },
+          },
+        },
+        req,
+      }),
+    ).not.toThrow()
+
+    expect(() =>
+      validateCollectionData({
+        slug: 'articles',
+        data: {
+          content: {
+            root: {
+              type: 'root',
+              children: [
+                {
+                  type: 'paragraph',
+                  children: [
+                    {
+                      type: 'link',
+                      children: [{ ...helloTextNode }],
+                      direction: null,
+                      fields: {
+                        linkType: 'invalidOption',
+                        newTab: false,
+                        url: 'https://example.com',
+                      },
+                      format: '',
+                      indent: 0,
+                    },
+                  ],
+                  direction: null,
+                  format: '',
+                  indent: 0,
+                  textFormat: 0,
+                  textStyle: '',
+                },
+              ],
+              direction: null,
+              format: '',
+              indent: 0,
+            },
+          },
+        },
+        req,
+      }),
+    ).toThrow(ValidationError)
+  })
+
+  test('detects custom linkType options and custom fields nested inside a row', async () => {
+    const config = sanitizeConfig({
+      collections: [
+        {
+          slug: 'articles',
+          fields: [
+            {
+              name: 'content',
+              type: 'richText',
+              editor: lexicalEditor({
+                features: [
+                  LinkFeature({
+                    fields: ({ defaultFields }) => {
+                      const linkTypeField = defaultFields.find(
+                        (field) => field.name === 'linkType' && field.type === 'radio',
+                      )
+                      const remainingFields = defaultFields.filter(
+                        (field) => field.name !== 'linkType',
+                      )
+                      const customLinkType =
+                        linkTypeField?.type === 'radio'
+                          ? {
+                              ...linkTypeField,
+                              options: [
+                                ...linkTypeField.options,
+                                { label: 'Anchor', value: 'anchor' },
+                              ],
+                            }
+                          : undefined
+
+                      return [
+                        ...remainingFields,
+                        ...(customLinkType
+                          ? [
+                              {
+                                type: 'row' as const,
+                                fields: [customLinkType],
+                              },
+                            ]
+                          : []),
+                        {
+                          type: 'collapsible',
+                          label: 'Advanced',
+                          fields: [{ name: 'trackingId', type: 'text' }],
+                        },
+                      ]
+                    },
+                  }),
+                ],
+              }),
+            },
+          ],
+        },
+      ],
+    } as unknown as Config)
+    ;(config as unknown as { db: { defaultIDType: string } }).db = {
+      defaultIDType: 'text',
+    }
+
+    const { jsonSchema } = configToJSONSchema(config, 'text')
+    const defs = jsonSchema.$defs!
+    const linkFieldsNames = Object.keys(defs).filter((k) =>
+      /^LexicalLinkFields_[0-9A-F]{8}$/.test(k),
+    )
+    expect(linkFieldsNames).toHaveLength(1)
+
+    const linkFieldsDef = defs[linkFieldsNames[0]!] as {
+      properties: { linkType: { enum: string[] }; trackingId: unknown }
+    }
+    expect(linkFieldsDef.properties.linkType.enum).toEqual(['custom', 'internal', 'anchor'])
+    expect(linkFieldsDef.properties.trackingId).toBeDefined()
+
+    const { types: generatedTypes } = await generateTypes(config, {
+      log: false,
+      returnString: true,
+    })
+    expect(generatedTypes).toContain("'anchor'")
+    expect(generatedTypes).toContain('trackingId')
+  })
+
+  test('gives editors with different custom linkType options distinct interfaces', () => {
+    const linkEditorWithOption = (optionValue: string) =>
+      lexicalEditor({
+        features: [
+          LinkFeature({
+            fields: ({ defaultFields }) =>
+              defaultFields.map((field) => {
+                if (field.name === 'linkType' && field.type === 'radio') {
+                  return {
+                    ...field,
+                    options: [...field.options, { label: optionValue, value: optionValue }],
+                  }
+                }
+
+                return field
+              }),
+          }),
+        ],
+      })
+
+    const sanitizedConfig = sanitizeConfig({
+      collections: [
+        {
+          slug: 'linkOptionCollisionTest',
+          fields: [
+            { name: 'rt1', type: 'richText', editor: linkEditorWithOption('email') },
+            { name: 'rt2', type: 'richText', editor: linkEditorWithOption('tel') },
+          ],
+        },
+      ],
+    } as unknown as Config)
+
+    const { jsonSchema } = configToJSONSchema(sanitizedConfig, 'text')
+    const linkFieldsNames = Object.keys(jsonSchema.$defs!).filter((k) =>
+      /^LexicalLinkFields_[0-9A-F]{8}$/.test(k),
+    )
+    expect(linkFieldsNames).toHaveLength(2)
+  })
 })
 
 test.describe('Lexical upload node type generation', () => {

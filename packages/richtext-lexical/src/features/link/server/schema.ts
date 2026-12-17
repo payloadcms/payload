@@ -1,6 +1,6 @@
 import type { JSONSchema4 } from 'json-schema'
 import type { SerializedLexicalNode } from 'lexical'
-import type { DefaultDocumentIDType, Field } from 'payload'
+import type { DefaultDocumentIDType, Field, FlattenedField } from 'payload'
 
 import { createHash } from 'crypto'
 import { fieldsToJSONSchema, flattenAllFields } from 'payload'
@@ -64,7 +64,7 @@ export interface SerializedAutoLinkNode<TChildren, TFields = LexicalLinkFields> 
 }`
 
 const buildLinkFieldsJSONSchema = (
-  sanitizedFieldsWithoutText: Field[],
+  flattenedFields: FlattenedField[],
   {
     collectionIDFieldTypes,
     config,
@@ -74,13 +74,12 @@ const buildLinkFieldsJSONSchema = (
     variant,
   }: JSONSchemaArgs,
 ): JSONSchema4 => {
-  const flattenedExtraFields = flattenAllFields({ fields: sanitizedFieldsWithoutText })
   const userFieldsSchema =
-    flattenedExtraFields.length > 0 && config
+    flattenedFields.length > 0 && config
       ? fieldsToJSONSchema({
           collectionIDFieldTypes,
           config,
-          fields: flattenedExtraFields,
+          fields: flattenedFields,
           i18n,
           interfaceNameDefinitions,
           typeStringDefinitions,
@@ -119,7 +118,10 @@ const buildLinkFieldsJSONSchema = (
           { type: 'null' },
         ],
       },
-      linkType: { type: 'string', enum: ['custom', 'internal'] },
+      linkType: userFieldsSchema.properties.linkType ?? {
+        type: 'string',
+        enum: ['custom', 'internal'],
+      },
       newTab: { type: 'boolean' },
       url: { type: 'string' },
     },
@@ -132,23 +134,43 @@ const buildLinkFieldsJSONSchema = (
 /** Fields auto-attached by `LinkFeature` (see `transformExtraFields`). */
 const STANDARD_LINK_FIELD_NAMES = new Set(['doc', 'linkType', 'newTab', 'url'])
 
+const isDefaultLinkTypeSchema = (linkTypeSchema: JSONSchema4 | undefined): boolean => {
+  if (!linkTypeSchema) {
+    return true
+  }
+
+  if (Object.keys(linkTypeSchema).some((key) => key !== 'type' && key !== 'enum')) {
+    return false
+  }
+
+  return (
+    linkTypeSchema.type === 'string' &&
+    Array.isArray(linkTypeSchema.enum) &&
+    linkTypeSchema.enum.length === 2 &&
+    linkTypeSchema.enum[0] === 'custom' &&
+    linkTypeSchema.enum[1] === 'internal'
+  )
+}
+
 const hashLinkFields = (schema: JSONSchema4): string =>
   createHash('sha256').update(JSON.stringify(schema)).digest('hex').slice(0, 8).toUpperCase()
 
 /**
- * With custom link fields, emit a `LexicalLinkFields_<hash>` interface (hashed by its own content)
- * so the link node picks up their real shape. Without any, reuse the default `LexicalLinkFields` for
- * cross-alias assignability.
+ * With custom link fields or customized `linkType` options, emit a `LexicalLinkFields_<hash>`
+ * interface (hashed by its own content) so the link node picks up their real shape. Without any,
+ * reuse the default `LexicalLinkFields` for cross-alias assignability.
  */
 const resolveLinkFieldsRef = (
   sanitizedFieldsWithoutText: Field[],
   args: JSONSchemaArgs,
 ): { fieldsRef: JSONSchema4; fieldsTypeName: string } => {
-  const fieldsSchema = buildLinkFieldsJSONSchema(sanitizedFieldsWithoutText, args)
-  const hasUserExtras = sanitizedFieldsWithoutText.some(
+  const flattenedFields = flattenAllFields({ fields: sanitizedFieldsWithoutText })
+  const fieldsSchema = buildLinkFieldsJSONSchema(flattenedFields, args)
+  const hasUserExtras = flattenedFields.some(
     (field) => 'name' in field && !STANDARD_LINK_FIELD_NAMES.has(field.name),
   )
-  if (!hasUserExtras) {
+  const hasCustomLinkType = !isDefaultLinkTypeSchema(fieldsSchema.properties?.linkType)
+  if (!hasUserExtras && !hasCustomLinkType) {
     return { fieldsRef: fieldsSchema, fieldsTypeName: 'LexicalLinkFields' }
   }
   const fieldsTypeName = `LexicalLinkFields_${hashLinkFields(fieldsSchema)}`
