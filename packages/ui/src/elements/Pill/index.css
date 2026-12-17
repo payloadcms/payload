@@ -71,6 +71,10 @@
   .pill--style-always-white {
     background: var(--color-bg-inverse);
     color: var(--color-text-oninverse);
+
+    > .pill__icon > .icon {
+      --color-icon: var(--color-icon-oninverse);
+    }
   }
 
   .pill--style-light-gray {
@@ -129,5 +133,9 @@
     background: var(--color-bg);
     color: var(--color-text);
     border: var(--stroke-width-small) solid var(--color-border);
+
+    > .pill__icon > .icon {
+      --color-icon: inherit;
+    }
   }
 }

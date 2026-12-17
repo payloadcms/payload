@@ -190,10 +190,6 @@
     border-radius: var(--radius-medium);
     flex-shrink: 0;
 
-    .icon--chevron .fill {
-      fill: var(--color-icon);
-    }
-
     &:hover {
       background-color: var(--color-bg-hover);
     }
@@ -826,9 +822,9 @@
     position: absolute;
   }
 
-  .date-time-picker .icon--calendar,
-  .date-time-picker .icon--x {
-    color: var(--color-icon-secondary);
+  .date-time-picker__input-wrapper > .icon--calendar,
+  .date-time-picker__clear-button > .icon--x {
+    --color-icon: var(--color-icon-secondary);
     height: auto;
   }
 
@@ -895,8 +891,8 @@
   }
 
   /* ——— Disabled calendar icon state ——— */
-  .date-time-picker:has(input:disabled) .icon--calendar {
-    color: var(--color-icon-disabled);
+  .date-time-picker__input-wrapper:has(input:disabled) > .icon--calendar {
+    --color-icon: var(--color-icon-disabled);
   }
 
   /* ——— Error state ——— */

@@ -1,6 +1,7 @@
 @layer payload-default {
   .popup-button-list__submenu-trigger {
     --color-bg-selected: var(--color-bg-selected-strong);
+    --color-icon-selected: var(--color-icon-onselected-strong);
     --color-text-selected: var(--color-text-onselected-strong);
 
     width: 100%;
@@ -8,6 +9,7 @@
   }
 
   .popup-button-list__submenu-trigger.btn--style-ghost:hover {
+    --btn-icon-color: var(--color-icon-onselected-strong);
     background-color: var(--color-bg-selected-strong);
     color: var(--color-text-onselected-strong);
   }
@@ -24,6 +26,7 @@
     > .popup
     > .popup__trigger-wrap
     .popup-button-list__submenu-trigger[aria-expanded='false']:hover {
+    --btn-icon-color: var(--color-icon);
     background-color: transparent;
     color: var(--color-text);
   }
@@ -45,6 +48,10 @@
     display: flex;
     align-items: center;
     flex-shrink: 0;
+
+    > .icon {
+      --color-icon: var(--btn-icon-color);
+    }
   }
 
   .popup-button-list__submenu-trigger__trailing-icon {

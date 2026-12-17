@@ -29,10 +29,14 @@
     cursor: not-allowed;
   }
 
+  :where(.btn--withoutPopup, .btn--withPopup) {
+    --btn-icon-color: var(--color-icon);
+  }
+
   /* Style variants */
 
   .btn--style-primary {
-    --color-icon: var(--color-icon-onbrand);
+    --btn-icon-color: var(--color-icon-onbrand);
     color: var(--color-text-onbrand);
     background-color: var(--color-bg-brand);
 
@@ -51,7 +55,7 @@
   }
 
   .btn--style-primary-ghost {
-    --color-icon: var(--color-icon-brand);
+    --btn-icon-color: var(--color-icon-brand);
     color: var(--color-text-brand);
     background-color: transparent;
 
@@ -123,7 +127,7 @@
   }
 
   .btn--style-destructive {
-    --color-icon: var(--color-icon-ondanger);
+    --btn-icon-color: var(--color-icon-ondanger);
     color: var(--color-text-ondanger);
     background-color: var(--color-bg-danger);
 
@@ -200,15 +204,20 @@
   /* Icon */
 
   :is(.btn--style-ghost, .btn--style-secondary, .btn--style-pill).btn--selected {
-    --color-icon: var(--color-icon-selected);
+    --btn-icon-color: var(--color-icon-selected);
   }
 
   .btn--disabled:not(.btn--loading) {
-    --color-icon: var(--color-icon-disabled);
+    --btn-icon-color: var(--color-icon-disabled);
 
     &:is(.btn--style-primary, .btn--style-destructive) {
-      --color-icon: var(--color-icon-ondisabled);
+      --btn-icon-color: var(--color-icon-ondisabled);
     }
+  }
+
+  .btn__icon > .icon,
+  .btn--withPopup > .popup > .popup__trigger-wrap > .popup-button > .icon {
+    --color-icon: var(--btn-icon-color);
   }
 
   .btn__icon {
