@@ -152,6 +152,7 @@ export const plTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Użytkownik o podanej nazwie użytkownika jest już zarejestrowany.',
     usernameOrPasswordIncorrect: 'Podana nazwa użytkownika lub hasło jest nieprawidłowe.',
     valueMustBeUnique: 'Wartość musi być unikalna',
+    valueMustBeUniqueInTrash: 'Wartość musi być unikalna. Dokument w koszu już używa tej wartości.',
     verificationTokenInvalid: 'Token weryfikacyjny jest nieprawidłowy.',
   },
   fields: {

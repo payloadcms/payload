@@ -154,6 +154,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: '指定されたユーザー名のユーザーはすでに登録されています。',
     usernameOrPasswordIncorrect: '提供されたユーザー名またはパスワードが間違っています。',
     valueMustBeUnique: 'ユニークな値である必要があります。',
+    valueMustBeUniqueInTrash:
+      '値は一意である必要があります。ゴミ箱内のドキュメントがすでにこの値を使用しています。',
     verificationTokenInvalid: '認証トークンが無効です。',
   },
   fields: {

@@ -156,6 +156,8 @@ export const skTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Používateľ s daným používateľským menom je už zaregistrovaný.',
     usernameOrPasswordIncorrect: 'Zadané meno alebo heslo je nesprávne.',
     valueMustBeUnique: 'Hodnota musí byť jedinečná',
+    valueMustBeUniqueInTrash:
+      'Hodnota musí byť jedinečná. Dokument v koši už túto hodnotu používa.',
     verificationTokenInvalid: 'Overovací token je neplatný.',
   },
   fields: {

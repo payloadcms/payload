@@ -154,6 +154,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Korisnik s navedenim korisničkim imenom već je registriran.',
     usernameOrPasswordIncorrect: 'Korisničko ime ili lozinka koju ste unijeli su netočni.',
     valueMustBeUnique: 'Vrijednost mora biti jedinstvena.',
+    valueMustBeUniqueInTrash:
+      'Vrijednost mora biti jedinstvena. Dokument u otpadu već koristi ovu vrijednost.',
     verificationTokenInvalid: 'Verifikacijski token je neispravan.',
   },
   fields: {

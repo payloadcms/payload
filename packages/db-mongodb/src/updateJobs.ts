@@ -1,14 +1,14 @@
-import type { QueryOptions, UpdateQuery } from 'mongoose'
-import type { Job, UpdateJobs, Where } from 'payload'
+import type { QueryOptions, UpdateQuery } from "mongoose";
+import type { Job, UpdateJobs, Where } from "payload";
 
-import type { MongooseAdapter } from './index.js'
+import type { MongooseAdapter } from "./index.js";
 
-import { buildQuery } from './queries/buildQuery.js'
-import { buildSortParam } from './queries/buildSortParam.js'
-import { getCollection } from './utilities/getEntity.js'
-import { getSession } from './utilities/getSession.js'
-import { handleError } from './utilities/handleError.js'
-import { transform } from './utilities/transform.js'
+import { buildQuery } from "./queries/buildQuery.js";
+import { buildSortParam } from "./queries/buildSortParam.js";
+import { getCollection } from "./utilities/getEntity.js";
+import { getSession } from "./utilities/getSession.js";
+import { handleError } from "./utilities/handleError.js";
+import { transform } from "./utilities/transform.js";
 
 export const updateJobs: UpdateJobs = async function updateMany(
   this: MongooseAdapter,
@@ -16,17 +16,17 @@ export const updateJobs: UpdateJobs = async function updateMany(
 ) {
   if (
     !(data?.log as object[])?.length &&
-    !(data.log && typeof data.log === 'object' && '$push' in data.log)
+    !(data.log && typeof data.log === "object" && "$push" in data.log)
   ) {
-    delete data.log
+    delete data.log;
   }
 
-  const where = id ? { id: { equals: id } } : (whereArg as Where)
+  const where = id ? { id: { equals: id } } : (whereArg as Where);
 
   const { collectionConfig, Model } = getCollection({
     adapter: this,
-    collectionSlug: 'payload-jobs',
-  })
+    collectionSlug: "payload-jobs",
+  });
 
   const sort: Record<string, unknown> | undefined = buildSortParam({
     adapter: this,
@@ -34,21 +34,21 @@ export const updateJobs: UpdateJobs = async function updateMany(
     fields: collectionConfig.flattenedFields,
     sort: sortArg || collectionConfig.defaultSort,
     timestamps: true,
-  })
+  });
 
   const query = await buildQuery({
     adapter: this,
     collectionSlug: collectionConfig.slug,
     fields: collectionConfig.flattenedFields,
     where,
-  })
+  });
 
-  let updateData: UpdateQuery<any> = data
+  let updateData: UpdateQuery<any> = data;
 
-  const $inc: Record<string, number> = {}
-  const $push: Record<string, { $each: any[] } | any> = {}
-  const $addToSet: Record<string, { $each: any[] } | any> = {}
-  const $pull: Record<string, { $in: any[] } | any> = {}
+  const $inc: Record<string, number> = {};
+  const $push: Record<string, { $each: any[] } | any> = {};
+  const $addToSet: Record<string, { $each: any[] } | any> = {};
+  const $pull: Record<string, { $in: any[] } | any> = {};
 
   transform({
     $addToSet,
@@ -58,56 +58,56 @@ export const updateJobs: UpdateJobs = async function updateMany(
     adapter: this,
     data,
     fields: collectionConfig.fields,
-    operation: 'write',
-  })
+    operation: "write",
+  });
 
-  const updateOps: UpdateQuery<any> = {}
+  const updateOps: UpdateQuery<any> = {};
 
   if (Object.keys($inc).length) {
-    updateOps.$inc = $inc
+    updateOps.$inc = $inc;
   }
   if (Object.keys($push).length) {
-    updateOps.$push = $push
+    updateOps.$push = $push;
   }
   if (Object.keys($addToSet).length) {
-    updateOps.$addToSet = $addToSet
+    updateOps.$addToSet = $addToSet;
   }
   if (Object.keys($pull).length) {
-    updateOps.$pull = $pull
+    updateOps.$pull = $pull;
   }
   if (Object.keys(updateOps).length) {
-    updateOps.$set = updateData
-    updateData = updateOps
+    updateOps.$set = updateData;
+    updateData = updateOps;
   }
 
   const baseOptions = {
     session: await getSession(this, req),
     // Timestamps are manually added by the write transform
     timestamps: false,
-  } satisfies QueryOptions
+  } satisfies QueryOptions;
 
   const findOptions: QueryOptions = {
     ...baseOptions,
     lean: true,
-    returnDocument: 'after',
-  }
+    returnDocument: "after",
+  };
 
-  let result: Job[] = []
-  const claimedIDs: unknown[] = []
+  let result: Job[] = [];
+  const claimedIDs: unknown[] = [];
   const isJobClaim =
     data.processing === true &&
-    Object.keys(data).every((field) => field === 'processing' || field === 'updatedAt')
+    Object.keys(data).every((field) => field === "processing" || field === "updatedAt");
 
   try {
     if (id) {
       if (returning === false) {
-        await Model.updateOne(query, updateData, baseOptions)
-        transform({ adapter: this, data, fields: collectionConfig.fields, operation: 'read' })
+        await Model.updateOne(query, updateData, baseOptions);
+        transform({ adapter: this, data, fields: collectionConfig.fields, operation: "read" });
 
-        return null
+        return null;
       } else {
-        const doc = await Model.findOneAndUpdate(query, updateData, findOptions)
-        result = doc ? [doc] : []
+        const doc = await Model.findOneAndUpdate(query, updateData, findOptions);
+        result = doc ? [doc] : [];
       }
     } else if (limit === 1) {
       /**
@@ -118,27 +118,27 @@ export const updateJobs: UpdateJobs = async function updateMany(
         ...findOptions,
         projection: returning === false ? { _id: 1 } : undefined,
         sort,
-      })
+      });
 
       if (returning === false) {
-        return null
+        return null;
       }
 
-      result = doc ? [doc] : []
+      result = doc ? [doc] : [];
     } else {
-      const hasLimit = typeof limit === 'number' && limit > 0
+      const hasLimit = typeof limit === "number" && limit > 0;
 
       if (!hasLimit && returning === false) {
-        await Model.updateMany(query, updateData, baseOptions)
+        await Model.updateMany(query, updateData, baseOptions);
 
-        return null
+        return null;
       }
 
       const candidates = await Model.find(
         query,
         {},
         { ...findOptions, limit: hasLimit ? limit : undefined, projection: { _id: 1 }, sort },
-      )
+      );
 
       /**
        * Update each candidate with a conditional findOneAndUpdate that re-checks the original query.
@@ -155,12 +155,12 @@ export const updateJobs: UpdateJobs = async function updateMany(
             ...findOptions,
             projection: returning === false ? { _id: 1 } : undefined,
           },
-        )
+        );
 
         if (doc) {
-          result.push(doc)
+          result.push(doc);
           if (isJobClaim) {
-            claimedIDs.push(candidate._id)
+            claimedIDs.push(candidate._id);
           }
         }
       }
@@ -168,11 +168,11 @@ export const updateJobs: UpdateJobs = async function updateMany(
       // Losing every candidate does not mean the queue is empty. Select again
       // so jobs beyond this batch remain available to this runner.
       if (isJobClaim && candidates.length && !result.length) {
-        return updateJobs.call(this, { data, limit, req, returning, sort: sortArg, where })
+        return updateJobs.call(this, { data, limit, req, returning, sort: sortArg, where });
       }
 
       if (returning === false) {
-        return null
+        return null;
       }
     }
   } catch (error) {
@@ -185,23 +185,23 @@ export const updateJobs: UpdateJobs = async function updateMany(
           { _id: { $in: claimedIDs }, processing: true },
           { $set: { processing: false } },
           baseOptions,
-        )
+        );
       } catch (releaseError) {
         this.payload.logger.error({
           err: releaseError,
-          msg: 'Failed to release partial job claims',
-        })
+          msg: "Failed to release partial job claims",
+        });
       }
     }
-    handleError({ collection: collectionConfig.slug, error, req })
+    await handleError({ id, collection: collectionConfig.slug, error, req });
   }
 
   transform({
     adapter: this,
     data: result,
     fields: collectionConfig.fields,
-    operation: 'read',
-  })
+    operation: "read",
+  });
 
-  return result
-}
+  return result;
+};

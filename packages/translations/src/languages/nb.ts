@@ -153,6 +153,8 @@ export const nbTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'En bruker med det oppgitte brukernavnet er allerede registrert.',
     usernameOrPasswordIncorrect: 'Brukernavnet eller passordet som ble oppgitt er feil.',
     valueMustBeUnique: 'Verdien må være unik',
+    valueMustBeUniqueInTrash:
+      'Verdien må være unik. Et dokument i papirkurven bruker allerede denne verdien.',
     verificationTokenInvalid: 'Verifiseringskoden er ugyldig.',
   },
   fields: {

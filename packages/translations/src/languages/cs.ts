@@ -153,6 +153,8 @@ export const csTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Uživatel se zadaným uživatelským jménem je již zaregistrován.',
     usernameOrPasswordIncorrect: 'Zadané uživatelské jméno nebo heslo je nesprávné.',
     valueMustBeUnique: 'Hodnota musí být jedinečná',
+    valueMustBeUniqueInTrash:
+      'Hodnota musí být jedinečná. Dokument v koši tuto hodnotu již používá.',
     verificationTokenInvalid: 'Ověřovací token je neplatný.',
   },
   fields: {

@@ -151,6 +151,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Տվյալ օգտանվամբ օգտատեր արդեն գրանցված է։',
     usernameOrPasswordIncorrect: 'Տրամադրված օգտանունը կամ գաղտնաբառը սխալ է։',
     valueMustBeUnique: 'Արժեքը պետք է եզակի լինի',
+    valueMustBeUniqueInTrash:
+      'Արժեքը պետք է եզակի լինի։ Աղբարկղում գտնվող փաստաթուղթն արդեն օգտագործում է այս արժեքը։',
     verificationTokenInvalid: 'Ստուգման թոքենն անվավեր է։',
   },
   fields: {

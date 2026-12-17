@@ -155,6 +155,8 @@ export const huTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Egy felhasználó a megadott felhasználónévvel már regisztrált.',
     usernameOrPasswordIncorrect: 'A megadott felhasználónév vagy jelszó helytelen.',
     valueMustBeUnique: 'Az értéknek egyedinek kell lennie',
+    valueMustBeUniqueInTrash:
+      'Az értéknek egyedinek kell lennie. A kukában lévő dokumentum már használja ezt az értéket.',
     verificationTokenInvalid: 'Az ellenőrző token érvénytelen.',
   },
   fields: {

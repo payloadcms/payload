@@ -153,6 +153,8 @@ export const isTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Notandi með þetta notandanafn er þegar skráður.',
     usernameOrPasswordIncorrect: 'Notandanafnið eða lykilorðið sem gefið var upp er rangt.',
     valueMustBeUnique: 'Gildi verður að vera einstakt',
+    valueMustBeUniqueInTrash:
+      'Gildið verður að vera einstakt. Skjal í ruslinu notar þetta gildi nú þegar.',
     verificationTokenInvalid: 'Staðfestingartoken er ógilt.',
   },
   fields: {

@@ -154,6 +154,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Користувач з вказаним іменем користувача вже зареєстрований.',
     usernameOrPasswordIncorrect: "Введене ім'я користувача або пароль неправильні.",
     valueMustBeUnique: 'Значення має бути унікальним.',
+    valueMustBeUniqueInTrash:
+      'Значення має бути унікальним. Документ у кошику вже використовує це значення.',
     verificationTokenInvalid: 'Токен верифікації недійсний.',
   },
   fields: {

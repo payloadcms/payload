@@ -147,6 +147,7 @@ export const heTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'משתמש עם שם המשתמש שניתן כבר רשום.',
     usernameOrPasswordIncorrect: 'שם המשתמש או הסיסמה שסופקו אינם נכונים.',
     valueMustBeUnique: 'הערך חייב להיות ייחודי',
+    valueMustBeUniqueInTrash: 'הערך חייב להיות ייחודי. מסמך באשפה כבר משתמש בערך הזה.',
     verificationTokenInvalid: 'טוקן אימות אינו תקין.',
   },
   fields: {

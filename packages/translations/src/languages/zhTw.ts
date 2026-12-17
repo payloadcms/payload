@@ -143,6 +143,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: '該使用者名稱已遭註冊。',
     usernameOrPasswordIncorrect: '使用者名稱或密碼錯誤。',
     valueMustBeUnique: '此欄位的值必須是唯一的',
+    valueMustBeUniqueInTrash: '值必須唯一。垃圾桶中的文件已在使用此值。',
     verificationTokenInvalid: '驗證憑證無效。',
   },
   fields: {
