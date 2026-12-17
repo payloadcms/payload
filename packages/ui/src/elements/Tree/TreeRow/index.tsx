@@ -1,11 +1,10 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 
 import type { Props as ButtonProps } from '../../Button/types.js'
 import type { TreePosition, TreeRowVariant } from '../types.js'
 
-import { useDebounce } from '../../../hooks/useDebounce.js'
 import { ChevronIcon } from '../../../icons/Chevron/index.js'
 import { SpinnerIcon } from '../../../icons/Spinner/index.js'
 import { Button } from '../../Button/index.js'
@@ -55,8 +54,6 @@ export function TreeRow({
   toggleLabel,
   variant = 'default',
 }: Props) {
-  const hasLoadingDelay = useDebounce(isPending, 200)
-  const shouldShowSpinner = isExpanded && isPending && hasLoadingDelay
   const toggleProps: TreeRowToggleProps = {
     type: 'button',
     'aria-expanded': isExpanded,
@@ -64,8 +61,8 @@ export function TreeRow({
     extraButtonProps: { 'aria-disabled': !onToggle || undefined },
     icon: (
       <span aria-hidden="true" className="tree-row__toggle-icon">
-        {shouldShowSpinner ? (
-          <SpinnerIcon size="sm" />
+        {isExpanded && isPending ? (
+          <PendingToggleIcon />
         ) : (
           <ChevronIcon direction={isExpanded ? 'down' : 'right'} size={16} />
         )}
@@ -106,4 +103,15 @@ export function TreeRow({
       {children}
     </div>
   )
+}
+
+function PendingToggleIcon() {
+  const [hasLoadingDelay, setHasLoadingDelay] = useState(false)
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setHasLoadingDelay(true), 200)
+    return () => clearTimeout(timeout)
+  }, [])
+
+  return hasLoadingDelay ? <SpinnerIcon size="sm" /> : <ChevronIcon direction="down" size={16} />
 }

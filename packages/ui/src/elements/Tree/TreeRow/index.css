@@ -6,6 +6,7 @@
     --tree-indent: calc(var(--tree-toggle-slot-width) + var(--tree-toggle-gap));
     --tree-content-offset: 0px;
 
+    position: relative;
     display: flex;
     align-items: center;
     padding-inline-start: calc(
