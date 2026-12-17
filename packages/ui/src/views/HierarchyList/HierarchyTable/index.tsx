@@ -1,6 +1,6 @@
 'use client'
 
-import type { HierarchyViewData, ListViewClientProps, PaginatedDocs, Where } from 'payload'
+import type { HierarchyViewData, PaginatedDocs, Where } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import {
@@ -22,13 +22,13 @@ import type { RelatedGroup, TableRow } from './types.js'
 
 import { Button } from '../../../elements/Button/index.js'
 import { CardGrid } from '../../../elements/CardGrid/index.js'
+import { CollectionIcon } from '../../../elements/CollectionIcon/index.js'
 import { CreateDocumentButton } from '../../../elements/CreateDocumentButton/index.js'
 import { DocumentCard } from '../../../elements/DocumentCard/index.js'
 import { Link } from '../../../elements/Link/index.js'
 import { NoListResults } from '../../../elements/NoListResults/index.js'
 import { SimplePagination } from '../../../elements/Pagination/SimplePagination/index.js'
 import { TableSection } from '../../../elements/TableSection/index.js'
-import { DocumentIcon } from '../../../icons/Document/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentSelection } from '../../../providers/DocumentSelection/index.js'
 import { useRouteCache } from '../../../providers/RouteCache/index.js'
@@ -58,18 +58,15 @@ export type HierarchyTableProps = {
   /** Collections available for creation (for empty state) */
   collections?: CollectionOption[]
   collectionSlug: string
-  GridIcon?: React.ReactNode
   hasCreatePermission?: boolean
   hierarchyLabel: string
   isLoadingDocuments?: boolean
   joinedDocuments?: HierarchyViewData['joinedDocuments']
   layout?: DocumentLayout
-  NameCellIcon?: React.ReactNode
   onLoadMoreDocuments?: (onLastPage: () => void) => void
   parentId: null | number | string
   /** Base filters for related collections (keyed by collection slug) */
   relatedBaseFilters?: Record<string, Where>
-  relatedCollectionIcons?: ListViewClientProps['relatedCollectionIcons']
   relatedGroups: RelatedGroup[]
   search?: string
 }
@@ -78,17 +75,14 @@ export function HierarchyTable({
   childrenData,
   collections,
   collectionSlug,
-  GridIcon,
   hasCreatePermission,
   hierarchyLabel,
   isLoadingDocuments,
   joinedDocuments,
   layout = 'table',
-  NameCellIcon,
   onLoadMoreDocuments,
   parentId,
   relatedBaseFilters,
-  relatedCollectionIcons,
   relatedGroups,
   search,
 }: HierarchyTableProps) {
@@ -276,7 +270,7 @@ export function HierarchyTable({
   // Build children data for table
   const childTableData: TableRow[] = useMemo(
     () =>
-      childDocs?.map((doc) => ({
+      (childDocs ?? []).map((doc) => ({
         ...doc,
         id: doc.id,
         _allowedCollections: allowedCollectionsFieldName
@@ -438,8 +432,6 @@ export function HierarchyTable({
         className: `${baseClass}__col-name`,
         heading: t('general:name'),
         isLinked: true,
-        NameCellIcon,
-        relatedCollectionIcons,
       },
       {
         accessor: 'collection',
@@ -454,7 +446,7 @@ export function HierarchyTable({
         heading: t('general:updatedAt'),
       },
     ],
-    [NameCellIcon, relatedCollectionIcons, t],
+    [t],
   )
 
   const getGridItemClassName = (row: TableRow) =>
@@ -509,11 +501,7 @@ export function HierarchyTable({
         }
         isSelected={isSelected({ id: row.id, collectionSlug: row._collectionSlug })}
         onSelect={isRowLocked ? undefined : () => handleCheckboxChange(row)}
-        placeholder={
-          isHierarchyItem
-            ? GridIcon
-            : (relatedCollectionIcons?.[row._collectionSlug]?.GridIcon ?? <DocumentIcon />)
-        }
+        placeholder={<CollectionIcon collectionSlug={row._collectionSlug} placement="grid-card" />}
         thumbnail={thumbnailSrc ? { alt: '', src: thumbnailSrc } : undefined}
         title={title}
       >

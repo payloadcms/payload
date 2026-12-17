@@ -5,13 +5,14 @@ import React from 'react'
 import type { SlotColumn } from './SlotTable.js'
 import type { TableRow } from './types.js'
 
+import { CollectionIcon } from '../../../elements/CollectionIcon/index.js'
 import { Link } from '../../../elements/Link/index.js'
 import { ChevronIcon } from '../../../icons/Chevron/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { getHierarchyListURL } from '../getHierarchyListURL.js'
 import { baseClass } from './types.js'
 
-export const ChildNameCell: SlotColumn<TableRow>['Cell'] = ({ column: { NameCellIcon }, row }) => {
+export const ChildNameCell: SlotColumn<TableRow>['Cell'] = ({ row }) => {
   const {
     config: {
       routes: { admin: adminRoute },
@@ -41,7 +42,9 @@ export const ChildNameCell: SlotColumn<TableRow>['Cell'] = ({ column: { NameCell
 
   return (
     <Link className={`${baseClass}__name-link cell-link`} href={hierarchyURL}>
-      <span className={`${baseClass}__name-icon`}>{NameCellIcon}</span>
+      <span className={`${baseClass}__name-icon`}>
+        <CollectionIcon collectionSlug={row._collectionSlug} placement="table-cell" />
+      </span>
       <span className={`${baseClass}__name-text`}>{title}</span>
       {row._hasChildren && (
         <span className={`${baseClass}__chevron`}>

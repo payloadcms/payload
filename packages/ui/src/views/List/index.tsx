@@ -16,7 +16,6 @@ import {
 } from 'payload/shared'
 import React, { Fragment } from 'react'
 
-import { renderCollectionIcon } from '../../elements/CollectionIcon/index.server.js'
 import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 /* eslint-disable payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds */
 import {
@@ -344,15 +343,6 @@ export const renderListView = async (
   })
 
   const isInDrawer = Boolean(drawerSlug)
-  const GridIcon = hierarchyList
-    ? hierarchyList.icons.GridIcon
-    : isInDrawer
-      ? undefined
-      : renderCollectionIcon({
-          collectionConfig,
-          importMap: payload.importMap,
-          placement: 'grid-card',
-        })
   const documentURLs =
     !isInDrawer && !isHierarchyView && collectionConfig.admin.formatDocURL
       ? Object.fromEntries(
@@ -379,12 +369,10 @@ export const renderListView = async (
   const RenderedListViewComponent = RenderServerComponent({
     clientProps: {
       ...clientProps,
-      ...hierarchyList?.icons,
       baseFilter: baseFilterConstraint,
       columnState,
       currentHierarchyItem,
       documentURLs,
-      GridIcon,
       groupedData,
       hierarchyData,
       queryPreset,

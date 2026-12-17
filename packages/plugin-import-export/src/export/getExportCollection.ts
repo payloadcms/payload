@@ -123,15 +123,24 @@ export const getExportCollection = ({
       FALLBACK_BATCH_SIZE
 
     await createExport({
-      ...exportData,
+      name: exportData.name,
       batchSize,
+      collectionSlug: exportData.collectionSlug,
       debug,
+      drafts: exportData.drafts,
       exportCollection: collectionConfig.slug,
       exportDoc: getSubmittedFormValues({ formData: exportData }),
+      fields: exportData.fields,
+      format: exportData.format,
+      limit: exportData.limit,
+      locale: exportData.locale,
       maxLimit,
+      page: exportData.page,
       req,
+      sort: exportData.sort,
       userCollection: user?.collection,
       userID: user?.id,
+      where: exportData.where,
     })
   })
 

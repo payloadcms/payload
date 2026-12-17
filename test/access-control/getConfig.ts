@@ -14,6 +14,7 @@ import { BlocksFieldAccess } from './collections/BlocksFieldAccess/index.js'
 import { DifferentiatedTrash } from './collections/DifferentiatedTrash/index.js'
 import { Disabled } from './collections/Disabled/index.js'
 import { Hooks } from './collections/hooks/index.js'
+import { OwnedDocuments } from './collections/OwnedDocuments/index.js'
 import { ReadRestricted } from './collections/ReadRestricted/index.js'
 import { seedReadRestricted } from './collections/ReadRestricted/seed.js'
 import { Regression1 } from './collections/Regression-1/index.js'
@@ -934,6 +935,7 @@ export const getConfig: () => Partial<Config> = () => ({
     Regression2,
     Hooks,
     Auth,
+    OwnedDocuments,
     ReadRestricted,
     DifferentiatedTrash,
     RestrictedTrash,

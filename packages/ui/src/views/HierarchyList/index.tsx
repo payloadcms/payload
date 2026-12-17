@@ -14,6 +14,7 @@ import type { StepNavItem } from '../../elements/StepNav/index.js'
 import { CreateDocumentButton } from '../../elements/CreateDocumentButton/index.js'
 import { LayoutToggle } from '../../elements/LayoutToggle/index.js'
 import { ListControlsBar } from '../../elements/ListControlsBar/index.js'
+import { useListDrawerContext } from '../../elements/ListDrawer/Provider.js'
 import { RenderCustomComponent } from '../../elements/RenderCustomComponent/index.js'
 import { ListSearchFilter } from '../../elements/Search/ListSearchFilter/index.js'
 import { useStepNav } from '../../elements/StepNav/index.js'
@@ -45,18 +46,19 @@ export function HierarchyListView(props: ListViewClientProps) {
     currentHierarchyItem,
     Description,
     documentLayout,
-    GridIcon,
-    hasCreatePermission,
+    hasCreatePermission: hasCreatePermissionFromProps,
     hierarchyData,
-    MoveDrawerIcon,
-    NameCellIcon,
-    relatedCollectionIcons,
     viewType,
   } = props
 
   const router = useRouter()
   const { setPreference } = usePreferences()
   const [layout, setLayout] = useState<DocumentLayout>(documentLayout ?? 'table')
+  const { allowCreate, isInDrawer } = useListDrawerContext()
+  const hasCreatePermission =
+    allowCreate !== undefined
+      ? allowCreate && hasCreatePermissionFromProps
+      : hasCreatePermissionFromProps
   const searchParams = useSearchParams()
   const { startRouteTransition } = useRouteTransition()
 
@@ -151,38 +153,48 @@ export function HierarchyListView(props: ListViewClientProps) {
       : undefined
 
   useEffect(() => {
-    // The trail ends with the current item as plain text rather than a link back to itself.
-    const breadcrumbs = hierarchyData?.breadcrumbs || []
+    if (!isInDrawer) {
+      // The trail ends with the current item as plain text rather than a link back to itself.
+      const breadcrumbs = hierarchyData?.breadcrumbs || []
 
-    const baseLabel: StepNavItem = {
-      label: collectionLabel,
-      url: getHierarchyListURL({
-        adminRoute,
-        collectionSlug,
-      }),
+      const baseLabel: StepNavItem = {
+        label: collectionLabel,
+        url: getHierarchyListURL({
+          adminRoute,
+          collectionSlug,
+        }),
+      }
+
+      let navItems = [baseLabel]
+
+      if (breadcrumbs.length > 0) {
+        const lastIndex = breadcrumbs.length - 1
+        const hierarchyBreadcrumbs: StepNavItem[] = breadcrumbs.map((crumb, index) => ({
+          label: crumb.title,
+          url:
+            index === lastIndex
+              ? undefined
+              : getHierarchyListURL({
+                  adminRoute,
+                  collectionSlug,
+                  parentFieldName,
+                  parentID: crumb.id,
+                }),
+        }))
+        navItems = [...navItems, ...hierarchyBreadcrumbs]
+      }
+
+      setStepNav(navItems)
     }
-
-    let navItems = [baseLabel]
-
-    if (breadcrumbs.length > 0) {
-      const lastIndex = breadcrumbs.length - 1
-      const hierarchyBreadcrumbs: StepNavItem[] = breadcrumbs.map((crumb, index) => ({
-        label: crumb.title,
-        url:
-          index === lastIndex
-            ? undefined
-            : getHierarchyListURL({
-                adminRoute,
-                collectionSlug,
-                parentFieldName,
-                parentID: crumb.id,
-              }),
-      }))
-      navItems = [...navItems, ...hierarchyBreadcrumbs]
-    }
-
-    setStepNav(navItems)
-  }, [adminRoute, setStepNav, collectionSlug, hierarchyData, collectionLabel, parentFieldName])
+  }, [
+    adminRoute,
+    setStepNav,
+    isInDrawer,
+    collectionSlug,
+    hierarchyData,
+    collectionLabel,
+    parentFieldName,
+  ])
 
   const parentId = hierarchyData?.parentId ?? null
 
@@ -437,7 +449,6 @@ export function HierarchyListView(props: ListViewClientProps) {
               }
               hasUpdatePermission={currentHierarchyItem?.hasUpdatePermission}
               i18n={i18n}
-              MoveDrawerIcon={MoveDrawerIcon}
               viewType={viewType}
             />
 
@@ -458,7 +469,7 @@ export function HierarchyListView(props: ListViewClientProps) {
                   selectedValues={selectedTypes}
                 />
               </div>
-              <LayoutToggle layout={layout} onChange={handleLayoutChange} />
+              {!isInDrawer && <LayoutToggle layout={layout} onChange={handleLayoutChange} />}
               {hasCreatePermission && collections.length > 0 && (
                 <CreateDocumentButton
                   buttonStyle="primary"
@@ -473,7 +484,6 @@ export function HierarchyListView(props: ListViewClientProps) {
               childrenData={filteredChildrenData}
               collections={collections}
               collectionSlug={collectionSlug}
-              GridIcon={GridIcon}
               hasCreatePermission={hasCreatePermission}
               hierarchyLabel={collectionLabel}
               isLoadingDocuments={isLoadingDocuments}
@@ -484,10 +494,8 @@ export function HierarchyListView(props: ListViewClientProps) {
                 .map(([slug, r]) => `${slug}:${r.result.totalDocs}`)
                 .join(',')}`}
               layout={layout}
-              NameCellIcon={NameCellIcon}
               onLoadMoreDocuments={loadMoreDocuments}
               parentId={parentId}
-              relatedCollectionIcons={relatedCollectionIcons}
               relatedGroups={filteredRelatedGroups}
               search={searchFromURL}
             />

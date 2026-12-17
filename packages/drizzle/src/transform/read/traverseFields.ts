@@ -435,7 +435,7 @@ export const traverseFields = <T extends Record<string, unknown>>({
 
     if (field.type === 'join') {
       const { count, limit = field.defaultLimit ?? 10 } =
-        joinQuery?.[`${fieldPrefix.replaceAll('_', '.')}${field.name}`] || {}
+        joinQuery?.[`${sanitizedPath}${field.name}`] || {}
 
       // raw hasMany results from SQLite
       if (typeof fieldData === 'string') {

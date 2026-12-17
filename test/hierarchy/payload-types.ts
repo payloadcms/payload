@@ -296,6 +296,7 @@ export interface Folder {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
   allowedTypes?: ('folder-tag-documents' | 'organizations' | 'products')[] | null;
@@ -812,6 +813,7 @@ export interface FoldersSelect<T extends boolean = true> {
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
   allowedTypes?: T;
