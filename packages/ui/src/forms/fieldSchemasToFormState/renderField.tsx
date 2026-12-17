@@ -46,6 +46,7 @@ export const renderField: RenderFieldMethod = ({
   renderAllFields,
   req,
   schemaPath,
+  select,
   siblingData,
   user,
 }) => {
@@ -213,7 +214,10 @@ export const renderField: RenderFieldMethod = ({
    */
   fieldState.lastRenderedPath = path
 
-  if (fieldIsHiddenOrDisabled(clientField) || isFieldDisabled(clientField, 'field')) {
+  if (
+    fieldIsHiddenOrDisabled(clientField) ||
+    isFieldDisabled(clientField, select ? 'bulkEdit' : 'field')
+  ) {
     return
   }
 

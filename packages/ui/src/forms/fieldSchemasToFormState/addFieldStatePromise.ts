@@ -208,7 +208,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
   if (
     fieldAffectsData(field) &&
     !fieldIsHiddenOrDisabled(field) &&
-    !isFieldDisabled(field, 'field') &&
+    !isFieldDisabled(field, select ? 'bulkEdit' : 'field') &&
     field.type !== 'tab'
   ) {
     fieldPermissions =
@@ -1033,7 +1033,11 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
     }
   }
 
-  if (renderFieldFn && !fieldIsHiddenOrDisabled(field) && !isFieldDisabled(field, 'field')) {
+  if (
+    renderFieldFn &&
+    !fieldIsHiddenOrDisabled(field) &&
+    !isFieldDisabled(field, select ? 'bulkEdit' : 'field')
+  ) {
     const fieldConfig = fieldSchemaMap.get(schemaPath)
 
     if (!fieldConfig && !mockRSCs) {
@@ -1077,6 +1081,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
       renderAllFields,
       req,
       schemaPath,
+      select,
       siblingData: data,
     })
   }

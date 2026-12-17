@@ -9,6 +9,7 @@ import type {
   FormState,
   PayloadRequest,
   SanitizedFieldPermissions,
+  SelectType,
 } from 'payload'
 
 export type RenderFieldArgs = {
@@ -40,6 +41,7 @@ export type RenderFieldArgs = {
   renderAllFields: boolean
   req: PayloadRequest
   schemaPath: string
+  select?: SelectType
   siblingData: Data
   user?: PayloadRequest['user']
 }
