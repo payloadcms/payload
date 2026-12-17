@@ -1,6 +1,6 @@
 # Redis KV Adapter for Payload (beta)
 
-This package provides a way to use [Redis](https://redis.io) as a KV adapter with Payload.
+This package provides a way to use [Redis](https://redis.io) as a KV adapter with Payload. It works with standalone Redis servers (Redis Cluster is not supported), including hosted ones such as [Upstash Redis](https://upstash.com/docs/redis/overall/getstarted) through its TLS (`rediss://`) URL. `keys()` and `clear()` use the `KEYS` command, which walks the whole keyspace, so avoid them on large databases.
 
 ## Installation
 
