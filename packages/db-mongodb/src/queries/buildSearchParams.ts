@@ -235,7 +235,9 @@ export async function buildSearchParam({
             payload,
             where: {
               [subPath]: {
-                [formattedOperator]: val,
+                // Use the sanitized value/operator pair (e.g. checkbox
+                // `equals: false` becomes `in: [false, null]`), not the raw input.
+                [formattedOperator]: formattedValue,
               },
             },
           })
