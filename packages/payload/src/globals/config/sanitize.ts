@@ -16,6 +16,7 @@ import { fieldAffectsData } from '../../fields/config/types.js'
 import { mergeBaseFields } from '../../fields/mergeBaseFields.js'
 import { flattenAllFields } from '../../utilities/flattenAllFields.js'
 import { toWords } from '../../utilities/formatLabels.js'
+import { resolveDraftLocalizeStatus } from '../../utilities/getVersionsConfig.js'
 import { traverseForLocalizedFields } from '../../utilities/traverseForLocalizedFields.js'
 import { baseVersionFields } from '../../versions/baseFields.js'
 import { versionDefaults } from '../../versions/defaults.js'
@@ -167,24 +168,33 @@ export const sanitizeGlobal = (
         drafts: false,
         max: 100,
       }
+    } else {
+      global.versions = { ...global.versions }
     }
 
     global.versions.max = typeof global.versions.max === 'number' ? global.versions.max : 100
 
     if (global.versions.drafts) {
-      if (global.versions.drafts === true) {
-        global.versions.drafts = {
-          autosave: false,
-          validate: false,
-        }
-      }
+      const rawDrafts =
+        global.versions.drafts === true
+          ? {
+              autosave: false,
+              validate: false,
+            }
+          : { ...global.versions.drafts }
 
       const hasLocalizedFields = traverseForLocalizedFields(global.fields)
 
-      // Auto-enable per-locale status when localization is configured and the global has localized fields.
-      ;(global.versions.drafts as SanitizedDrafts).localizeStatus = !!(
-        config.localization && hasLocalizedFields
-      )
+      // Auto-enable per-locale status when localization is configured and the global has localized fields,
+      // while respecting an explicit `localizeStatus: false` opt-out without mutating caller input.
+      global.versions.drafts = {
+        ...rawDrafts,
+        localizeStatus: resolveDraftLocalizeStatus({
+          drafts: rawDrafts,
+          hasLocalizedFields,
+          localization: config.localization,
+        }),
+      }
 
       if (global.versions.drafts.autosave === true) {
         global.versions.drafts.autosave = {
