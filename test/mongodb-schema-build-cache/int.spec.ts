@@ -3,7 +3,7 @@ import type { IndexDirection, IndexOptions, Schema } from 'mongoose'
 import type { FlattenedField, Payload, SanitizedConfig } from 'payload'
 
 import assert from 'node:assert/strict'
-import { buildConfig, reload } from 'payload'
+import { buildConfig, isolateObjectProperty, reload } from 'payload'
 
 import type { SchemaCachePage } from './payload-types.js'
 
@@ -215,12 +215,16 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
     transactionAdapters,
     async ({ config, payload }) => {
       const updated = remapTargets(config)
-      const write = (transactionID: number | string) =>
-        payload.db.create({
+      const req: { transactionID?: number | string } = {}
+      const write = (transactionID: number | string) => {
+        req.transactionID = transactionID
+
+        return payload.db.create({
           collection: numericTargetsSlug,
           data: { id: 123, title: 'In flight' },
-          req: { transactionID },
+          req,
         })
+      }
 
       let transactionID = await payload.db.beginTransaction()
 
@@ -323,51 +327,144 @@ test.suite('MongoDB schema build cache', { config: './config.ts', db: 'mongo' },
     },
   )
 
-  test.options(
-    'should not resume an outer write after a nested write rolls back a stale transaction',
-    transactionAdapters,
-    async ({ config, payload }) => {
-      const updated = remapTargets(config)
-      const target = updated.collections.find(({ slug }) => slug === numericTargetsSlug)
-      assert.ok(target)
-      let nestedRejected = false
+  for (const requestType of ['shared', 'localized']) {
+    test.options(
+      `should reject an outer write after rollback through a ${requestType} request`,
+      transactionAdapters,
+      async ({ config, payload }) => {
+        const updated = remapTargets(config)
+        const target = updated.collections.find(({ slug }) => slug === numericTargetsSlug)
 
-      target.hooks = {
-        ...target.hooks,
-        beforeChange: [
-          async ({ data, req }) => {
-            await reload(config, payload, true)
-            await assert.rejects(
-              payload.create({
-                collection: numericTargetsSlug,
-                data: { id: 125, title: 'Nested' },
-                overrideAccess: true,
-                req,
-              }),
-              /collection binding changed/i,
-            )
-            nestedRejected = true
-            return data
-          },
-        ],
+        assert.ok(target)
+
+        let nestedRejected = false
+
+        target.hooks = {
+          ...target.hooks,
+          beforeChange: [
+            async ({ data, req }) => {
+              await reload(config, payload, true)
+              await assert.rejects(
+                payload.create({
+                  collection: numericTargetsSlug,
+                  data: { id: 125, title: 'Nested' },
+                  overrideAccess: true,
+                  req:
+                    requestType === 'shared'
+                      ? req
+                      : isolateObjectProperty(req, ['fallbackLocale', 'locale']),
+                }),
+                /collection binding changed/i,
+              )
+              nestedRejected = true
+              return data
+            },
+          ],
+        }
+
+        try {
+          await reload(updated, payload, true)
+          await assert.rejects(
+            payload.create({
+              collection: numericTargetsSlug,
+              data: { id: 126, title: 'Outer' },
+              overrideAccess: true,
+            }),
+            /collection binding changed/i,
+          )
+          assert.ok(nestedRejected)
+        } finally {
+          await reload(config, payload, true)
+        }
+      },
+    )
+  }
+
+  test('should block Local API calls while rebuilding the models', async ({ config, payload }) => {
+    const original = payload.db.afterCreateConnection
+    let checked = false
+
+    payload.db.afterCreateConnection = async () => {
+      await assert.rejects(
+        payload.count({ collection: numericTargetsSlug, overrideAccess: true }),
+        /reload/i,
+      )
+      checked = true
+    }
+
+    try {
+      await reload(remapTargets(config), payload, true)
+      assert.ok(checked)
+    } finally {
+      payload.db.afterCreateConnection = original
+      await reload(config, payload, true)
+    }
+  })
+
+  test('should keep existing callers out until reconnection finishes', async ({
+    config,
+    payload,
+  }) => {
+    const original = payload.db.afterOpenConnection
+    const count = () => payload.count({ collection: numericTargetsSlug, overrideAccess: true })
+    let release!: () => void
+    const paused = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const entered = new Promise<void>((resolve) => {
+      payload.db.afterOpenConnection = async () => {
+        await count()
+        resolve()
+        await paused
+      }
+    })
+
+    const pending = reload(config, payload, true)
+
+    try {
+      await Promise.race([entered, pending])
+      await assert.rejects(count(), /reload/i)
+    } finally {
+      release()
+      payload.db.afterOpenConnection = original
+      await pending
+    }
+
+    await count()
+  })
+
+  for (const operation of ['count', 'migrate']) {
+    test(`should allow ${operation} in a connection hook while recovering from a failed reload`, async ({
+      config,
+      payload,
+    }) => {
+      const original = payload.db.afterOpenConnection
+      let recovered = false
+
+      payload.db.afterOpenConnection = () => {
+        throw new Error('Connection interrupted')
       }
 
       try {
-        await reload(updated, payload, true)
-        await assert.rejects(
-          payload.create({
-            collection: numericTargetsSlug,
-            data: { id: 126, title: 'Outer' },
-            overrideAccess: true,
-          }),
-          /collection binding changed/i,
-        )
-        assert.ok(nestedRejected)
+        await assert.rejects(reload(config, payload, true), /Connection interrupted/)
+
+        payload.db.afterOpenConnection = async (adapter) => {
+          if (operation === 'migrate') {
+            await adapter.migrate({ migrations: [] })
+          } else {
+            await adapter.payload.count({ collection: numericTargetsSlug, overrideAccess: true })
+          }
+          recovered = true
+        }
+
+        await reload(config, payload, true)
+        assert.ok(recovered)
       } finally {
+        payload.db.afterOpenConnection = original
         await reload(config, payload, true)
       }
-    },
-  )
+    })
+  }
 
   test('should block writes on an existing instance after a failed reload until retry', async ({
     config,

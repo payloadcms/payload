@@ -7,8 +7,8 @@ import type { MongooseAdapter } from '../index.js'
 
 // A transaction can span several collections. Keep it registered for normal rollback.
 const staleSessions = new WeakSet<ClientSession>()
-// A nested operation can roll back and remove the transaction ID from the shared request.
-const staleRequests = new WeakSet<Partial<PayloadRequest>>()
+// Locale proxies share transaction state with the original request, but have a different identity.
+const staleTransaction = Symbol('staleTransaction')
 
 export function invalidateActiveTransactions(db: MongooseAdapter): void {
   for (const session of Object.values(db.sessions)) {
@@ -20,12 +20,20 @@ export function assertValidSession({
   req,
   session,
 }: {
-  req?: Partial<PayloadRequest>
+  req?: { [staleTransaction]?: boolean } & Partial<PayloadRequest>
   session?: ClientSession
 }): void {
-  if ((req && staleRequests.has(req)) || (session && staleSessions.has(session))) {
+  const stale = session && staleSessions.has(session)
+
+  if (!stale && req?.[staleTransaction] && session?.inTransaction()) {
+    // A retry with a new active transaction can reuse the request.
+    delete req[staleTransaction]
+  }
+
+  if (stale || req?.[staleTransaction]) {
     if (req) {
-      staleRequests.add(req)
+      // A nested rollback removes transactionID before the outer operation resumes.
+      req[staleTransaction] = true
     }
 
     throw new APIError(

@@ -108,9 +108,7 @@ export const createPayloadRequest: CreatePayloadRequest = async ({
   urlSuffix,
   user,
 }): Promise<PayloadRequest> => {
-  if (payload.reloadError) {
-    throw payload.reloadError
-  }
+  payload._checkReload?.()
 
   const localization = payload.config?.localization
 
