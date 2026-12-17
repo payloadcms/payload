@@ -67,7 +67,9 @@ test('bulk deleting a hierarchy item trashes it and its descendants', async ({ p
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
     await expect(confirmation).toContainText('trash')
-    await expect(confirmation.locator('.dialog__footer #delete-forever')).toBeVisible()
+    await expect(
+      confirmation.locator('.hierarchy-deletion-dialog__footer #delete-forever'),
+    ).toBeVisible()
     await confirmation.locator('[data-dialog-action="confirm"]').click()
 
     await expect
@@ -395,7 +397,9 @@ test('shows a compact hierarchy confirmation with accessible branch toggles', as
     await expect
       .poll(() => previewScroll.evaluate((element) => element.scrollWidth - element.clientWidth))
       .toBeLessThanOrEqual(1)
-    await expect(confirmation.locator('.dialog__footer #delete-forever')).toBeVisible()
+    await expect(
+      confirmation.locator('.hierarchy-deletion-dialog__footer #delete-forever'),
+    ).toBeVisible()
     await expect
       .poll(() => confirmation.evaluate((element) => element.scrollWidth - element.clientWidth))
       .toBeLessThanOrEqual(1)
@@ -404,7 +408,9 @@ test('shows a compact hierarchy confirmation with accessible branch toggles', as
     await expect(childRow.getByRole('link', { name: /About page.*Open in new tab/ })).toBeVisible()
     await page.setViewportSize({ height: 800, width: 1280 })
 
-    await expect(confirmation.locator('.dialog__footer #delete-forever')).toBeVisible()
+    await expect(
+      confirmation.locator('.hierarchy-deletion-dialog__footer #delete-forever'),
+    ).toBeVisible()
     await expect(confirmation.locator('.dialog')).toHaveClass(/dialog--medium/)
     await expect(confirmation.locator('.hierarchy-deletion-dialog__body')).toHaveCSS(
       'padding-block',
@@ -592,7 +598,7 @@ test('explains why assigned content is deleted permanently when Trash is unavail
         'Documents in collections without Trash support are permanently deleted.',
       ),
     ).toBeVisible()
-    const footerToggle = confirmation.locator('.dialog__footer #delete-forever')
+    const footerToggle = confirmation.locator('.hierarchy-deletion-dialog__footer #delete-forever')
     await expect(footerToggle).toBeVisible()
     await expect(
       row.locator('.hierarchy-deletion-warning__warning-icon .icon--warning'),
@@ -637,7 +643,9 @@ test('explains why assigned content is deleted permanently when Trash is unavail
     await expect(permanentConfirmation.locator('[data-dialog-action="confirm"]')).toHaveText(
       'Delete',
     )
-    await permanentConfirmation.locator('.dialog__footer #delete-forever').uncheck()
+    await permanentConfirmation
+      .locator('.hierarchy-deletion-dialog__footer #delete-forever')
+      .uncheck()
     await expect(confirmation.locator('.hierarchy-deletion-warning__notice')).toHaveText(
       'Documents in collections without Trash support are permanently deleted.',
     )
@@ -828,7 +836,7 @@ test('shows an unrelated selected document alongside a selected folder', async (
 
     const confirmation = page.locator('#hierarchy-list-confirm-delete-many-docs')
     await expect(confirmation.locator('#delete-forever')).toHaveCount(0)
-    await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveText('Delete')
+    await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveText('Move to trash')
     await expect(confirmation.locator('.hierarchy-deletion-warning__notice')).toHaveText(
       'Documents in collections without Trash support are permanently deleted.',
     )
@@ -839,7 +847,7 @@ test('shows an unrelated selected document alongside a selected folder', async (
       preview.locator('.hierarchy-deletion-warning__row', {
         hasText: folder.title,
       }),
-    ).toContainText('Delete')
+    ).toContainText('Trash')
     await expect(
       preview.locator('.hierarchy-deletion-warning__row', {
         hasText: content.title,

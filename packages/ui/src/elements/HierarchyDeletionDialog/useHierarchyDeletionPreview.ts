@@ -58,7 +58,7 @@ function buildPreviewRequest({
     permanentlyDelete: shouldPermanentlyDelete({
       deletePermanently,
       hasDeletePermission,
-      hasTrashPermission: collections.every(({ trash }) => Boolean(trash)) && hasTrashPermission,
+      hasTrashPermission: collections.some(({ trash }) => Boolean(trash)) && hasTrashPermission,
       isTrashView: viewType === 'trash',
     }),
     search,
