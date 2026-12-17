@@ -111,11 +111,6 @@
     }
   }
 
-  .group-field + .group-field {
-    border-top: 0;
-    padding-top: 0;
-  }
-
   .group-field--within-row + .group-field--within-row {
     margin-top: 0;
   }
