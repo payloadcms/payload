@@ -56,17 +56,58 @@ describe('getPayload initialization', () => {
     return { connect, dbInit, onInit, options }
   }
 
-  it('should share reload failures and retry before returning the cached instance', async () => {
-    const { options } = await createOptions()
-    const payload = await getPayload(options)
+  const requestReload = (key: string) => {
     const { _payload } = global as typeof global & {
       _payload: Map<string, { reload: boolean | Promise<void> }>
     }
+
+    _payload.get(key)!.reload = true
+  }
+
+  it('should mark a rejected config for all waiters and retry before starting crons', async () => {
+    const { options } = await createOptions()
+    const payload = await getPayload(options)
+    const crons = vi.spyOn(payload, '_initializeCrons')
+    const failure = new Error('Config rejected')
+
+    requestReload(options.key)
+    const rejected = { ...options, config: Promise.reject(failure), cron: true }
+    const results = await Promise.allSettled([getPayload(rejected), getPayload(rejected)])
+
+    expect(results).toEqual([
+      { reason: failure, status: 'rejected' },
+      { reason: failure, status: 'rejected' },
+    ])
+    expect(failure).toHaveProperty('payloadInitError', true)
+    expect(crons).not.toHaveBeenCalled()
+
+    await getPayload({ ...options, cron: true })
+    expect(crons).toHaveBeenCalledTimes(1)
+  })
+
+  it('should not replay completed hooks when a later afterHotReload hook fails', async () => {
+    const { options } = await createOptions()
+    const payload = await getPayload(options)
+    const config = await options.config
+    const completed = vi.fn()
+    const failure = new Error('Hook failed')
+
+    config.hooks.afterHotReload = [completed, vi.fn().mockRejectedValueOnce(failure)]
+    requestReload(options.key)
+
+    await expect(getPayload(options)).rejects.toBe(failure)
+    expect(await getPayload(options)).toBe(payload)
+    expect(completed).toHaveBeenCalledTimes(1)
+  })
+
+  it('should share reload failures and retry before returning the cached instance', async () => {
+    const { options } = await createOptions()
+    const payload = await getPayload(options)
     const failure = new APIError('Model initialization failed')
     const init = vi.fn().mockRejectedValueOnce(failure)
 
     payload.db.init = init
-    _payload.get(options.key)!.reload = true
+    requestReload(options.key)
 
     const results = await Promise.allSettled([getPayload(options), getPayload(options)])
 

@@ -109,9 +109,7 @@ export const createLocalReq: CreateLocalReq = async (
   },
   payload,
 ): Promise<PayloadRequest> => {
-  if (payload.reloadError) {
-    throw payload.reloadError
-  }
+  payload._checkReload?.()
 
   const localization = payload.config?.localization
 

@@ -6,6 +6,7 @@ import type { NonNever } from 'ts-essentials'
 
 import { spawn } from 'child_process'
 import crypto from 'crypto'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 import WebSocket from 'ws'
@@ -407,6 +408,9 @@ let checkedDependencies = false
  * @description Payload
  */
 export class BasePayload {
+  /** @internal Guard Local API calls through references retained across a reload. */
+  declare _checkReload?: () => void
+
   /**
    * @description Authorization and Authentication using headers and cookies to run auth user strategies
    * @returns permissions: Permissions
@@ -643,9 +647,6 @@ export class BasePayload {
   ): Promise<LoginResult<TSlug>> => {
     return loginLocal<TSlug>(this, options)
   }
-
-  /** @internal Reject Local API calls on this instance until a failed reload succeeds. */
-  declare reloadError?: Error
 
   resetPassword = async <TSlug extends CollectionSlug>(
     options: ResetPasswordOptions<TSlug>,
@@ -1049,17 +1050,50 @@ const initialized = new BasePayload()
 // eslint-disable-next-line no-restricted-exports
 export default initialized
 
+// Only the current connection's hooks and migrations may use the rebuilt models before connect returns.
+const reloadConnection = new AsyncLocalStorage<symbol>()
+
 export const reload = async (
-  config: SanitizedConfig,
+  config: InitOptions['config'],
   payload: Payload,
   skipImportMapGeneration?: boolean,
   options?: InitOptions,
 ): Promise<void> => {
+  const owner = Symbol()
+
+  payload._checkReload = () => {
+    if (reloadConnection.getStore() !== owner) {
+      throw new Error('Payload is reloading. Retry the operation after reload completes.')
+    }
+  }
+
   try {
-    await reloadConfig({ config, options, payload, skipImportMapGeneration })
-  } catch (error) {
-    payload.reloadError = asPayloadInitError(error)
-    throw payload.reloadError
+    await reloadConfig({ config: await config, payload, skipImportMapGeneration })
+
+    if (!options?.disableDBConnect) {
+      await reloadConnection.run(owner, () => payload.db.connect?.({ hotReload: true }))
+    }
+  } catch (cause) {
+    const error = asPayloadInitError(cause)
+
+    payload._checkReload = () => {
+      throw error
+    }
+
+    throw error
+  }
+
+  // A hook failure must reach waiters without replaying completed hooks on the next request.
+  delete payload._checkReload
+  ;(global as any)._payload_clientConfigs = {} as Record<keyof SupportedLanguages, ClientConfig>
+  ;(global as any)._payload_schemaMap = null
+  ;(global as any)._payload_clientSchemaMap = null
+  ;(global as any)._payload_doNotCacheClientConfig = true // This will help refreshing the client config cache more reliably. If you remove this, please test HMR + client config refreshing (do new fields appear in the document?)
+  ;(global as any)._payload_doNotCacheSchemaMap = true
+  ;(global as any)._payload_doNotCacheClientSchemaMap = true
+
+  for (const hook of payload.config.hooks.afterHotReload ?? []) {
+    await hook({ payload })
   }
 }
 
@@ -1075,12 +1109,10 @@ const asPayloadInitError = (cause: unknown) => {
 
 const reloadConfig = async ({
   config,
-  options,
   payload,
   skipImportMapGeneration,
 }: {
   config: SanitizedConfig
-  options?: InitOptions
   payload: Payload
   skipImportMapGeneration?: boolean
 }): Promise<void> => {
@@ -1138,23 +1170,6 @@ const reloadConfig = async ({
 
   if (payload.db?.init) {
     await payload.db.init()
-  }
-
-  if (!options?.disableDBConnect && payload.db.connect) {
-    await payload.db.connect({ hotReload: true })
-  }
-
-  // The models and config now agree, so afterHotReload hooks can use the Local API.
-  delete payload.reloadError
-  ;(global as any)._payload_clientConfigs = {} as Record<keyof SupportedLanguages, ClientConfig>
-  ;(global as any)._payload_schemaMap = null
-  ;(global as any)._payload_clientSchemaMap = null
-  ;(global as any)._payload_doNotCacheClientConfig = true // This will help refreshing the client config cache more reliably. If you remove this, please test HMR + client config refreshing (do new fields appear in the document?)
-  ;(global as any)._payload_doNotCacheSchemaMap = true
-  ;(global as any)._payload_doNotCacheClientSchemaMap = true
-
-  for (const hook of config.hooks.afterHotReload ?? []) {
-    await hook({ payload })
   }
 }
 
@@ -1222,12 +1237,6 @@ export const getPayload = async (
   }
 
   if (cached.payload) {
-    if (options.cron && !cached.initializedCrons) {
-      // getPayload called with crons enabled, but existing cached version does not have crons initialized. => Initialize crons in existing cached version
-      cached.initializedCrons = true
-      await cached.payload._initializeCrons()
-    }
-
     if (cached.reload === true) {
       const payload = cached.payload
 
@@ -1241,20 +1250,24 @@ export const getPayload = async (
       // Example scenario: If the frontend calls getPayload() without importMap first, followed by the admin
       // panel calling it with importMap, we'd incorrectly skip generation for the admin panel's needs.
       // By always regenerating on reload, we ensure the import map stays in sync with the updated config.
-      cached.reload = Promise.resolve(options.config).then((config) =>
-        reload(config, payload, false, options),
-      )
+      cached.reload = reload(options.config, payload, false, options)
 
       try {
         await cached.reload
         cached.reload = false
       } catch (error) {
-        // Require a successful retry before handing the cached instance out again.
-        cached.reload = true
+        // Only retry an incomplete initialization. Post-reload hooks run once per change.
+        cached.reload = Boolean(payload._checkReload)
         throw error
       }
     } else if (cached.reload instanceof Promise) {
       await cached.reload
+    }
+
+    if (options.cron && !cached.initializedCrons) {
+      // getPayload called with crons enabled, but existing cached version does not have crons initialized. => Initialize crons in existing cached version
+      cached.initializedCrons = true
+      await cached.payload._initializeCrons()
     }
 
     if (options?.importMap) {
