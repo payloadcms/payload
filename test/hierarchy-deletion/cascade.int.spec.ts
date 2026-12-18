@@ -5,6 +5,7 @@ import { test } from '../__helpers/int/vitest.js'
 import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import {
   articlesSlug,
+  contentSlug,
   folderFieldName,
   foldersSlug,
   hierarchyTestCases,
@@ -14,6 +15,190 @@ import {
 } from './shared.js'
 
 test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
+  for (const bulk of [false, true]) {
+    test(`does not compute ancestor paths for a ${bulk ? 'bulk' : 'single'} delete response`, async ({
+      payload,
+    }) => {
+      const parent = await payload.create({ collection: pagesSlug, data: { title: 'Private' } })
+      const child = await payload.create({
+        collection: pagesSlug,
+        data: { parent: parent.id, title: 'Leaf' },
+      })
+      const options = {
+        collection: pagesSlug,
+        context: { computeHierarchyPaths: true, denyPageReads: true },
+        depth: 0,
+        overrideAccess: false,
+      } as const
+      const hooks = payload.collections[pagesSlug].config.hooks
+      const afterDelete = hooks.afterDelete
+      let unrelatedPath: unknown
+      hooks.afterDelete = [
+        ...afterDelete,
+        async ({ req }) => {
+          const unrelated = await payload.findByID({
+            id: parent.id,
+            collection: pagesSlug,
+            overrideAccess: true,
+            req,
+          })
+          unrelatedPath = unrelated._h_titlePath
+        },
+      ]
+      try {
+        const deleted = bulk
+          ? (await payload.delete({ ...options, where: { id: { equals: child.id } } })).docs[0]
+          : await payload.delete({ ...options, id: child.id })
+        expect(deleted).toMatchObject({ id: child.id })
+        expect(deleted).not.toHaveProperty('_h_titlePath')
+        expect(deleted).not.toHaveProperty('_h_slugPath')
+        expect(unrelatedPath).toBe('Private')
+      } finally {
+        hooks.afterDelete = afterDelete
+      }
+    })
+  }
+
+  for (const assigned of [false, true]) {
+    test(`trashes a live draft moved off a trashed stored ${assigned ? 'assignment' : 'parent'} link`, async ({
+      payload,
+    }) => {
+      const collection = assigned ? foldersSlug : pagesSlug
+      const childCollection = assigned ? localizedPagesSlug : pagesSlug
+      const field = assigned ? folderFieldName : 'parent'
+      const root = await payload.create({ collection, data: { title: 'Root' } })
+      const other = await payload.create({ collection, data: { title: 'Other' } })
+      const child = await payload.create({
+        collection: childCollection,
+        data: { _status: 'published', [field]: root.id, title: 'Child' },
+      })
+      await payload.update({
+        id: child.id,
+        collection: childCollection,
+        data: { [field]: other.id, title: 'Moved' },
+        draft: true,
+      })
+      await payload.db.updateOne({
+        id: child.id,
+        collection: childCollection,
+        data: { deletedAt: '2025-01-01T00:00:00.000Z' },
+      })
+      const deletedAt = new Date().toISOString()
+      await payload.update({ id: root.id, collection, data: { deletedAt } })
+      for (const draft of [false, true]) {
+        const result = await payload.findByID({
+          id: child.id,
+          collection: childCollection,
+          depth: 0,
+          draft,
+          trash: true,
+        })
+        expect(result).toMatchObject({ deletedAt, title: 'Moved' })
+      }
+    })
+  }
+
+  test('checks the root lock before deleting assigned documents', async ({ payload }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      overrideAccess: true,
+      data: { email: 'editor@example.com', password: 'test1234' },
+    })
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    const content = await payload.create({
+      collection: contentSlug,
+      data: { [folderFieldName]: root.id, title: 'Keep' },
+    })
+    await payload.create({
+      collection: 'payload-locked-documents',
+      overrideAccess: true,
+      data: {
+        document: { relationTo: foldersSlug, value: root.id },
+        user: { relationTo: usersSlug, value: user.id },
+      },
+    })
+    const hooks = payload.collections[contentSlug].config.hooks
+    const beforeDelete = hooks.beforeDelete
+    const attempted: (number | string)[] = []
+    hooks.beforeDelete = [
+      ...beforeDelete,
+      ({ id }) => {
+        attempted.push(id)
+      },
+    ]
+    try {
+      await expect(
+        payload.delete({ id: root.id, collection: foldersSlug, overrideLock: false }),
+      ).rejects.toBeInstanceOf(Locked)
+      expect(attempted).toEqual([])
+      expect(await payload.findByID({ collection: contentSlug, id: content.id })).toBeTruthy()
+    } finally {
+      hooks.beforeDelete = beforeDelete
+    }
+  })
+
+  test('does not delete assignments when a field hook cancels trash', async ({ payload }) => {
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    const content = await payload.create({
+      collection: contentSlug,
+      data: { [folderFieldName]: root.id, title: 'Keep' },
+    })
+    const field = payload.collections[foldersSlug].config.flattenedFields.find(
+      ({ name }) => name === 'deletedAt',
+    )
+    if (field?.type !== 'date') {
+      throw new Error('Expected a trash date field')
+    }
+    const hooks = field.hooks
+    field.hooks = { ...hooks, beforeChange: [() => null] }
+    try {
+      const result = await payload.update({
+        id: root.id,
+        collection: foldersSlug,
+        data: { deletedAt: new Date().toISOString() },
+      })
+      expect(result.deletedAt).toBeFalsy()
+      expect(await payload.findByID({ collection: contentSlug, id: content.id })).toBeTruthy()
+    } finally {
+      field.hooks = hooks
+    }
+  })
+
+  test('retries an explicitly selected child after a canceled nested trash', async ({
+    payload,
+  }) => {
+    const root = await payload.create({ collection: pagesSlug, data: { title: 'A' } })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { parent: root.id, title: 'B' },
+    })
+    const hooks = payload.collections[pagesSlug].config.hooks
+    const original = hooks.beforeChange
+    let attempts = 0
+    hooks.beforeChange = [
+      ({ data, originalDoc }) => {
+        if (originalDoc?.id === child.id && ++attempts === 1) {
+          data.deletedAt = null
+        }
+        return data
+      },
+      ...original,
+    ]
+    try {
+      const result = await payload.update({
+        collection: pagesSlug,
+        data: { deletedAt: new Date().toISOString() },
+        sort: 'title',
+        where: { id: { in: [root.id, child.id] } },
+      })
+      expect(result.errors).toEqual([])
+      expect(attempts).toBe(2)
+      expect(result.docs.find(({ id }) => id === child.id)?.deletedAt).toBeTruthy()
+    } finally {
+      hooks.beforeChange = original
+    }
+  })
+
   for (const bulk of [false, true]) {
     test(`should trash live descendants when the ${bulk ? 'bulk' : 'single'} root has a trashed draft`, async ({
       payload,
@@ -100,14 +285,19 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
                 : payload.delete({ ...options, id: root.id })
             }
 
-            let operationError: unknown
-            try {
-              await execute()
-            } catch (error) {
-              operationError = error
+            if (overrideLock === false && (!bulk || !payload.db.bulkOperationsSingleTransaction)) {
+              await expect(execute()).rejects.toBeInstanceOf(Locked)
+            } else {
+              const result = await execute()
+              if (bulk) {
+                expect(result).toMatchObject({
+                  errors:
+                    overrideLock === false
+                      ? [{ id: root.id, message: expect.stringContaining('currently locked') }]
+                      : [],
+                })
+              }
             }
-            const lockedError = expect.any(Locked)
-            expect(operationError).toEqual(overrideLock === false ? lockedError : undefined)
             const remaining = await payload.find({
               collection,
               overrideAccess: true,
@@ -779,11 +969,26 @@ test.suite('Hierarchy cascade deletion', { config: './config.ts' }, () => {
       collection: articlesSlug,
       data: { deletedAt },
     })
-    await payload.update({
-      id: parent.id,
-      collection: articlesSlug,
-      data: { deletedAt: new Date().toISOString() },
-    })
+    const hooks = payload.collections[articlesSlug].config.hooks
+    const afterRead = hooks.afterRead
+    hooks.afterRead = [
+      ...afterRead,
+      ({ doc }) => {
+        if (doc.id === child.id) {
+          delete doc.deletedAt
+        }
+        return doc
+      },
+    ]
+    try {
+      await payload.update({
+        id: parent.id,
+        collection: articlesSlug,
+        data: { deletedAt: new Date().toISOString() },
+      })
+    } finally {
+      hooks.afterRead = afterRead
+    }
 
     const trashedChild = await payload.findByID({
       id: child.id,

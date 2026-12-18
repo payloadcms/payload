@@ -522,9 +522,6 @@ export const updateOperation = async <
           await commitTransaction(documentReq)
         }
 
-        if (isTrashAttempt) {
-          await hierarchyScope?.recordCompleted({ action: 'trash', docKey })
-        }
         return updatedDoc
       } catch (error) {
         if (isHierarchyTrashAttempt && !req.payload.db.bulkOperationsSingleTransaction) {

@@ -40,75 +40,63 @@ function isPathFieldSelected(
   return false
 }
 
-type Args = {
-  /**
-   * The name of the field that contains the parent document ID
-   */
-  parentFieldName: string
-  /**
-   * The name of the field to populate with the slug-based path
-   */
-  slugPathFieldName: string
-  /**
-   * The name of the field to populate with the title-based path
-   */
-  titlePathFieldName: string
-}
-
-export const hierarchyCollectionAfterRead =
-  ({ parentFieldName, slugPathFieldName, titlePathFieldName }: Args): CollectionAfterReadHook =>
-  async ({ collection, context, doc, req }) => {
-    // Skip if deleting
-    if (context?.isDeleting) {
-      return doc
-    }
-
-    // Determine if paths should be computed
-    const shouldComputePaths =
-      context?.computeHierarchyPaths === true || // Explicit flag in context
-      context?.computeHierarchyPathsViaSelect === true || // Flag from beforeOperation (select-triggered)
-      req.query?.computeHierarchyPaths === 'true' || // Query parameter
-      isPathFieldSelected(req, slugPathFieldName, titlePathFieldName) // Field selection detection
-
-    if (!shouldComputePaths) {
-      return doc
-    }
-
-    try {
-      const { localized: isTitleLocalized } = findUseAsTitleField(collection)
-
-      const { slugPath, titlePath } = await computePaths({
-        collection,
-        doc,
-        draft: doc._status === 'draft',
-        locale:
-          isTitleLocalized && req.locale === 'all'
-            ? 'all'
-            : req.locale === 'all'
-              ? undefined
-              : req.locale || undefined,
-        parentFieldName,
-        req,
-        slugPathFieldName,
-        titlePathFieldName,
-      })
-
-      // Attach computed paths to document using configured field names
-      doc[slugPathFieldName] = slugPath
-      doc[titlePathFieldName] = titlePath
-    } catch (error) {
-      // If path computation fails, log but don't break the document read
-      // eslint-disable-next-line no-console
-      console.error(`Failed to compute hierarchy paths for document ${doc.id}:`, error)
-    }
-
-    // Strip auto-added fields that were only included for path computation
-    const autoAddedFields = context?.hierarchyAutoSelectedFields as string[] | undefined
-    if (autoAddedFields && autoAddedFields.length > 0) {
-      for (const fieldName of autoAddedFields) {
-        delete doc[fieldName]
-      }
-    }
-
+export const hierarchyCollectionAfterRead: CollectionAfterReadHook = async ({
+  collection,
+  context,
+  doc,
+  req,
+}) => {
+  if (!collection.hierarchy || context?.isDeleting) {
     return doc
   }
+  const { parentFieldName, slugPathFieldName, titlePathFieldName } = collection.hierarchy
+
+  // Determine if paths should be computed
+  const shouldComputePaths =
+    context?.computeHierarchyPaths === true || // Explicit flag in context
+    context?.computeHierarchyPathsViaSelect === true || // Flag from beforeOperation (select-triggered)
+    req.query?.computeHierarchyPaths === 'true' || // Query parameter
+    isPathFieldSelected(req, slugPathFieldName, titlePathFieldName) // Field selection detection
+
+  if (!shouldComputePaths) {
+    return doc
+  }
+
+  try {
+    const { localized: isTitleLocalized } = findUseAsTitleField(collection)
+
+    const { slugPath, titlePath } = await computePaths({
+      collection,
+      doc,
+      draft: doc._status === 'draft',
+      locale:
+        isTitleLocalized && req.locale === 'all'
+          ? 'all'
+          : req.locale === 'all'
+            ? undefined
+            : req.locale || undefined,
+      parentFieldName,
+      req,
+      slugPathFieldName,
+      titlePathFieldName,
+    })
+
+    // Attach computed paths to document using configured field names
+    doc[slugPathFieldName] = slugPath
+    doc[titlePathFieldName] = titlePath
+  } catch (error) {
+    // If path computation fails, log but don't break the document read
+    // eslint-disable-next-line no-console
+    console.error(`Failed to compute hierarchy paths for document ${doc.id}:`, error)
+  }
+
+  // Strip auto-added fields that were only included for path computation
+  const autoAddedFields = context?.hierarchyAutoSelectedFields as string[] | undefined
+  if (autoAddedFields && autoAddedFields.length > 0) {
+    for (const fieldName of autoAddedFields) {
+      delete doc[fieldName]
+    }
+  }
+
+  return doc
+}

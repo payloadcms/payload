@@ -1,12 +1,17 @@
 import type { PayloadRequest } from '../types/index.js'
 
+import { generateDocumentKey } from '../utilities/generateDocumentKey.js'
+
 type Completion = {
   action: 'delete' | 'trash'
   docKey: string
 }
 
 type HierarchyContext = {
-  _payloadHierarchyOperation?: Map<string, Awaited<PayloadRequest['transactionID']>>
+  _payloadHierarchyOperation?: {
+    active: Set<string>
+    completed: Map<string, Awaited<PayloadRequest['transactionID']>>
+  }
 } & PayloadRequest['context']
 
 function getCompletionKey({ action, docKey }: Completion): string {
@@ -17,10 +22,15 @@ function getCompletionKey({ action, docKey }: Completion): string {
 export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
   const context: HierarchyContext = req.context
   const existing = context._payloadHierarchyOperation
-  const completed = existing ?? new Map<string, Awaited<PayloadRequest['transactionID']>>()
-  context._payloadHierarchyOperation = completed
+  const operation = existing ?? {
+    active: new Set<string>(),
+    completed: new Map<string, Awaited<PayloadRequest['transactionID']>>(),
+  }
+  const { active, completed } = operation
+  context._payloadHierarchyOperation = operation
 
   return {
+    active,
     close: () => {
       if (!existing) {
         delete context._payloadHierarchyOperation
@@ -49,5 +59,23 @@ export function beginHierarchyOperation({ req }: { req: PayloadRequest }) {
         completed.set(key, transactionID)
       }
     },
+  }
+}
+
+/** Only an active cascade or bulk selection needs to remember a successful trash write. */
+export async function recordHierarchyTrash({
+  id,
+  collectionSlug,
+  req,
+}: {
+  id: number | string
+  collectionSlug: string
+  req: PayloadRequest
+}) {
+  if (req.context._payloadHierarchyOperation) {
+    await beginHierarchyOperation({ req }).recordCompleted({
+      action: 'trash',
+      docKey: generateDocumentKey({ id, collectionSlug }),
+    })
   }
 }

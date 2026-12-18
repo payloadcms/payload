@@ -17,6 +17,7 @@ import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError, Locked } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beginHierarchyOperation } from '../../hierarchy/hierarchyOperationScope.js'
+import { hierarchyCollectionAfterRead } from '../../hierarchy/hooks/collectionAfterRead.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
 import {
@@ -278,6 +279,10 @@ export const deleteOperation = async <
 
       if (collectionConfig.hooks?.afterRead?.length) {
         for (const hook of collectionConfig.hooks.afterRead) {
+          // Delete permission does not grant access to ancestor titles.
+          if (hook === hierarchyCollectionAfterRead) {
+            continue
+          }
           result =
             (await hook({
               collection: collectionConfig,

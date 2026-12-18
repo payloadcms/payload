@@ -11,6 +11,37 @@ import {
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  test('rejects a return to an active folder through an assignment', async ({ payload }) => {
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { [folderFieldName]: folder.id, title: 'Assigned page' },
+    })
+    const hooks = payload.collections[localizedPagesSlug].config.hooks
+    const beforeDelete = hooks.beforeDelete
+    let attempts = 0
+    hooks.beforeDelete = [
+      ...beforeDelete,
+      async ({ req }) => {
+        // Model the reverse deletion edge without adding another relationship to the fixture.
+        if (++attempts > 1) {
+          throw new Error('Re-entered the assignment')
+        }
+        await payload.delete({ id: folder.id, collection: foldersSlug, req })
+      },
+    ]
+    try {
+      await expect(payload.delete({ id: folder.id, collection: foldersSlug })).rejects.toThrow(
+        'Cannot cascade through a circular hierarchy',
+      )
+      expect(attempts).toBe(1)
+      expect(await payload.findByID({ id: page.id, collection: localizedPagesSlug })).toBeTruthy()
+      expect(await payload.findByID({ id: folder.id, collection: foldersSlug })).toBeTruthy()
+    } finally {
+      hooks.beforeDelete = beforeDelete
+    }
+  })
+
   for (const bulk of [false, true]) {
     test(`should delete overlapping assigned hierarchies once during ${bulk ? 'bulk' : 'single'} folder deletion`, async ({
       payload,
