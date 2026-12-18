@@ -45,6 +45,8 @@ jobs:
           filters: |
             needs_build:
               - '.github/workflows/main.yml'
+              - '.github/workflows/{int,e2e}.config.ts'
+              - '.github/workflows/utilities/{int,e2e}-matrix.ts'
               - '.github/actions/start-services/**'
               - '.github/actions/setup/**'
               - 'packages/**'
@@ -54,7 +56,10 @@ jobs:
               - 'templates/**'
             needs_tests:
               - '.github/workflows/main.yml'
+              - '.github/workflows/{int,e2e}.config.ts'
+              - '.github/workflows/utilities/{int,e2e}-matrix.ts'
               - '.github/actions/start-services/**'
+              - '.github/actions/setup/**'
               - 'packages/**'
               - 'test/**'
               - 'pnpm-lock.yaml'
@@ -207,7 +212,7 @@ jobs:
         id: generate
         run: |
           matrix=$(node .github/workflows/int.config.ts)
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   tests-int:
     permissions:
@@ -246,7 +251,7 @@ jobs:
 
       - name: Configure Redis
         run: |
-          echo "REDIS_URL=redis://127.0.0.1:6379" >> $GITHUB_ENV
+          echo "REDIS_URL=redis://127.0.0.1:6379" >> "$GITHUB_ENV"
 
       - name: Start services
         id: db
@@ -284,7 +289,7 @@ jobs:
         id: generate
         run: |
           matrix=$(node .github/workflows/e2e.config.ts)
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   # Prepare prod test environment once, shared by all E2E shards
   e2e-prep:
@@ -316,6 +321,7 @@ jobs:
         with:
           name: e2e-prep-${{ github.sha }}
           path: e2e-prep.tar.zst
+          compression-level: 0
           if-no-files-found: error
 
   tests-e2e:
@@ -338,13 +344,24 @@ jobs:
       - name: Node setup
         uses: ./.github/actions/setup
         with:
+          pnpm-restore-cache: false
           restore-build: true
 
+      # A stalled artifact transfer can consume most of the job timeout.
       - name: Download prepared test environment
+        id: download
+        timeout-minutes: 4
+        continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
+        with: &prepared-artifact
           name: e2e-prep-${{ github.sha }}
           path: .
+
+      - name: Retry prepared environment download
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: *prepared-artifact
 
       - name: Extract prepared test environment
         shell: bash
@@ -367,6 +384,7 @@ jobs:
         uses: ./.github/actions/start-services
         with:
           database: mongodb
+          storage: ${{ !matrix.suite || startsWith(matrix.suite, 'storage-') || matrix.suite == 'plugin-cloud-storage' || matrix.suite == 'plugin-import-export' }}
 
       - name: Store Playwright's Version
         run: |
@@ -374,7 +392,7 @@ jobs:
           # project, and a multi-line value would break the GITHUB_ENV write.
           PLAYWRIGHT_VERSION=$(pnpm ls @playwright/test --depth=0 | awk '/@playwright\/test/ {print $2; exit}')
           echo "Playwright's Version: $PLAYWRIGHT_VERSION"
-          echo "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" >> $GITHUB_ENV
+          echo "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" >> "$GITHUB_ENV"
 
       - name: Cache Playwright Browsers for Playwright's Version
         id: cache-playwright-browsers
@@ -492,7 +510,7 @@ jobs:
       - name: Build Template
         run: |
           pnpm run script:pack --all --dest templates/${{ matrix.template }}
-          pnpm run script:build-template-with-local-pkgs ${{ matrix.template }} $DB_CONNECTION
+          pnpm run script:build-template-with-local-pkgs ${{ matrix.template }} ${DB_CONNECTION:+"$DB_CONNECTION"}
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
           DB_CONNECTION: ${{ steps.db.outputs.POSTGRES_URL || steps.db.outputs.MONGODB_URL }}
@@ -503,7 +521,7 @@ jobs:
           # project, and a multi-line value would break the GITHUB_ENV write.
           PLAYWRIGHT_VERSION=$(pnpm ls @playwright/test --depth=0 | awk '/@playwright\/test/ {print $2; exit}')
           echo "Playwright's Version: $PLAYWRIGHT_VERSION"
-          echo "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" >> $GITHUB_ENV
+          echo "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" >> "$GITHUB_ENV"
 
       - name: Cache Playwright Browsers for Playwright's Version
         id: cache-playwright-browsers
@@ -553,6 +571,7 @@ jobs:
         run: pnpm --filter scripts check-template-build-approvals
 
   tests-type-generation:
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
@@ -721,7 +740,7 @@ jobs:
 
       - name: Wait for Content API to be ready
         run: |
-          for i in $(seq 1 60); do
+          for _ in {1..60}; do
             if curl -sf http://localhost:8080/health > /dev/null; then
               echo "Content API is ready"
               exit 0
