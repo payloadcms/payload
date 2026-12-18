@@ -126,14 +126,26 @@ export const ScheduleDrawer: React.FC<Props> = ({
   const deleteHandler = React.useCallback(
     async (id: number | string) => {
       try {
-        await schedulePublish({
+        const result = await schedulePublish({
+          cancellationErrorMessage: t('error:unspecific'),
           deleteID: id,
         })
+
+        if (
+          typeof result === 'object' &&
+          result !== null &&
+          'error' in result &&
+          typeof result.error === 'string'
+        ) {
+          toast.error(result.error)
+          return
+        }
+
         await fetchUpcoming()
         toast.success(t('general:deletedSuccessfully'))
       } catch (err) {
         console.error(err)
-        toast.error(err.message)
+        toast.error(t('error:unspecific'))
       }
     },
     [fetchUpcoming, schedulePublish, t],
