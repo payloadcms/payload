@@ -2,7 +2,6 @@ import type { Page, Response } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import path from 'path'
-import { PREFERENCE_KEYS } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
@@ -40,14 +39,6 @@ const branchNamePattern = 'Halloween(?:\\+|%20)Updates'
 let payload: PayloadTestSDK<Config>
 let serverURL: string
 
-/**
- * Switches the admin panel onto a branch through the header switcher, and waits
- * for the URL navigation and the preference write to finish.
- *
- * Returns early when the panel is already on `name`: selecting the active branch
- * is a no-op in the provider, so waiting for a preference write there would hang
- * until the test timed out.
- */
 async function switchBranch({ name, page }: { name: string; page: Page }): Promise<void> {
   const label = page.locator('.branch-selector__trigger-name')
   await expect(label).toBeVisible()
@@ -57,21 +48,12 @@ async function switchBranch({ name, page }: { name: string; page: Page }): Promi
   }
 
   await page.locator('.branch-selector__trigger').click()
-
-  const preferenceUpdate = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname.endsWith(`/payload-preferences/${PREFERENCE_KEYS.NAV}`) &&
-      response.request().method() === 'POST' &&
-      response.ok(),
-  )
-
   await page.locator('.branch-selector__popup .combobox__entry', { hasText: name }).first().click()
-  await preferenceUpdate
 
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get('branch') === (name === 'main' ? null : name),
+  )
   await expect(label).toHaveText(name)
-  await expect
-    .poll(() => new URL(page.url()).searchParams.get('branch'))
-    .toBe(name === 'main' ? null : name)
 }
 
 function withCurrentBranch({ href, page }: { href: string; page: Page }): string {
@@ -194,21 +176,6 @@ test.describe('Branching', () => {
         })
         .catch(() => {})
     }
-
-    // Reset the stored selection server-side rather than clicking back to main:
-    // the panel is sometimes already on main, where a UI switch does nothing.
-    const preferences = await payload.find({
-      collection: 'payload-preferences',
-      overrideAccess: true,
-      pagination: false,
-      where: { key: { equals: PREFERENCE_KEYS.NAV } },
-    })
-
-    for (const preference of preferences.docs) {
-      await payload
-        .delete({ id: preference.id, collection: 'payload-preferences', overrideAccess: true })
-        .catch(() => {})
-    }
   })
 
   for (const branch of ['main', branchName]) {
@@ -282,18 +249,6 @@ test.describe('Branching', () => {
 
       branchID = branches.docs[0]!.id
       expect(branches.docs[0]).not.toHaveProperty('slug')
-      await expect
-        .poll(
-          async () =>
-            (
-              await (
-                await page.request.get(
-                  `${serverURL}/api/payload-preferences/${PREFERENCE_KEYS.NAV}`,
-                )
-              ).json()
-            ).value?.branch,
-        )
-        .toBe(name)
       await page.reload()
       await expect(page.locator('.branch-selector__trigger-name')).toHaveText(name)
       await openCreate()
@@ -979,7 +934,7 @@ test.describe('Branching', () => {
       ).toHaveCount(1)
     })
 
-    test('should search branches by their unique name and persist the selected name', async () => {
+    test('should retain the selected branch in the URL after reload', async () => {
       await gotoBranchView()
       await switchBranch({ name: branchName, page })
       await page.locator('.branch-selector__trigger').click()
@@ -995,6 +950,7 @@ test.describe('Branching', () => {
       await page.keyboard.press('Enter')
       await expect.poll(() => new URL(page.url()).searchParams.get('branch')).toBe('Q4 Campaign')
       await page.reload()
+      await expect(page).toHaveURL((url) => url.searchParams.get('branch') === 'Q4 Campaign')
       await expect(page.locator('.branch-selector__trigger-name')).toHaveText('Q4 Campaign')
       await switchBranch({ name: 'main', page })
     })
