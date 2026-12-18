@@ -49,6 +49,13 @@
       border: 0;
       outline: 0;
       padding: base(0.8) 0;
+
+      // The nav clips overflow and this button sits at its top edge, so show
+      // the focus outline on the icon box, which is inset by the padding
+      &:focus-visible .hamburger {
+        outline: var(--accessibility-outline);
+        outline-offset: var(--accessibility-outline-offset);
+      }
     }
 
     &__scroll {

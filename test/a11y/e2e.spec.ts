@@ -197,6 +197,32 @@ test.describe('A11y', () => {
       },
     )
 
+    test('Mobile nav close button - should be named and have a visible focus indicator', async () => {
+      await page.setViewportSize({ height: 800, width: 400 })
+      await page.goto(postsUrl.admin)
+      await expect(page.locator('.dashboard')).toBeVisible()
+
+      await openNav(page)
+
+      const closeButton = page.locator('.nav__mobile-close')
+      await expect(closeButton).toHaveAttribute('aria-label', 'Close Menu')
+      await expect(closeButton).toHaveAccessibleName('Close Menu')
+
+      // Reach the button with the keyboard, so that `:focus-visible` applies
+      await expect(async () => {
+        await page.keyboard.press('Tab')
+        await expect(closeButton).toBeFocused({ timeout: 100 })
+      }).toPass()
+
+      // The outline is on the icon box, as the nav would clip it on the button itself
+      const icon = closeButton.locator('.hamburger')
+      await expect(icon).toHaveCSS('outline-style', 'solid')
+      await expect(icon).toHaveCSS('outline-width', '2px')
+
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.template-default--nav-open')).toBeHidden()
+    })
+
     test.fixme('Account page - should have visible focus indicators', async ({}, testInfo) => {
       await page.goto(postsUrl.account)
 
