@@ -93,6 +93,9 @@ export interface Config {
     'joined-topics': JoinedTopic;
     'joined-pages': JoinedPage;
     'joined-media': JoinedMedia;
+    'joined-incompatible-folders': JoinedIncompatibleFolder;
+    'joined-incompatible-numbers': JoinedIncompatibleNumber;
+    'joined-incompatible-text': JoinedIncompatibleText;
     'payload-kv': PayloadKv;
     users: User;
     'payload-locked-documents': PayloadLockedDocument;
@@ -113,6 +116,9 @@ export interface Config {
     'joined-topics': {
       _h_contents: 'joined-topics' | 'joined-pages' | 'joined-media';
     };
+    'joined-incompatible-folders': {
+      _h_contents: 'joined-incompatible-folders' | 'joined-incompatible-numbers' | 'joined-incompatible-text';
+    };
   };
   collectionsSelect: {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
@@ -129,6 +135,9 @@ export interface Config {
     'joined-topics': JoinedTopicsSelect<false> | JoinedTopicsSelect<true>;
     'joined-pages': JoinedPagesSelect<false> | JoinedPagesSelect<true>;
     'joined-media': JoinedMediaSelect<false> | JoinedMediaSelect<true>;
+    'joined-incompatible-folders': JoinedIncompatibleFoldersSelect<false> | JoinedIncompatibleFoldersSelect<true>;
+    'joined-incompatible-numbers': JoinedIncompatibleNumbersSelect<false> | JoinedIncompatibleNumbersSelect<true>;
+    'joined-incompatible-text': JoinedIncompatibleTextSelect<false> | JoinedIncompatibleTextSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -613,6 +622,83 @@ export interface JoinedTopic {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-folders".
+ */
+export interface JoinedIncompatibleFolder {
+  id: string;
+  parent?: (string | null) | JoinedIncompatibleFolder;
+  name: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'joined-incompatible-folders';
+          value: string | JoinedIncompatibleFolder;
+        }
+      | {
+          relationTo?: 'joined-incompatible-numbers';
+          value: string | JoinedIncompatibleNumber;
+        }
+      | {
+          relationTo?: 'joined-incompatible-text';
+          value: string | JoinedIncompatibleText;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-numbers".
+ */
+export interface JoinedIncompatibleNumber {
+  id: string;
+  mixedValue?: number | null;
+  parent?: (string | null) | JoinedIncompatibleFolder;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-text".
+ */
+export interface JoinedIncompatibleText {
+  id: string;
+  mixedValue?: string | null;
+  parent?: (string | null) | JoinedIncompatibleFolder;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -690,6 +776,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'joined-media';
         value: string | JoinedMedia;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-folders';
+        value: string | JoinedIncompatibleFolder;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-numbers';
+        value: string | JoinedIncompatibleNumber;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-text';
+        value: string | JoinedIncompatibleText;
       } | null)
     | ({
         relationTo: 'users';
@@ -988,6 +1086,45 @@ export interface JoinedMediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-folders_select".
+ */
+export interface JoinedIncompatibleFoldersSelect<T extends boolean = true> {
+  parent?: T;
+  name?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _h_slugPath?: T;
+  _h_titlePath?: T;
+  _h_contents?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-numbers_select".
+ */
+export interface JoinedIncompatibleNumbersSelect<T extends boolean = true> {
+  mixedValue?: T;
+  parent?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-text_select".
+ */
+export interface JoinedIncompatibleTextSelect<T extends boolean = true> {
+  mixedValue?: T;
+  parent?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1114,6 +1251,9 @@ export interface CollectionQueryWidget {
       | 'joined-topics'
       | 'joined-pages'
       | 'joined-media'
+      | 'joined-incompatible-folders'
+      | 'joined-incompatible-numbers'
+      | 'joined-incompatible-text'
       | 'users';
     where?:
       | {
@@ -1152,6 +1292,9 @@ export interface ActivityWidget {
           | 'joined-topics'
           | 'joined-pages'
           | 'joined-media'
+          | 'joined-incompatible-folders'
+          | 'joined-incompatible-numbers'
+          | 'joined-incompatible-text'
           | 'users'
         )[]
       | null;

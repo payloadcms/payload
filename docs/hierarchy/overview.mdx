@@ -819,9 +819,9 @@ These operations will throw an error before any changes are made.
 
 ### Draft Version Handling
 
-The Admin hierarchy contents view reads the latest drafts. For example, if a published article belongs to Folder A and a saved draft moves it to Folder B, the contents view shows it in Folder B with its draft title. When joined paging is available, draft-enabled and unversioned collections share one sorted, paginated list.
+The joined hierarchy document reader reads the latest drafts. For example, if a published article belongs to Folder A and a saved draft moves it to Folder B, the reader returns it for Folder B with its draft title. When joined paging is available, draft-enabled and unversioned collections share one sorted, paginated list.
 
-Joined contents honor each collection's `admin.useAsTitle` and `admin.formatDocURL`. Returning `null` from `formatDocURL` disables document navigation. Trashed documents are excluded before counting and pagination.
+The reader resolves each collection's `admin.useAsTitle` and `admin.formatDocURL`, including a `null` URL for documents that should not be linked. Trashed documents are excluded before counting and pagination. These results are available for callers to integrate into their views; this reader alone does not change Admin navigation. When search or Admin filters require incompatible field types across collections, the reader reports that joined paging is unavailable so callers can use per-collection results.
 
 When versioning with drafts is enabled, paths are computed based on the current read context:
 

@@ -4,11 +4,18 @@ import { createPayloadRequest, QueryError } from 'payload'
 import { DEFAULT_HIERARCHY_LIST_LIMIT } from 'payload/shared'
 import { expect } from 'vitest'
 
-// eslint-disable-next-line payload/no-relative-monorepo-imports -- Verify the Admin read without exposing its implementation.
-import { getJoinedHierarchyDocuments } from '../../packages/ui/src/views/Hierarchy/getJoinedHierarchyDocuments.js'
+/* eslint-disable payload/no-relative-monorepo-imports -- Verify the Admin reader and handler through integration tests. */
+import {
+  getJoinedHierarchyDocuments,
+  getJoinedHierarchyDocumentsHandler,
+} from '../../packages/ui/src/views/Hierarchy/getJoinedHierarchyDocuments.js'
+/* eslint-enable payload/no-relative-monorepo-imports */
 import { test } from '../__helpers/int/vitest.js'
 import {
   joinedFolders as folders,
+  incompatibleFolders,
+  incompatibleNumbers,
+  incompatibleText,
   joinedMedia as media,
   joinedPages as pages,
   joinedTags as tags,
@@ -24,6 +31,181 @@ test.suite('Joined hierarchy documents', { config: './joined.config.ts' }, () =>
       delete payload.collections[slug].config.admin.formatDocURL
     }
   })
+
+  test.options(
+    'should default the paging handler to page one and reject explicitly invalid pages',
+    { db: (adapter) => !databasesWithoutJoinAggregations.includes(adapter) },
+    async ({ payload }) => {
+      const req = await createRequest(payload)
+      const folder = await payload.create({
+        overrideAccess: true,
+        collection: folders,
+        data: { name: 'First page' },
+      })
+      const args = {
+        collectionSlug: folders,
+        cookies: new Map<string, string>(),
+        importMap: payload.importMap,
+        parentID: folder.id,
+        permissions: {},
+        req,
+      }
+      await expect(getJoinedHierarchyDocumentsHandler(args)).resolves.toMatchObject({ page: 1 })
+      for (const page of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 10_001]) {
+        await expect(getJoinedHierarchyDocumentsHandler({ ...args, page })).resolves.toBeUndefined()
+      }
+    },
+  )
+
+  for (const useBaseFilter of [false, true]) {
+    test.options(
+      `should fall back for incompatible ${useBaseFilter ? 'base-filter' : 'title'} field types`,
+      { db: (adapter) => !databasesWithoutJoinAggregations.includes(adapter) },
+      async ({ payload }) => {
+        const req = await createRequest(payload)
+        const folder = await payload.create({
+          overrideAccess: true,
+          collection: incompatibleFolders,
+          data: { name: 'Mixed types' },
+        })
+        await payload.create({
+          overrideAccess: true,
+          collection: incompatibleNumbers,
+          data: { parent: folder.id, mixedValue: 42 },
+        })
+        await payload.create({
+          overrideAccess: true,
+          collection: incompatibleText,
+          data: { parent: folder.id, mixedValue: 'Campaign' },
+        })
+        const hierarchy = payload.collections[incompatibleFolders].config.hierarchy
+        expect(
+          hierarchy &&
+            typeof hierarchy === 'object' &&
+            Object.keys(hierarchy.relatedCollections).length,
+        ).toBeGreaterThan(1)
+        const config = payload.collections[incompatibleNumbers].config
+        if (payload.db.name !== 'mongoose') {
+          await expect(
+            getJoinedHierarchyDocuments({
+              collectionSlug: incompatibleFolders,
+              parentID: folder.id,
+              req,
+            }),
+          ).resolves.toMatchObject({ totalDocs: 2 })
+        }
+        const originalFilter = config.admin.baseFilter
+        if (useBaseFilter) {
+          config.admin.baseFilter = () => ({ mixedValue: { greater_than: 0 } })
+        }
+        try {
+          await expect(
+            getJoinedHierarchyDocuments({
+              collectionSlug: incompatibleFolders,
+              parentID: folder.id,
+              req,
+              search: useBaseFilter ? undefined : '42',
+            }),
+          ).resolves.toBeUndefined()
+        } finally {
+          config.admin.baseFilter = originalFilter
+        }
+      },
+    )
+  }
+
+  test.options(
+    'should validate searched fields only in the selected collection without bypassing its access',
+    { db: (adapter) => !databasesWithoutJoinAggregations.includes(adapter) },
+    async ({ payload }) => {
+      const req = await createRequest(payload)
+      const folder = await payload.create({
+        overrideAccess: true,
+        collection: folders,
+        data: { name: 'Readable titles' },
+      })
+      const page = await payload.create({
+        overrideAccess: true,
+        collection: pages,
+        data: {
+          '_h_joined-folders': folder.id,
+          scope: 'public',
+          title: 'Campaign',
+          visible: true,
+        },
+      })
+      const asset = await payload.create({
+        overrideAccess: true,
+        collection: media,
+        data: {
+          '_h_joined-folders': folder.id,
+          scope: 'public',
+          summary: 'Gallery',
+          title: 'Private title',
+          visible: true,
+        },
+      })
+      const title = payload.collections[media].config.flattenedFields.find(
+        (field) => field.name === 'title',
+      )
+      if (!title) {
+        throw new Error('Missing media title')
+      }
+      const originalAccess = title.access
+      title.access = { ...originalAccess, read: () => false }
+      try {
+        const result = await getJoinedHierarchyDocuments({
+          collectionSlug: folders,
+          parentID: folder.id,
+          req,
+          search: 'Campaign',
+          typeFilter: [pages],
+        })
+        expect(result?.docs.map((doc) => doc.id)).toEqual([page.id])
+        const mixed = await payload.findByID({
+          collection: folders,
+          id: folder.id,
+          overrideAccess: false,
+          req,
+          joins: {
+            _h_contents: {
+              where: {
+                or: [
+                  { and: [{ relationTo: { equals: pages } }, { title: { equals: 'Campaign' } }] },
+                  { and: [{ relationTo: { equals: media } }, { summary: { equals: 'Gallery' } }] },
+                ],
+              },
+            },
+          },
+        })
+        expect(
+          mixed._h_contents?.docs
+            ?.map((doc) => (typeof doc.value === 'object' ? doc.value.id : doc.value))
+            .sort(),
+        ).toEqual([page.id, asset.id].sort())
+        await expect(
+          getJoinedHierarchyDocuments({
+            collectionSlug: folders,
+            parentID: folder.id,
+            req,
+            search: 'Campaign',
+          }),
+        ).rejects.toThrow(QueryError)
+
+        await expect(
+          getJoinedHierarchyDocuments({
+            collectionSlug: folders,
+            parentID: folder.id,
+            req,
+            search: 'Campaign',
+            typeFilter: [media],
+          }),
+        ).rejects.toThrow(QueryError)
+      } finally {
+        title.access = originalAccess
+      }
+    },
+  )
 
   test.options(
     'should read latest draft membership and titles alongside unversioned documents',

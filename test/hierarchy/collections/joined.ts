@@ -7,6 +7,9 @@ export const joinedTags = 'joined-tags'
 export const joinedTopics = 'joined-topics'
 export const joinedPages = 'joined-pages'
 export const joinedMedia = 'joined-media'
+export const incompatibleFolders = 'joined-incompatible-folders'
+export const incompatibleNumbers = 'joined-incompatible-numbers'
+export const incompatibleText = 'joined-incompatible-text'
 
 const name = () => ({ name: 'name', type: 'text', required: true }) as const
 const folders: CollectionConfig = {
@@ -55,10 +58,24 @@ function documents(slug: string): CollectionConfig {
   }
 }
 
-export const joinedCollections = [
+export const joinedCollections: CollectionConfig[] = [
   folders,
   tags,
   topics,
   { ...documents(joinedPages), versions: { drafts: true } },
   documents(joinedMedia),
+  {
+    slug: incompatibleFolders,
+    admin: { useAsTitle: 'name' },
+    fields: [name()],
+    hierarchy: { parentFieldName: 'parent' },
+  },
+  ...[incompatibleNumbers, incompatibleText].map((slug): CollectionConfig => ({
+    slug,
+    admin: { useAsTitle: 'mixedValue' },
+    fields: [
+      { name: 'mixedValue', type: slug === incompatibleNumbers ? 'number' : 'text' },
+      createFolderField({ relationTo: incompatibleFolders }),
+    ],
+  })),
 ]

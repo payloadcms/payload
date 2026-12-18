@@ -70,6 +70,12 @@ const sanitizeJoinFieldQuery = async ({
     joinQuery.where = combineQueries(joinQuery.where, deepCopyObjectSimple(join.field.where))
   }
 
+  // Validate only branches that can match this target. Keep the complete query
+  // for the adapter so an unmatched discriminator still produces an empty page.
+  const validationWhere = Array.isArray(join.field.collection)
+    ? getCollectionJoinWhere({ collectionSlug, where: joinQuery.where })
+    : joinQuery.where
+
   promises.push(
     validateQueryPaths({
       collectionConfig: joinCollectionConfig,
@@ -78,7 +84,7 @@ const sanitizeJoinFieldQuery = async ({
       polymorphicJoin: Array.isArray(join.field.collection),
       req,
       // incoming where input, but we shouldn't validate generated from the access control.
-      where: joinQuery.where,
+      where: validationWhere || {},
     }),
     validateSortQuery({
       collectionConfig: joinCollectionConfig,
@@ -191,6 +197,47 @@ export const sanitizeJoinQuery = async ({
   }
 
   return joinsQuery
+}
+
+/** Remove only branches ruled out by an explicit collection discriminator. */
+const getCollectionJoinWhere = ({
+  collectionSlug,
+  where,
+}: {
+  collectionSlug: string
+  where: Where
+}): false | Where => {
+  const scopedWhere: Where = {}
+
+  for (const [key, constraint] of Object.entries(where)) {
+    if (
+      key === 'relationTo' &&
+      constraint &&
+      typeof constraint === 'object' &&
+      !Array.isArray(constraint) &&
+      Object.keys(constraint).length === 1 &&
+      typeof constraint.equals === 'string' &&
+      constraint.equals !== collectionSlug
+    ) {
+      return false
+    }
+
+    if (['and', 'or'].includes(key.toLowerCase()) && Array.isArray(constraint)) {
+      const conditions = constraint.map((condition) =>
+        getCollectionJoinWhere({ collectionSlug, where: condition }),
+      )
+      const isAnd = key.toLowerCase() === 'and'
+      const matching = conditions.filter((condition) => condition !== false)
+      if ((isAnd && matching.length !== conditions.length) || (!isAnd && !matching.length)) {
+        return false
+      }
+      scopedWhere[key] = matching
+    } else {
+      scopedWhere[key] = deepCopyObjectSimple(constraint)
+    }
+  }
+
+  return scopedWhere
 }
 
 /**
