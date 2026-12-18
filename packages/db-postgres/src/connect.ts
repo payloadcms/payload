@@ -8,6 +8,44 @@ import { withReplicas } from 'drizzle-orm/pg-core'
 
 import type { PostgresAdapter } from './types.js'
 
+/**
+ * pg reports a connection that dies outside of a query - the server terminated
+ * it, a timeout closed it, the database restarted - as an `error` event, and
+ * an `error` event nobody listens to is thrown. Without these listeners that is
+ * an uncaught exception, which ends the process:
+ *
+ * - While a client is idle in the pool, pg-pool listens on it and re-emits the
+ *   error on the pool.
+ * - While a client is checked out, pg-pool has removed that listener, and the
+ *   error is emitted on the client alone.
+ *
+ * The connection is lost either way. pg-pool discards the client, and whoever
+ * held it gets an error from its next query.
+ */
+const handleConnectionErrors = ({
+  adapter,
+  pool,
+}: {
+  adapter: PostgresAdapter
+  pool: PostgresAdapter['pool']
+}) => {
+  pool.on('connect', (client) => {
+    let logged = false
+
+    client.on('error', (err) => {
+      // A lost connection usually emits twice: the server's message, then the closed socket
+      if (logged) {
+        return
+      }
+      logged = true
+      adapter.payload.logger.error({ err, msg: `Postgres connection lost: ${err.message}` })
+    })
+  })
+
+  // Already logged by the client's listener above
+  pool.on('error', () => {})
+}
+
 const connectWithReconnect = async function ({
   adapter,
   pool,
@@ -62,6 +100,7 @@ export const connect: Connect = async function connect(
   try {
     if (!this.pool) {
       this.pool = new this.pg.Pool(this.poolOptions)
+      handleConnectionErrors({ adapter: this, pool: this.pool })
       await connectWithReconnect({ adapter: this, pool: this.pool })
     }
 
@@ -76,6 +115,7 @@ export const connect: Connect = async function connect(
           connectionString,
         }
         const pool = new this.pg.Pool(options)
+        handleConnectionErrors({ adapter: this, pool })
         void connectWithReconnect({
           adapter: this,
           pool,
