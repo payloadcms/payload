@@ -189,6 +189,10 @@ export interface Config {
     'example-posts': ExamplePost;
     folderPoly1: FolderPoly1;
     folderPoly2: FolderPoly2;
+    'nested-venues': NestedVenue;
+    'nested-performances': NestedPerformance;
+    'nested-events': NestedEvent;
+    'nested-genres': NestedGenre;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -265,6 +269,9 @@ export interface Config {
     folders: {
       _h_contents: 'folders' | 'example-pages' | 'example-posts' | 'folderPoly1' | 'folderPoly2';
     };
+    'nested-venues': {
+      performances: 'nested-performances';
+    };
   };
   collectionsSelect: {
     'access-join-articles': AccessJoinArticlesSelect<false> | AccessJoinArticlesSelect<true>;
@@ -300,6 +307,10 @@ export interface Config {
     'example-posts': ExamplePostsSelect<false> | ExamplePostsSelect<true>;
     folderPoly1: FolderPoly1Select<false> | FolderPoly1Select<true>;
     folderPoly2: FolderPoly2Select<false> | FolderPoly2Select<true>;
+    'nested-venues': NestedVenuesSelect<false> | NestedVenuesSelect<true>;
+    'nested-performances': NestedPerformancesSelect<false> | NestedPerformancesSelect<true>;
+    'nested-events': NestedEventsSelect<false> | NestedEventsSelect<true>;
+    'nested-genres': NestedGenresSelect<false> | NestedGenresSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -1467,6 +1478,90 @@ export interface FolderPoly2 {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-venues".
+ */
+export interface NestedVenue {
+  id: string;
+  name?: string | null;
+  performances?: {
+    docs?: (string | NestedPerformance)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-performances".
+ */
+export interface NestedPerformance {
+  id: string;
+  name?: string | null;
+  event?: (string | null) | NestedEvent;
+  venue?: (string | null) | NestedVenue;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-events".
+ */
+export interface NestedEvent {
+  id: string;
+  title?: string | null;
+  genres?: (string | NestedGenre)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-genres".
+ */
+export interface NestedGenre {
+  id: string;
+  name?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1620,6 +1715,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'folderPoly2';
         value: string | FolderPoly2;
+      } | null)
+    | ({
+        relationTo: 'nested-venues';
+        value: string | NestedVenue;
+      } | null)
+    | ({
+        relationTo: 'nested-performances';
+        value: string | NestedPerformance;
+      } | null)
+    | ({
+        relationTo: 'nested-events';
+        value: string | NestedEvent;
+      } | null)
+    | ({
+        relationTo: 'nested-genres';
+        value: string | NestedGenre;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -2287,6 +2398,58 @@ export interface FolderPoly2Select<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-venues_select".
+ */
+export interface NestedVenuesSelect<T extends boolean = true> {
+  name?: T;
+  performances?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-performances_select".
+ */
+export interface NestedPerformancesSelect<T extends boolean = true> {
+  name?: T;
+  event?: T;
+  venue?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-events_select".
+ */
+export interface NestedEventsSelect<T extends boolean = true> {
+  title?: T;
+  genres?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-genres_select".
+ */
+export interface NestedGenresSelect<T extends boolean = true> {
+  name?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -2400,7 +2563,11 @@ export interface CollectionQueryWidget {
       | 'example-pages'
       | 'example-posts'
       | 'folderPoly1'
-      | 'folderPoly2';
+      | 'folderPoly2'
+      | 'nested-venues'
+      | 'nested-performances'
+      | 'nested-events'
+      | 'nested-genres';
     where?:
       | {
           [k: string]: unknown;
@@ -2456,6 +2623,10 @@ export interface ActivityWidget {
           | 'example-posts'
           | 'folderPoly1'
           | 'folderPoly2'
+          | 'nested-venues'
+          | 'nested-performances'
+          | 'nested-events'
+          | 'nested-genres'
         )[]
       | null;
   };
