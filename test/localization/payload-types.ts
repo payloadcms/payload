@@ -99,6 +99,7 @@ export interface Config {
     'publication-before-operation': PublicationBeforeOperation;
     'publication-async-field-hook': PublicationAsyncFieldHook;
     'publication-hook': PublicationHook;
+    'copy-localized-status': CopyLocalizedStatus;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -136,6 +137,7 @@ export interface Config {
     'publication-before-operation': PublicationBeforeOperationSelect<false> | PublicationBeforeOperationSelect<true>;
     'publication-async-field-hook': PublicationAsyncFieldHookSelect<false> | PublicationAsyncFieldHookSelect<true>;
     'publication-hook': PublicationHookSelect<false> | PublicationHookSelect<true>;
+    'copy-localized-status': CopyLocalizedStatusSelect<false> | CopyLocalizedStatusSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -1033,6 +1035,17 @@ export interface PublicationHook {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "copy-localized-status".
+ */
+export interface CopyLocalizedStatus {
+  id: string;
+  title?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1174,6 +1187,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'publication-hook';
         value: string | PublicationHook;
+      } | null)
+    | ({
+        relationTo: 'copy-localized-status';
+        value: string | CopyLocalizedStatus;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1991,6 +2008,16 @@ export interface PublicationAsyncFieldHookSelect<T extends boolean = true> {
  * via the `definition` "publication-hook_select".
  */
 export interface PublicationHookSelect<T extends boolean = true> {
+  title?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "copy-localized-status_select".
+ */
+export interface CopyLocalizedStatusSelect<T extends boolean = true> {
   title?: T;
   updatedAt?: T;
   createdAt?: T;
