@@ -77,7 +77,7 @@ test.describe('Branch switching with unsaved changes', () => {
           page.on('request', (request) => {
             if (
               request.method() === 'POST' &&
-              request.url().includes(`/payload-preferences/${PREFERENCE_KEYS.NAV}`)
+              new URL(request.url()).pathname === `/api/payload-preferences/${PREFERENCE_KEYS.NAV}`
             ) {
               preferenceWrites.push(request.url())
             }
@@ -130,13 +130,13 @@ test.describe('Branch switching with unsaved changes', () => {
           await expect(page).toHaveURL(editURL)
           await expect(page.locator('.branch-selector__trigger-name')).toHaveText('main')
           await expect(page.locator(fieldSelector)).toHaveValue('Unsaved content')
-          expect(preferenceWrites).toHaveLength(0)
+          await expect.poll(() => preferenceWrites).toHaveLength(0)
 
           const selectedName = await chooseBranch({ name: `${branchName} Confirm` })
 
           await expect(confirmation).toBeVisible()
           await expect(confirmation.locator(':focus')).toHaveCount(1)
-          expect(preferenceWrites).toHaveLength(0)
+          await expect.poll(() => preferenceWrites).toHaveLength(0)
           await confirmation.getByRole('button', { name: 'Leave anyway' }).press('Enter')
           await expect(page).toHaveURL(
             (url) =>
@@ -145,7 +145,7 @@ test.describe('Branch switching with unsaved changes', () => {
           )
           await expect(page.locator(fieldSelector)).toHaveValue('Saved content')
           await expect(confirmation).toBeHidden()
-          await expect.poll(() => preferenceWrites.length).toBe(1)
+          await expect.poll(() => preferenceWrites).toHaveLength(0)
 
           // The edit view can survive a query-string change. Its guard must rearm
           // after accepting a switch, and clean forms must still switch directly.
@@ -171,6 +171,7 @@ test.describe('Branch switching with unsaved changes', () => {
               url.searchParams.get('branch') === selectedName,
           )
           await expect(confirmation).toBeHidden()
+          await expect.poll(() => preferenceWrites).toHaveLength(0)
         } finally {
           await page.close()
 
@@ -192,21 +193,6 @@ test.describe('Branch switching with unsaved changes', () => {
 
           for (const id of createdBranchIDs) {
             await payload.delete({ collection: branchesSlug, overrideAccess: true, id })
-          }
-
-          const preferences = await payload.find({
-            collection: 'payload-preferences',
-            overrideAccess: true,
-            where: { key: { equals: PREFERENCE_KEYS.NAV } },
-            pagination: false,
-          })
-
-          for (const preference of preferences.docs) {
-            await payload.delete({
-              collection: 'payload-preferences',
-              overrideAccess: true,
-              id: preference.id,
-            })
           }
         }
       })

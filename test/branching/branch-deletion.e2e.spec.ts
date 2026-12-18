@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import path from 'path'
-import { PREFERENCE_KEYS } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
@@ -137,32 +136,19 @@ test.describe('Deleting the selected branch', () => {
   })
 
   for (const returnToBranchURL of [false, true]) {
-    test(`should return to main after another session deletes the saved branch (${returnToBranchURL ? 'previous branch URL' : 'plain admin URL'})`, async ({
+    test(`should return to main after another session deletes the selected branch (${returnToBranchURL ? 'previous branch URL' : 'plain admin URL'})`, async ({
       page,
     }, testInfo) => {
       await page.goto(`${serverURL}/admin`)
       await page.locator('.branch-selector__trigger').click()
 
-      const preferenceUpdate = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === `/api/payload-preferences/${PREFERENCE_KEYS.NAV}` &&
-          response.request().method() === 'POST' &&
-          response.ok(),
-      )
-
       await page
         .locator('.branch-selector__popup .combobox__entry', { hasText: branch.name })
         .click()
-      await preferenceUpdate
       await expect(page).toHaveURL((url) => url.searchParams.get('branch') === branch.name)
       await expect(page.locator('.branch-selector__trigger-name')).toHaveText(branch.name)
 
       const previousURL = page.url()
-      const preferenceURL = `${serverURL}/api/payload-preferences/${PREFERENCE_KEYS.NAV}`
-
-      await expect
-        .poll(async () => (await (await page.request.get(preferenceURL)).json()).value?.branch)
-        .toBe(branch.name)
 
       // Leave the admin while another session removes the selected workspace.
       await page.goto('about:blank')
@@ -174,9 +160,6 @@ test.describe('Deleting the selected branch', () => {
               .totalDocs,
         )
         .toBe(0)
-      await expect
-        .poll(async () => (await (await page.request.get(preferenceURL)).json()).value?.branch)
-        .toBe(branch.name)
 
       const response = await page.goto(returnToBranchURL ? previousURL : `${serverURL}/admin`)
 
