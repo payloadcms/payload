@@ -585,6 +585,7 @@ jobs:
         timeout-minutes: 10
 
       - name: E2E Tests
+        id: e2e
         # E2E Test Execution Strategy:
         #
         # The e2e.config.ts defines each test suite with: { file, framework?, shards, parallel? }
@@ -636,12 +637,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-      # Disabled until this is fixed: https://github.com/daun/playwright-report-summary/issues/156
-      # - uses: daun/playwright-report-summary@v3
-      #   with:
-      #     report-file: results_${{ matrix.suite }}.json
-      #     report-tag: ${{ matrix.suite }}
-      #     job-summary: true
+      - name: Summarize failed Playwright shard
+        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+        uses: Mattbusel/throng/actions/test-summary@5fc62f88f474d9072680c1f35a4ecf9566f3611a # review-npm-v0.1.0
+        with:
+          report: test/results_${{ matrix.suite }}_${{ matrix.framework }}_${{ matrix.shard }}.json
+          comment: 'false'
+          token: ''
 
   tests-a11y:
     permissions:
