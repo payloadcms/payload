@@ -204,7 +204,6 @@ export const Popup: React.FC<PopupProps> = (props) => {
   const popupRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLDivElement>(null)
-  const scrollBounds = useRef({ available: 0, growth: 0, limit: 0 })
   const { registerPopup } = useModalFocus()
   const getTrigger = useCallback(
     () => triggerRef.current?.querySelector<HTMLElement>('button, [tabindex="0"]') ?? null,
@@ -368,21 +367,6 @@ export const Popup: React.FC<PopupProps> = (props) => {
   // styles if the calculated position differs from current position.
   // /////////////////////////////////////
 
-  const growScrollArea = useCallback((amount: number): number => {
-    const bounds = scrollBounds.current
-    const growth = Math.min(amount, bounds.limit - bounds.available - bounds.growth)
-    if (growth <= 0) {
-      return 0
-    }
-
-    bounds.growth += growth
-    popupRef.current?.style.setProperty(
-      '--popup-available-height',
-      `${bounds.available + bounds.growth}px`,
-    )
-    return growth
-  }, [])
-
   const updatePosition = useEffectEvent(() => {
     const trigger = triggerRef.current
     const popup = popupRef.current
@@ -391,7 +375,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
     }
 
     const triggerRect = trigger.getBoundingClientRect()
-    let popupRect = popup.getBoundingClientRect()
+    const popupRect = popup.getBoundingClientRect()
 
     // Gap between the popup and the trigger/viewport edges (in pixels)
     const offset = 8
@@ -401,44 +385,6 @@ export const Popup: React.FC<PopupProps> = (props) => {
     let top: number
     let left: number
     let caretLeft: number
-    let fittedOnTop: boolean | undefined
-    let growth = 0
-
-    if (scrollArrows) {
-      const scroll = popup.querySelector<HTMLElement>(
-        `:scope > .${baseClass}__scroll-layout > .${baseClass}__overflow > .${baseClass}__scroll-container`,
-      )
-      if (scroll) {
-        // Keep the menu against its trigger. If it cannot fit, give its scroll area the
-        // space on the roomier side, with the header outside the scrolling region.
-        const insets = popupRect.height - scroll.clientHeight
-        const above = triggerRect.top - 2 * offset
-        const below = window.innerHeight - triggerRect.bottom - 2 * offset
-        const fullHeight = insets + scroll.scrollHeight
-        fittedOnTop =
-          verticalAlign === 'top'
-            ? fullHeight <= above || above >= below
-            : fullHeight > below && above > below
-        const available = resolvedSide
-          ? window.innerHeight - 2 * offset
-          : fittedOnTop
-            ? above
-            : below
-        const bounds = scrollBounds.current
-        bounds.available = Math.max(0, available)
-        bounds.limit = Math.max(
-          bounds.available,
-          Math.min(fullHeight, window.innerHeight - 2 * offset),
-        )
-        growth = Math.min(bounds.growth, bounds.limit - bounds.available)
-        bounds.growth = growth
-        const maxHeight = `${bounds.available + growth}px`
-        if (popup.style.getPropertyValue('--popup-available-height') !== maxHeight) {
-          popup.style.setProperty('--popup-available-height', maxHeight)
-          popupRect = popup.getBoundingClientRect()
-        }
-      }
-    }
 
     if (resolvedSide) {
       // /////////////////////////////////////
@@ -499,11 +445,18 @@ export const Popup: React.FC<PopupProps> = (props) => {
 
       let onTop = verticalAlign === 'top'
 
-      if (fittedOnTop !== undefined) {
-        onTop = fittedOnTop
-        top = onTop
-          ? triggerRect.top - popupRect.height - offset + growth
-          : triggerRect.bottom + offset - growth
+      if (scrollArrows) {
+        // As in Figma Menu V2, try the opposite side first, then shift the
+        // viewport-capped panel into view when neither side fits.
+        const topIfAbove = triggerRect.top - popupRect.height - offset
+        const topIfBelow = triggerRect.bottom + offset
+        const fitsAbove = topIfAbove >= offset
+        const fitsBelow = topIfBelow + popupRect.height <= window.innerHeight - offset
+
+        if (fitsAbove !== fitsBelow) {
+          onTop = fitsAbove
+        }
+        top = onTop ? topIfAbove : topIfBelow
       } else if (verticalAlign === 'bottom') {
         top = triggerRect.bottom + offset
 
@@ -788,8 +741,6 @@ export const Popup: React.FC<PopupProps> = (props) => {
         popup.style.position = ''
         popup.style.top = ''
         popup.style.left = ''
-        popup.style.removeProperty('--popup-available-height')
-        scrollBounds.current.growth = 0
       }
       return
     }
@@ -1025,7 +976,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
                 {scrollHeader && (
                   <div className={`${baseClass}__scroll-header`}>{scrollHeader}</div>
                 )}
-                <PopupScrollArea grow={growScrollArea} showScrollbar={showScrollbar}>
+                <PopupScrollArea showScrollbar={showScrollbar}>
                   {render?.({ close })}
                   {children}
                 </PopupScrollArea>

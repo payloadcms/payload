@@ -98,7 +98,7 @@
   .popup__scroll-layout {
     display: flex;
     flex-direction: column;
-    max-block-size: var(--popup-available-height, calc(100dvh - var(--spacer-3)));
+    max-block-size: calc(100dvh - var(--spacer-3));
     border-radius: inherit;
     overflow: hidden;
   }

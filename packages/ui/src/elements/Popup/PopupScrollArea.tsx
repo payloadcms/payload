@@ -12,17 +12,13 @@ type ScrollDirection = 'down' | 'up'
 
 export function PopupScrollArea({
   children,
-  grow,
   showScrollbar,
 }: {
   children: ReactNode
-  grow: (amount: number) => number
   showScrollbar: boolean
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const lastScrollTop = useRef(0)
-  const lastScrollEnd = useRef(0)
   const [canScrollUp, setCanScrollUp] = useState(false)
   const [canScrollDown, setCanScrollDown] = useState(false)
   const [hoveredDirection, setHoveredDirection] = useState<null | ScrollDirection>(null)
@@ -30,10 +26,8 @@ export function PopupScrollArea({
   const updateEdges = () => {
     const scroll = scrollRef.current
     if (scroll) {
-      lastScrollTop.current = scroll.scrollTop
-      lastScrollEnd.current = scroll.scrollHeight - scroll.clientHeight
       const up = scroll.scrollTop > 1
-      const down = lastScrollEnd.current - scroll.scrollTop > 1
+      const down = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 1
       setCanScrollUp(up)
       setCanScrollDown(down)
       setHoveredDirection((direction) =>
@@ -82,23 +76,6 @@ export function PopupScrollArea({
     }
   }, [canScrollInHoveredDirection, hoveredDirection])
 
-  const handleScroll = () => {
-    const scroll = scrollRef.current
-    if (scroll) {
-      const previous = lastScrollTop.current
-      const delta = scroll.scrollTop - previous
-      // First reveal more rows by growing toward the opposite viewport edge.
-      // Once the panel reaches that edge, the same input scrolls the rows.
-      if (delta > 0 && previous <= 1) {
-        scroll.scrollTop = Math.max(0, delta - grow(delta))
-      } else if (delta < 0 && lastScrollEnd.current - previous <= 1) {
-        const grown = grow(-delta)
-        scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - Math.max(0, -delta - grown)
-      }
-    }
-    updateEdges()
-  }
-
   const revealFocus = (event: FocusEvent<HTMLDivElement>) => {
     const scroll = event.currentTarget
     const row = event.target.getBoundingClientRect()
@@ -136,7 +113,7 @@ export function PopupScrollArea({
       <div
         className={`popup__scroll-container${showScrollbar ? ' popup__scroll-container--show-scrollbar' : ''}`}
         onFocus={revealFocus}
-        onScroll={handleScroll}
+        onScroll={updateEdges}
         ref={scrollRef}
         role="presentation"
       >

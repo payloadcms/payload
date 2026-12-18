@@ -519,7 +519,7 @@ function runPopupTests({ isShadowRoot }: { isShadowRoot: boolean }) {
     }
   })
 
-  test('should show overflow chevrons and keep the last menu item visible on keyboard navigation', async () => {
+  test('should open overflowing menus at viewport height and keep the focused item visible', async () => {
     const onSelect = vi.fn()
     const screen = await render(
       <div style={{ paddingBlockStart: '25vh' }}>
@@ -547,6 +547,14 @@ function runPopupTests({ isShadowRoot }: { isShadowRoot: boolean }) {
     await expectFocus({ locator: screen.getByRole('menuitem', { name: 'Action 1', exact: true }) })
     await expect.poll(() => hasArrow('down')).toBe(true)
     await expect.poll(() => hasArrow('up')).toBe(false)
+    await expect
+      .poll(() => {
+        const panel = menu.element()
+        const { bottom, top } = panel.getBoundingClientRect()
+        const viewportHeight = panel.ownerDocument.documentElement.clientHeight
+        return { bottomInset: Math.round(viewportHeight - bottom), topInset: Math.round(top) }
+      })
+      .toEqual({ bottomInset: 8, topInset: 8 })
 
     await userEvent.keyboard('{End}')
 
