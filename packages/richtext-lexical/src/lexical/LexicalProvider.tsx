@@ -26,6 +26,7 @@ export type LexicalProviderProps = {
   onChange: (editorState: EditorState, editor: LexicalEditor, tags: Set<string>) => void
   readOnly: boolean
   rtl?: boolean
+  uuid: string
   value: SerializedEditorState
 }
 
@@ -60,6 +61,7 @@ export const LexicalProvider: React.FC<LexicalProviderProps> = (props) => {
     onChange,
     readOnly,
     rtl,
+    uuid,
     value,
   } = props
 
@@ -132,6 +134,7 @@ export const LexicalProvider: React.FC<LexicalProviderProps> = (props) => {
          * Parent editor is not truly the parent editor, if the current editor is part of a drawer and the parent editor is the main editor.
          */
         parentContext={parentContext?.editDepth === editDepth ? parentContext : undefined}
+        uuid={uuid}
       >
         <NestProviders providers={editorConfig.features.providers}>
           <LexicalEditorComponent

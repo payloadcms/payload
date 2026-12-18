@@ -31,6 +31,7 @@ import './index.css'
 
 import type { LexicalRichTextFieldProps } from '../types/index.js'
 
+import { generateQuickGuid } from '../lexical/config/client/EditorConfigProvider.js'
 import { LexicalProvider } from '../lexical/LexicalProvider.js'
 import { useRunDeprioritized } from '../utilities/useRunDeprioritized.js'
 import { useRichTextView } from './RichTextViewProvider.js'
@@ -107,6 +108,8 @@ const RichTextComponent: React.FC<
 
   const [isSmallWidthViewport, setIsSmallWidthViewport] = useState<boolean>(false)
   const [rerenderProviderKey, setRerenderProviderKey] = useState<Date>()
+  // Kept outside the provider so it survives remounts. Drawer slugs include it, so open block drawers stay open.
+  const [editorUUID] = useState(generateQuickGuid)
 
   const prevInitialValueRef = React.useRef<SerializedEditorState | undefined>(initialValue)
   const prevValueRef = React.useRef<SerializedEditorState | undefined>(value)
@@ -244,6 +247,7 @@ const RichTextComponent: React.FC<
                 onChange={handleChange}
                 readOnly={disabled}
                 rtl={rtl}
+                uuid={editorUUID}
                 value={value}
               />
             </BulkUploadProvider>

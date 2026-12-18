@@ -32,6 +32,25 @@ export const LexicalAutosaveBlock: CollectionConfig = {
                 ],
               },
             ],
+            inlineBlocks: [
+              {
+                slug: 'inlineBlockWithAfterRead',
+                fields: [
+                  {
+                    name: 'title',
+                    type: 'text',
+                  },
+                  {
+                    name: 'computed',
+                    type: 'text',
+                    virtual: true,
+                    hooks: {
+                      afterRead: [() => 'computed'],
+                    },
+                  },
+                ],
+              },
+            ],
           }),
         ],
       }),
