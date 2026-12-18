@@ -1,6 +1,7 @@
+import { buildFormState } from '@payloadcms/ui/utilities/buildFormState'
 import { randomBytes, randomUUID } from 'crypto'
 import path from 'path'
-import { getFileByPath } from 'payload'
+import { createPayloadRequest, getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
@@ -610,5 +611,58 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
     expect(pageInDefaultLocale.meta.title).toBe('Hello, world!')
     expect(pageInDefaultLocale.meta).toHaveProperty('description')
     expect(pageInDefaultLocale.meta.description).toBe('This is a test page')
+  })
+
+  test('should add the frontend URL to the form state on load and after saving', async ({
+    payload,
+  }) => {
+    const req = await createPayloadRequest({ payload })
+
+    const formStateArgs = {
+      id: page.id,
+      collectionSlug: pagesSlug,
+      docPermissions: {
+        create: true,
+        delete: true,
+        fields: true,
+        read: true,
+        readVersions: true,
+        update: true,
+      },
+      docPreferences: { fields: {} },
+      mockRSCs: true,
+      operation: 'update',
+      req,
+      schemaPath: pagesSlug,
+      skipClientConfigAuth: true,
+      skipValidation: true,
+    } as const
+
+    // The SEO fields use custom components, which need an import map to build the client config.
+    const previousImportMap = payload.importMap
+    payload.importMap = {}
+
+    try {
+      const { state: loadedState } = await buildFormState({
+        ...formStateArgs,
+        data: page,
+        renderAllFields: true,
+      })
+      const { state: savedState } = await buildFormState({
+        ...formStateArgs,
+        data: { ...page, slug: 'saved-slug' },
+        returnFrontendURL: true,
+      })
+      const { state: changedState } = await buildFormState({
+        ...formStateArgs,
+        data: { ...page, slug: 'unsaved-slug' },
+      })
+
+      expect(loadedState.frontendURL?.value).toBe('/en/test-page')
+      expect(savedState.frontendURL?.value).toBe('/en/saved-slug')
+      expect(changedState.frontendURL?.value).not.toBe('/en/unsaved-slug')
+    } finally {
+      payload.importMap = previousImportMap
+    }
   })
 })

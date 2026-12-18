@@ -345,6 +345,7 @@ export const useFormState = ({
         if (savedDocument) {
           session.originalUpdatedAt = savedDocument.updatedAt
           session.hasCheckedForStaleData = false
+          args.returnFrontendURL = true
           args.returnLivePreviewURL =
             livePreview?.isLivePreviewEnabled && livePreview.typeofLivePreviewURL === 'function'
           args.returnPreviewURL = livePreview?.isPreviewEnabled

@@ -14,6 +14,7 @@ import { fieldSchemasToFormState } from '../forms/fieldSchemasToFormState/index.
 import { renderField } from '../forms/fieldSchemasToFormState/renderField.js'
 import { getClientConfig } from './getClientConfig.js'
 import { getClientSchemaMap } from './getClientSchemaMap.js'
+import { getFrontendURL } from './getFrontendURL.js'
 import { getSchemaMap } from './getSchemaMap.js'
 import { handleFormStateLocking } from './handleFormStateLocking.js'
 import { handleLivePreview } from './handleLivePreview.js'
@@ -110,6 +111,7 @@ export const buildFormState = async (
       payload,
       payload: { config },
     },
+    returnFrontendURL,
     returnLivePreviewURL,
     returnLockStatus,
     returnPreviewURL,
@@ -205,6 +207,19 @@ export const buildFormState = async (
   // is passed from the client as an argument, without the ID
   if (!data.id && id) {
     data.id = id
+  }
+
+  const entityConfig = collectionSlug
+    ? payload.collections[collectionSlug]?.config
+    : config.globals.find((global) => global.slug === globalSlug)
+
+  // `frontendURL` is opt-in on reads, so the edit view computes it here with the full data.
+  if (
+    entityConfig?.generateFrontendURL &&
+    schemaPath === (collectionSlug || globalSlug) &&
+    (renderAllFields || returnFrontendURL)
+  ) {
+    data.frontendURL = await getFrontendURL({ collectionSlug, data, globalSlug, req })
   }
 
   const formStateResult = await fieldSchemasToFormState({
