@@ -997,8 +997,27 @@ test.suite('Collections - Live Preview', suiteOptions, () => {
 
     await payload.delete({ id: doc.id, collection: conditionalURLSlug, overrideAccess: true })
 
-    expect(doc.frontendURL).toBe('/live-preview/static')
+    expect(doc).not.toHaveProperty('frontendURL')
     expect(previewURL).toBe('/live-preview/static')
     expect(livePreviewURL).toBe('/live-preview/static')
+  })
+
+  test('should pass the frontendURL from form state to the preview functions', async ({
+    payload,
+  }) => {
+    const req = await createPayloadRequest({ payload })
+    const args = {
+      collectionSlug: conditionalURLSlug,
+      config: payload.config,
+      data: { id: 'unsaved', enabled: true, frontendURL: '/from-form-state' },
+      operation: 'update' as const,
+      req,
+    }
+
+    const { previewURL } = await handlePreview(args)
+    const { livePreviewURL } = await handleLivePreview(args)
+
+    expect(previewURL).toBe('/from-form-state')
+    expect(livePreviewURL).toBe('/from-form-state')
   })
 })

@@ -8,6 +8,8 @@ import type {
   SanitizedConfig,
 } from 'payload'
 
+import { getFrontendURL } from './getFrontendURL.js'
+
 export const getLivePreviewConfig = ({
   collectionConfig,
   config,
@@ -114,7 +116,10 @@ export const handleLivePreview = async ({
 
   if (typeof livePreviewConfig?.url === 'function' && operation !== 'create') {
     try {
-      const frontendURL = typeof data.frontendURL === 'string' ? data.frontendURL : null
+      const frontendURL =
+        typeof data.frontendURL === 'string'
+          ? data.frontendURL
+          : await getFrontendURL({ collectionSlug, data, globalSlug, req })
       const result = await livePreviewConfig.url({
         collectionConfig,
         data,

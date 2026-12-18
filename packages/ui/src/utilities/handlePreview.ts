@@ -7,6 +7,8 @@ import {
   type SanitizedConfig,
 } from 'payload'
 
+import { getFrontendURL } from './getFrontendURL.js'
+
 /**
  * Multi-level check to determine whether live preview is enabled on a collection or global.
  * For example, live preview can be enabled at both the root config level, or on the entity's config.
@@ -78,7 +80,10 @@ export const handlePreview = async ({
 
   if (typeof generatePreviewURL === 'function' && operation !== 'create') {
     try {
-      const frontendURL = typeof data.frontendURL === 'string' ? data.frontendURL : null
+      const frontendURL =
+        typeof data.frontendURL === 'string'
+          ? data.frontendURL
+          : await getFrontendURL({ collectionSlug, data, globalSlug, req })
       const result = await generatePreviewURL(data, {
         frontendURL,
         req,
