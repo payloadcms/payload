@@ -21,16 +21,11 @@ export const getFrontendURL = async ({
 }): Promise<null | string> => {
   try {
     if (collectionSlug) {
-      return await generateFrontendURL({
-        collection: collectionSlug,
-        doc: data,
-        payload: req.payload,
-        req,
-      })
+      return await generateFrontendURL({ collection: collectionSlug, doc: data, req })
     }
 
     if (globalSlug) {
-      return await generateFrontendURL({ doc: data, global: globalSlug, payload: req.payload, req })
+      return await generateFrontendURL({ doc: data, global: globalSlug, req })
     }
   } catch (err) {
     req.payload.logger.error({
