@@ -1,1 +1,0 @@
-export { getAdminPreferences } from 'payload'

@@ -25,7 +25,7 @@ function createRequest({ url }: { url?: string } = {}) {
 }
 
 describe('getRequestBranch', () => {
-  it('should open main without consulting another users saved branch preference', async () => {
+  it('should open main without loading preferences when the URL has no branch', async () => {
     const req = createRequest()
 
     expect(await getRequestBranch({ req })).toBe('main')

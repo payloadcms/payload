@@ -122,27 +122,6 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
     preferencesRef.current[key] = value
   }, [])
 
-  const persistPreference = useCallback(
-    async ({ key, value }: { key: string; value: unknown }): Promise<void> => {
-      try {
-        const response = await requests.post(
-          formatAdminURL({ apiRoute: api, path: `/payload-preferences/${key}` }),
-          requestOptions(value, i18n.language),
-        )
-
-        if (!response.ok) {
-          throw new Error(`Preference write failed: ${response.status}`)
-        }
-      } catch (error) {
-        if (preferencesRef.current[key] === value) {
-          delete preferencesRef.current[key]
-        }
-        throw error
-      }
-    },
-    [api, i18n.language],
-  )
-
   const setPreference = useCallback(
     async <T = Preferences,>(
       key: string,
@@ -159,7 +138,13 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
 
           preferencesRef.current[key] = nextValue
 
-          await persistPreference({ key, value: nextValue })
+          await requests.post(
+            formatAdminURL({
+              apiRoute: api,
+              path: `/payload-preferences/${key}`,
+            }),
+            requestOptions(nextValue, i18n.language),
+          )
         })
 
         latestWrites.current[key] = update
@@ -177,7 +162,15 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
         pendingWrites.current[key] = (pendingWrites.current[key] ?? 0) + 1
 
         try {
-          const update = persistPreference({ key, value })
+          const update = requests
+            .post(
+              formatAdminURL({
+                apiRoute: api,
+                path: `/payload-preferences/${key}`,
+              }),
+              requestOptions(value, i18n.language),
+            )
+            .then(() => undefined)
 
           latestWrites.current[key] = update
           await update
@@ -247,7 +240,13 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
 
           preferencesRef.current[key] = nextValue
 
-          await persistPreference({ key, value: nextValue })
+          await requests.post(
+            formatAdminURL({
+              apiRoute: api,
+              path: `/payload-preferences/${key}`,
+            }),
+            requestOptions(nextValue, i18n.language),
+          )
         })
 
         const latestWrite = update.then(() => undefined)
@@ -273,7 +272,7 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
 
       await scheduledMergedUpdates.current[key]
     },
-    [getPreference, persistPreference, pendingUpdate, updateQueues],
+    [api, getPreference, i18n.language, pendingUpdate, updateQueues],
   )
 
   contextRef.current.getPreference = getPreference

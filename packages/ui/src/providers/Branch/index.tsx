@@ -1,11 +1,6 @@
 'use client'
 
-import {
-  branchesCollectionSlug,
-  formatAdminURL,
-  MAIN_BRANCH,
-  PREFERENCE_KEYS,
-} from 'payload/shared'
+import { branchesCollectionSlug, formatAdminURL, MAIN_BRANCH } from 'payload/shared'
 import React, { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -14,7 +9,6 @@ import { useEffectEvent } from '../../hooks/useEffectEvent.js'
 import { getBranchURL } from '../../utilities/getBranchURL.js'
 import { useConfig } from '../Config/index.js'
 import { useDocumentEvents } from '../DocumentEvents/index.js'
-import { usePreferences } from '../Preferences/index.js'
 import { RouterAdapterContext, useRouter } from '../RouterAdapter/index.js'
 import { useRouteTransition } from '../RouteTransition/index.js'
 import { useTranslation } from '../Translation/index.js'
@@ -39,10 +33,7 @@ export type BranchContext = {
   branches: BranchOption[]
   /** Whether branching is enabled for this Payload instance. */
   isEnabled: boolean
-  /**
-   * Switches the active branch: stores the choice in the user's preferences and
-   * re-renders the current view against it.
-   */
+  /** Switches the current view to the selected branch via its URL. */
   setBranch: (name: string, options?: { refresh?: boolean }) => void
 }
 
@@ -62,11 +53,6 @@ export type BranchProviderProps = {
   children: React.ReactNode
   /** Request origin, including when no serverURL is configured. */
   origin?: string
-  /**
-   * Set when the request resolved to a branch the user can no longer see, so
-   * the stored preference pointing at it can be cleared.
-   */
-  staleBranch?: null | string
 }
 
 /** Holds the request branch and preserves it in admin links and navigation. */
@@ -75,7 +61,6 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
   branches,
   children,
   origin,
-  staleBranch,
 }) => {
   const {
     config: {
@@ -85,7 +70,6 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
     },
   } = useConfig()
 
-  const { setPreference } = usePreferences()
   const { t } = useTranslation()
   const selectionGeneration = useRef(0)
   const router = useRouter()
@@ -106,23 +90,33 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
   }
 
   const navigateToBranch = useCallback(
-    ({ branch, shouldReplace = false }: { branch: string; shouldReplace?: boolean }) =>
-      startRouteTransition(() => {
-        const url = new URL(window.location.href)
+    async ({ branch, shouldReplace = false }: { branch: string; shouldReplace?: boolean }) => {
+      const generation = ++selectionGeneration.current
 
-        if (branch === MAIN_BRANCH) {
-          url.searchParams.delete('branch')
-        } else {
-          url.searchParams.set('branch', branch)
+      try {
+        await startRouteTransition(() => {
+          const url = new URL(window.location.href)
+
+          if (branch === MAIN_BRANCH) {
+            url.searchParams.delete('branch')
+          } else {
+            url.searchParams.set('branch', branch)
+          }
+
+          const href = `${url.pathname}${url.search}${url.hash}`
+
+          return shouldReplace
+            ? router.replace(href, { scroll: false })
+            : router.push(href, { scroll: false })
+        })
+      } catch {
+        if (generation === selectionGeneration.current) {
+          setActiveBranchState(activeBranchFromServer)
+          toast.error(t('error:unspecific'))
         }
-
-        const href = `${url.pathname}${url.search}${url.hash}`
-
-        return shouldReplace
-          ? router.replace(href, { scroll: false })
-          : router.push(href, { scroll: false })
-      }),
-    [router, startRouteTransition],
+      }
+    },
+    [activeBranchFromServer, router, startRouteTransition, t],
   )
 
   const setBranch = useCallback(
@@ -133,33 +127,15 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
 
       confirmNavigation({
         navigate: () => {
-          const generation = ++selectionGeneration.current
-
           setActiveBranchState(name)
 
-          // Merge the selection without replacing other navigation preferences.
-          void (async () => {
-            try {
-              await setPreference(PREFERENCE_KEYS.NAV, { branch: name }, true)
-
-              if (generation !== selectionGeneration.current) {
-                return
-              }
-
-              if (refresh) {
-                await navigateToBranch({ branch: name })
-              }
-            } catch (_error) {
-              if (generation === selectionGeneration.current) {
-                setActiveBranchState(activeBranchFromServer)
-                toast.error(t('error:unspecific'))
-              }
-            }
-          })()
+          if (refresh) {
+            void navigateToBranch({ branch: name })
+          }
         },
       })
     },
-    [activeBranch, activeBranchFromServer, navigateToBranch, setPreference, t],
+    [activeBranch, navigateToBranch],
   )
 
   // Creating a branch is a declaration of intent to work on it, so the switch
@@ -182,11 +158,6 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
     }
   }
 
-  const handleCreatedPreferenceError = useEffectEvent(() => {
-    setActiveBranchState(activeBranchFromServer)
-    toast.error(t('error:unspecific'))
-  })
-
   const navigateToCreatedBranch = useEffectEvent(({ branch }: { branch: string }) => {
     const url = new URL(window.location.href)
 
@@ -201,31 +172,15 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
     }
 
     if (url.searchParams.get('branch') !== branch) {
-      return navigateToBranch({ branch, shouldReplace: true })
+      void navigateToBranch({ branch, shouldReplace: true })
     }
   })
 
   useEffect(() => {
     if (createdName) {
-      // The full create view already redirects with the new branch. Drawers
-      // need to update the current URL as well, without adding a history entry.
-      void setPreference(PREFERENCE_KEYS.NAV, { branch: createdName }, true)
-        .then(() => navigateToCreatedBranch({ branch: createdName }))
-        .catch(() => {
-          handleCreatedPreferenceError()
-        })
+      navigateToCreatedBranch({ branch: createdName })
     }
-  }, [createdName, setPreference])
-
-  // Drops a stored selection pointing at a branch that no longer resolves, so
-  // the next request starts clean on main instead of resurrecting it.
-  useEffect(() => {
-    if (staleBranch) {
-      void setPreference(PREFERENCE_KEYS.NAV, { branch: MAIN_BRANCH }, true).catch(() => {
-        toast.error(t('error:unspecific'))
-      })
-    }
-  }, [setPreference, staleBranch, t])
+  }, [createdName])
 
   const navigationContext = useMemo(() => {
     if (!routerContext || !isEnabled) {

@@ -27,8 +27,8 @@ export const NavContext = React.createContext<NavContextType>({
 export const useNav = () => React.use(NavContext)
 
 const getNavPreference = async (getPreference): Promise<boolean> => {
-  const adminPrefs = await getPreference(PREFERENCE_KEYS.NAV)
-  const preferredState = adminPrefs?.open
+  const navPrefs = await getPreference(PREFERENCE_KEYS.NAV)
+  const preferredState = navPrefs?.open
   if (typeof preferredState === 'boolean') {
     return preferredState
   } else {

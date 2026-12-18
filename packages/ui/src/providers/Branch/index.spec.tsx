@@ -1,7 +1,9 @@
 import { branchesCollectionSlug } from 'payload/shared'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
+import { navigationEventName } from '../../elements/LeaveWithoutSaving/confirmNavigation.js'
 import { Link } from '../../elements/Link/index.js'
 import { PayloadLink, RouterAdapterContext, useRouter } from '../RouterAdapter/index.js'
 
@@ -47,7 +49,6 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/admin/collections/posts?locale=fr#details')
   state.mostRecentUpdate = undefined
   vi.clearAllMocks()
-  state.setPreference.mockResolvedValue(undefined)
 })
 
 test('should replace an optimistic selection when the server branch changes', async () => {
@@ -61,7 +62,7 @@ test('should replace an optimistic selection when the server branch changes', as
   await expect.element(screen.getByRole('status')).toHaveTextContent('server-branch')
 })
 
-test('should select and persist a created branch without refreshing', async () => {
+test('should navigate to a created branch without saving a preference', async () => {
   const screen = await render(<Fixture activeBranch="main" />)
 
   state.mostRecentUpdate = {
@@ -72,7 +73,6 @@ test('should select and persist a created branch without refreshing', async () =
   await screen.rerender(<Fixture activeBranch="main" />)
 
   await expect.element(screen.getByRole('status')).toHaveTextContent('created-branch')
-  expect(state.setPreference).toHaveBeenCalledWith('nav', { branch: 'created-branch' }, true)
   expect(state.refresh).not.toHaveBeenCalled()
   await vi.waitFor(() =>
     expect(state.replace).toHaveBeenCalledWith(
@@ -82,7 +82,8 @@ test('should select and persist a created branch without refreshing', async () =
   )
 
   await screen.rerender(<Fixture activeBranch="another-branch" />)
-  expect(state.setPreference).toHaveBeenCalledTimes(1)
+  expect(state.replace).toHaveBeenCalledOnce()
+  expect(state.setPreference).not.toHaveBeenCalled()
 })
 
 test('should preserve the full create view redirect after selecting the new branch', async () => {
@@ -97,9 +98,8 @@ test('should preserve the full create view redirect after selecting the new bran
   }
   await screen.rerender(<Fixture activeBranch="main" />)
 
-  await vi.waitFor(() =>
-    expect(state.setPreference).toHaveBeenCalledWith('nav', { branch: 'New campaign' }, true),
-  )
+  await expect.element(screen.getByRole('status')).toHaveTextContent('New campaign')
+  expect(state.setPreference).not.toHaveBeenCalled()
   expect(state.replace).not.toHaveBeenCalled()
 })
 
@@ -156,8 +156,22 @@ function Consumer() {
   )
 }
 
-test('should restore the rendered branch and report a failed preference write', async () => {
-  state.setPreference.mockRejectedValueOnce(new Error('Network unavailable'))
+test('should leave the branch unchanged when navigation is cancelled', async () => {
+  const screen = await render(<Fixture activeBranch="main" />)
+  const cancel = (event: Event) => event.preventDefault()
+
+  document.addEventListener(navigationEventName, cancel)
+  try {
+    await screen.getByRole('button', { name: 'Switch branch' }).click()
+    await expect.element(screen.getByRole('status')).toHaveTextContent('main')
+    expect(state.push).not.toHaveBeenCalled()
+  } finally {
+    document.removeEventListener(navigationEventName, cancel)
+  }
+})
+
+test('should restore the rendered branch and report a failed navigation', async () => {
+  state.push.mockRejectedValueOnce(new Error('Navigation failed'))
   const screen = await render(<Fixture activeBranch="main" />)
 
   await screen.getByRole('button', { name: 'Switch branch' }).click()
@@ -168,21 +182,11 @@ test('should restore the rendered branch and report a failed preference write', 
 })
 
 test('should keep requests on the rendered branch until the refreshed server context arrives', async () => {
-  let finishWrite: () => void
-  state.setPreference.mockImplementationOnce(
-    () =>
-      new Promise<void>((resolve) => {
-        finishWrite = resolve
-      }),
-  )
   const screen = await render(<Fixture activeBranch="original" />)
 
   await screen.getByRole('button', { name: 'Switch branch' }).click()
   await expect.element(screen.getByRole('status')).toHaveTextContent('selected')
-  await expect.element(screen.getByTestId('request-branch')).toHaveTextContent('original')
-
-  finishWrite()
-  await vi.waitFor(() => expect(state.push).toHaveBeenCalledOnce())
+  expect(state.push).toHaveBeenCalledOnce()
   await expect.element(screen.getByTestId('request-branch')).toHaveTextContent('original')
 
   await screen.rerender(<Fixture activeBranch="selected" />)
@@ -207,16 +211,21 @@ test('should include the branch in link destinations and client navigation', asy
   )
 })
 
-test('should navigate to the selected branch while preserving the current query and fragment', async () => {
+test('should switch branches by URL without writing a preference', async () => {
   const screen = await render(<Fixture activeBranch="main" />)
+  const button = screen.getByRole('button', { name: 'Switch branch' })
 
-  await screen.getByRole('button', { name: 'Switch branch' }).click()
+  button.element().focus()
+  expect(state.push).not.toHaveBeenCalled()
+  await userEvent.keyboard('{Enter}')
   await vi.waitFor(() =>
     expect(state.push).toHaveBeenCalledWith(
       '/admin/collections/posts?locale=fr&branch=selected#details',
       { scroll: false },
     ),
   )
+  expect(state.setPreference).not.toHaveBeenCalled()
+  await expect.element(button).toHaveFocus()
 })
 
 test('should remove the branch parameter when switching to main', async () => {
@@ -234,6 +243,7 @@ test('should remove the branch parameter when switching to main', async () => {
     }),
   )
 
+  expect(state.setPreference).not.toHaveBeenCalled()
   await screen.rerender(<Fixture activeBranch="main" />)
   await expect
     .element(screen.getByRole('link', { name: 'Open document' }))
