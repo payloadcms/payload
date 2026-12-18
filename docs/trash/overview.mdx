@@ -57,9 +57,14 @@ When deleting a document from the main collection List View, Payload will soft-d
 
 When deleting hierarchy items, the confirmation previews affected descendants and assigned documents in a collapsible tree. When you move items to Trash, affected documents in collections without Trash support are permanently deleted and marked with a warning icon. Choosing permanent deletion removes all affected documents, even when their collections support Trash. Warning icons appear only in the Trash operation preview.
 
-The preview shows only documents you can read and may be incomplete because of size limits. If a parent is permanently deleted, its descendants and documents assigned through single-value relationships can be permanently deleted too, even if they support Trash. The dialog warns when this is possible without revealing hidden relationships. Deletion still checks access permissions. If the preview fails, confirmation stays disabled; close and reopen the dialog to retry.
+The preview shows only documents you can read and may be incomplete because of size limits. If the preview fails, confirmation stays disabled. Close and reopen the dialog to retry.
 
-In the hierarchy list, the **Skip trash and delete permanently** switch is available outside the Trash view when at least one selected collection supports Trash and you have both Trash and permanent-delete permission.
+If a parent is permanently deleted, its descendants and documents assigned through single-value relationships can be permanently deleted too, even if they support Trash. When you move items to Trash, the dialog warns about this risk based on collection settings without revealing hidden relationships. If you choose permanent deletion, affected documents can be deleted without appearing in the preview or triggering a separate warning. Payload still checks delete permissions.
+
+In the hierarchy list, Payload hides bulk delete if you lack delete permission for any selected collection. Outside the Trash view, if you have both Trash and permanent-delete permissions, the **Skip trash and delete permanently** option depends on your selection.
+
+- If you select at least one hierarchy item, the dialog shows a switch when at least one selected collection supports Trash.
+- If you select only documents from collections without hierarchy, the standard confirmation shows a checkbox only when all selected collections support Trash.
 
 ## API Support
 
