@@ -22,6 +22,8 @@ let page: Page
 let serverURL: string
 let adminUrl: AdminUrlUtil
 
+const getSidebarTab = (name: string) => page.locator('.sidebar-tabs').getByRole('tab', { name })
+
 describe('Sidebar Tabs', () => {
   beforeAll(async ({ browser }, testInfo) => {
     const prebuild = false // Boolean(process.env.CI)
@@ -42,8 +44,8 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const foldersTabButton = page.getByRole('tab', { name: 'Folders' })
-      const settingsTabButton = page.getByRole('tab', { name: 'Settings' })
+      const foldersTabButton = getSidebarTab('Folders')
+      const settingsTabButton = getSidebarTab('Settings')
 
       await expect(foldersTabButton).toBeVisible()
       await expect(settingsTabButton).toBeVisible()
@@ -54,7 +56,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const customTabButton = page.getByRole('tab', { name: 'Folders' })
+      const customTabButton = getSidebarTab('Folders')
 
       await customTabButton.click()
 
@@ -86,15 +88,18 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const customTabButton = page.getByRole('tab', { name: 'Folders' })
+      const customTabButton = getSidebarTab('Folders')
 
-      const saved = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/payload-preferences/nav-sidebar-active-tab') && response.ok(),
-      )
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/payload-preferences/nav-sidebar-active-tab') &&
+            response.request().method() === 'POST' &&
+            response.ok(),
+        ),
+        customTabButton.click(),
+      ])
 
-      await customTabButton.click()
-      await saved
       await page.reload()
       await openNav(page)
 
@@ -109,7 +114,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const defaultNavButton = page.getByRole('tab', { name: 'Collections' })
+      const defaultNavButton = getSidebarTab('Collections')
 
       await expect(defaultNavButton).toBeVisible()
     })
@@ -119,7 +124,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const defaultNavButton = page.getByRole('tab', { name: 'Collections' })
+      const defaultNavButton = getSidebarTab('Collections')
 
       await defaultNavButton.click()
 

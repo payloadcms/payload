@@ -1,6 +1,6 @@
 'use client'
 import { dequal } from 'dequal/lite' // lite: no need for Map and Set support
-import { formatAdminURL } from 'payload/shared'
+import { formatAdminURL, getPreferenceUserKey } from 'payload/shared'
 import React, { createContext, use, useLayoutEffect, useMemo } from 'react'
 
 import type { Preferences } from '../../forms/Form/types.js'
@@ -33,23 +33,17 @@ type PreferencesContext = {
 
 const Context = createContext({} as PreferencesContext)
 
-const requestOptions = (value: unknown, language: string) => ({
-  body: JSON.stringify({ value }),
-  headers: {
-    'Accept-Language': language,
-    'Content-Type': 'application/json',
-  },
-})
-
 type Write = { promise: Promise<void>; value: unknown }
 
 type Preference = {
   batch?: Write
   confirmed?: { value: unknown }
   key: string
+  merging?: Promise<void>
   optimistic?: Write
   queuedMerges: Write[]
-  reading?: Promise<unknown>
+  reading?: Promise<void>
+  replacements: Set<Promise<void>>
   revision: number
   savedRevision: number
   writes: Set<Promise<void>>
@@ -61,10 +55,11 @@ export const PreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ 
   const { i18n } = useTranslation()
   const api = config.routes.api
   const language = i18n.language
+  const userKey = getPreferenceUserKey({ user })
   const cache = useMemo(() => new Map<string, Preference>(), [])
   const preferences = useMemo(
-    () => createPreferences({ api, cache, language }),
-    [api, cache, language],
+    () => createPreferences({ api, cache, language, userKey }),
+    [api, cache, language, userKey],
   )
 
   useLayoutEffect(() => {
@@ -80,16 +75,27 @@ function createPreferences({
   api,
   cache,
   language,
+  userKey,
 }: {
   api: string
   cache: Map<string, Preference>
   language: string
+  userKey: string
 }): PreferencesContext {
+  const headers = { 'Accept-Language': language, 'X-Payload-Preference-User': userKey }
+
   function getEntry({ key }: { key: string }): Preference {
     let entry = cache.get(key)
 
     if (!entry) {
-      entry = { key, queuedMerges: [], revision: 0, savedRevision: 0, writes: new Set() }
+      entry = {
+        key,
+        queuedMerges: [],
+        replacements: new Set(),
+        revision: 0,
+        savedRevision: 0,
+        writes: new Set(),
+      }
       cache.set(key, entry)
     }
 
@@ -105,33 +111,35 @@ function createPreferences({
 
   async function readConfirmed({ entry }: { entry: Preference }): Promise<unknown> {
     assertCurrent({ entry })
-    if (entry.confirmed) {
-      return entry.confirmed.value
+    while (!entry.confirmed) {
+      if (entry.reading === undefined) {
+        const { savedRevision } = entry
+
+        entry.reading = requests
+          .get(formatAdminURL({ apiRoute: api, path: `/payload-preferences/${entry.key}` }), {
+            headers,
+          })
+          .then(async (response) => {
+            if (!response.ok) {
+              throw new Error(`Preference read failed: ${response.status}`)
+            }
+
+            const { value } = await response.json()
+            // A failed replacement may have cleared a newer save. Refetch in that case.
+            if (entry.savedRevision === savedRevision) {
+              entry.confirmed ??= { value }
+            }
+          })
+          .finally(() => {
+            delete entry.reading
+          })
+      }
+
+      await entry.reading
+      assertCurrent({ entry })
     }
 
-    if (entry.reading === undefined) {
-      entry.reading = requests
-        .get(formatAdminURL({ apiRoute: api, path: `/payload-preferences/${entry.key}` }), {
-          credentials: 'include',
-          headers: { 'Accept-Language': language },
-        })
-        .then(async (response) => {
-          if (!response.ok) {
-            throw new Error(`Preference read failed: ${response.status}`)
-          }
-
-          // A missing preference is a successful response with a null value.
-          const { value } = await response.json()
-          assertCurrent({ entry })
-          entry.confirmed ??= { value }
-          return entry.confirmed.value
-        })
-        .finally(() => {
-          delete entry.reading
-        })
-    }
-
-    return entry.reading
+    return entry.confirmed.value
   }
 
   async function getPreference<T>(key: string): Promise<T> {
@@ -145,10 +153,10 @@ function createPreferences({
     assertCurrent({ entry })
     const revision = ++entry.revision
     const promise: Promise<void> = requests
-      .post(
-        formatAdminURL({ apiRoute: api, path: `/payload-preferences/${entry.key}` }),
-        requestOptions(value, language),
-      )
+      .post(formatAdminURL({ apiRoute: api, path: `/payload-preferences/${entry.key}` }), {
+        body: JSON.stringify({ value }),
+        headers: { ...headers, 'Content-Type': 'application/json' },
+      })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Preference write failed: ${response.status}`)
@@ -176,6 +184,32 @@ function createPreferences({
     return promise
   }
 
+  async function flushMerge({ batch, entry }: { batch: Write; entry: Preference }) {
+    // Replacements can start during batching or a GET. Recheck before dispatching the merge.
+    try {
+      assertCurrent({ entry })
+      while (entry.replacements.size || !entry.confirmed) {
+        if (entry.replacements.size) {
+          await Promise.allSettled(entry.replacements)
+        } else {
+          await readConfirmed({ entry })
+        }
+      }
+    } finally {
+      entry.queuedMerges.shift()
+    }
+
+    const current = entry.confirmed.value
+    const next = mergePreferenceValues({ current, value: batch.value })
+
+    if (!dequal(current, next)) {
+      entry.merging = persist({ entry, value: next }).finally(() => {
+        delete entry.merging
+      })
+      await entry.merging
+    }
+  }
+
   async function setPreference<T>(
     key: string,
     value: PreferenceUpdater<T> | T,
@@ -192,7 +226,12 @@ function createPreferences({
         await persist({ entry, value: updater((current ?? null) as null | T) })
       })
     } else if (!merge) {
-      update = persist({ entry, value })
+      // A full replacement can run during batching, but must not race an already sent merge.
+      update =
+        entry.merging !== undefined
+          ? entry.merging.catch(() => undefined).then(() => persist({ entry, value }))
+          : persist({ entry, value })
+      entry.replacements.add(update)
     } else {
       // Combine all edits in this batch, even a return to the previously saved value.
       if (entry.batch) {
@@ -211,14 +250,7 @@ function createPreferences({
           delete entry.batch
           entry.queuedMerges.push(batch)
           await earlier
-          entry.queuedMerges.shift()
-
-          const current = await readConfirmed({ entry })
-          const next = mergePreferenceValues({ current, value: batch.value })
-
-          if (!dequal(current, next)) {
-            await persist({ entry, value: next })
-          }
+          await flushMerge({ batch, entry })
         }),
         value,
       }
@@ -231,6 +263,7 @@ function createPreferences({
     try {
       await update
     } finally {
+      entry.replacements.delete(update)
       entry.writes.delete(update)
     }
   }
@@ -255,23 +288,27 @@ function withQueuedMerges({ current, entry }: { current: unknown; entry: Prefere
 
 // Capture the promise synchronously. Even one await can let an immediate HTTP error clear it.
 function matchingWrite({ entry, value }: { entry: Preference; value: unknown }): undefined | Write {
-  const current = entry.optimistic ? entry.optimistic.value : entry.confirmed?.value
-  const visible = withQueuedMerges({ current, entry })
-
-  if (!dequal(mergePreferenceValues({ current: visible, value }), visible)) {
+  // A replacement waiting on the current merge can still overwrite this value.
+  if (entry.merging !== undefined && entry.replacements.size) {
     return
   }
 
-  // A newer batch can update an unrelated field. Only share the write supplying this change.
-  for (let index = entry.queuedMerges.length - 1; index >= 0; index--) {
-    const batch = entry.queuedMerges[index]!
+  let current = entry.optimistic ? entry.optimistic.value : entry.confirmed?.value
+  let match = entry.optimistic
+
+  // A partial batch can undo one field of a compound match. Restoring that field
+  // later does not make the original write responsible for the whole value again.
+  for (const batch of entry.queuedMerges) {
+    current = mergePreferenceValues({ current, value: batch.value })
     if (dequal(mergePreferenceValues({ current: batch.value, value }), batch.value)) {
-      return batch
+      match = batch
+    } else if (!dequal(mergePreferenceValues({ current, value }), current)) {
+      match = undefined
     }
   }
 
-  if (entry.optimistic && dequal(mergePreferenceValues({ current, value }), current)) {
-    return entry.optimistic
+  if (match && dequal(mergePreferenceValues({ current: match.value, value }), match.value)) {
+    return match
   }
 }
 

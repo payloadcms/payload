@@ -1,3 +1,14 @@
+import type { PayloadRequest } from '../types/index.js'
+
+import { generateDocumentKey } from '../utilities/generateDocumentKey.js'
+
+/** The Admin sends this header to detect a session change between tabs. */
+export function getPreferenceUserKey({ user }: { user: PayloadRequest['user'] | undefined }) {
+  return user
+    ? encodeURIComponent(generateDocumentKey({ id: user.id, collectionSlug: user.collection }))
+    : 'null'
+}
+
 /**
  * Centralized preference keys used throughout Payload admin UI.
  * Import these constants instead of using string literals to prevent typos.
