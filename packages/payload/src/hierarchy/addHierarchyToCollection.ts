@@ -74,17 +74,14 @@ export const addHierarchyToCollection = ({
 
   collectionConfig.hooks = {
     ...(collectionConfig.hooks || {}),
-    afterRead: [
-      ...(collectionConfig.hooks?.afterRead || []),
-      hierarchyCollectionAfterRead({ parentFieldName, slugPathFieldName, titlePathFieldName }),
-    ],
+    afterRead: [...(collectionConfig.hooks?.afterRead || []), hierarchyCollectionAfterRead],
     beforeChange: [
       ...(collectionConfig.hooks?.beforeChange || []),
       hierarchyCollectionBeforeChange({ parentFieldName }),
     ],
     beforeDelete: [
       ...(collectionConfig.hooks?.beforeDelete || []),
-      hierarchyCollectionBeforeDelete({ parentFieldName }),
+      hierarchyCollectionBeforeDelete,
     ],
     beforeOperation: [
       ...(collectionConfig.hooks?.beforeOperation || []),
