@@ -90,13 +90,16 @@ describe('Sidebar Tabs', () => {
 
       const customTabButton = getSidebarTab('Folders')
 
-      const saved = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/payload-preferences/nav-sidebar-active-tab') && response.ok(),
-      )
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/payload-preferences/nav-sidebar-active-tab') &&
+            response.request().method() === 'POST' &&
+            response.ok(),
+        ),
+        customTabButton.click(),
+      ])
 
-      await customTabButton.click()
-      await saved
       await page.reload()
       await openNav(page)
 
