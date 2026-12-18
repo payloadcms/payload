@@ -894,21 +894,13 @@ test.describe('Admin accessibility', () => {
           await workflowPage.keyboard.type(value)
           const breadcrumb = workflowPage
             .locator('.step-nav')
-            .getByRole('button', { name: 'Posts', exact: true })
+            .getByRole('link', { name: 'Posts', exact: true })
 
           await tabToWorkflowControl({
             control: breadcrumb,
             direction: 'Shift+Tab',
             page: workflowPage,
           })
-          await workflowPage.keyboard.press('Enter')
-          const switcher = workflowPage.getByRole('dialog', { name: 'Posts', exact: true })
-          const search = switcher.getByRole('textbox')
-          await expect(search).toBeFocused()
-          await workflowPage.keyboard.type('Posts')
-          const destination = switcher.getByRole('menuitem', { name: 'Posts', exact: true })
-          await workflowPage.keyboard.press('ArrowDown')
-          await expect(destination).toBeFocused()
           await workflowPage.keyboard.press('Enter')
           const dialog = workflowPage.getByRole('dialog', {
             name: 'Leave without saving',

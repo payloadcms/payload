@@ -1061,8 +1061,7 @@ describe('General', () => {
       const { id } = await createPost()
       await page.goto(postsUrl.edit(id))
       const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
-      await breadcrumb.getByRole('button', { name: slugPluralLabel, exact: true }).click()
-      const collection = breadcrumb.getByRole('menuitem', { name: slugPluralLabel, exact: true })
+      const collection = breadcrumb.getByRole('link', { name: slugPluralLabel, exact: true })
       await expect(collection).toHaveAttribute(
         'href',
         formatAdminURL({
@@ -1562,9 +1561,7 @@ describe('General', () => {
       const newTitle = 'new title'
       await page.locator('#field-title').fill(newTitle)
 
-      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
-      await breadcrumb.getByRole('button', { name: slugPluralLabel, exact: true }).click()
-      await breadcrumb.getByRole('menuitem', { name: slugPluralLabel, exact: true }).click()
+      await page.locator(`header.app-header a[href="/admin/collections/posts"]`).click()
 
       // Locate the modal container
       const modalContainer = page.locator('.payload__modal-container')
@@ -1587,14 +1584,12 @@ describe('General', () => {
     const newTitle = 'new title'
     await page.locator('#field-title').fill(newTitle)
 
-    const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
-    await breadcrumb.getByRole('button', { name: slugPluralLabel, exact: true }).click()
-    const collection = breadcrumb.getByRole('menuitem', { name: slugPluralLabel, exact: true })
-
     // Open link in a new tab by holding down the Meta or Control key
     const [newPage] = await Promise.all([
       page.context().waitForEvent('page'),
-      collection.click({ modifiers: ['ControlOrMeta'] }),
+      page
+        .locator(`header.app-header a[href="/admin/collections/posts"]`)
+        .click({ modifiers: ['ControlOrMeta'] }),
     ])
 
     // Wait for navigation to complete in the new tab and ensure correct URL

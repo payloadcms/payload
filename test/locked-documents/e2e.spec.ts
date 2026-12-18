@@ -576,9 +576,7 @@ describe('Locked Documents', () => {
 
       expect(lockedDocs.docs.length).toBe(1)
 
-      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
-      await breadcrumb.getByRole('button', { name: 'Posts', exact: true }).click()
-      await breadcrumb.getByRole('menuitem', { name: 'Posts', exact: true }).click()
+      await page.locator('header.app-header a[href="/admin/collections/posts"]').click()
 
       // Locate the modal container
       const modalContainer = page.locator('.payload__modal-container')

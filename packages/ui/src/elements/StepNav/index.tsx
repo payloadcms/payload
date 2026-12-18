@@ -1,7 +1,7 @@
 'use client'
 
 import { getTranslation } from '@payloadcms/translations'
-import { formatAdminURL } from 'payload/shared'
+import { formatAdminURL, stripTrailingSlash } from 'payload/shared'
 import React, { Fragment, useEffect, useRef, useState } from 'react'
 
 import type { StepNavItem } from './types.js'
@@ -27,7 +27,7 @@ const StepNav: React.FC<{
 }> = ({ className }) => {
   const { i18n, t } = useTranslation()
   const { isEmbedded } = useEmbed()
-  const pathname = usePathname()
+  const pathname = stripTrailingSlash(usePathname())
 
   const { stepNav } = useStepNav()
 
@@ -55,11 +55,18 @@ const StepNav: React.FC<{
           ] as const
         )
           .flatMap(([segment, entities]) =>
-            entities.map(({ slug }) =>
-              formatAdminURL({ adminRoute: admin, path: `/${segment}/${slug}` }),
-            ),
+            entities.map(({ slug }) => ({
+              href: formatAdminURL({ adminRoute: admin, path: `/${segment}/${slug}` }),
+              segment,
+            })),
           )
-          .find((href) => pathname === href || pathname.startsWith(`${href}/`))
+          .find(({ href, segment }) => {
+            const entityPath = stripTrailingSlash(href)
+            return (
+              pathname === entityPath ||
+              (segment === 'globals' && pathname.startsWith(`${entityPath}/`))
+            )
+          })?.href
       : undefined
   const stepNavItems = hasCustomRoot
     ? stepNav
@@ -128,7 +135,11 @@ const StepNav: React.FC<{
         <span className={`${itemClassName} ${baseClass}__switcher`}>
           <BreadcrumbSwitcher
             currentDestinationHref={
-              item.url?.split(/[?#]/, 1)[0] === activeEntityHref ? item.url : undefined
+              item.url &&
+              stripTrailingSlash(item.url.split(/[?#]/, 1)[0]) ===
+                stripTrailingSlash(activeEntityHref)
+                ? item.url
+                : undefined
             }
             currentHref={activeEntityHref}
             isCurrentPage={isCurrent}

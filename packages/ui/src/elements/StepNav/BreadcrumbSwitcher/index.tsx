@@ -1,7 +1,7 @@
 'use client'
 
 import { getTranslation } from '@payloadcms/translations'
-import { formatAdminURL } from 'payload/shared'
+import { formatAdminURL, stripTrailingSlash } from 'payload/shared'
 import { Fragment, useRef, useState } from 'react'
 
 import { CheckIcon } from '../../../icons/Check/index.js'
@@ -32,7 +32,7 @@ export function BreadcrumbSwitcher({
   const { permissions } = useAuth()
   const { visibleEntities } = useEntityVisibility()
   const { i18n, t } = useTranslation()
-  const pathname = usePathname()
+  const pathname = stripTrailingSlash(usePathname())
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLDivElement>(null)
   const query = search.trim().toLocaleLowerCase(i18n.language)
@@ -62,7 +62,11 @@ export function BreadcrumbSwitcher({
     return (
       <PopupList.Button
         ariaCurrent={
-          isCurrent ? (isCurrentPage && href === pathname ? 'page' : 'location') : undefined
+          isCurrent
+            ? isCurrentPage && stripTrailingSlash(href) === pathname
+              ? 'page'
+              : 'location'
+            : undefined
         }
         href={isCurrent ? (currentDestinationHref ?? href) : href}
         icon={isCurrent ? <CheckIcon size={16} /> : undefined}
