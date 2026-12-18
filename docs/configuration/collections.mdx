@@ -146,12 +146,15 @@ Payload also adds a `frontendURL` field to the Collection, so you can read `doc.
 
 Your function only receives the selected fields, so select `frontendURL` along with the fields your URL needs, like `{ frontendURL: true, slug: true }`. With `locale: 'all'` there is no single URL, so `frontendURL` is left out.
 
-You can also call it from your own code with the Local API, for example to get the URL of data that isn't saved yet:
+You can also call it from your own code with the `generateFrontendURL` utility, for example to get the URL of data that isn't saved yet. Pass `req` from hooks or endpoints, so your function gets the current locale, user and transaction:
 
 ```ts
-const url = await payload.generateFrontendURL({
+import { generateFrontendURL } from 'payload'
+
+const url = await generateFrontendURL({
   collection: 'posts',
   doc: post,
+  payload,
   req,
 })
 ```

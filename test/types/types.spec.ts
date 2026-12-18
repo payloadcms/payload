@@ -95,7 +95,7 @@ import {
 } from '@payloadcms/richtext-lexical'
 import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext'
 import { PayloadSDK } from '@payloadcms/sdk'
-import payload from 'payload'
+import payload, { generateFrontendURL } from 'payload'
 import { describe, expect, test } from 'tstyche'
 
 import type {
@@ -971,21 +971,24 @@ describe('Types testing', () => {
 
   describe('generateFrontendURL', () => {
     test('should type doc from the collection slug', () => {
-      expect(payload.generateFrontendURL).type.toBeCallableWith({
+      expect(generateFrontendURL).type.toBeCallableWith({
         collection: 'posts',
         doc: { title: 'Title' },
+        payload,
       })
-      expect(payload.generateFrontendURL).type.not.toBeCallableWith({
+      expect(generateFrontendURL).type.not.toBeCallableWith({
         collection: 'posts',
         doc: { title: 1 },
+        payload,
       })
     })
 
     test('should type doc from the global slug', () => {
-      expect(payload.generateFrontendURL).type.toBeCallableWith({ doc: {}, global: 'menu' })
-      expect(payload.generateFrontendURL).type.not.toBeCallableWith({
+      expect(generateFrontendURL).type.toBeCallableWith({ doc: {}, global: 'menu', payload })
+      expect(generateFrontendURL).type.not.toBeCallableWith({
         doc: { text: 1 },
         global: 'menu',
+        payload,
       })
     })
 

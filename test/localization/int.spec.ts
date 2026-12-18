@@ -1,6 +1,6 @@
 import type { Payload, User, Where } from 'payload'
 
-import { createPayloadRequest } from 'payload'
+import { createPayloadRequest, generateFrontendURL } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
@@ -6351,9 +6351,10 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
     test('should keep the fallbackLocale of the request', async ({ payload }) => {
       const req = await createPayloadRequest({ fallbackLocale: false, payload })
 
-      await payload.generateFrontendURL({
+      await generateFrontendURL({
         collection: localizedPostsSlug,
         doc: { title: 'hello' },
+        payload,
         req,
       })
 

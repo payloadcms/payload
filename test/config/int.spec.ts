@@ -1,7 +1,7 @@
 import { execSync } from 'child_process'
 import { existsSync, readFileSync, rmSync } from 'fs'
 import path from 'path'
-import { type BlocksField, getPayload } from 'payload'
+import { type BlocksField, generateFrontendURL, getPayload } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect, vi } from 'vitest'
 
@@ -133,10 +133,10 @@ test.suite('Config', { config: './config.ts' }, () => {
 
     test('should generate the frontend URL of a document', async ({ payload }) => {
       expect(
-        await payload.generateFrontendURL({ collection: 'pages', doc: { title: 'hello' } }),
+        await generateFrontendURL({ collection: 'pages', doc: { title: 'hello' }, payload }),
       ).toBe('/pages/hello')
-      expect(await payload.generateFrontendURL({ collection: 'pages', doc: {} })).toBeNull()
-      expect(await payload.generateFrontendURL({ collection: 'users', doc: {} })).toBeNull()
+      expect(await generateFrontendURL({ collection: 'pages', doc: {}, payload })).toBeNull()
+      expect(await generateFrontendURL({ collection: 'users', doc: {}, payload })).toBeNull()
     })
 
     test.describe('frontendURL field', () => {
@@ -272,7 +272,7 @@ test.suite('Config', { config: './config.ts' }, () => {
     })
 
     test('should generate the frontend URL of a global', async ({ payload }) => {
-      expect(await payload.generateFrontendURL({ global: 'my-global', doc: {} })).toBe(
+      expect(await generateFrontendURL({ doc: {}, global: 'my-global', payload })).toBe(
         'https://my-website.com/',
       )
     })

@@ -10,6 +10,7 @@ export type GenerateFrontendURLOptions<
   TSlug extends CollectionSlug = CollectionSlug,
   TGlobalSlug extends GlobalSlug = GlobalSlug,
 > = {
+  payload: Payload
   /**
    * The `PayloadRequest` object. Pass it from hooks or endpoints so that `generateFrontendURL`
    * receives the current locale, user and transaction.
@@ -28,14 +29,17 @@ export type GenerateFrontendURLOptions<
     }
 )
 
-export async function generateFrontendURLLocal<
+/**
+ * Returns the frontend URL of a document or global using its `generateFrontendURL` config.
+ * Creates a request when none is passed, so it also works outside of hooks, e.g. in a sitemap.
+ *
+ * @returns the path or full URL, or `null` when there is no frontend page.
+ */
+export async function generateFrontendURL<
   TSlug extends CollectionSlug,
   TGlobalSlug extends GlobalSlug,
->(
-  payload: Payload,
-  options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>,
-): Promise<null | string> {
-  const { collection: collectionSlug, doc, global: globalSlug } = options
+>(options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>): Promise<null | string> {
+  const { collection: collectionSlug, doc, global: globalSlug, payload } = options
 
   const resolve = async (
     generate: (
@@ -58,14 +62,14 @@ export async function generateFrontendURLLocal<
       throw new APIError(`The collection with slug ${String(collectionSlug)} can't be found.`)
     }
 
-    const { generateFrontendURL } = collection
+    const generateCollectionFrontendURL = collection.generateFrontendURL
 
-    if (!generateFrontendURL) {
+    if (!generateCollectionFrontendURL) {
       return null
     }
 
     return resolve((req) =>
-      generateFrontendURL({
+      generateCollectionFrontendURL({
         collection,
         doc: doc as Partial<DataFromCollectionSlug<CollectionSlug>>,
         req,
@@ -79,14 +83,14 @@ export async function generateFrontendURLLocal<
     throw new APIError(`The global with slug ${String(globalSlug)} can't be found.`)
   }
 
-  const { generateFrontendURL } = global
+  const generateGlobalFrontendURL = global.generateFrontendURL
 
-  if (!generateFrontendURL) {
+  if (!generateGlobalFrontendURL) {
     return null
   }
 
   return resolve((req) =>
-    generateFrontendURL({
+    generateGlobalFrontendURL({
       doc: doc as Partial<DataFromGlobalSlug<GlobalSlug>>,
       global,
       req,
