@@ -7,6 +7,7 @@ import { expect } from 'vitest'
 
 import { copyVercelBlobFile } from '../../packages/storage-vercel-blob/src/copyFile.js'
 import { test } from '../__helpers/int/vitest.js'
+import { runStoredFileSourceTests } from '../__helpers/shared/storedFileSourceTests.js'
 import { runTransformReadsRealSourceTest } from '../__helpers/shared/transformSourceTests.js'
 import {
   mediaSlug,
@@ -381,6 +382,8 @@ test.suite('@payloadcms/storage-vercel-blob', { config: './config.ts' }, () => {
       expect(tenantBUpload.prefix).toBe('tenant-b')
     })
   })
+
+  runStoredFileSourceTests({ collection: mediaWithPrefixSlug })
 
   runTransformReadsRealSourceTest({ collection: mediaWithPrefixSlug })
 })

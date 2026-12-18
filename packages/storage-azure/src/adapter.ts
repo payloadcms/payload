@@ -13,6 +13,7 @@ import { generateURL } from './generateURL.js'
 import { getFile } from './getFile.js'
 import { isClientUploadAllowed } from './isClientUploadAllowed.js'
 import { createSegmentedUpload } from './segmentedUpload.js'
+import { getAzureObject, headAzureObject } from './storedObject.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateAzureAdapterArgs {
@@ -45,6 +46,11 @@ export function createAzureAdapter({
 
     copyFile: ({ from, req, to }) => copyAzureFile({ client: getStorageClient(), from, req, to }),
     deleteFile: deleteStoredFile,
+
+    getObject: ({ objectVersion, range, signal, storageFilePath }) =>
+      getAzureObject({ client: getStorageClient(), objectVersion, range, signal, storageFilePath }),
+    headObject: ({ storageFilePath }) =>
+      headAzureObject({ client: getStorageClient(), storageFilePath }),
 
     generateURL: ({ filename, prefix: urlPrefix = '' }) =>
       generateURL({
