@@ -16,7 +16,7 @@ Inside a Payload Admin Panel Custom Component:
 import { Collapsible } from '@payloadcms/ui'
 ```
 
-You can also import the component directly:
+Outside the Payload Admin Panel (for example in your own frontend), you can import the component directly to keep your bundle small. Inside the Admin Panel, use the root import above instead. See [Troubleshooting](/docs/troubleshooting/troubleshooting#if-no-duplicates-are-found).
 
 ```tsx
 import { Collapsible } from '@payloadcms/ui/elements/Collapsible'
