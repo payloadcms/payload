@@ -1,6 +1,7 @@
 'use client'
 
 import type { ViewTypes } from 'payload'
+import type { HierarchyDeletionPreviewSelection } from 'payload/internal'
 
 import React, { Fragment, useMemo } from 'react'
 
@@ -59,7 +60,9 @@ function DeleteSelectedDocuments({
   afterDelete,
   selections,
   viewType,
-}: Pick<DeleteManyProps, 'afterDelete' | 'selections' | 'viewType'>) {
+}: {
+  selections: HierarchyDeletionPreviewSelection
+} & Pick<DeleteManyProps, 'afterDelete' | 'viewType'>) {
   const { permissions } = useAuth()
   const { config } = useConfig()
   const collectionSlugs = Object.keys(selections)

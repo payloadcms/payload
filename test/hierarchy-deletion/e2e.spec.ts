@@ -796,7 +796,9 @@ test('keeps the preview height stable while loading, loaded, or failed', async (
   }
 })
 
-test('shows an unrelated selected document alongside a selected folder', async ({ page }) => {
+test('can permanently delete a folder and its descendants alongside a non-trashable selection', async ({
+  page,
+}) => {
   const root = await payload.create({
     collection: foldersSlug,
     data: { title: 'Selection root' },
@@ -807,6 +809,11 @@ test('shows an unrelated selected document alongside a selected folder', async (
     const folder = await payload.create({
       collection: foldersSlug,
       data: { [folderFieldName]: root.id, title: 'Selected folder' },
+      overrideAccess: true,
+    })
+    const child = await payload.create({
+      collection: foldersSlug,
+      data: { [folderFieldName]: folder.id, title: 'Nested folder' },
       overrideAccess: true,
     })
     const content = await payload.create({
@@ -836,7 +843,9 @@ test('shows an unrelated selected document alongside a selected folder', async (
     const preview = confirmation.locator('.hierarchy-deletion-warning')
     await expect(preview.getByText(folder.title)).toBeVisible()
     await expect(preview.getByText(content.title)).toBeVisible()
-    await expect(confirmation.locator('#delete-forever')).toHaveCount(0)
+    const toggle = confirmation.getByRole('checkbox', { name: 'Skip trash and delete permanently' })
+    await expect(toggle).toBeVisible()
+    await expect(toggle).not.toBeChecked()
     await expect(
       preview.locator('.hierarchy-deletion-warning__row', {
         hasText: folder.title,
@@ -847,6 +856,38 @@ test('shows an unrelated selected document alongside a selected folder', async (
         hasText: content.title,
       }),
     ).toContainText('Delete')
+    const actions = preview.locator('.hierarchy-deletion-warning__action')
+    await expect(actions).toHaveText(['Trash', 'Trash', 'Permanently Delete'])
+    await toggle.focus()
+    await page.keyboard.press('Space')
+    await expect(actions).toHaveText(Array(3).fill('Permanently Delete'))
+    const confirm = confirmation.locator('[data-dialog-action="confirm"]')
+    await expect(confirm).toHaveText('Delete')
+    await confirm.click()
+    await expect(confirmation).toBeHidden()
+    await expect
+      .poll(
+        async () =>
+          (
+            await payload.find({
+              collection: foldersSlug,
+              trash: true,
+              where: { id: { in: [folder.id, child.id] } },
+            })
+          ).docs,
+      )
+      .toHaveLength(0)
+    await expect
+      .poll(
+        async () =>
+          (
+            await payload.find({
+              collection: contentSlug,
+              where: { id: { equals: content.id } },
+            })
+          ).docs,
+      )
+      .toHaveLength(0)
   } finally {
     await payload
       .delete({ collection: foldersSlug, id: root.id, overrideAccess: true, trash: true })

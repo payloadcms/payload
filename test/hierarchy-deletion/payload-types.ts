@@ -93,6 +93,9 @@ export interface Config {
     'payload-llm-instructions': PayloadLlmInstruction;
   };
   collectionsJoins: {
+    'deletion-articles': {
+      _h_contents: 'deletion-articles' | 'deletion-folders';
+    };
     'deletion-folders': {
       _h_contents: 'deletion-folders' | 'deletion-content' | 'deletion-localized-pages';
     };
@@ -217,31 +220,20 @@ export interface DeletionArticle {
   deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "deletion-pages".
- */
-export interface DeletionPage {
-  id: string;
-  title: string;
-  titleAlias?: string | null;
-  parentTitleAlias?: string | null;
-  parent?: (string | null) | DeletionPage;
-  createdBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  _status?: ('draft' | 'published') | null;
-  _h_slugPath?: string | null;
-  _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'deletion-articles';
+          value: string | DeletionArticle;
+        }
+      | {
+          relationTo?: 'deletion-folders';
+          value: string | DeletionFolder;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -250,6 +242,7 @@ export interface DeletionPage {
 export interface DeletionFolder {
   id: string;
   '_h_deletion-folders'?: (string | null) | DeletionFolder;
+  ancestor?: (string | null) | DeletionArticle;
   title: string;
   createdBy?: {
     relationTo: 'users';
@@ -354,6 +347,29 @@ export interface DeletionLocalizedPage {
   '_h_deletion-folders'?: (string | null) | DeletionFolder;
   localizedFolder?: (string | null) | DeletionFolder;
   '_h_deletion-tags'?: (string | DeletionTag)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _status?: ('draft' | 'published') | null;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "deletion-pages".
+ */
+export interface DeletionPage {
+  id: string;
+  title: string;
+  parent?: (string | null) | DeletionPage;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -533,6 +549,7 @@ export interface DeletionArticlesSelect<T extends boolean = true> {
   deletedAt?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
+  _h_contents?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -540,8 +557,6 @@ export interface DeletionArticlesSelect<T extends boolean = true> {
  */
 export interface DeletionPagesSelect<T extends boolean = true> {
   title?: T;
-  titleAlias?: T;
-  parentTitleAlias?: T;
   parent?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -558,6 +573,7 @@ export interface DeletionPagesSelect<T extends boolean = true> {
  */
 export interface DeletionFoldersSelect<T extends boolean = true> {
   '_h_deletion-folders'?: T;
+  ancestor?: T;
   title?: T;
   createdBy?: T;
   updatedBy?: T;

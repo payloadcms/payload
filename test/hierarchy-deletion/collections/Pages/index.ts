@@ -21,8 +21,6 @@ export const Pages: CollectionConfig = {
       required: true,
       access: { read: ({ req }) => req.context.denyTitleRead !== true },
     },
-    { name: 'titleAlias', type: 'text', virtual: 'title' },
-    { name: 'parentTitleAlias', type: 'text', virtual: 'parent.title' },
     {
       name: 'parent',
       type: 'relationship',

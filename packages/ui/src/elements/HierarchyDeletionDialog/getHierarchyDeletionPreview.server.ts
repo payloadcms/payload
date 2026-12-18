@@ -21,15 +21,20 @@ function isSelection(value: unknown): value is HierarchyDeletionPreviewRequest['
     return false
   }
 
-  return Object.values(value).every(
-    (entry) =>
-      entry &&
-      typeof entry === 'object' &&
-      !Array.isArray(entry) &&
-      (!('all' in entry) || typeof entry.all === 'boolean') &&
-      (!('ids' in entry) ||
-        (Array.isArray(entry.ids) &&
-          entry.ids.every((id: unknown) => typeof id === 'string' || typeof id === 'number'))),
+  return (
+    Object.keys(value).length > 0 &&
+    Object.values(value).every(
+      (entry) =>
+        entry &&
+        typeof entry === 'object' &&
+        !Array.isArray(entry) &&
+        !('all' in entry) &&
+        Array.isArray(entry.ids) &&
+        entry.ids.length > 0 &&
+        entry.ids.every((id: unknown) =>
+          typeof id === 'string' ? id.length > 0 : Number.isFinite(id),
+        ),
+    )
   )
 }
 
@@ -42,12 +47,9 @@ function isPreviewRequest(value: unknown): value is HierarchyDeletionPreviewRequ
     typeof request.permanentlyDelete === 'boolean' &&
     (request.bulk === undefined || typeof request.bulk === 'boolean') &&
     isSelection(request.selections) &&
-    (request.search === undefined || typeof request.search === 'string') &&
-    (request.viewType === undefined || request.viewType === 'trash') &&
-    (request.where === undefined ||
-      (typeof request.where === 'object' &&
-        request.where !== null &&
-        !Array.isArray(request.where)))
+    !('search' in request) &&
+    !('where' in request) &&
+    (request.viewType === undefined || request.viewType === 'trash')
   )
 }
 

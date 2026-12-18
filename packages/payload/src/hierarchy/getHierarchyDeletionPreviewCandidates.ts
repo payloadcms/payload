@@ -1,20 +1,13 @@
-import { isDeepStrictEqual } from 'node:util'
-
 import type { SanitizedCollectionConfig, TypeWithID } from '../collections/config/types.js'
 import type { JsonObject, PayloadRequest, Where } from '../types/index.js'
 import type { HierarchyDeletionCandidate } from './mergeHierarchyDeletionCandidates.js'
 
 import { executeAccess } from '../auth/executeAccess.js'
-import { cloneWhere } from '../database/cloneWhere.js'
 import { combineQueries } from '../database/combineQueries.js'
-import { isNestedRelationshipQuery } from '../database/isNestedRelationshipQuery.js'
-import { validateQueryPaths } from '../database/queryValidation/validateQueryPaths.js'
 import { sanitizeWhereQuery } from '../database/sanitizeWhereQuery.js'
-import { QueryError } from '../errors/QueryError.js'
 import { appendNonTrashedFilter } from '../utilities/appendNonTrashedFilter.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
-import { mergeListSearchAndWhere } from '../utilities/mergeListSearchAndWhere.js'
 import { appendVersionToQueryKey } from '../versions/drafts/appendVersionToQueryKey.js'
 import { getQueryDraftsSelect } from '../versions/drafts/getQueryDraftsSelect.js'
 import { getQueryDraftsSort } from '../versions/drafts/getQueryDraftsSort.js'
@@ -26,11 +19,13 @@ export type CandidateResult = { documents: Map<string, HierarchyDeletionCandidat
 export async function findPreviewChildren({
   collection,
   limit,
+  page,
   req,
   where,
 }: {
   collection: SanitizedCollectionConfig
   limit: number
+  page: number
   req: PayloadRequest
   where: Where
 }): Promise<CandidateResult> {
@@ -39,7 +34,8 @@ export async function findPreviewChildren({
     depth: 0,
     limit,
     overrideAccess: true,
-    pagination: false,
+    page,
+    pagination: true,
     req,
     select: { id: true, deletedAt: true } as const,
     sort: 'id',
@@ -60,26 +56,24 @@ export async function findPreviewChildren({
 export async function findPreviewAssignments({
   id,
   collection,
-  excludedIDs,
   fieldName,
   limit,
   onlyUntrashed,
+  page,
   req,
 }: {
   collection: SanitizedCollectionConfig
-  excludedIDs: (number | string)[]
   fieldName: string
   id: number | string
   limit: number
   onlyUntrashed: boolean
+  page: number
   req: PayloadRequest
 }): Promise<CandidateResult> {
   const allLocalesReq = isolateObjectProperty(req, 'locale')
   allLocalesReq.locale = 'all'
   const query = { collection: collection.slug, locale: 'all' as const, req: allLocalesReq }
-  const relationWhere: Where = excludedIDs.length
-    ? { and: [{ [fieldName]: { equals: id } }, { id: { not_in: excludedIDs } }] }
-    : { [fieldName]: { equals: id } }
+  const relationWhere: Where = { [fieldName]: { equals: id } }
   const where: Where = onlyUntrashed
     ? { and: [relationWhere, { deletedAt: { exists: false } }] }
     : relationWhere
@@ -87,7 +81,8 @@ export async function findPreviewAssignments({
     ...query,
     joins: false,
     limit,
-    pagination: false,
+    page,
+    pagination: true,
     select: { id: true, deletedAt: true },
     sort: 'id',
     where,
@@ -96,7 +91,8 @@ export async function findPreviewAssignments({
     ? await req.payload.db.findVersions<PreviewDocument>({
         ...query,
         limit,
-        pagination: false,
+        page,
+        pagination: true,
         select: { parent: true, version: { deletedAt: true } },
         sort: 'parent',
         where: {
@@ -117,174 +113,49 @@ export async function findPreviewAssignments({
   return { documents }
 }
 
-// Exclude examined IDs from both stored and draft queries when fetching the next batch.
+// Page each sorted source independently. A document can appear on different
+// stored and draft pages, so traversal merges repeated visits by document key.
 export async function* readPreviewCandidateBatches({
   getBatch,
   limit,
-  scanLimit,
 }: {
-  getBatch: (args: { excludedIDs: (number | string)[]; limit: number }) => Promise<CandidateResult>
+  getBatch: (args: { limit: number; page: number }) => Promise<CandidateResult>
   limit: number
-  scanLimit: number
 }): AsyncGenerator<HierarchyDeletionCandidate> {
-  const excludedIDs = new Set<number | string>()
-  while (excludedIDs.size < scanLimit) {
-    const batchLimit = Math.min(limit, scanLimit - excludedIDs.size)
-    const { documents } = await getBatch({ excludedIDs: [...excludedIDs], limit: batchLimit })
-    if (documents.size === 0) {
-      return
-    }
-    for (const candidate of documents.values()) {
-      excludedIDs.add(candidate.id)
-      yield candidate
-      if (excludedIDs.size >= scanLimit) {
-        return
-      }
-    }
-    if (documents.size < batchLimit) {
+  for (let page = 1; ; page++) {
+    const { documents } = await getBatch({ limit, page })
+    yield* documents.values()
+    if (documents.size < limit) {
       return
     }
   }
-}
-
-// Include nested relationship filters, but keep filter values out of cycle detection.
-function getFilterKeys(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.flatMap(getFilterKeys)
-  }
-  if (!isNestedRelationshipQuery(value)) {
-    return []
-  }
-  return Object.entries(value).flatMap(([key, nested]) => [key, ...getFilterKeys(nested)])
-}
-
-// Only collapse identical siblings. The original paths are still validated below.
-function removeDuplicateAliasPredicates({
-  collection,
-  payload,
-  where,
-}: {
-  collection: SanitizedCollectionConfig
-  payload: PayloadRequest['payload']
-  where: Where
-}) {
-  const entries = Object.entries(where)
-  for (const [key, predicate] of entries) {
-    if (Array.isArray(predicate)) {
-      if (['and', 'or'].includes(key.toLowerCase())) {
-        for (const clause of predicate) {
-          removeDuplicateAliasPredicates({ collection, payload, where: clause })
-        }
-      }
-      continue
-    }
-    if (entries.length < 2) {
-      continue
-    }
-    // Resolve the path in isolation so sanitization cannot overwrite a sibling predicate.
-    const path: Where = { [key]: {} }
-    sanitizeWhereQuery({ fields: collection.flattenedFields, payload, where: path })
-    const [target] = Object.keys(path)
-    if (
-      target &&
-      target !== key &&
-      Object.hasOwn(where, target) &&
-      isDeepStrictEqual(predicate, where[target])
-    ) {
-      delete where[key]
-    }
-  }
-}
-
-const MAX_ALIAS_DEPTH = 32
-
-// Resolve one alias layer at a time. Discard intermediate validation rewrites
-// so related collection policies never become caller-supplied filters.
-async function authorizePreviewFilters({
-  collection,
-  req,
-  where,
-}: {
-  collection: SanitizedCollectionConfig
-  req: PayloadRequest
-  where: Where
-}): Promise<Where> {
-  const seen = new Set<string>()
-  let current = where
-  let keys = getFilterKeys(current)
-  while (seen.size < MAX_ALIAS_DEPTH) {
-    const key = JSON.stringify(keys)
-    if (seen.has(key)) {
-      break
-    }
-    seen.add(key)
-    const expanded = cloneWhere(current)
-    removeDuplicateAliasPredicates({ collection, payload: req.payload, where: expanded })
-    const uniqueKeys = getFilterKeys(expanded)
-    sanitizeWhereQuery({
-      fields: collection.flattenedFields,
-      payload: req.payload,
-      where: expanded,
-    })
-    await validateQueryPaths({
-      collectionConfig: collection,
-      overrideAccess: false,
-      req,
-      where: current,
-    })
-    const expandedKeys = getFilterKeys(expanded)
-    // A self-reference or colliding alias can erase a constraint during expansion.
-    if (expandedKeys.length !== uniqueKeys.length) {
-      break
-    }
-    if (
-      expandedKeys.length === keys.length &&
-      expandedKeys.every((path, index) => path === keys[index])
-    ) {
-      return current
-    }
-    keys = expandedKeys
-    current = expanded
-  }
-  throw new QueryError([{ path: keys.join('.') }])
 }
 
 export async function getPreviewRootWhere({
   bulk,
   collection,
-  explicitIDs,
+  ids,
   req,
-  search,
   trashData,
   viewType,
-  where,
 }: {
   bulk: boolean
   collection: SanitizedCollectionConfig
-  explicitIDs: boolean
+  ids: (number | string)[]
   req: PayloadRequest
-  search?: string
   trashData?: { deletedAt: string }
   viewType?: 'trash'
-  where: Where
 }) {
-  const userWhere = mergeListSearchAndWhere({
-    collectionConfig: collection,
-    search: search ?? '',
-    where: cloneWhere(where),
-  })
-  let rootWhere = await authorizePreviewFilters({ collection, req, where: userWhere })
-  // ID-only selections can use the authorized draft label. Search and list
-  // filters must also be readable on the representation the mutation selects.
-  const byID = explicitIDs && !search && !bulk
-  const draftLabelOnly = explicitIDs && !search && !trashData && hasDraftsEnabled(collection)
-  if (!byID) {
+  const selected: Where = { id: { in: ids } }
+  let rootWhere: Where =
+    viewType === 'trash' ? { and: [selected, { deletedAt: { exists: true } }] } : selected
+  // Permanent deletion selects stored IDs. Authorize the display version separately.
+  const draftLabelOnly = !trashData && hasDraftsEnabled(collection)
+  if (bulk) {
     const readAccess = await executeAccess({ slug: collection.slug, req }, collection.access.read)
     if (!draftLabelOnly) {
       rootWhere = combineQueries(rootWhere, readAccess)
     }
-  }
-  if (bulk) {
     rootWhere = appendNonTrashedFilter({
       enableTrash: collection.trash,
       trash: viewType === 'trash',
@@ -307,7 +178,7 @@ export async function getPreviewRootWhere({
     payload: req.payload,
     where: rootWhere,
   })
-  return { byID, rootWhere }
+  return rootWhere
 }
 
 export async function findPreviewRoots({
@@ -315,6 +186,7 @@ export async function findPreviewRoots({
   collection,
   deletionMode,
   limit,
+  page,
   req,
   where,
 }: {
@@ -322,6 +194,7 @@ export async function findPreviewRoots({
   collection: SanitizedCollectionConfig
   deletionMode: 'delete' | 'trash'
   limit: number
+  page: number
   req: PayloadRequest
   where: Where
 }): Promise<CandidateResult> {
@@ -331,7 +204,8 @@ export async function findPreviewRoots({
     joins: false as const,
     limit,
     locale: req.locale!,
-    pagination: false,
+    page,
+    pagination: true,
     req,
     select: { id: true, deletedAt: true } as const,
     sort: 'id',

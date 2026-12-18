@@ -1,6 +1,6 @@
 'use client'
 
-import type { ClientCollectionConfig, Where } from 'payload'
+import type { ClientCollectionConfig } from 'payload'
 import type {
   HierarchyDeletionPreviewModes,
   HierarchyDeletionPreviewRequestsByMode,
@@ -23,10 +23,8 @@ export type HierarchyDeletionPreviewArgs = {
   isOpen: boolean
   modalSlug: string
   permanentlyDelete: boolean
-  search?: string
   selections: HierarchyDeletionPreviewSelection
   viewType?: 'trash'
-  where?: Where
 }
 
 export function useHierarchyDeletionPreview({
@@ -37,10 +35,8 @@ export function useHierarchyDeletionPreview({
   isOpen,
   modalSlug,
   permanentlyDelete,
-  search,
   selections,
   viewType,
-  where,
 }: HierarchyDeletionPreviewArgs) {
   const { serverFunction } = useServerFunctions()
   const { modalState } = useModal()
@@ -58,10 +54,8 @@ export function useHierarchyDeletionPreview({
   }
   const request = {
     bulk,
-    search,
     selections: Object.fromEntries(collections.map(({ slug }) => [slug, selections[slug]])),
     viewType,
-    where,
   }
   const requestsByMode = {
     permanent: {
@@ -81,9 +75,8 @@ export function useHierarchyDeletionPreview({
       : undefined
   const isPermanentDeletion = requestsByMode[previewMode].permanentlyDelete
 
-  const selectedIDs = Object.values(selections).flatMap(({ ids = [] }) => ids)
-  const isSingleSelection =
-    selectedIDs.length === 1 && !Object.values(selections).some(({ all }) => all)
+  const selectedIDs = Object.values(selections).flatMap(({ ids }) => ids)
+  const isSingleSelection = selectedIDs.length === 1
   const singleItem = isSingleSelection ? selectedPreview?.items[0] : undefined
 
   useEffect(() => {
@@ -154,6 +147,8 @@ export function useHierarchyDeletionPreview({
   }, [isOpen, openedOn, previewRequestKey, serverFunction])
 
   return {
+    canSkipTrash:
+      requestsByMode.trash.permanentlyDelete !== requestsByMode.permanent.permanentlyDelete,
     isPermanentDeletion,
     openedOn,
     preview: selectedPreview,

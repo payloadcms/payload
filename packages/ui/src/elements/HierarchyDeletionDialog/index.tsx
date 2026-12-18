@@ -49,6 +49,7 @@ export function HierarchyDeletionDialog({
 }: Props) {
   const { t } = useTranslation()
   const {
+    canSkipTrash,
     isPermanentDeletion,
     openedOn,
     preview,
@@ -66,13 +67,6 @@ export function HierarchyDeletionDialog({
   })
   const warningID = `${modalSlug}-hierarchy-warning`
   const documentTitle = title || selectedTitle
-  const canSkipTrash = Boolean(
-    onDeletePermanentlyChange &&
-    hasDeletePermission &&
-    hasTrashPermission &&
-    collections.every((collection) => collection.trash) &&
-    viewType !== 'trash',
-  )
 
   return (
     <DialogModal
@@ -113,12 +107,12 @@ export function HierarchyDeletionDialog({
         )}
         onConfirm={onConfirm}
       >
-        {canSkipTrash && (
+        {canSkipTrash && onDeletePermanentlyChange && (
           <Switch
             checked={permanentlyDelete}
             id="delete-forever"
             label={t('general:deletePermanently')}
-            onChange={(checked) => onDeletePermanentlyChange?.(checked)}
+            onChange={onDeletePermanentlyChange}
           />
         )}
       </HierarchyDeletionActions>
