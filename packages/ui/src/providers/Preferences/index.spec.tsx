@@ -8,7 +8,9 @@ vi.stubGlobal('process', { env: {} })
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
-  useAuth: vi.fn<() => { user: null | { id: string } }>(() => ({ user: { id: 'user' } })),
+  useAuth: vi.fn<() => { user: null | { collection?: string; id: string } }>(() => ({
+    user: { collection: 'users', id: 'user' },
+  })),
 }))
 
 vi.mock('../Auth/index.js', () => ({ useAuth: mocks.useAuth }))
@@ -684,6 +686,132 @@ test('should discard queued field changes when another user signs in', async () 
   expect(await result).toMatchObject([{ status: 'rejected' }])
   expect(mocks.post).toHaveBeenCalledOnce()
   expect(mocks.get).not.toHaveBeenCalled()
+})
+
+test('should refetch when an old read outlives a successful save and a failed replacement', async () => {
+  const preferences = await renderPreferences()
+  const read = Promise.withResolvers<Response>()
+  const saved = { documentLayout: 'table', limit: 20 }
+
+  mocks.get
+    .mockReset()
+    .mockReturnValueOnce(read.promise)
+    .mockResolvedValueOnce(Response.json({ value: saved }))
+  mocks.post
+    .mockReset()
+    .mockResolvedValueOnce(new Response(null))
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+    .mockResolvedValueOnce(new Response(null))
+
+  const pending = preferences.getPreference('view')
+
+  await preferences.setPreference('view', saved)
+  await expect(preferences.setPreference('view', { ...saved, limit: 30 })).rejects.toThrow('500')
+  read.resolve(Response.json({ value: { ...saved, limit: 10 } }))
+
+  expect(await pending).toEqual(saved)
+  await preferences.setPreference('view', { documentLayout: 'grid' }, true)
+  expect(mocks.get).toHaveBeenCalledTimes(2)
+  expect(JSON.parse(mocks.post.mock.calls[2][1].body).value).toEqual({
+    documentLayout: 'grid',
+    limit: 20,
+  })
+})
+
+test('should reapply a compound request after an intervening change and a failed revert', async () => {
+  const preferences = await renderPreferences()
+  const first = Promise.withResolvers<Response>()
+  const revert = Promise.withResolvers<Response>()
+  const requested = { documentLayout: 'grid', limit: 20 }
+  const intermediate = { ...requested, limit: 10 }
+  const settled = vi.fn()
+
+  mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: intermediate }))
+  mocks.post
+    .mockReset()
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce(new Response(null))
+    .mockReturnValueOnce(revert.promise)
+    .mockResolvedValueOnce(new Response(null))
+
+  const initial = preferences.setPreference('view', requested)
+  const lower = preferences.setPreference('view', { limit: 10 }, true)
+
+  await vi.waitFor(async () =>
+    expect(await preferences.getPreference('view')).toEqual(intermediate),
+  )
+  const restore = preferences.setPreference('view', { limit: 20 }, true)
+
+  await vi.waitFor(async () => expect(await preferences.getPreference('view')).toEqual(requested))
+  const duplicate = preferences.setPreference('view', requested, true).then(settled)
+
+  first.resolve(new Response(null))
+  await Promise.all([initial, lower])
+  await vi.waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(3))
+  expect(settled).not.toHaveBeenCalled()
+
+  revert.resolve(new Response(null, { status: 500 }))
+  await expect(restore).rejects.toThrow('500')
+  await duplicate
+  expect(JSON.parse(mocks.post.mock.calls[3][1].body).value).toEqual(requested)
+  expect(await preferences.getPreference('view')).toEqual(requested)
+})
+
+test('should merge onto a replacement that starts during batching', async () => {
+  const preferences = await renderPreferences()
+  const response = Promise.withResolvers<Response>()
+  const replacement = { columns: ['title'], documentLayout: 'table', limit: 20 }
+  const layout = { documentLayout: 'grid' }
+
+  preferences.syncPreference('view', { documentLayout: 'table', limit: 10 })
+  mocks.post
+    .mockReset()
+    .mockReturnValueOnce(response.promise)
+    .mockResolvedValueOnce(new Response(null))
+
+  const merged = preferences.setPreference('view', layout, true)
+  const direct = preferences.setPreference('view', replacement)
+
+  await vi.waitFor(async () =>
+    expect(await preferences.getPreference('view')).toEqual({ ...replacement, ...layout }),
+  )
+  expect(mocks.post).toHaveBeenCalledOnce()
+  response.resolve(new Response(null))
+  await Promise.all([merged, direct])
+  expect(JSON.parse(mocks.post.mock.calls[1][1].body).value).toEqual({ ...replacement, ...layout })
+})
+
+test('should order an in-flight merge, a replacement and a repeat of the first change', async () => {
+  const preferences = await renderPreferences()
+  const response = Promise.withResolvers<Response>()
+  const replacement = { limit: 20 }
+  const layout = { documentLayout: 'grid' }
+
+  preferences.syncPreference('view', { limit: 10 })
+  mocks.post.mockReset().mockReturnValueOnce(response.promise).mockResolvedValue(new Response(null))
+  const merged = preferences.setPreference('view', layout, true)
+
+  await vi.waitFor(() => expect(mocks.post).toHaveBeenCalledOnce())
+  const direct = preferences.setPreference('view', replacement)
+  const repeat = preferences.setPreference('view', layout, true)
+
+  expect(mocks.post).toHaveBeenCalledOnce()
+  response.resolve(new Response(null))
+  await Promise.all([merged, direct, repeat])
+  expect(JSON.parse(mocks.post.mock.calls[1][1].body).value).toEqual(replacement)
+  expect(JSON.parse(mocks.post.mock.calls[2][1].body).value).toEqual({ ...replacement, ...layout })
+})
+
+test('should identify the originating account on queued preference requests', async () => {
+  const preferences = await renderPreferences()
+  const userKey = encodeURIComponent(JSON.stringify(['users', 'user']))
+
+  mocks.get.mockReset().mockResolvedValueOnce(Response.json({ value: {} }))
+  mocks.post.mockReset().mockResolvedValueOnce(new Response(null))
+
+  await preferences.setPreference('doc', { fields: { items: { collapsed: ['1'] } } }, true)
+  expect(mocks.get.mock.calls[0][1].headers['X-Payload-Preference-User']).toBe(userKey)
+  expect(mocks.post.mock.calls[0][1].headers['X-Payload-Preference-User']).toBe(userKey)
 })
 
 async function renderPreferences() {
