@@ -77,6 +77,95 @@ test.suite('Drizzle relationship joins', { config: './config.ts', db: 'drizzle' 
     expect(docs.map(({ id }) => id)).toEqual([expected.id])
   })
 
+  test('should read a localized group from a related array row', async ({ payload }) => {
+    const post = await payload.create({
+      collection: postsSlug,
+      data: { arrayWithIDs: [{ details: { title: 'Concert' } }], title: 'Events' },
+      overrideAccess: true,
+    })
+    const expected = await payload.create({
+      collection: 'virtual-relations',
+      data: { post: post.id },
+      overrideAccess: true,
+    })
+
+    const { docs } = await payload.find({
+      collection: 'virtual-relations',
+      depth: 0,
+      overrideAccess: true,
+      where: { 'post.arrayWithIDs.details.title': { equals: 'Concert' } },
+    })
+
+    expect(docs.map(({ id }) => id)).toEqual([expected.id])
+  })
+
+  test('should read localized fields from each related document in the requested locale', async ({
+    payload,
+  }) => {
+    const first = await payload.create({
+      collection: postsSlug,
+      data: { localized: 'Concert', title: 'First' },
+      overrideAccess: true,
+    })
+    const second = await payload.create({
+      collection: postsSlug,
+      data: { localized: 'Exhibition', title: 'Second' },
+      overrideAccess: true,
+    })
+    const expected = await payload.create({
+      collection: 'virtual-relations',
+      data: { post: first.id, posts: [second.id] },
+      overrideAccess: true,
+    })
+
+    const { docs } = await payload.find({
+      collection: 'virtual-relations',
+      depth: 0,
+      locale: 'en',
+      overrideAccess: true,
+      where: {
+        'post.localized': { equals: 'Concert' },
+        'posts.localized': { equals: 'Exhibition' },
+      },
+    })
+
+    expect(docs.map(({ id }) => id)).toEqual([expected.id])
+  })
+
+  test('should keep nested all joins distinct from a root array regardless of filter order', async ({
+    payload,
+  }) => {
+    const options = { depth: 0, joins: false, overrideAccess: true } as const
+    const post = await payload.create({
+      ...options,
+      collection: postsSlug,
+      data: { arrayWithIDs: [{ text: 'First' }], title: 'First' },
+    })
+    const category = await payload.create({
+      ...options,
+      collection: 'categories',
+      data: { hideout: { camera1: { time1Image: post.id } }, title: 'Music' },
+    })
+
+    await payload.create({
+      ...options,
+      collection: postsSlug,
+      data: { category: category.id, numbersHasMany: [1, 2], title: 'Second' },
+    })
+
+    const root = { 'arrayWithIDs.text': { equals: 'First' } }
+    const nested = { 'linkedCategories.arrayWithIDs.numbersHasMany': { all: [1, 2] } }
+
+    for (const where of [
+      { ...root, ...nested },
+      { ...nested, ...root },
+    ]) {
+      const { docs } = await payload.find({ ...options, collection: postsSlug, where })
+
+      expect(docs.map(({ id }) => id)).toEqual([post.id])
+    }
+  })
+
   test('should filter two columns on the same hasMany target', async ({ payload }) => {
     const category = await payload.create({
       collection: 'categories',
