@@ -1,5 +1,6 @@
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
 import type { PayloadRequest } from '../types/index.js'
+import type { HierarchyDeletionCandidate } from './mergeHierarchyDeletionCandidates.js'
 
 import { APIError } from '../errors/index.js'
 import { shareFileOperationScope } from '../uploads/fileVersioning/fileOperationManager.js'
@@ -7,6 +8,7 @@ import { generateDocumentKey } from '../utilities/generateDocumentKey.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { beginHierarchyOperation } from './hierarchyOperationScope.js'
+import { mergeHierarchyDeletionCandidates } from './mergeHierarchyDeletionCandidates.js'
 
 type FindHierarchyChildrenArgs = {
   collection: SanitizedCollectionConfig
@@ -22,14 +24,12 @@ type DeletionAction =
 type Args = { overrideAccess?: boolean; overrideLock?: boolean } & DeletionAction &
   FindHierarchyChildrenArgs
 
-type HierarchyChild = { id: number | string; needsTrash: boolean }
-
 async function findHierarchyChildren({
   id,
   collection,
   parentFieldName,
   req,
-}: FindHierarchyChildrenArgs): Promise<HierarchyChild[]> {
+}: FindHierarchyChildrenArgs): Promise<HierarchyDeletionCandidate[]> {
   const childFindOptions = {
     collection: collection.slug,
     depth: 0,
@@ -45,15 +45,9 @@ async function findHierarchyChildren({
   const draftViewChildren = hasDraftsEnabled(collection)
     ? (await req.payload.find({ ...childFindOptions, draft: true })).docs
     : []
-  const children = new Map<string, HierarchyChild>()
-  // Include children linked in either view. A trash cascade updates a child if either view is active.
-  for (const child of [...storedChildren, ...draftViewChildren]) {
-    const key = String(child.id)
-    children.set(key, {
-      id: child.id,
-      needsTrash: children.get(key)?.needsTrash === true || !child.deletedAt,
-    })
-  }
+  const children = mergeHierarchyDeletionCandidates({
+    documents: [...storedChildren, ...draftViewChildren],
+  })
 
   return [...children.values()]
 }
@@ -103,11 +97,11 @@ export async function cascadeHierarchyDescendants({
         throw new APIError('Cannot cascade through a circular hierarchy', 400)
       }
 
-      if (action === 'trash') {
-        if (hierarchyScope.hasCompleted({ action: 'trash', docKey: childDocKey })) {
-          continue
-        }
+      if (hierarchyScope.hasCompleted({ action, docKey: childDocKey })) {
+        continue
+      }
 
+      if (action === 'trash') {
         if (child.needsTrash) {
           // The child's hierarchy hook owns traversal when it is updated.
           await req.payload.update({
@@ -133,11 +127,7 @@ export async function cascadeHierarchyDescendants({
             req: childReq,
           })
         }
-        await hierarchyScope.recordCompleted({ action: 'trash', docKey: childDocKey })
       } else {
-        if (hierarchyScope.hasCompleted({ action: 'delete', docKey: childDocKey })) {
-          continue
-        }
         await req.payload.delete({
           id: child.id,
           collection: collection.slug,
@@ -147,8 +137,8 @@ export async function cascadeHierarchyDescendants({
           trash: true,
           user: req.user,
         })
-        await hierarchyScope.recordCompleted({ action: 'delete', docKey: childDocKey })
       }
+      await hierarchyScope.recordCompleted({ action, docKey: childDocKey })
     }
   } finally {
     hierarchyScope.close()

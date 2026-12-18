@@ -6,6 +6,7 @@ import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { appendVersionToQueryKey } from '../versions/drafts/appendVersionToQueryKey.js'
 import { beginHierarchyOperation } from './hierarchyOperationScope.js'
+import { mergeHierarchyDeletionCandidates } from './mergeHierarchyDeletionCandidates.js'
 
 type RelatedDocument = JsonObject & TypeWithID
 
@@ -68,21 +69,15 @@ export async function handleHierarchyAssignmentsOnDelete({
           })
         : null
 
-      const assignedDocuments = new Map<string, { id: number | string; needsTrash: boolean }>()
-      for (const document of relatedDocuments.docs) {
-        const key = String(document.id)
-        assignedDocuments.set(key, {
-          id: document.id,
-          needsTrash: assignedDocuments.get(key)?.needsTrash === true || !document.deletedAt,
-        })
-      }
-      for (const { parent, version } of latestVersions?.docs ?? []) {
-        const key = String(parent)
-        assignedDocuments.set(key, {
-          id: parent,
-          needsTrash: assignedDocuments.get(key)?.needsTrash === true || !version.deletedAt,
-        })
-      }
+      const assignedDocuments = mergeHierarchyDeletionCandidates({
+        documents: [
+          ...relatedDocuments.docs,
+          ...(latestVersions?.docs.map(({ parent, version }) => ({
+            id: parent,
+            deletedAt: version.deletedAt,
+          })) ?? []),
+        ],
+      })
 
       for (const document of assignedDocuments.values()) {
         const action = relatedCollection.trash && deletedAt ? 'trash' : 'delete'
