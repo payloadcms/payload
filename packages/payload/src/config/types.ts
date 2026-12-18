@@ -328,10 +328,6 @@ export type LivePreviewConfig = {
    */
   url?:
     | ((args: {
-        /**
-         * @deprecated Use `frontendURL` to build the URL, or `req.payload.collections` if you need the config.
-         * Will be removed in v5.
-         */
         collectionConfig?: SanitizedCollectionConfig
         data: Record<string, any>
         /**
@@ -339,15 +335,7 @@ export type LivePreviewConfig = {
          * @see https://payloadcms.com/docs/configuration/collections#frontend-url
          */
         frontendURL: null | string
-        /**
-         * @deprecated Use `frontendURL` to build the URL, or `req.payload.config.globals` if you need the config.
-         * Will be removed in v5.
-         */
         globalConfig?: SanitizedGlobalConfig
-        /**
-         * @deprecated Use `req.locale` instead. Will be removed in v5.
-         */
-        locale: Locale
         /**
          * @deprecated
          * Use `req.payload` instead. This will be removed in the next major version.
@@ -394,10 +382,6 @@ type GeneratePreviewURLOptions = {
    * @see https://payloadcms.com/docs/configuration/collections#frontend-url
    */
   frontendURL: null | string
-  /**
-   * @deprecated Use `req.locale` instead. Will be removed in v5.
-   */
-  locale: string
   req: PayloadRequest
   token: null | string
 }

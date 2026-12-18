@@ -120,7 +120,6 @@ export const handleLivePreview = async ({
         data,
         frontendURL,
         globalConfig,
-        locale: { code: req.locale, label: '' },
         payload: req.payload,
         req,
       })

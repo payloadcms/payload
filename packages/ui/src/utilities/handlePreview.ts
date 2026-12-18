@@ -81,7 +81,6 @@ export const handlePreview = async ({
       const frontendURL = typeof data.frontendURL === 'string' ? data.frontendURL : null
       const result = await generatePreviewURL(data, {
         frontendURL,
-        locale: req.locale,
         req,
         token,
       })

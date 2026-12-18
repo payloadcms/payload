@@ -33,21 +33,21 @@ export const Pages: CollectionConfig = {
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
-      url: ({ data, locale }) => {
+      url: ({ data, req }) => {
         const path = generatePreviewPath({
           slug: typeof data?.slug === 'string' ? data.slug : '',
           collection: 'pages',
-          locale: locale.code,
+          locale: req.locale ?? '',
         })
 
         return `${process.env.NEXT_PUBLIC_SERVER_URL}${path}`
       },
     },
-    preview: (data, { locale }) => {
+    preview: (data, { req }) => {
       const path = generatePreviewPath({
         slug: typeof data?.slug === 'string' ? data.slug : '',
         collection: 'pages',
-        locale,
+        locale: req.locale ?? '',
       })
 
       return `${process.env.NEXT_PUBLIC_SERVER_URL}${path}`
