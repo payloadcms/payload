@@ -127,6 +127,7 @@ export const updateJobStatsScheduledRun: UpdateJobStatsScheduledRun =
       {
         session,
         timestamps: false,
+        updatePipeline: true,
         upsert: true,
       },
     )

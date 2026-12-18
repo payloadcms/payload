@@ -128,7 +128,18 @@ function mergeQueueMaps(a?: QueueMap, b?: QueueMap): QueueMap {
       continue
     }
     for (const [queueName, queueConfig] of Object.entries(source)) {
-      const target = (result[queueName] ??= {})
+      const target = Object.hasOwn(result, queueName)
+        ? result[queueName]!
+        : (() => {
+            const next: JobStatsScheduledRuns = {}
+            Object.defineProperty(result, queueName, {
+              configurable: true,
+              enumerable: true,
+              value: next,
+              writable: true,
+            })
+            return next
+          })()
       for (const kind of ['tasks', 'workflows'] as const) {
         const entries = queueConfig?.[kind]
         if (!entries) {
@@ -137,9 +148,16 @@ function mergeQueueMaps(a?: QueueMap, b?: QueueMap): QueueMap {
         const targetEntries = (target[kind] ??= {})
         for (const [entrySlug, entryValue] of Object.entries(entries)) {
           const incoming = entryValue?.lastScheduledRun
-          const existing = targetEntries[entrySlug]?.lastScheduledRun
+          const existing = Object.hasOwn(targetEntries, entrySlug)
+            ? targetEntries[entrySlug]?.lastScheduledRun
+            : undefined
           if (incoming && (!existing || incoming > existing)) {
-            targetEntries[entrySlug] = { lastScheduledRun: incoming }
+            Object.defineProperty(targetEntries, entrySlug, {
+              configurable: true,
+              enumerable: true,
+              value: { lastScheduledRun: incoming },
+              writable: true,
+            })
           }
         }
       }
