@@ -132,7 +132,9 @@ export const RelationshipCell: React.FC<RelationshipCellProps> = ({
       {Array.isArray(cellData) &&
         cellData.length > totalToShow &&
         t('fields:itemsAndMore', { count: cellData.length - totalToShow, items: '' })}
-      {values.length === 0 && t('general:noLabel', { label: getTranslation(label || '', i18n) })}
+      {values.length === 0 &&
+        // `label` can be `false`, so fall back to the field name to avoid rendering `<No >`
+        t('general:noLabel', { label: getTranslation(label || field.name, i18n) })}
     </div>
   )
 }

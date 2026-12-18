@@ -176,6 +176,7 @@ export interface FieldsRelationship {
   relationshipRestricted?: (string | null) | RelationRestricted;
   relationshipRestrictedFiltered?: (string | null) | RelationRestricted;
   relationshipWithTitle?: (string | null) | RelationWithTitle;
+  relationshipHiddenLabel?: (string | null) | RelationOne;
   /**
    * This will filter the relationship options based on id, which is the same as the relationship field in this document
    */
@@ -553,6 +554,7 @@ export interface FieldsRelationshipSelect<T extends boolean = true> {
   relationshipRestricted?: T;
   relationshipRestrictedFiltered?: T;
   relationshipWithTitle?: T;
+  relationshipHiddenLabel?: T;
   relationshipFilteredByID?: T;
   relationshipFilteredByField?: T;
   filteredByFieldInCollapsible?: T;

@@ -20,6 +20,7 @@ export const Relationship: CollectionConfig = {
       'relationshipRestricted',
       'relationshipHasManyMultiple',
       'relationshipWithTitle',
+      'relationshipHiddenLabel',
     ],
   },
   fields: [
@@ -64,6 +65,12 @@ export const Relationship: CollectionConfig = {
     {
       name: 'relationshipWithTitle',
       relationTo: relationWithTitleSlug,
+      type: 'relationship',
+    },
+    {
+      name: 'relationshipHiddenLabel',
+      label: false,
+      relationTo: relationOneSlug,
       type: 'relationship',
     },
     {
