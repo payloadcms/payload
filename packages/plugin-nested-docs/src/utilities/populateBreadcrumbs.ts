@@ -2,7 +2,7 @@ import type { Data, Document, PayloadRequest, SanitizedCollectionConfig } from '
 
 import { ValidationError } from 'payload'
 
-import type { Breadcrumb, GenerateLabel, GenerateURL } from '../types.js'
+import type { Breadcrumb, GenerateLabel } from '../types.js'
 
 import { canOverrideBreadcrumbAccess } from './breadcrumbAccess.js'
 import { formatBreadcrumb } from './formatBreadcrumb.js'
@@ -13,7 +13,6 @@ type Args = {
   collection: SanitizedCollectionConfig
   data: Data
   generateLabel?: GenerateLabel
-  generateURL?: GenerateURL
   originalDoc?: Document
   overrideAccess?: boolean
   parentFieldName?: string
@@ -25,7 +24,6 @@ export const populateBreadcrumbs = async ({
   collection,
   data,
   generateLabel,
-  generateURL,
   originalDoc,
   overrideAccess,
   parentFieldName = 'parent',
@@ -93,13 +91,12 @@ export const populateBreadcrumbs = async ({
       collection,
       docs: allParentDocuments.slice(0, i + 1),
       generateLabel,
-      generateURL,
       req,
       slugFieldName,
     }),
   )
 
-  if (!generateURL && collection.generateFrontendURL) {
+  if (collection.generateFrontendURL) {
     await Promise.all(
       breadcrumbs.map(async (breadcrumb, i) => {
         const frontendURL = await req.payload.generateFrontendURL({

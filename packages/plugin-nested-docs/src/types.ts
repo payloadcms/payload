@@ -8,13 +8,6 @@ export type Breadcrumb = {
   url?: string
 }
 
-export type GenerateURL = (
-  docs: Array<Record<string, unknown>>,
-  currentDoc: Record<string, unknown>,
-  collection: SanitizedCollectionConfig,
-  req: PayloadRequest,
-) => string
-
 export type GenerateLabel = (
   docs: Array<Record<string, unknown>>,
   currentDoc: Record<string, unknown>,
@@ -32,13 +25,6 @@ export type NestedDocsPluginConfig = {
    */
   collections: CollectionSlug[]
   generateLabel?: GenerateLabel
-  /**
-   * Generates the `url` of each breadcrumb. Defaults to the `generateFrontendURL` of the collection,
-   * which receives the doc with its computed breadcrumbs, so it can return `doc.breadcrumbs.at(-1).path`.
-   *
-   * @deprecated Add `generateFrontendURL` to your collections instead. Will be removed in v5.
-   */
-  generateURL?: GenerateURL
   /**
    * Preserve legacy full breadcrumbs and URLs by bypassing ancestor read access.
    * This can expose restricted ancestor data through readable descendants.

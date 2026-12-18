@@ -1,6 +1,6 @@
 import type { PayloadRequest, SanitizedCollectionConfig } from 'payload'
 
-import type { Breadcrumb, GenerateLabel, GenerateURL } from '../types.js'
+import type { Breadcrumb, GenerateLabel } from '../types.js'
 
 type Args = {
   /**
@@ -11,7 +11,6 @@ type Args = {
   collection: SanitizedCollectionConfig
   docs: Record<string, unknown>[]
   generateLabel?: GenerateLabel
-  generateURL?: GenerateURL
   req: PayloadRequest
   slugFieldName: string
 }
@@ -21,18 +20,12 @@ export const formatBreadcrumb = ({
   collection,
   docs,
   generateLabel,
-  generateURL,
   req,
   slugFieldName,
 }: Args): Breadcrumb => {
-  let url: string | undefined = undefined
   let label: string
 
   const lastDoc = docs[docs.length - 1]!
-
-  if (typeof generateURL === 'function') {
-    url = generateURL(docs, lastDoc, collection, req)
-  }
 
   if (typeof generateLabel === 'function') {
     label = generateLabel(docs, lastDoc, collection, req)
@@ -52,6 +45,6 @@ export const formatBreadcrumb = ({
     doc: lastDoc.id as string,
     label,
     path,
-    url,
+    url: undefined,
   }
 }

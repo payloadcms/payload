@@ -685,8 +685,6 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
         collections: ['categories' as const],
         parentFieldSlug: 'owner',
         breadcrumbsFieldSlug: 'categorization',
-        generateURL: (docs: Record<string, unknown>[]) =>
-          docs.reduce((url, doc) => `${url}/${String(doc.name)}`, ''),
       }
       const checked = await populateBreadcrumbsBeforeChange(config)({ ...args, data: {} })
       const legacy = await populateBreadcrumbsBeforeChange({ ...config, overrideAccess: true })({

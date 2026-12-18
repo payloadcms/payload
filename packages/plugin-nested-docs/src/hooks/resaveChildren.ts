@@ -85,7 +85,6 @@ export const resaveChildren =
               collection,
               data: child,
               generateLabel: pluginConfig.generateLabel,
-              generateURL: pluginConfig.generateURL,
               overrideAccess: overrideBreadcrumbAccess,
               parentFieldName: pluginConfig.parentFieldSlug,
               req,

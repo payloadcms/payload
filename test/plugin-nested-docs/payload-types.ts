@@ -253,6 +253,7 @@ export interface Category {
     relationTo: 'users';
     value: string | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -510,6 +511,7 @@ export interface CategoriesSelect<T extends boolean = true> {
   owner?: T;
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
 }

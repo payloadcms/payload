@@ -37,6 +37,9 @@ export const Categories: CollectionConfig = {
       },
     }),
   ],
+  generateFrontendURL: ({ doc }) =>
+    doc.categorization?.map((breadcrumb: { label: string }) => `/${breadcrumb.label}`).join('') ||
+    null,
   slug: 'categories',
   versions: false,
 }
