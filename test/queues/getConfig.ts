@@ -21,6 +21,7 @@ import { externalWorkflow } from './workflows/externalWorkflow.js'
 import { failsImmediatelyWorkflow } from './workflows/failsImmediately.js'
 import { fastParallelTaskWorkflow } from './workflows/fastParallelTaskWorkflow.js'
 import { inlineTaskTestWorkflow } from './workflows/inlineTaskTest.js'
+import { jsonStepThrowsRetries2Workflow } from './workflows/jsonStepThrowsRetries2.js'
 import { inlineTaskTestDelayedWorkflow } from './workflows/inlineTaskTestDelayed.js'
 import { longRunningWorkflow } from './workflows/longRunning.js'
 import { noConcurrencyWorkflow } from './workflows/noConcurrency.js'
@@ -182,6 +183,7 @@ export const getConfig: () => Partial<Config> = () => ({
       supersedesConcurrencyWorkflow,
       throwsInHandlerNoRetriesWorkflow,
       throwsInHandlerRetries1Workflow,
+      jsonStepThrowsRetries2Workflow,
     ],
   },
   typescript: {

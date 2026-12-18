@@ -189,6 +189,7 @@ export const getJobsLocalAPI = (payload: Payload) => ({
               { concurrencyKey: { equals: concurrencyKey } },
               { processingUntil: { exists: false } },
               { completedAt: { exists: false } },
+              { hasError: { not_equals: true } },
             ],
           },
         })

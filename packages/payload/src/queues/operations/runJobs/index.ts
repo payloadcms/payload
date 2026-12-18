@@ -279,9 +279,83 @@ export const runJobs = async (args: RunJobsArgs): Promise<RunJobsResult> => {
     const jobsToRun: Job[] = []
     const jobsToRelease: Job[] = []
 
+    // The running-keys read above is not atomic with the claim, so another runner may have
+    // claimed a job with the same concurrencyKey in between. Release ours if that happened.
+    const claimedConcurrencyKeys = [
+      ...new Set(jobs.map((job) => job.concurrencyKey).filter(Boolean) as string[]),
+    ]
+    const concurrencyKeysLeasedElsewhere = new Set<string>()
+    if (claimedConcurrencyKeys.length > 0) {
+      let leasedElsewhere: Awaited<ReturnType<typeof payload.db.find>>
+      try {
+        leasedElsewhere = await payload.db.find({
+          collection: jobsCollectionSlug,
+          limit: 0,
+          pagination: false,
+          req: { transactionID: undefined },
+          select: {
+            concurrencyKey: true,
+          },
+          where: {
+            and: [
+              { concurrencyKey: { in: claimedConcurrencyKeys } },
+              { processingUntil: { greater_than: getCurrentDate().toISOString() } },
+              {
+                or: [
+                  { processingToken: { exists: false } },
+                  { processingToken: { not_equals: processingToken } },
+                ],
+              },
+            ],
+          },
+        })
+      } catch (error) {
+        // Release the claimed jobs so they do not stay locked until the lease expires
+        try {
+          await updateJobs({
+            data: { processingUntil: null },
+            req,
+            returning: false,
+            where: {
+              and: [
+                { id: { in: jobs.map((job) => job.id) } },
+                { processingToken: { equals: processingToken } },
+                // Skip jobs whose lease is about to expire, as another runner may claim them
+                // before this non-atomic update finishes
+                {
+                  processingUntil: {
+                    greater_than: new Date(
+                      getCurrentDate().getTime() + processingLeaseSafetyBuffer,
+                    ).toISOString(),
+                  },
+                },
+              ],
+            },
+          })
+        } catch (releaseError) {
+          if (!silent || (typeof silent === 'object' && !silent.error)) {
+            payload.logger.error({
+              err: releaseError,
+              msg: 'Failed to release claimed jobs after the concurrency lease lookup failed',
+            })
+          }
+        }
+        throw error
+      }
+      for (const doc of leasedElsewhere?.docs ?? []) {
+        const concurrencyKey = (doc as Job).concurrencyKey
+        if (concurrencyKey) {
+          concurrencyKeysLeasedElsewhere.add(concurrencyKey)
+        }
+      }
+    }
+
     for (const job of jobs) {
       if (job.concurrencyKey) {
-        if (seenConcurrencyKeys.has(job.concurrencyKey)) {
+        if (
+          seenConcurrencyKeys.has(job.concurrencyKey) ||
+          concurrencyKeysLeasedElsewhere.has(job.concurrencyKey)
+        ) {
           // This job has the same concurrencyKey as another job we're already running
           jobsToRelease.push(job)
         } else {

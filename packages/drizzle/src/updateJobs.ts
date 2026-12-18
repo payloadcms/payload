@@ -1,7 +1,7 @@
 import type { LibSQLDatabase } from 'drizzle-orm/libsql'
 import type { UpdateJobs, Where } from 'payload'
 
-import { and, isNull, lte, or } from 'drizzle-orm'
+import { and, eq, isNull, lte, or } from 'drizzle-orm'
 import toSnakeCase from 'to-snake-case'
 
 import type { DrizzleAdapter } from './types.js'
@@ -13,6 +13,13 @@ import { shouldUseOptimizedUpsertRow } from './upsertRow/shouldUseOptimizedUpser
 import { getPrimaryDb } from './utilities/getPrimaryDb.js'
 import { getTransaction } from './utilities/getTransaction.js'
 import { markWrite } from './utilities/readAfterWrite.js'
+
+const isJobRelease = (data: Record<string, unknown>): boolean =>
+  data.processingUntil === null &&
+  (data.processingToken === undefined || data.processingToken === null) &&
+  Object.keys(data).every(
+    (field) => field === 'processingToken' || field === 'processingUntil' || field === 'updatedAt',
+  )
 
 const isInitialJobClaim = (data: Record<string, unknown>): boolean =>
   typeof data.processingToken === 'string' &&
@@ -107,6 +114,9 @@ export const updateJobs: UpdateJobs = async function updateMany(
         and(
           this.operators.in(table.id, jobIDs),
           or(isNull(table.processingUntil), lte(table.processingUntil, now)),
+          // The job may have been cancelled or finished since it was read above
+          isNull(table.completedAt),
+          or(isNull(table.hasError), eq(table.hasError, false)),
         ),
       )
       .returning({ id: table.id })
@@ -124,6 +134,8 @@ export const updateJobs: UpdateJobs = async function updateMany(
   }
 
   const results = []
+  const table = this.tables[tableName]
+  const releaseOnly = useOptimizedUpsertRow && isJobRelease(data)
 
   // TODO: We need to batch this to reduce the amount of db calls. This can get very slow if we are updating a lot of rows.
   for (const job of jobs.docs) {
@@ -145,6 +157,13 @@ export const updateJobs: UpdateJobs = async function updateMany(
       operation: 'update',
       req,
       tableName,
+      // Only release the lease that was read above. If another worker claimed the job in the
+      // meantime, it holds a new processingToken and its lease must stay in place.
+      where: releaseOnly
+        ? job.processingToken
+          ? eq(table.processingToken, job.processingToken as string)
+          : isNull(table.processingToken)
+        : undefined,
     })
 
     results.push(result)
