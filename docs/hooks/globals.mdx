@@ -149,6 +149,7 @@ The following arguments are provided to the `beforeChange` hook:
 | **`draft`**       | Whether the operation saves a draft version; `undefined` during on-demand validation.                                                                 |
 | **`operation`**   | The name of the operation that this hook is running within.                                                                                           |
 | **`originalDoc`** | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields.    |
+| **`overrideLock`** | Whether document locks are bypassed for an update; undefined during on-demand validation. |
 | **`req`**         | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
 
 <Banner type="warning">
