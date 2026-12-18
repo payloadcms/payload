@@ -19,16 +19,13 @@ export const getCollectionInputSchema = ({
   collectionSlug,
   permissions,
   req,
-  shouldKeepDeprecatedProperties,
-  schemaPurpose = shouldKeepDeprecatedProperties ? 'validation' : 'discovery',
+  schemaPurpose = 'discovery',
 }: {
   collectionSlug: CollectionSlug
   permissions?: SanitizedCollectionPermission
   req: PayloadRequest
   /** Defaults to discovery for CLI and MCP clients. */
   schemaPurpose?: SchemaPurpose
-  /** @deprecated Use `schemaPurpose: 'validation'` to accept deprecated properties. */
-  shouldKeepDeprecatedProperties?: boolean
 }): EntityInputSchema | null => {
   const collection = req.payload.collections[collectionSlug]?.config
 
@@ -59,16 +56,13 @@ export const getGlobalInputSchema = ({
   globalSlug,
   permissions,
   req,
-  shouldKeepDeprecatedProperties,
-  schemaPurpose = shouldKeepDeprecatedProperties ? 'validation' : 'discovery',
+  schemaPurpose = 'discovery',
 }: {
   globalSlug: GlobalSlug
   permissions?: SanitizedGlobalPermission
   req: PayloadRequest
   /** Defaults to discovery for CLI and MCP clients. */
   schemaPurpose?: SchemaPurpose
-  /** @deprecated Use `schemaPurpose: 'validation'` to accept deprecated properties. */
-  shouldKeepDeprecatedProperties?: boolean
 }): EntityInputSchema | null => {
   const global = req.payload.config.globals.find((globalConfig) => globalConfig.slug === globalSlug)
 
