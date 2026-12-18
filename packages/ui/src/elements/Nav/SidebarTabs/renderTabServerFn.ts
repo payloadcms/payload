@@ -17,13 +17,9 @@ export const renderTabHandler: ServerFunction<
   RenderTabServerFnReturnType
 > = ({ req, searchParams, tabSlug, user }) => {
   const { importMap } = req.payload
-  const { tabs } = req.payload.config.admin.components?.sidebar || {}
-
-  if (!tabs) {
-    return { component: null }
-  }
-
-  const tabConfig = tabs.find((tab) => tab.slug === tabSlug)
+  const tabConfig = req.payload.config.admin.components?.sidebar?.tabs?.items?.find(
+    (tab) => tab.slug === tabSlug,
+  )
 
   if (!tabConfig) {
     return { component: null }

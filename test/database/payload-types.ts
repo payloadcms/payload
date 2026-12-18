@@ -930,6 +930,14 @@ export interface CustomSchema {
   text?: string | null;
   localizedText?: string | null;
   relationship?: (string | RelationA)[] | null;
+  localizedRelationship?: (string | RelationA)[] | null;
+  metadata?: {
+    tags?: ('a' | 'b' | 'c')[] | null;
+    related?: (string | RelationA)[] | null;
+  };
+  localizedTexts?: string[] | null;
+  localizedNumbers?: number[] | null;
+  localizedSelect?: ('a' | 'b' | 'c')[] | null;
   select?: ('a' | 'b' | 'c')[] | null;
   radio?: ('a' | 'b' | 'c') | null;
   array?:
@@ -2116,6 +2124,16 @@ export interface CustomSchemaSelect<T extends boolean = true> {
   text?: T;
   localizedText?: T;
   relationship?: T;
+  localizedRelationship?: T;
+  metadata?:
+    | T
+    | {
+        tags?: T;
+        related?: T;
+      };
+  localizedTexts?: T;
+  localizedNumbers?: T;
+  localizedSelect?: T;
   select?: T;
   radio?: T;
   array?:
@@ -2668,6 +2686,8 @@ export interface Header {
  */
 export interface Global {
   id: string;
+  choices?: ('a' | 'b')[] | null;
+  layout?: BlockFirst[] | null;
   text?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -2843,6 +2863,19 @@ export interface HeaderSelect<T extends boolean = true> {
  * via the `definition` "global_select".
  */
 export interface GlobalSelect<T extends boolean = true> {
+  choices?: T;
+  layout?:
+    | T
+    | {
+        'block-first'?:
+          | T
+          | {
+              text?: T;
+              richText?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
   text?: T;
   createdBy?: T;
   updatedBy?: T;
