@@ -1,4 +1,4 @@
-import type { SelectField, ValidateOptions } from './config/types.js'
+import type { FilterOptionsProps, SelectField, ValidateOptions } from './config/types.js'
 
 import {
   blocks,
@@ -9,6 +9,7 @@ import {
   select,
   text,
   textarea,
+  upload,
   type BlocksFieldValidation,
   type PointFieldValidation,
   type SelectFieldValidation,
@@ -284,6 +285,42 @@ describe('Field Validations', () => {
       expect(result).toBe('validation:latitudeOutOfBounds')
     })
   })
+
+  it.each([
+    { type: 'relationship', validate: relationship },
+    { type: 'upload', validate: upload },
+  ])(
+    'should honor filterOptions per collection for polymorphic $type fields',
+    async ({ validate }) => {
+      const allowed = { relationTo: 'images', value: 'shared-id' }
+      const rejected = { relationTo: 'videos', value: allowed.value }
+      const find = vitest.fn().mockResolvedValue({ docs: [{ id: allowed.value }] })
+      const fieldOptions = {
+        ...options,
+        filterOptions: ({ relationTo }: FilterOptionsProps) => relationTo === allowed.relationTo,
+        hasMany: true,
+        relationTo: [allowed.relationTo, rejected.relationTo],
+        req: {
+          ...options.req,
+          payload: { ...options.req.payload, collections: { images: {}, videos: {} } },
+          payloadDataLoader: { find },
+        },
+      }
+
+      expect(await validate([rejected], fieldOptions)).toContain('validation:invalidSelections')
+      expect(find).not.toHaveBeenCalled()
+      expect(await validate([allowed], fieldOptions)).toBe(true)
+
+      const result = await validate([allowed, rejected], fieldOptions)
+
+      expect(result).toContain('validation:invalidSelections')
+      expect(result).toContain(JSON.stringify(rejected))
+      expect(result).not.toContain(JSON.stringify(allowed))
+      expect(find).not.toHaveBeenCalledWith(
+        expect.objectContaining({ collection: rejected.relationTo }),
+      )
+    },
+  )
 
   describe('relationship', () => {
     const relationCollection = {
