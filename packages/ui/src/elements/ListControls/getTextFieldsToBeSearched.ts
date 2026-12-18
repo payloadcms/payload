@@ -1,32 +1,38 @@
 'use client'
-import type { I18nClient } from '@payloadcms/translations'
 import type { ClientField } from 'payload'
 
 import { fieldAffectsData, flattenTopLevelFields } from 'payload/shared'
 
 export const getTextFieldsToBeSearched = (
-  listSearchableFields: string[],
+  listSearchableFields: string[] | undefined,
   fields: ClientField[],
-  i18n: I18nClient,
-): ClientField[] => {
-  if (listSearchableFields) {
-    const flattenedFields = flattenTopLevelFields(fields, {
-      i18n,
-      moveSubFieldsToTop: true,
-    }) as ClientField[]
-
-    const searchableFieldNames = new Set(listSearchableFields)
-    const matchingFields: typeof flattenedFields = []
-
-    for (const field of flattenedFields) {
-      if (fieldAffectsData(field) && searchableFieldNames.has(field.name)) {
-        matchingFields.push(field)
-        searchableFieldNames.delete(field.name)
-      }
-    }
-
-    return matchingFields
+): ClientField[] | null => {
+  if (!listSearchableFields) {
+    return null
   }
 
-  return null
+  const searchablePaths = new Set(listSearchableFields)
+  const matchingFields: ClientField[] = []
+
+  const visitFields = (currentFields: ClientField[], prefix = '') => {
+    for (const field of flattenTopLevelFields(currentFields)) {
+      if (!fieldAffectsData(field)) {
+        continue
+      }
+
+      const path = `${prefix}${field.name}`
+
+      if (field.type !== 'tab' && searchablePaths.delete(path)) {
+        matchingFields.push(field)
+      }
+
+      if ('fields' in field && listSearchableFields.some((name) => name.startsWith(`${path}.`))) {
+        visitFields(field.fields, `${path}.`)
+      }
+    }
+  }
+
+  visitFields(fields)
+
+  return matchingFields
 }
