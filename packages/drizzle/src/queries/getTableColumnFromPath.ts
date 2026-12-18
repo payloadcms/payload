@@ -74,6 +74,13 @@ type Args = {
    * The raw value of the query before sanitization
    */
   value: unknown
+  /**
+   * `true` when the current table is a `<collection>_blocks_<block>` table shared by two block
+   * fields and therefore aliased per field. Localized and nested child joins must then be aliased
+   * too, so each field's locale rows stay bound to its own block alias instead of collapsing onto a
+   * single join via `addJoinTable`.
+   */
+  withinSharedBlockTable?: boolean
 }
 /**
  * Resolves a field path to the database table and column that store its value.
@@ -106,6 +113,7 @@ export const getTableColumnFromPath = ({
   tableName,
   tableNameSuffix = '',
   value,
+  withinSharedBlockTable,
 }: Args): TableColumn => {
   const fieldPath = incomingSegments[0]
   let locale = incomingLocale
@@ -164,47 +172,56 @@ export const getTableColumnFromPath = ({
 
         const arrayParentTable = aliasTable || adapter.tables[arrayParentTableName]
 
+        // An array in a shared block table is shared too, so alias it per field like the block.
+        const arrayTable = withinSharedBlockTable
+          ? getTableAlias({ adapter, tableName: newTableName }).newAliasTable
+          : adapter.tables[newTableName]
+
         constraintPath = `${fieldStoragePath}.`
         if (
           locale &&
           (isFieldLocalized || parentIsLocalized) &&
           adapter.payload.config.localization
         ) {
-          const conditions = [eq(arrayParentTable.id, adapter.tables[newTableName]._parentID)]
+          const conditions = [eq(arrayParentTable.id, arrayTable._parentID)]
 
           if (selectLocale) {
-            selectFields._locale = adapter.tables[newTableName]._locale
+            selectFields._locale = arrayTable._locale
           }
 
           if (locale !== 'all') {
-            conditions.push(eq(adapter.tables[newTableName]._locale, locale))
+            conditions.push(eq(arrayTable._locale, locale))
           }
           addJoinTable({
             condition: and(...conditions),
             fansOut: true,
             isOneToMany: true,
             joins,
-            table: adapter.tables[newTableName],
+            table: arrayTable,
           })
         } else {
           addJoinTable({
-            condition: eq(arrayParentTable.id, adapter.tables[newTableName]._parentID),
+            condition: eq(arrayParentTable.id, arrayTable._parentID),
             fansOut: true,
             isOneToMany: true,
             joins,
-            table: adapter.tables[newTableName],
+            table: arrayTable,
           })
         }
 
         return getTableColumnFromPath({
           adapter,
+          aliasTable: withinSharedBlockTable ? arrayTable : undefined,
           collectionPath,
           constraintPath,
           constraints,
           fields: field.flattenedFields,
           joins,
           locale,
-          parentAliasTable: aliasTable,
+          // `_texts`/`_numbers`/`_rels` rows store the document id in `parent`, so a hasMany or
+          // relationship leaf nested in this array must resolve its owner to the document, not the
+          // array (or an enclosing block) alias.
+          parentAliasTable: tableContainingField,
           parentIsLocalized: false,
           pathSegments: pathSegments.slice(1),
           rootTableName,
@@ -212,6 +229,7 @@ export const getTableColumnFromPath = ({
           selectLocale,
           tableName: newTableName,
           value,
+          withinSharedBlockTable,
         })
       }
       case 'blocks': {
@@ -276,33 +294,38 @@ export const getTableColumnFromPath = ({
           const blockConstraints = []
           const blockSelectFields = {}
 
-          let blockJoin: BuildQueryJoinAliases[0]
-          if (isFieldLocalized && adapter.payload.config.localization) {
-            const conditions = [
-              eq(
-                (aliasTable || adapter.tables[tableName]).id,
-                adapter.tables[newTableName]._parentID,
-              ),
-            ]
+          // Fields that allow the same block share one table, told apart by `_path`. Alias the
+          // table per field and join on its `_path` so a query matches only this field's rows, and
+          // two such fields can be combined with `and` / `or` without reusing the same alias.
+          // Predicates and sorts on the same field and locale reuse its alias, so they read the
+          // same rows.
+          const owner = aliasTable || adapter.tables[tableName]
+          const blockPath = `${constraintPath}${field.name}`
+          const blockLocale = isFieldLocalized ? `:${locale}` : ''
+          const blockQueryPath = `${getTableName(owner)}.${blockPath}.${newTableName}${blockLocale}`
+          const existingBlockJoin = joins.find((e) => e.queryPath === blockQueryPath)
+          const blockTable = (existingBlockJoin?.table ??
+            getTableAlias({ adapter, tableName: newTableName })
+              .newAliasTable) as PgTableWithColumns<any>
 
-            if (locale !== 'all') {
-              conditions.push(eq(adapter.tables[newTableName]._locale, locale))
-            }
+          // Scope `_path` in the join, not the WHERE, so a field with no blocks still gets a null
+          // row from the LEFT JOIN and matches `equals: null` / `exists: false`.
+          const conditions = [
+            eq(owner.id, blockTable._parentID),
+            blockPath.includes('%')
+              ? like(blockTable._path, blockPath)
+              : eq(blockTable._path, blockPath),
+          ]
 
-            blockJoin = {
-              condition: and(...conditions),
-              fansOut: true,
-              table: adapter.tables[newTableName],
-            }
-          } else {
-            blockJoin = {
-              condition: eq(
-                (aliasTable || adapter.tables[tableName]).id,
-                adapter.tables[newTableName]._parentID,
-              ),
-              fansOut: true,
-              table: adapter.tables[newTableName],
-            }
+          if (isFieldLocalized && adapter.payload.config.localization && locale !== 'all') {
+            conditions.push(eq(blockTable._locale, locale))
+          }
+
+          const blockJoin: BuildQueryJoinAliases[0] = {
+            condition: and(...conditions),
+            fansOut: true,
+            queryPath: blockQueryPath,
+            table: blockTable,
           }
 
           // Create a new reference for nested joins
@@ -311,6 +334,7 @@ export const getTableColumnFromPath = ({
           try {
             result = getTableColumnFromPath({
               adapter,
+              aliasTable: blockTable,
               collectionPath,
               constraintPath: `${fieldStoragePath}.`,
               constraints: blockConstraints,
@@ -318,7 +342,7 @@ export const getTableColumnFromPath = ({
               joins: newJoins,
               locale,
               // Relationship and hasMany rows belong to the document, so they join on its table.
-              parentAliasTable: parentAliasTable ?? aliasTable,
+              parentAliasTable: parentAliasTable ?? aliasTable ?? adapter.tables[rootTableName],
               parentIsLocalized: parentIsLocalized || field.localized,
               pathSegments: pathSegments.slice(1),
               rootTableName,
@@ -326,6 +350,9 @@ export const getTableColumnFromPath = ({
               selectLocale,
               tableName: newTableName,
               value,
+              // The shared block table is aliased per field, so localized and nested child joins
+              // must be aliased too (see `withinSharedBlockTable`).
+              withinSharedBlockTable: true,
             })
           } catch (_) {
             // this is fine, not every block will have the field
@@ -334,11 +361,14 @@ export const getTableColumnFromPath = ({
             return
           }
           blockTableColumn = result
-          constraints = constraints.concat(blockConstraints)
+          // A nested blocks field returns a new array, so keep the result's, not the scratch one.
+          constraints = constraints.concat(result.constraints ?? blockConstraints)
           selectFields = { ...selectFields, ...blockSelectFields }
 
           const previousLength = joins.length
-          joins.push(blockJoin)
+          if (!existingBlockJoin) {
+            joins.push(blockJoin)
+          }
           // Append new joins AFTER the block join to prevent errors with missing FROM clause.
           if (newJoins.length > previousLength) {
             for (let i = previousLength; i < newJoins.length; i++) {
@@ -361,6 +391,8 @@ export const getTableColumnFromPath = ({
       }
 
       case 'group': {
+        let groupAliasTable = aliasTable
+        let groupParentAliasTable = parentAliasTable
         if (
           locale &&
           isFieldLocalized &&
@@ -369,21 +401,40 @@ export const getTableColumnFromPath = ({
         ) {
           newTableName = `${tableName}${adapter.localesSuffix}`
 
-          let condition = eq(adapter.tables[tableName].id, adapter.tables[newTableName]._parentID)
+          // Bind the locales row to the current table's own row — its alias when the group lives in
+          // an aliased (shared block) table, since the physical table is not part of the query.
+          const localesOwner = aliasTable || adapter.tables[tableName]
+
+          // A shared block table is joined once per field under its own alias, so its locales table
+          // must be aliased too; otherwise `addJoinTable` collapses both fields onto one join and
+          // every field reads the first block's locale row.
+          let localesTable = adapter.tables[newTableName]
+          if (withinSharedBlockTable) {
+            const { newAliasTable } = getTableAlias({ adapter, tableName: newTableName })
+            localesTable = newAliasTable
+          }
+
+          let condition = eq(localesOwner.id, localesTable._parentID)
 
           if (locale !== 'all') {
-            condition = and(condition, eq(adapter.tables[newTableName]._locale, locale))
+            condition = and(condition, eq(localesTable._locale, locale))
           }
 
           addJoinTable({
             condition,
             joins,
-            table: adapter.tables[newTableName],
+            table: localesTable,
           })
+
+          // The group's fields now resolve from the locales table, while hasMany and relationship
+          // rows beneath it still belong to the current document — the related document's alias
+          // after a relationship hop, or the block's document owner — never the locales row.
+          groupAliasTable = localesTable
+          groupParentAliasTable = tableContainingField
         }
         return getTableColumnFromPath({
           adapter,
-          aliasTable,
+          aliasTable: groupAliasTable,
           collectionPath,
           columnPrefix: `${columnPrefix}${field.name}_`,
           constraintPath: `${fieldStoragePath}.`,
@@ -391,7 +442,7 @@ export const getTableColumnFromPath = ({
           fields: field.flattenedFields,
           joins,
           locale,
-          parentAliasTable,
+          parentAliasTable: groupParentAliasTable,
           parentIsLocalized: parentIsLocalized || field.localized,
           pathSegments: pathSegments.slice(1),
           rootTableName,
@@ -400,6 +451,7 @@ export const getTableColumnFromPath = ({
           tableName: newTableName,
           tableNameSuffix: `${tableNameSuffix}${toSnakeCase(field.name)}_`,
           value,
+          withinSharedBlockTable,
         })
       }
 
@@ -428,9 +480,10 @@ export const getTableColumnFromPath = ({
         if (field.hasMany) {
           const relationTableName = `${adapter.tableNameMap.get(toSnakeCase(field.collection))}${adapter.relationshipsSuffix}`
 
-          const existingTable = joins.find(
-            (e) => e.queryPath === `${constraintPath}${field.name}._rels`,
-          )
+          // See the hasMany text case: a shared block's owners need their own joins.
+          const existingTable = withinSharedBlockTable
+            ? undefined
+            : joins.find((e) => e.queryPath === `${constraintPath}${field.name}._rels`)
 
           const aliasRelationshipTable = (existingTable?.table ??
             getTableAlias({
@@ -484,9 +537,9 @@ export const getTableColumnFromPath = ({
           // parent to relationship join table
           const relationshipFields = relationshipConfig.flattenedFields
 
-          const existingMainTable = joins.find(
-            (e) => e.queryPath === `${constraintPath}${field.name}`,
-          )
+          const existingMainTable = withinSharedBlockTable
+            ? undefined
+            : joins.find((e) => e.queryPath === `${constraintPath}${field.name}`)
 
           const relationshipTable = (existingMainTable?.table ??
             getTableAlias({
@@ -518,6 +571,7 @@ export const getTableColumnFromPath = ({
             selectLocale,
             tableName: relationshipTableName,
             value,
+            withinSharedBlockTable,
           })
         }
 
@@ -525,9 +579,9 @@ export const getTableColumnFromPath = ({
           toSnakeCase(adapter.payload.collections[field.collection].config.slug),
         )
 
-        const existingTable = joins.find(
-          (e) => e.queryPath === `${constraintPath}${field.name}`,
-        )?.table
+        const existingTable = withinSharedBlockTable
+          ? undefined
+          : joins.find((e) => e.queryPath === `${constraintPath}${field.name}`)?.table
         const newAliasTable =
           existingTable || getTableAlias({ adapter, tableName: newTableName }).newAliasTable
 
@@ -610,6 +664,7 @@ export const getTableColumnFromPath = ({
           selectFields,
           tableName: newTableName,
           value,
+          withinSharedBlockTable,
         })
 
         break
@@ -626,7 +681,11 @@ export const getTableColumnFromPath = ({
           }
           newTableName = `${rootTableName}_${tableType}`
 
-          const existingTable = joins.find((e) => e.queryPath === fieldStoragePath)
+          // In a shared block the same storage path can belong to different owners (for example
+          // through a relationship hop), so each lookup gets its own join.
+          const existingTable = withinSharedBlockTable
+            ? undefined
+            : joins.find((e) => e.queryPath === fieldStoragePath)
 
           const table = (existingTable?.table ??
             getTableAlias({ adapter, tableName: newTableName })
@@ -691,7 +750,10 @@ export const getTableColumnFromPath = ({
           let relationshipFields: FlattenedField[]
           const relationTableName = `${rootTableName}${adapter.relationshipsSuffix}`
 
-          const existingJoin = joins.find((e) => e.queryPath === `${constraintPath}.${field.name}`)
+          // See the hasMany text case: a shared block's owners need their own joins.
+          const existingJoin = withinSharedBlockTable
+            ? undefined
+            : joins.find((e) => e.queryPath === `${constraintPath}.${field.name}`)
 
           let aliasRelationshipTable: PgTableWithColumns<any> | SQLiteTableWithColumns<any>
           let aliasRelationshipTableName: string
@@ -917,6 +979,7 @@ export const getTableColumnFromPath = ({
             selectLocale,
             tableName: newTableName,
             value,
+            withinSharedBlockTable,
           })
         } else if (
           pathSegments.length > 1 &&
@@ -982,6 +1045,7 @@ export const getTableColumnFromPath = ({
             selectFields,
             tableName: newTableName,
             value,
+            withinSharedBlockTable,
           })
         }
 
@@ -995,28 +1059,29 @@ export const getTableColumnFromPath = ({
           )
 
           const idColumn = (aliasTable ?? adapter.tables[tableName]).id
+          const selectTable = withinSharedBlockTable
+            ? getTableAlias({ adapter, tableName: newTableName }).newAliasTable
+            : adapter.tables[newTableName]
+
           if (locale && isFieldLocalized && adapter.payload.config.localization) {
-            const conditions = [
-              eq(idColumn, adapter.tables[newTableName].parent),
-              eq(adapter.tables[newTableName]._locale, locale),
-            ]
+            const conditions = [eq(idColumn, selectTable.parent), eq(selectTable._locale, locale)]
 
             if (locale !== 'all') {
-              conditions.push(eq(adapter.tables[newTableName]._locale, locale))
+              conditions.push(eq(selectTable._locale, locale))
             }
 
             addJoinTable({
               condition: and(...conditions),
               fansOut: true,
               joins,
-              table: adapter.tables[newTableName],
+              table: selectTable,
             })
           } else {
             addJoinTable({
-              condition: eq(idColumn, adapter.tables[newTableName].parent),
+              condition: eq(idColumn, selectTable.parent),
               fansOut: true,
               joins,
-              table: adapter.tables[newTableName],
+              table: selectTable,
             })
           }
 
@@ -1024,7 +1089,7 @@ export const getTableColumnFromPath = ({
             columnName: 'value',
             constraints,
             field,
-            table: adapter.tables[newTableName],
+            table: selectTable,
           }
         }
         break
@@ -1051,6 +1116,7 @@ export const getTableColumnFromPath = ({
             tableName: newTableName,
             tableNameSuffix: `${tableNameSuffix}${toSnakeCase(field.name)}_`,
             value,
+            withinSharedBlockTable,
           })
         }
         return getTableColumnFromPath({
@@ -1072,6 +1138,7 @@ export const getTableColumnFromPath = ({
           tableName: newTableName,
           tableNameSuffix,
           value,
+          withinSharedBlockTable,
         })
       }
 
@@ -1089,8 +1156,11 @@ export const getTableColumnFromPath = ({
       const parentTable = aliasTable || adapter.tables[tableName]
       newTableName = `${tableName}${adapter.localesSuffix}`
 
-      // use an alias because the same query may contain constraints with different locale value
-      if (localizedPathQuery) {
+      // Alias the locales table when the same query may join it more than once: an explicit locale
+      // path segment can pin different locales, and a shared block table is joined once per field
+      // under its own alias, so each field's locale row must stay bound to that alias rather than
+      // being collapsed onto a single shared join by `addJoinTable`.
+      if (localizedPathQuery || withinSharedBlockTable) {
         const { newAliasTable } = getTableAlias({ adapter, tableName: newTableName })
         newTable = newAliasTable
       } else {
