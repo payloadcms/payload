@@ -53,6 +53,7 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
   req,
   select,
   tableName,
+  updateOnlyWhere,
   upsertTarget,
   where,
 }: Args): Promise<null | T> => {
@@ -214,13 +215,39 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
     tableName,
   })
 
+  if (updateOnlyWhere && 'binding' in adapter) {
+    // Inspect the actual write plan, including deletes and array appends. D1 can't
+    // undo a parent update if a subsequent statement fails.
+    const { row: _row, ...companions } = rowToInsert
+    if (
+      Object.values(companions).some((rows) =>
+        rows instanceof Set ? rows.size > 0 : Object.keys(rows).length > 0,
+      )
+    ) {
+      throw new Error('Filtered version updates across multiple tables require a transaction')
+    }
+  }
+
   if (customID) {
     rowToInsert.row.id = customID
   }
 
   // First, we insert the main row
   try {
-    if (operation === 'update') {
+    if (updateOnlyWhere) {
+      const table = adapter.tables[tableName]
+      // Even a companion-only write must match and lock the parent before changing its rows.
+      const row = rowToInsert.row
+      ;[insertedRow] = await (db as LibSQLDatabase)
+        .update(table)
+        .set(Object.keys(row).length ? row : { id: table.id })
+        .where(updateOnlyWhere)
+        .returning({ id: table.id })
+
+      if (!insertedRow) {
+        return null
+      }
+    } else if (operation === 'update') {
       const target = upsertTarget || adapter.tables[tableName].id
 
       // Check if we only have relationship operations and no main row data to update
@@ -229,7 +256,9 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       const hasMainRowData =
         rowKeys.length > 0 && !rowKeys.every((key) => key === 'updatedAt' || key === 'createdAt')
 
-      if (hasMainRowData) {
+      // Without an id nothing matched (e.g. an upsert), so the parent row must be inserted even
+      // when the data has no main row fields
+      if (hasMainRowData || !id) {
         if (id) {
           rowToInsert.row.id = id
           ;[insertedRow] = await adapter.insert({
@@ -243,7 +272,10 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         } else {
           ;[insertedRow] = await adapter.insert({
             db,
-            onConflictDoUpdate: { set: rowToInsert.row, target, where },
+            // Drizzle throws on an empty update set, e.g. `data: {}` on a collection without timestamps
+            onConflictDoUpdate: rowKeys.length
+              ? { set: rowToInsert.row, target, where }
+              : undefined,
             tableName,
             values: rowToInsert.row,
           })

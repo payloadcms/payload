@@ -4686,6 +4686,219 @@ describe('database', () => {
     expect(postShouldCreated.id).toBe(postShouldUpdated.id)
   })
 
+  it(
+    'should preserve the original version when replacing version rows by where fails',
+    { db: 'drizzle' },
+    async () => {
+      const collection = 'draft-with-array'
+      const parent = await payload.create({
+        collection,
+        data: { items: [{ text1: 'original' }] },
+        overrideAccess: true,
+      })
+      const where = { parent: { equals: parent.id } }
+
+      try {
+        const { docs } = await payload.db.findVersions({ collection, where })
+        assert(docs[0])
+        const id = docs[0].id
+        // D1 cannot roll back an interactive multi-table write. Reject it before touching the parent.
+        if ('binding' in payload.db) {
+          await expect(
+            payload.db.updateVersion({
+              collection,
+              versionData: { updatedAt: '2021-01-01T00:00:00.000Z', version: { items: [] } },
+              where: { id: { equals: id } },
+            }),
+          ).rejects.toThrow('Filtered version updates across multiple tables require a transaction')
+          const versions = await payload.db.findVersions({ collection, where })
+          expect(versions.docs).toEqual(docs)
+          return
+        }
+
+        const insert = vi
+          .spyOn(payload.db, 'insert')
+          .mockRejectedValueOnce(new Error('Insert failed'))
+        try {
+          await expect(
+            payload.db.updateVersion({
+              collection,
+              versionData: {
+                version: { items: [{ id: '000000000000000000000099', text1: 'replacement' }] },
+              },
+              where: { id: { equals: id } },
+            }),
+          ).rejects.toThrow('Insert failed')
+        } finally {
+          insert.mockRestore()
+        }
+
+        const versions = await payload.db.findVersions({ collection, where })
+        expect(versions.docs).toMatchObject([{ id, version: { items: [{ text1: 'original' }] } }])
+
+        // The joined row must still match when the parent is updated.
+        const update = () =>
+          payload.db.updateVersion({
+            collection,
+            versionData: { version: { items: [] } },
+            where: { and: [where, { 'version.items.text1': { equals: 'original' } }] },
+          })
+        await expect(update()).resolves.toMatchObject({ id, version: { items: [] } })
+        await expect(update()).resolves.toBeNull()
+      } finally {
+        await payload.db.deleteVersions({ collection, where })
+        await payload.db.deleteMany({ collection, where: { id: { equals: parent.id } } })
+      }
+    },
+  )
+
+  it(
+    'should update the matching version by where without inserting a version',
+    { db: 'drizzle' },
+    async () => {
+      const category = await payload.create({
+        collection: 'categories',
+        data: { title: 'Original' },
+        overrideAccess: true,
+      })
+      const where = { parent: { equals: category.id } }
+
+      try {
+        const { docs } = await payload.db.findVersions({ collection: 'categories', where })
+        assert(docs[0])
+        const id = docs[0].id
+        const updatedAt = '2021-01-01T00:00:00.000Z'
+
+        const updated = await payload.db.updateVersion({
+          collection: 'categories',
+          versionData: { updatedAt, version: {} },
+          where: { id: { equals: id } },
+        })
+        expect(updated).toMatchObject({ id, updatedAt, version: { title: 'Original' } })
+
+        await payload.db.updateVersion({
+          collection: 'categories',
+          returning: false,
+          versionData: { parent: category.id, version: { title: 'Changed' } },
+          where,
+        })
+
+        const missing = await payload.db.updateVersion({
+          collection: 'categories',
+          versionData: { parent: category.id, version: { title: 'Unexpected' } },
+          where: { and: [where, { 'version.title': { equals: 'Original' } }] },
+        })
+        expect(missing).toBeNull()
+
+        const versions = await payload.db.findVersions({ collection: 'categories', where })
+        expect(versions.docs).toMatchObject([{ id, version: { title: 'Changed' } }])
+      } finally {
+        await payload.db.deleteVersions({ collection: 'categories', where })
+        await payload.db.deleteMany({
+          collection: 'categories',
+          where: { id: { equals: category.id } },
+        })
+      }
+    },
+  )
+
+  it(
+    'should update the matching global version by where without inserting a version',
+    { db: 'drizzle' },
+    async () => {
+      const timestamp = new Date().toISOString()
+      const { id } = await payload.db.createGlobalVersion({
+        autosave: false,
+        createdAt: timestamp,
+        globalSlug: 'global',
+        updatedAt: timestamp,
+        versionData: { text: 'Original' },
+      })
+      const where = { id: { equals: id } }
+
+      try {
+        const updated = await payload.db.updateGlobalVersion({
+          global: 'global',
+          versionData: { version: { text: 'Changed' } },
+          where,
+        })
+        expect(updated).toMatchObject({ id, version: { text: 'Changed' } })
+
+        const missing = await payload.db.updateGlobalVersion({
+          global: 'global',
+          versionData: { version: { text: 'Unexpected' } },
+          where: { and: [where, { 'version.text': { equals: 'Original' } }] },
+        })
+        expect(missing).toBeNull()
+      } finally {
+        await payload.db.deleteVersions({ globalSlug: 'global', where })
+      }
+    },
+  )
+
+  it(
+    'should create a document when upserting empty data and nothing matches',
+    { db: 'drizzle' },
+    async () => {
+      await payload.delete({ collection: simpleSlug, overrideAccess: true, where: {} })
+
+      try {
+        const created = await payload.db.upsert({
+          collection: simpleSlug,
+          data: {},
+          req: {},
+          where: {
+            text: {
+              equals: 'upsert-empty-data',
+            },
+          },
+        })
+
+        expect(created?.id).toBeTruthy()
+        expect(created.createdAt).toBeTruthy()
+        expect(created.updatedAt).toBeTruthy()
+
+        const { totalDocs } = await payload.count({ collection: simpleSlug, overrideAccess: true })
+
+        expect(totalDocs).toBe(1)
+      } finally {
+        await payload.delete({ collection: simpleSlug, overrideAccess: true, where: {} })
+      }
+    },
+  )
+
+  it(
+    'should create a document when upserting empty data without timestamps and nothing matches',
+    { db: 'drizzle' },
+    async () => {
+      await payload.delete({ collection: 'noTimeStamps', overrideAccess: true, where: {} })
+
+      try {
+        const created = await payload.db.upsert({
+          collection: 'noTimeStamps',
+          data: {},
+          req: {},
+          where: {
+            title: {
+              equals: 'upsert-empty-data',
+            },
+          },
+        })
+
+        expect(created?.id).toBeTruthy()
+
+        const { totalDocs } = await payload.count({
+          collection: 'noTimeStamps',
+          overrideAccess: true,
+        })
+
+        expect(totalDocs).toBe(1)
+      } finally {
+        await payload.delete({ collection: 'noTimeStamps', overrideAccess: true, where: {} })
+      }
+    },
+  )
+
   it('should set createdAt when upsert inserts and keep it on later upserts', async () => {
     const upsertTitle = `upsert-created-at-${randomUUID()}`
 
