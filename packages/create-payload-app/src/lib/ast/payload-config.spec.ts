@@ -291,6 +291,33 @@ export default buildConfig({
 })
 
 describe('removeSharp', () => {
+  it('keeps uploads enabled when removing Sharp from local and imported collections', () => {
+    const project = new Project({ useInMemoryFileSystem: true })
+    const media = project.createSourceFile(
+      '/Media.ts',
+      `import { sharpTransformer as sharpStage } from '@payloadcms/transformer-sharp'
+export const Media = {
+  slug: 'media',
+  upload: { staticDir: 'media', imageSizes: [{ name: 'thumb' }], transformers: [sharpStage()] },
+}`,
+    )
+    const config = project.createSourceFile(
+      '/payload.config.ts',
+      `import { buildConfig } from 'payload'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
+import { Media } from './Media'
+const Photos = { slug: 'photos', upload: { imageSizes: [{ name: 'thumb' }], transformers: [sharpTransformer()] } }
+export default buildConfig({ collections: [Photos, Media] })`,
+    )
+
+    expect(removeSharp(config).success).toBe(true)
+    expect(config.getText()).toContain('upload: true')
+    expect(media.getText()).toContain("staticDir: 'media'")
+    for (const file of [config, media]) {
+      expect(file.getText()).not.toMatch(/imageSizes|sharpStage|sharpTransformer/)
+    }
+  })
+
   it('removes sharp import and property', () => {
     const project = new Project({ useInMemoryFileSystem: true })
     const sourceFile = project.createSourceFile(
@@ -391,6 +418,34 @@ describe('configurePayloadConfig', () => {
 
   afterEach(() => {
     fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('leaves both files intact when another transformer might provide image sizes', async () => {
+    const configPath = path.join(tempDir, 'payload.config.ts')
+    const mediaPath = path.join(tempDir, 'Media.ts')
+    const config = `import { buildConfig } from 'payload'
+import sharp from 'sharp'
+import { Media } from './Media'
+export default buildConfig({ collections: [Media] })`
+    const media = `import { sharpTransformer } from '@payloadcms/transformer-sharp'
+export const Media = {
+  slug: 'media',
+  upload: { imageSizes: [{ name: 'thumb' }], transformers: [sharpTransformer(), otherTransformer()] },
+}`
+    fs.writeFileSync(configPath, config)
+    fs.writeFileSync(mediaPath, media)
+
+    const { configurePayloadConfig } = await import('./payload-config')
+    const result = await configurePayloadConfig(configPath, {
+      formatWithOxfmt: false,
+      removeSharp: true,
+      validateStructure: false,
+    })
+
+    expect(result.success).toBe(false)
+    expect(result.error?.userMessage).toMatch(/media.*imageSizes/)
+    expect(fs.readFileSync(configPath, 'utf-8')).toBe(config)
+    expect(fs.readFileSync(mediaPath, 'utf-8')).toBe(media)
   })
 
   it('applies all transformations in one call (db + storage)', async () => {

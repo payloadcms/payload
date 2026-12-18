@@ -162,6 +162,7 @@ export type ConfigureOptions = {
     envVarName?: string
     type: DatabaseAdapter
   }
+  projectDir?: string
   removeSharp?: boolean
   storage?: StorageAdapter
 } & WriteOptions

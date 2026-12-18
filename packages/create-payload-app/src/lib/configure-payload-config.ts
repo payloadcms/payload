@@ -35,25 +35,6 @@ export async function configurePayloadConfig(args: {
     return
   }
 
-  // Update package.json
-  const packageJsonPath =
-    'projectDir' in args.projectDirOrConfigPath &&
-    path.resolve(args.projectDirOrConfigPath.projectDir, 'package.json')
-
-  if (packageJsonPath && fse.existsSync(packageJsonPath)) {
-    try {
-      updatePackageJson(packageJsonPath, {
-        databaseAdapter: args.dbType,
-        packageName: args.packageJsonName,
-        removeSharp: args.sharp === false,
-        storageAdapter: args.storageAdapter,
-      })
-    } catch (err: unknown) {
-      warning(`Unable to configure Payload in package.json`)
-      warning(err instanceof Error ? err.message : '')
-    }
-  }
-
   // Update payload.config.ts
   try {
     let payloadConfigPath: string | undefined
@@ -81,17 +62,42 @@ export async function configurePayloadConfig(args: {
         envVarName,
       },
       formatWithOxfmt: true,
+      projectDir:
+        'projectDir' in args.projectDirOrConfigPath
+          ? args.projectDirOrConfigPath.projectDir
+          : undefined,
       removeSharp: args.sharp === false,
       storage: args.storageAdapter,
       validateStructure: false,
     })
 
-    if (!result.success && result.error) {
-      warning(`Unable to update payload.config.ts: ${result.error.userMessage}`)
+    if (!result.success) {
+      warning(`Unable to update payload.config.ts: ${result.error?.userMessage ?? 'Unknown error'}`)
+      return
     }
   } catch (err: unknown) {
     warning(
       `Unable to update payload.config.ts with plugins: ${err instanceof Error ? err.message : ''}`,
     )
+    return
+  }
+
+  // Remove the Sharp dependency only after its config changes succeed.
+  const packageJsonPath =
+    'projectDir' in args.projectDirOrConfigPath &&
+    path.resolve(args.projectDirOrConfigPath.projectDir, 'package.json')
+
+  if (packageJsonPath && fse.existsSync(packageJsonPath)) {
+    try {
+      updatePackageJson(packageJsonPath, {
+        databaseAdapter: args.dbType,
+        packageName: args.packageJsonName,
+        removeSharp: args.sharp === false,
+        storageAdapter: args.storageAdapter,
+      })
+    } catch (err: unknown) {
+      warning(`Unable to configure Payload in package.json`)
+      warning(err instanceof Error ? err.message : '')
+    }
   }
 }
