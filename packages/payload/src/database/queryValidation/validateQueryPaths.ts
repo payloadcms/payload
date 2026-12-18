@@ -44,6 +44,16 @@ export async function validateQueryPaths({
   versionFields,
   where,
 }: Args): Promise<void> {
+  // Keep the original query object: validating related fields can add read
+  // constraints that must remain on the expression executed by the adapter.
+  if (
+    polymorphicJoin &&
+    collectionConfig &&
+    !canMatchJoinCollection({ collectionSlug: collectionConfig.slug, where })
+  ) {
+    return
+  }
+
   const fields = versionFields || (globalConfig || collectionConfig).flattenedFields
 
   if (typeof where === 'object') {
@@ -120,4 +130,46 @@ export async function validateQueryPaths({
       throw new QueryError(errors)
     }
   }
+}
+
+/** Only an explicit discriminator can rule out a target collection. */
+function canMatchJoinCollection({
+  collectionSlug,
+  where,
+}: {
+  collectionSlug: string
+  where: Where
+}): boolean {
+  if (!where || typeof where !== 'object' || Array.isArray(where)) {
+    return true
+  }
+
+  for (const [key, constraint] of Object.entries(where)) {
+    if (
+      key === 'relationTo' &&
+      constraint &&
+      typeof constraint === 'object' &&
+      !Array.isArray(constraint) &&
+      Object.keys(constraint).length === 1 &&
+      typeof constraint.equals === 'string' &&
+      constraint.equals !== collectionSlug
+    ) {
+      return false
+    }
+
+    // Adapters omit empty logical groups. They cannot prove a branch false.
+    if (
+      ['and', 'or'].includes(key.toLowerCase()) &&
+      Array.isArray(constraint) &&
+      constraint.length
+    ) {
+      const matches = constraint.map((condition) =>
+        canMatchJoinCollection({ collectionSlug, where: condition }),
+      )
+      if (key.toLowerCase() === 'and' ? matches.includes(false) : !matches.includes(true)) {
+        return false
+      }
+    }
+  }
+  return true
 }
