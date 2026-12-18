@@ -8,14 +8,14 @@ import toSnakeCase from 'to-snake-case'
 import type { DrizzleAdapter } from '../types.js'
 import type { BaseSQLiteAdapter } from './types.js'
 
-import { upsertRow } from '../upsertRow/index.js'
 import { getPrimaryDb } from '../utilities/getPrimaryDb.js'
 import { getTransaction } from '../utilities/getTransaction.js'
 import { markWrite } from '../utilities/readAfterWrite.js'
 
 // Serialize cold-start row creation per adapter instance to avoid unnecessary
-// SQLITE_BUSY contention within the same process, while a DB transaction below
-// serializes cold-start creation across separate SQLite connections.
+// SQLITE_BUSY contention within the same process, while a single atomic
+// INSERT ... SELECT ... WHERE NOT EXISTS statement below prevents duplicate rows
+// across separate SQLite connections and remains compatible with Cloudflare D1.
 const pendingInits = new WeakMap<object, Promise<void>>()
 
 /**
@@ -129,10 +129,6 @@ export async function updateJobStatsScheduledRun(
     updatedAt: lastScheduledRun,
   }
 
-  const globalConfig = this.payload.globals.config.find(
-    (config) => config.slug === jobStatsGlobalSlug,
-  )
-
   const initOrUpdate = async () => {
     if (hasActiveTransaction) {
       if (await runAtomicUpdate(db)) {
@@ -147,25 +143,34 @@ export async function updateJobStatsScheduledRun(
       return
     }
 
-    await db.transaction(async (tx) => {
-      const txDb = tx as unknown as LibSQLDatabase
-      if (await runAtomicUpdate(txDb)) {
-        return
-      }
-      if (globalConfig) {
-        await upsertRow({
-          adapter,
-          data: initialData,
-          db: txDb,
-          fields: globalConfig.flattenedFields,
-          globalSlug: jobStatsGlobalSlug,
-          ignoreResult: true,
-          operation: 'create',
-          req,
-          tableName,
-        })
-      }
-    })
+    const initialStatsJSON = JSON.stringify(initialData.stats)
+    const statsCol = sql.identifier(table.stats.name)
+    const createdAtCol = sql.identifier(table.createdAt.name)
+    const updatedAtCol = sql.identifier(table.updatedAt.name)
+
+    // Avoid db.transaction() here: Cloudflare D1 rejects explicit BEGIN/COMMIT
+    // statements through Worker bindings. A single INSERT ... SELECT ... WHERE NOT EXISTS
+    // executes atomically in both SQLite/libSQL and D1 without creating duplicate rows.
+    if (typeof table.id?.defaultFn === 'function') {
+      const idCol = sql.identifier(table.id.name)
+      await db.run(sql`
+        INSERT INTO ${table} (${idCol}, ${statsCol}, ${createdAtCol}, ${updatedAtCol})
+        SELECT ${table.id.defaultFn()}, ${initialStatsJSON}, ${lastScheduledRun}, ${lastScheduledRun}
+        WHERE NOT EXISTS (SELECT 1 FROM ${table})
+      `)
+    } else {
+      await db.run(sql`
+        INSERT INTO ${table} (${statsCol}, ${createdAtCol}, ${updatedAtCol})
+        SELECT ${initialStatsJSON}, ${lastScheduledRun}, ${lastScheduledRun}
+        WHERE NOT EXISTS (SELECT 1 FROM ${table})
+      `)
+    }
+
+    // Re-run atomic update in case another connection inserted the initial row first
+    // with a different queue/slug.
+    if (!(await runAtomicUpdate(db))) {
+      markWrite(adapter)
+    }
   }
 
   if (hasActiveTransaction) {
