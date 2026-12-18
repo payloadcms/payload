@@ -215,6 +215,12 @@ export interface Config {
     'payload-llm-instructions': PayloadLlmInstruction;
   };
   collectionsJoins: {
+    categories: {
+      arrayWithIDs: 'posts';
+    };
+    posts: {
+      linkedCategories: 'categories';
+    };
     'virtual-linked-projects': {
       roles: 'virtual-linked-roles';
     };
@@ -521,6 +527,11 @@ export interface Category {
       time1Image?: (string | null) | Post;
     };
   };
+  arrayWithIDs?: {
+    docs?: (string | Post)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -552,6 +563,11 @@ export interface Post {
   id: string;
   title: string;
   category?: (string | null) | Category;
+  linkedCategories?: {
+    docs?: (string | Category)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   categoryID?:
     | {
         [k: string]: unknown;
@@ -637,6 +653,9 @@ export interface Post {
     | {
         text?: string | null;
         textLocalized?: string | null;
+        details?: {
+          title?: string | null;
+        };
         id?: string | null;
       }[]
     | null;
@@ -1805,6 +1824,7 @@ export interface CategoriesSelect<T extends boolean = true> {
               time1Image?: T;
             };
       };
+  arrayWithIDs?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1889,6 +1909,7 @@ export interface CategoriesCustomIdSelect<T extends boolean = true> {
 export interface PostsSelect<T extends boolean = true> {
   title?: T;
   category?: T;
+  linkedCategories?: T;
   categoryID?: T;
   categoryTitle?: T;
   categorySimpleText?: T;
@@ -1977,6 +1998,11 @@ export interface PostsSelect<T extends boolean = true> {
     | {
         text?: T;
         textLocalized?: T;
+        details?:
+          | T
+          | {
+              title?: T;
+            };
         id?: T;
       };
   arrayWithIDsLocalized?:
