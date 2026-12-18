@@ -1504,6 +1504,12 @@ The `internalDocToHref` option of `LinkJSXConverter`, `LinkHTMLConverter`, `Link
 
 The default converters already handle internal links, so you can usually remove `LinkJSXConverter` from your custom converters. Links are populated at the default `depth` of 1. Internal links without a frontend URL render with an `href` of `#`, or an empty `href` in Markdown.
 
+The codemod removes `internalDocToHref` from inline options and leaves a TODO comment in its place, but it can't move the logic to `generateFrontendURL` for you:
+
+```sh
+npx @payloadcms/codemod --transform remove-lexical-internal-doc-to-href
+```
+
 ### Lexical now uses the upstream Markdown package
 
 `@payloadcms/richtext-lexical` no longer ships a vendored copy of `@lexical/markdown`. The package is now a direct dependency, every `@lexical/*` package was upgraded from `0.41.0` to `0.53.0`, and `@payloadcms/richtext-lexical/lexical/markdown` is a pure passthrough of `@lexical/markdown`.
