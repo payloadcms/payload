@@ -78,6 +78,11 @@ export function PopupScrollArea({
 
   const revealFocus = (event: FocusEvent<HTMLDivElement>) => {
     const scroll = event.currentTarget
+    // Focus events from nested popovers also bubble to the parent scroll area.
+    if (event.target.closest('.popup__content') !== scroll.closest('.popup__content')) {
+      return
+    }
+
     const row = event.target.getBoundingClientRect()
     const viewport = scroll.getBoundingClientRect()
     const up = scroll.parentElement?.querySelector<HTMLElement>('[data-scroll-arrow="up"]')

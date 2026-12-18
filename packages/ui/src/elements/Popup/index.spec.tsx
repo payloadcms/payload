@@ -481,6 +481,49 @@ function runPopupTests({ isShadowRoot }: { isShadowRoot: boolean }) {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  test('should notify each searchable menu once when tabbing out of the menu chain', async () => {
+    const onClose = vi.fn()
+    const onNestedClose = vi.fn()
+    const screen = await render(
+      <>
+        <Popup
+          button="Actions"
+          onToggleClose={onClose}
+          popupType="menu"
+          scrollArrows
+          scrollHeader={<input aria-label="Search actions" />}
+        >
+          <Popup
+            button="More actions"
+            onToggleClose={onNestedClose}
+            popupType="menu"
+            scrollArrows
+            scrollHeader={<input aria-label="Search nested actions" />}
+          >
+            <PopupList.Button onClick={() => {}}>Nested action</PopupList.Button>
+          </Popup>
+        </Popup>
+        <button type="button">Outside action</button>
+      </>,
+      { wrapper: Root },
+    )
+    const trigger = screen.getByRole('button', { name: 'Actions', exact: true })
+    await trigger.click()
+    await expectFocus({ locator: screen.getByRole('textbox', { name: 'Search actions' }) })
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}')
+    await expectFocus({ locator: screen.getByRole('textbox', { name: 'Search nested actions' }) })
+    await userEvent.keyboard('{ArrowDown}')
+    const nestedItem = screen.getByRole('menuitem', { name: 'Nested action' })
+    await expectFocus({ locator: nestedItem })
+
+    await userEvent.keyboard('{Tab}')
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+    // The menu also schedules dismissal after native Tab navigation.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onNestedClose).toHaveBeenCalledOnce()
+  })
+
   test('should keep the menu aligned with its trigger when scrolling', async () => {
     const screen = await render(
       <div data-testid="outer-scroll-container" style={{ height: 320, overflow: 'auto' }}>
@@ -572,6 +615,61 @@ function runPopupTests({ isShadowRoot }: { isShadowRoot: boolean }) {
     await last.click()
     expect(onSelect).toHaveBeenCalledWith(80)
     await expect.element(menu).not.toBeInTheDocument()
+  })
+
+  test('should keep the parent scroll position when focus moves into a submenu', async () => {
+    const screen = await render(
+      <Popup
+        button="Actions"
+        popupAriaLabel="Parent actions"
+        popupType="menu"
+        scrollArrows
+        scrollHeader={<div style={{ height: '75vh' }} />}
+      >
+        <PopupList.ButtonGroup>
+          {Array.from({ length: 30 }, (_, index) => (
+            <PopupList.Button key={index} onClick={() => {}}>
+              {`Action ${index + 1}`}
+            </PopupList.Button>
+          ))}
+          <Popup
+            button="More actions"
+            popupAriaLabel="Nested actions"
+            popupType="menu"
+            scrollArrows
+          >
+            <PopupList.ButtonGroup>
+              {Array.from({ length: 80 }, (_, index) => (
+                <PopupList.Button key={index} onClick={() => {}}>
+                  {`Nested action ${index + 1}`}
+                </PopupList.Button>
+              ))}
+            </PopupList.ButtonGroup>
+          </Popup>
+        </PopupList.ButtonGroup>
+      </Popup>,
+      { wrapper: Root },
+    )
+    const trigger = screen.getByRole('button', { name: 'Actions', exact: true })
+    trigger.element().focus()
+    await userEvent.keyboard('{Enter}')
+    await expectFocus({ locator: screen.getByRole('menuitem', { name: 'Action 1', exact: true }) })
+    await userEvent.keyboard('{End}')
+    await expectFocus({ locator: screen.getByRole('menuitem', { name: 'More actions' }) })
+    const parentMenu = screen.getByRole('menu', { name: 'Parent actions' })
+    const parentScroll = parentMenu
+      .element()
+      .querySelector<HTMLElement>('.popup__scroll-container')!
+    await expect.poll(() => parentScroll.scrollTop).toBeGreaterThan(0)
+    const originalScrollTop = parentScroll.scrollTop
+
+    await userEvent.keyboard('{ArrowRight}')
+    const nestedItem = screen.getByRole('menuitem', { name: 'Nested action 1', exact: true })
+    await expectFocus({ locator: nestedItem })
+    expect(nestedItem.element().getBoundingClientRect().top).toBeLessThan(
+      parentScroll.getBoundingClientRect().top,
+    )
+    expect(parentScroll.scrollTop).toBe(originalScrollTop)
   })
 
   test('should close when clicking outside the popup', async () => {

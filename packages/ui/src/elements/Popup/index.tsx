@@ -236,6 +236,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
     side ?? (isSubmenu ? (horizontalAlignProp === 'left' ? 'left' : 'right') : undefined)
 
   const [active, setActiveInternal] = useState(initActive)
+  const activeRef = useRef(initActive)
   const [isOnTop, setIsOnTop] = useState(verticalAlign === 'top')
 
   const setActive = useCallback(
@@ -247,15 +248,22 @@ export const Popup: React.FC<PopupProps> = (props) => {
             id: contentId,
             viaKeyboard,
           })
-          return
+          return false
         }
+        activeRef.current = true
         onToggleOpen?.(true)
       } else {
+        // Native focusout and a queued Tab dismissal can close the same menu before React renders.
+        if (!activeRef.current) {
+          return false
+        }
+        activeRef.current = false
         onToggleClose?.()
         submenuScope.closeActiveBranch()
         parentPopup?.submenuScope.release(contentId)
       }
       setActiveInternal(isActive)
+      return true
     },
     [contentId, isSubmenu, onToggleClose, onToggleOpen, parentPopup, submenuScope],
   )
@@ -264,8 +272,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
     ({ restoreFocus = true }: { restoreFocus?: boolean } = {}) => {
       const trigger = getTrigger()
 
-      setActive(false)
-      if (restoreFocus) {
+      if (setActive(false) && restoreFocus) {
         requestAnimationFrame(() => trigger?.focus())
       }
     },
