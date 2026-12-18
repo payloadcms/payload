@@ -71,6 +71,8 @@ export interface Config {
     'localized-posts': LocalizedPost;
     'versioned-posts': VersionedPost;
     'deep-posts': DeepPost;
+    'array-select': ArraySelect;
+    'array-blocks-select': ArrayBlocksSelect;
     pages: Page;
     points: Point;
     'force-select': ForceSelect;
@@ -91,6 +93,8 @@ export interface Config {
     'localized-posts': LocalizedPostsSelect<false> | LocalizedPostsSelect<true>;
     'versioned-posts': VersionedPostsSelect<false> | VersionedPostsSelect<true>;
     'deep-posts': DeepPostsSelect<false> | DeepPostsSelect<true>;
+    'array-select': ArraySelectSelect<false> | ArraySelectSelect<true>;
+    'array-blocks-select': ArrayBlocksSelectSelect<false> | ArrayBlocksSelectSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     points: PointsSelect<false> | PointsSelect<true>;
     'force-select': ForceSelectSelect<false> | ForceSelectSelect<true>;
@@ -376,6 +380,71 @@ export interface DeepPost {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "array-select".
+ */
+export interface ArraySelect {
+  id: string;
+  title?: string | null;
+  items?:
+    | {
+        label?: string | null;
+        one?: (string | null) | Rel;
+        poly?:
+          | ({
+              relationTo: 'rels';
+              value: string | Rel;
+            } | null)
+          | ({
+              relationTo: 'upload';
+              value: string | Upload;
+            } | null);
+        many?: (string | Rel)[] | null;
+        polyMany?:
+          | (
+              | {
+                  relationTo: 'rels';
+                  value: string | Rel;
+                }
+              | {
+                  relationTo: 'upload';
+                  value: string | Upload;
+                }
+            )[]
+          | null;
+        tags?: string[] | null;
+        weights?: number[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "array-blocks-select".
+ */
+export interface ArrayBlocksSelect {
+  id: string;
+  title?: string | null;
+  items?:
+    | {
+        content?:
+          | {
+              tags?: string[] | null;
+              many?: (string | Rel)[] | null;
+              id?: string | null;
+              blockName?: string | null;
+              blockType: 'tagged';
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
  */
 export interface Page {
@@ -593,6 +662,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'deep-posts';
         value: string | DeepPost;
+      } | null)
+    | ({
+        relationTo: 'array-select';
+        value: string | ArraySelect;
+      } | null)
+    | ({
+        relationTo: 'array-blocks-select';
+        value: string | ArrayBlocksSelect;
       } | null)
     | ({
         relationTo: 'pages';
@@ -878,6 +955,53 @@ export interface DeepPostsSelect<T extends boolean = true> {
               text?: T;
               number?: T;
               id?: T;
+            };
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "array-select_select".
+ */
+export interface ArraySelectSelect<T extends boolean = true> {
+  title?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        one?: T;
+        poly?: T;
+        many?: T;
+        polyMany?: T;
+        tags?: T;
+        weights?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "array-blocks-select_select".
+ */
+export interface ArrayBlocksSelectSelect<T extends boolean = true> {
+  title?: T;
+  items?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              tagged?:
+                | T
+                | {
+                    tags?: T;
+                    many?: T;
+                    id?: T;
+                    blockName?: T;
+                  };
             };
         id?: T;
       };
