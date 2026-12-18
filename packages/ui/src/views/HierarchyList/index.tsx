@@ -469,7 +469,9 @@ export function HierarchyListView(props: ListViewClientProps) {
                   selectedValues={selectedTypes}
                 />
               </div>
-              {!isInDrawer && <LayoutToggle layout={layout} onChange={handleLayoutChange} />}
+              {!isInDrawer && !searchFromURL && (
+                <LayoutToggle layout={layout} onChange={handleLayoutChange} />
+              )}
               {hasCreatePermission && collections.length > 0 && (
                 <CreateDocumentButton
                   buttonStyle="primary"
@@ -493,7 +495,7 @@ export function HierarchyListView(props: ListViewClientProps) {
               )
                 .map(([slug, r]) => `${slug}:${r.result.totalDocs}`)
                 .join(',')}`}
-              layout={layout}
+              layout={searchFromURL ? 'table' : layout}
               onLoadMoreDocuments={loadMoreDocuments}
               parentId={parentId}
               relatedGroups={filteredRelatedGroups}

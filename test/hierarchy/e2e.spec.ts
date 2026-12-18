@@ -741,7 +741,7 @@ test.describe('Hierarchy Sidebar', () => {
   })
 
   test.describe('Folder title edit action', () => {
-    test('should scope the default hierarchy view to the selected folder', async () => {
+    test('should default to By Folder and support filtering across levels in All Folders', async () => {
       const folder = await payload.create({
         collection: 'folders',
         data: { name: 'Default list parent' },
@@ -766,6 +766,26 @@ test.describe('Hierarchy Sidebar', () => {
         const contents = page.locator('.hierarchy-tables')
         await expect(contents.getByText(child.name, { exact: true })).toBeVisible()
         await expect(contents.getByText(unrelatedFolder.name, { exact: true })).toHaveCount(0)
+
+        const all = page.getByRole('button', { name: 'All Folders', exact: true })
+        const byFolder = page.getByRole('button', { name: 'By Folder', exact: true })
+        await expect(byFolder).toBeDisabled()
+        await all.press('Enter')
+        await expect(all).toBeDisabled()
+        await page.goto(foldersURL.list)
+        await expect(all).toBeDisabled()
+        await byFolder.click()
+        await expect(byFolder).toBeDisabled()
+
+        const query = qs.stringify(
+          { where: { parentFolder: { equals: folder.id } } },
+          { addQueryPrefix: true },
+        )
+        await page.goto(`${foldersURL.list}${query}`)
+        await expect(all).toBeDisabled()
+        const table = page.getByRole('grid', { name: 'Folders' })
+        await expect(table.getByText(child.name, { exact: true })).toBeVisible()
+        await expect(table.getByText(unrelatedFolder.name, { exact: true })).toHaveCount(0)
       } finally {
         await payload.delete({ id: child.id, collection: 'folders', overrideAccess: true })
         await payload.delete({

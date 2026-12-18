@@ -15,7 +15,6 @@ import { usePreferences } from '../../providers/Preferences/index.js'
 import { useRouter } from '../../providers/RouterAdapter/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { Button } from '../Button/index.js'
-import { hasHierarchyContents } from '../Hierarchy/hasHierarchyContents.js'
 import './index.css'
 
 const baseClass = 'default-list-view-tabs'
@@ -37,12 +36,9 @@ export const DefaultListViewTabs: React.FC<DefaultListViewTabsProps> = ({
   const { setPreference } = usePreferences()
   const router = useRouter()
   const isTrashEnabled = collectionConfig.trash
-  const hasSingleHierarchyView =
-    viewType !== 'list' && hasHierarchyContents({ collection: collectionConfig })
-  const showHierarchyTab = Boolean(collectionConfig.hierarchy) && !hasSingleHierarchyView
-  const isListActive = viewType === 'list' || (hasSingleHierarchyView && viewType === 'hierarchy')
+  const isHierarchyEnabled = Boolean(collectionConfig.hierarchy)
 
-  if (!isTrashEnabled && !showHierarchyTab) {
+  if (!isTrashEnabled && !isHierarchyEnabled) {
     return null
   }
 
@@ -83,19 +79,17 @@ export const DefaultListViewTabs: React.FC<DefaultListViewTabsProps> = ({
   }
 
   const collectionLabel = getTranslation(collectionConfig?.labels?.plural, i18n)
-  const allButtonLabel = hasSingleHierarchyView
-    ? collectionLabel
-    : `${t('general:all')} ${collectionLabel}`
+  const allButtonLabel = `${t('general:all')} ${collectionLabel}`
   const allButtonId = allButtonLabel.toLowerCase().replace(/\s+/g, '-')
 
   return (
     <div className={baseClass}>
       <Button
-        buttonStyle={isListActive ? 'pill' : 'ghost'}
-        className={[`${baseClass}__button`, isListActive && `${baseClass}__button--active`]
+        buttonStyle={viewType === 'list' ? 'pill' : 'ghost'}
+        className={[`${baseClass}__button`, viewType === 'list' && `${baseClass}__button--active`]
           .filter(Boolean)
           .join(' ')}
-        disabled={isListActive}
+        disabled={viewType === 'list'}
         el="button"
         id={allButtonId}
         onClick={() => handleViewChange('list')}
@@ -103,7 +97,7 @@ export const DefaultListViewTabs: React.FC<DefaultListViewTabsProps> = ({
         {allButtonLabel}
       </Button>
 
-      {showHierarchyTab && (
+      {isHierarchyEnabled && (
         <Button
           buttonStyle={viewType === 'hierarchy' ? 'pill' : 'ghost'}
           className={[

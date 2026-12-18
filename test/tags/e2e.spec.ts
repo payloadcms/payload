@@ -241,7 +241,8 @@ test.describe('Tags', () => {
     const header = page.locator('.hierarchy-list-header')
 
     await expect(header.getByRole('heading', { name: 'Tags', exact: true })).toBeVisible()
-    await expect(header.getByRole('button', { name: /^(All Tags|By Tag)$/i })).toHaveCount(0)
+    await expect(header.getByRole('button', { name: 'All Tags', exact: true })).toBeEnabled()
+    await expect(header.getByRole('button', { name: 'By Tag', exact: true })).toBeDisabled()
 
     await expandNode(tree, 'Cuisines')
     await enterParent(tree, 'Italian')
