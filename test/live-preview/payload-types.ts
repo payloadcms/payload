@@ -870,7 +870,6 @@ export interface ConditionalUrl {
     relationTo: 'users';
     value: string | User;
   } | null;
-  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1705,7 +1704,6 @@ export interface ConditionalUrlSelect<T extends boolean = true> {
   enabled?: T;
   createdBy?: T;
   updatedBy?: T;
-  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
 }

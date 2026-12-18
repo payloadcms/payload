@@ -45,6 +45,7 @@ export const handlePreview = async ({
   collectionSlug,
   config,
   data,
+  frontendURL: frontendURLFromArgs,
   globalSlug,
   operation,
   req,
@@ -52,6 +53,8 @@ export const handlePreview = async ({
   collectionSlug?: string
   config: SanitizedConfig
   data: Record<string, unknown>
+  /** The frontend URL of `data`, when the caller already has it. Generated from `data` otherwise. */
+  frontendURL?: null | string
   globalSlug?: string
   operation?: Operation
   req: PayloadRequest
@@ -81,9 +84,9 @@ export const handlePreview = async ({
   if (typeof generatePreviewURL === 'function' && operation !== 'create') {
     try {
       const frontendURL =
-        typeof data.frontendURL === 'string'
-          ? data.frontendURL
-          : await getFrontendURL({ collectionSlug, data, globalSlug, req })
+        frontendURLFromArgs === undefined
+          ? await getFrontendURL({ collectionSlug, data, globalSlug, req })
+          : frontendURLFromArgs
       const result = await generatePreviewURL(data, {
         frontendURL,
         req,

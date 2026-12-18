@@ -70,6 +70,7 @@ export const handleLivePreview = async ({
   collectionSlug,
   config,
   data,
+  frontendURL: frontendURLFromArgs,
   globalSlug,
   operation,
   req,
@@ -77,6 +78,8 @@ export const handleLivePreview = async ({
   collectionSlug?: string
   config: SanitizedConfig
   data: Record<string, unknown>
+  /** The frontend URL of `data`, when the caller already has it. Generated from `data` otherwise. */
+  frontendURL?: null | string
   globalSlug?: string
   operation?: Operation
   req: PayloadRequest
@@ -117,9 +120,9 @@ export const handleLivePreview = async ({
   if (typeof livePreviewConfig?.url === 'function' && operation !== 'create') {
     try {
       const frontendURL =
-        typeof data.frontendURL === 'string'
-          ? data.frontendURL
-          : await getFrontendURL({ collectionSlug, data, globalSlug, req })
+        frontendURLFromArgs === undefined
+          ? await getFrontendURL({ collectionSlug, data, globalSlug, req })
+          : frontendURLFromArgs
       const result = await livePreviewConfig.url({
         collectionConfig,
         data,

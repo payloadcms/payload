@@ -1002,14 +1002,13 @@ test.suite('Collections - Live Preview', suiteOptions, () => {
     expect(livePreviewURL).toBe('/live-preview/static')
   })
 
-  test('should pass the frontendURL from form state to the preview functions', async ({
-    payload,
-  }) => {
+  test('should reuse the frontendURL passed to the preview functions', async ({ payload }) => {
     const req = await createPayloadRequest({ payload })
     const args = {
       collectionSlug: conditionalURLSlug,
       config: payload.config,
-      data: { id: 'unsaved', enabled: true, frontendURL: '/from-form-state' },
+      data: { id: 'unsaved', enabled: true },
+      frontendURL: '/from-form-state',
       operation: 'update' as const,
       req,
     }

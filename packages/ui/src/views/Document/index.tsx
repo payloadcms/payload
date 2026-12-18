@@ -408,10 +408,13 @@ export const renderDocument = async ({
     viewType,
   }
 
+  const frontendURL = await getFrontendURL({ collectionSlug, data: doc, globalSlug, req })
+
   const { isLivePreviewEnabled, livePreviewConfig, livePreviewURL } = await handleLivePreview({
     collectionSlug,
     config,
     data: doc,
+    frontendURL,
     globalSlug,
     operation,
     req,
@@ -421,12 +424,11 @@ export const renderDocument = async ({
     collectionSlug,
     config,
     data: doc,
+    frontendURL,
     globalSlug,
     operation,
     req,
   })
-
-  const frontendURL = await getFrontendURL({ collectionSlug, data: doc, globalSlug, req })
 
   return {
     data: doc,
