@@ -1,7 +1,10 @@
+import type { UploadTransformer } from 'payload'
+
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { ConvertedMedia } from './collections/ConvertedMedia/index.js'
@@ -12,12 +15,7 @@ import { Media } from './collections/Media/index.js'
 import { PlainMedia } from './collections/PlainMedia/index.js'
 import { TransformedMedia } from './collections/TransformedMedia/index.js'
 import { TrashMedia } from './collections/TrashMedia/index.js'
-import {
-  convertedMediaSlug,
-  flipStagePlannedMimeTypes,
-  flipStageRuns,
-  transformedMediaSlug,
-} from './shared.js'
+import { flipStagePlannedMimeTypes, flipStageRuns } from './shared.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const migrationDir = process.env.FILE_VERSIONING_MIGRATION_DIR
@@ -41,60 +39,50 @@ const migrationDb = migrationDir
       })
   : undefined
 
+/** Claims the saved flip key and records the file state seen by the stage. */
+const flipStage: UploadTransformer = {
+  slug: 'flip-stage',
+  canTransform: ({ doc, operation }) => {
+    if (operation === 'upload') {
+      flipStagePlannedMimeTypes.push(doc.mimeType)
+    }
+    return { canTransform: true, handledTransformKeys: ['flip'] }
+  },
+  mimeTypes: ['image/*'],
+  transformFile: ({ doc, originalDoc }) => {
+    flipStageRuns.push(doc._transforms?.flip, originalDoc._transforms?.flip)
+    return Promise.resolve({ status: 'continue' })
+  },
+}
+
 export default buildConfigWithDefaults({
   config: {
     collections: hasLegacySchema
       ? [LegacyMedia]
       : [
           Media,
-          DraftMedia,
+          withUploadConfig({
+            collection: DraftMedia,
+            upload: { transformers: [sharpTransformer()] },
+          }),
           LocalizedMedia,
-          TransformedMedia,
-          ConvertedMedia,
+          withUploadConfig({
+            collection: TransformedMedia,
+            upload: {
+              imageSizes: [{ name: 'small', height: 200, width: 200 }],
+              transformers: [sharpTransformer(), flipStage],
+            },
+          }),
+          withUploadConfig({
+            collection: ConvertedMedia,
+            upload: {
+              transformers: [sharpTransformer({ formatOptions: { format: 'jpeg' } }), flipStage],
+            },
+          }),
           TrashMedia,
           PlainMedia,
         ],
     localization: { defaultLocale: 'en', locales: ['en', 'de'] },
-    upload: {
-      transformers: hasLegacySchema
-        ? []
-        : [
-            sharpTransformer({
-              collections: {
-                [convertedMediaSlug]: {
-                  formatOptions: { format: 'jpeg' },
-                },
-                [transformedMediaSlug]: {
-                  variants: [{ name: 'small', height: 200, width: 200 }],
-                },
-              },
-            }),
-            // Claims `flip` on transformed and converted media and records what it sees. It keeps
-            // the file.
-            {
-              slug: 'flip-stage',
-              canTransform: ({ collectionSlug, doc, operation }) => {
-                if (
-                  collectionSlug !== transformedMediaSlug &&
-                  collectionSlug !== convertedMediaSlug
-                ) {
-                  return false
-                }
-
-                if (operation === 'upload') {
-                  flipStagePlannedMimeTypes.push(doc.mimeType)
-                }
-
-                return { canTransform: true, handledTransformKeys: ['flip'] }
-              },
-              mimeTypes: ['image/*'],
-              transformFile: ({ doc, originalDoc }) => {
-                flipStageRuns.push(doc._transforms?.flip, originalDoc._transforms?.flip)
-                return Promise.resolve({ status: 'continue' })
-              },
-            },
-          ],
-    },
     ...(migrationDb ? { db: migrationDb } : {}),
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   },

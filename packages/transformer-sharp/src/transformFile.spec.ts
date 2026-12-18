@@ -4,7 +4,7 @@ import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import type { SharpCollectionConfig } from './types.js'
+import type { SharpTransformerOptions } from './types.js'
 
 import { createTransformFile } from './transformFile.js'
 
@@ -19,11 +19,11 @@ const runMain = ({
 }: {
   doc?: Record<string, unknown>
   file: File
-  sharpConfig: SharpCollectionConfig
+  sharpConfig: SharpTransformerOptions
 }) => {
   const source = createFileSource({ file })
 
-  return createTransformFile({ collections: { media: sharpConfig }, sharpDependency: sharp })({
+  return createTransformFile({ options: sharpConfig, sharpDependency: sharp })({
     collectionSlug: 'media',
     doc,
     file,
@@ -84,6 +84,18 @@ describe('createTransformFile', () => {
       const metadata = await sharp(await toBuffer(result.file!)).metadata()
       expect(metadata.width).toBe(20)
       expect(metadata.height).toBe(20)
+    })
+
+    it('preserves JPEG density when withMetadata is the only adjustment', async () => {
+      const buffer = await makeImageBuffer({ height: 20, width: 20 })
+      const jpeg = await sharp(buffer).withMetadata({ density: 150 }).jpeg().toBuffer()
+      const file = new File([jpeg], 'photo.jpg', { type: 'image/jpeg' })
+
+      const result = await runMain({ file, sharpConfig: { withMetadata: true } })
+
+      expect(result.file).toBeInstanceOf(File)
+      const metadata = await sharp(await toBuffer(result.file!)).metadata()
+      expect(metadata.density).toBe(150)
     })
 
     it.each([

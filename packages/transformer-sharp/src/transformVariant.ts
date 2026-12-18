@@ -1,7 +1,6 @@
 import type {
   Document,
   FileSource,
-  ImageSize,
   PayloadRequest,
   ProbedImageSize,
   TransformVariantArgs,
@@ -9,7 +8,13 @@ import type {
 } from 'payload'
 import type { SharpOptions } from 'sharp'
 
-import type { SharpCollectionConfig, SharpDependency } from './types.js'
+import type { ImageResizeAction } from './getImageResizeAction.js'
+import type {
+  ImageUploadFormatOptions,
+  SharpDependency,
+  SharpImageSize,
+  SharpTransformerOptions,
+} from './types.js'
 
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { createSharpFromSource, probeSource } from './createSharpFromSource.js'
@@ -17,7 +22,11 @@ import { getImageResizeAction } from './getImageResizeAction.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
 import { probeImageFile } from './probeImage.js'
 import { getSavedFocalPoint } from './readSavedTransforms.js'
-import { sanitizeResizeConfig } from './sanitizeResizeConfig.js'
+import {
+  resolveVariantFormat,
+  resolveVariantOptions,
+  sizeUsesFocalPoint,
+} from './resolveVariantOptions.js'
 
 /** The MIME type of each `formatOptions.format` that Sharp writes. */
 const FORMAT_MIME_TYPES: Record<string, string> = {
@@ -41,10 +50,10 @@ const FORMAT_MIME_TYPES: Record<string, string> = {
  * `signal` aborts, the call throws before its next read or encode.
  */
 export function createTransformVariant({
-  collections,
+  options,
   sharpDependency,
 }: {
-  collections: Partial<Record<string, SharpCollectionConfig>>
+  options: SharpTransformerOptions
   sharpDependency: SharpDependency
 }): (args: TransformVariantArgs) => Promise<TransformVariantResult> {
   return async function transformVariant({
@@ -57,23 +66,21 @@ export function createTransformVariant({
   }) {
     signal.throwIfAborted()
 
-    const collectionUpload = collections[collectionSlug] ?? {}
-    const sizeConfig = collectionUpload.variants?.find(({ name }) => name === variantName)
-    const originalDimensions = sizeConfig
+    const upload = req.payload.collections[collectionSlug]?.config.upload
+    const size = upload?.imageSizes?.find(({ name }) => name === variantName)
+    const originalDimensions = size
       ? await probeSource({ sharpDependency, source: originalSource })
       : undefined
 
     signal.throwIfAborted()
 
-    if (!sizeConfig || !originalDimensions) {
+    if (!size || !originalDimensions) {
       return { status: 'skip' }
     }
 
-    const imageResizeConfig = sanitizeResizeConfig(sizeConfig)
-    // Same precedence `init()` applies: Sharp's setting, else the collection's own `focalPoint`.
+    const imageResizeConfig = resolveVariantOptions({ size, variants: options.variants })
     const isFocalPointEnabled =
-      (collectionUpload.focalPoint ??
-        req.payload.collections[collectionSlug]?.config.upload?.focalPoint) !== false
+      upload?.focalPoint !== false && sizeUsesFocalPoint({ size: imageResizeConfig })
     const resizeAction = getImageResizeAction({
       dimensions: originalDimensions,
       // Whether a size may use a focal point. It is used only when one is saved.
@@ -86,46 +93,47 @@ export function createTransformVariant({
     }
 
     const file = await resizeFromSource({
-      canUseFocalPoint: resizeAction === 'resizeWithFocalPoint',
       doc,
       imageResizeConfig,
       originalDimensions,
       req,
+      resizeAction,
       sharpDependency,
       signal,
       source: originalSource,
-      withMetadata: collectionUpload.withMetadata,
+      withMetadata: options.withMetadata,
     })
-    const size = await probeImageFile({ file, sharpDependency })
+    const dimensions = await probeImageFile({ file, sharpDependency })
 
-    return { file, height: size?.height, status: 'complete', width: size?.width }
+    return { file, height: dimensions?.height, status: 'complete', width: dimensions?.width }
   }
 }
 
 /** One size from the source: a cut around the saved focal point, or a resize with its config. */
 async function resizeFromSource({
-  canUseFocalPoint,
   doc,
   imageResizeConfig,
   originalDimensions,
   req,
+  resizeAction,
   sharpDependency,
   signal,
   source,
   withMetadata,
 }: {
-  canUseFocalPoint: boolean
   doc: Readonly<Document>
-  imageResizeConfig: ImageSize
+  imageResizeConfig: SharpImageSize
   originalDimensions: ProbedImageSize
   req: PayloadRequest
+  resizeAction: Exclude<ImageResizeAction, 'omit'>
   sharpDependency: SharpDependency
   /** Checked before each encode, so an aborted upload stops before the expensive work. */
   signal: AbortSignal
   source: FileSource
-  withMetadata: SharpCollectionConfig['withMetadata']
+  withMetadata: SharpTransformerOptions['withMetadata']
 }): Promise<File> {
-  const focalPoint = canUseFocalPoint ? getSavedFocalPoint({ doc }) : undefined
+  const focalPoint =
+    resizeAction === 'resizeWithFocalPoint' ? getSavedFocalPoint({ doc }) : undefined
   const sharpOptions: SharpOptions = ANIMATED_MIME_TYPES.includes(source.mimeType)
     ? { animated: true }
     : {}
@@ -135,21 +143,12 @@ async function resizeFromSource({
   ).rotate()
   const originalImageMeta = await sharpBase.metadata()
 
-  let adjustedDimensions = { ...originalDimensions }
-
-  if ([5, 6, 7, 8].includes(originalImageMeta.orientation!)) {
-    adjustedDimensions = {
-      height: originalDimensions.width,
-      width: originalDimensions.height,
-    }
-  }
-
   let resized = sharpBase.clone()
 
   if (focalPoint) {
     let { height: resizeHeight, width: resizeWidth } = imageResizeConfig
 
-    const originalAspectRatio = adjustedDimensions.width / adjustedDimensions.height
+    const originalAspectRatio = originalDimensions.width / originalDimensions.height
 
     if (resizeHeight && !resizeWidth) {
       resizeWidth = Math.round(resizeHeight * originalAspectRatio)
@@ -158,10 +157,10 @@ async function resizeFromSource({
       resizeHeight = Math.round(resizeWidth / originalAspectRatio)
     }
     if (!resizeHeight) {
-      resizeHeight = originalImageMeta.height
+      resizeHeight = originalDimensions.height
     }
     if (!resizeWidth) {
-      resizeWidth = originalImageMeta.width
+      resizeWidth = originalDimensions.width
     }
 
     const resizeAspectRatio = resizeWidth / resizeHeight
@@ -212,17 +211,20 @@ async function resizeFromSource({
       top: Math.floor(topBound),
       width: resizeWidth,
     })
-  } else {
+  } else if (resizeAction !== 'retain') {
     resized = resized.resize(imageResizeConfig)
   }
 
-  if (imageResizeConfig.formatOptions) {
-    resized = resized.toFormat(
-      imageResizeConfig.formatOptions.format,
-      imageResizeConfig.formatOptions.options,
-    )
+  const encoding = resolveVariantFormat({
+    format: imageResizeConfig.format,
+    formatOptions: imageResizeConfig.formatOptions,
+    quality: imageResizeConfig.quality,
+    source: originalImageMeta,
+  })
+  if (encoding) {
+    resized = resized.toFormat(encoding.format, encoding.options)
   }
-  if (imageResizeConfig.trimOptions) {
+  if (resizeAction !== 'retain' && imageResizeConfig.trimOptions) {
     resized = resized.trim(imageResizeConfig.trimOptions)
   }
 
@@ -232,7 +234,7 @@ async function resizeFromSource({
 
   return new File([outputData], source.filename, {
     type: getVariantMimeType({
-      imageResizeConfig,
+      format: encoding?.format,
       mimeType: source.mimeType,
       writtenFormat: info.format,
     }),
@@ -248,20 +250,21 @@ async function resizeFromSource({
  * stages are chosen by this type, so a WebP size reaches the stages that accept WebP.
  */
 function getVariantMimeType({
-  imageResizeConfig,
+  format,
   mimeType,
   writtenFormat,
 }: {
-  imageResizeConfig: ImageSize
+  format?: ImageUploadFormatOptions['format']
   mimeType: string
   /** The `format` from Sharp's output info. */
   writtenFormat: string | undefined
 }): string {
-  const format = imageResizeConfig.formatOptions?.format
   const formatName = typeof format === 'string' ? format : format?.id
 
   if (writtenFormat === 'heif') {
-    return formatName === 'avif' ? 'image/avif' : 'image/heif'
+    return formatName === 'avif' || (!formatName && mimeType === 'image/avif')
+      ? 'image/avif'
+      : 'image/heif'
   }
 
   return (

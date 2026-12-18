@@ -7,6 +7,7 @@ import type { FileSizes, VariantsOwner } from '../types.js'
 import { ValidationError } from '../../errors/ValidationError.js'
 import { getHookVariantOwners, getVariantOwners } from '../getVariantOwners.js'
 import { isRequestTimeFile } from '../isRequestTimeFile.js'
+import { getCollectionTransformers } from '../transformers/getCollectionTransformers.js'
 import {
   getCandidateTransformers,
   getCanTransformResult,
@@ -318,9 +319,9 @@ export async function planUploadPipeline({
   mimeType,
   ...planArgs
 }: { mimeType: string } & PlanArgs): Promise<UploadPlan> {
-  const { req } = planArgs
+  const { collectionSlug, req } = planArgs
   const canTransformArgs = getUploadCanTransformArgs({ ...planArgs, mimeType })
-  const transformers = req.payload.config.upload?.transformers ?? []
+  const transformers = getCollectionTransformers({ collectionSlug, req })
   const plan = await planTransformerPipeline({
     args: canTransformArgs,
     capability: 'transformFile',
@@ -348,7 +349,7 @@ export function planVariantStages({
   ownerTransformer: UploadTransformer
   variantName: string
 } & Omit<PlanArgs, 'pipelineDoc'>): Promise<PlannedTransformerPipeline> {
-  const transformers = (planArgs.req.payload.config.upload?.transformers ?? []).filter(
+  const transformers = getCollectionTransformers(planArgs).filter(
     (transformer) => transformer !== ownerTransformer,
   )
 
@@ -626,7 +627,7 @@ function getRequestTimeOwnerMessage({
   owners: VariantsOwner[]
   req: PayloadRequest
 }): string | undefined {
-  const transformers = req.payload.config.upload?.transformers ?? []
+  const transformers = getCollectionTransformers({ collectionSlug, req })
   const requestTimeSlugs = owners
     .filter(
       ({ slug }) =>

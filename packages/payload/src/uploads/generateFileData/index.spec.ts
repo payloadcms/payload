@@ -417,9 +417,12 @@ describe('generateFileData - client uploads without full contents', () => {
     Required<Pick<Parameters<typeof generateFileData>[0], 'fetchFullClientUpload'>> & {
       size: number
       transformers?: UploadTransformer[]
-    }) =>
-    generateFileData({
-      collection: createCollection(),
+    }) => {
+    const collection = createCollection({
+      transformers: transformers ?? [{ slug: 'accepting', mimeTypes: ['video/*'], transformFile }],
+    })
+    return generateFileData({
+      collection,
       config: {} as SanitizedConfig,
       data: {},
       fetchFullClientUpload,
@@ -434,20 +437,14 @@ describe('generateFileData - client uploads without full contents', () => {
           uploadReference: { prefix: '' },
         },
         payload: {
-          collections: { media: { config: { fields: [], upload: {} } } },
-          config: {
-            routes: { api: '/api' },
-            upload: {
-              transformers: transformers ?? [
-                { slug: 'accepting', mimeTypes: ['video/*'], transformFile },
-              ],
-            },
-          },
+          collections: { media: collection },
+          config: { routes: { api: '/api' } },
           db: { findOne: vi.fn(async () => null) },
           logger: { error: vi.fn(), warn: vi.fn() },
         },
       } as unknown as PayloadRequest,
     })
+  }
 
   it('should run the content checks on the downloaded file before transformers get it', async () => {
     const malformedMedia = Buffer.concat([
@@ -556,6 +553,7 @@ describe('generateFileData - client uploads read by byte ranges', () => {
       focalPoint: false,
       handlers: [handler],
       staticDir: os.tmpdir(),
+      transformers,
       variantOwners,
       variants: [{ name: 'thumbnail' }],
       ...(mimeTypes && { mimeTypes }),
@@ -578,7 +576,7 @@ describe('generateFileData - client uploads read by byte ranges', () => {
         headers: new Headers(),
         payload: {
           collections: { media: { config: { fields: [], upload } } },
-          config: { routes: { api: '/api' }, upload: { transformers } },
+          config: { routes: { api: '/api' } },
           db: { findOne: vi.fn(async () => null) },
           logger,
         },
@@ -787,11 +785,17 @@ describe('generateFileData - _transforms claims', () => {
     vi.clearAllMocks()
   })
 
-  type RunArgs = { data: object; file?: object; originalDoc?: object; transformers?: object[] }
+  type RunArgs = {
+    data: object
+    file?: object
+    originalDoc?: object
+    transformers?: UploadTransformer[]
+  }
 
-  const run = ({ data, file, originalDoc, transformers = [] }: RunArgs) =>
-    generateFileData({
-      collection: createCollection({ focalPoint: true }),
+  const run = ({ data, file, originalDoc, transformers = [] }: RunArgs) => {
+    const collection = createCollection({ focalPoint: true, transformers })
+    return generateFileData({
+      collection,
       config: {} as SanitizedConfig,
       data,
       fetchFullClientUpload,
@@ -800,11 +804,12 @@ describe('generateFileData - _transforms claims', () => {
       overwriteExistingFiles: true,
       req: {
         file: file && { ...file, size: 5_000_000, uploadReference: { key: 'media/photo.png' } },
-        payload: { config: { upload: { transformers } }, logger: { error: logError } },
+        payload: { collections: { media: collection }, logger: { error: logError } },
         query: {},
         t: (key: string) => key,
       } as unknown as PayloadRequest,
     })
+  }
 
   it.for([
     {
@@ -871,7 +876,7 @@ describe('generateFileData - _transforms claims', () => {
             size: PNG_SIGNATURE.length,
           },
           payload: {
-            config: { upload: { transformers: [requestOnlyStage] } },
+            collections: { media: createCollection({ transformers: [requestOnlyStage] }) },
             logger: { error: vi.fn(), warn: vi.fn() },
           },
         } as unknown as PayloadRequest,

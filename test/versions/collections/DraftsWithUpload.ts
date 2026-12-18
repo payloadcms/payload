@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -12,6 +13,7 @@ export const DraftsWithUpload: CollectionConfig = {
   slug: draftWithUploadCollectionSlug,
   upload: {
     staticDir: path.resolve(dirname, './uploads-draft'),
+    transformers: [sharpTransformer()],
   },
   versions: {
     drafts: true,

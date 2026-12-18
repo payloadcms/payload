@@ -2303,63 +2303,44 @@ Run `npx @payloadcms/codemod --transform migrate-azure-chunk-large-files` to rem
 
 ### Sharp is now an optional file transformer #sharp-moved-out-of-core-into-payloadcmstransformer-sharp
 
-Image resizing is no longer built into `payload` itself. It now ships as an official [file transformer](../upload/transformers), `@payloadcms/transformer-sharp`, that you register under `upload.transformers`.
+Install `@payloadcms/transformer-sharp` and add it to `upload.transformers` on each collection that uses Sharp. The top-level `sharp` property and the global `upload.transformers` list have been removed.
 
-This affects four things:
+- Keep `imageSizes`, `crop`, and `focalPoint` on the collection's upload config. Image sizes accept `name`, `width`, `height`, `admin`, `generateImageName`, and `fit: 'cover' | 'contain'`.
+- Move Sharp's `constructorOptions`, `formatOptions`, `resizeOptions`, `trimOptions`, and `withMetadata` onto the collection's `sharpTransformer` call. Put Sharp size options such as `position`, `background`, `format`, `quality`, and `onSmallerImage` in `sharpTransformer({ variants })` under the matching size name.
+- If you used a beta release with `sharpTransformer({ collections })`, move the processing settings to a Sharp call on each collection. Move each old variant's name, dimensions, and native options to `upload.imageSizes`. Put its Sharp processing settings in the new keyed `variants` object. Enable `dynamic` on the collections that need it.
+- Pass a custom Sharp dependency as `sharpTransformer({ sharp: myCustomSharp })`. Import Sharp-specific types from `@payloadcms/transformer-sharp`.
 
-1. The top-level `sharp` config property has been removed. Passing a Sharp instance now happens through `sharpTransformer({ sharp })` instead.
-2. Per-collection Sharp options — `constructorOptions`, `formatOptions`, `resizeOptions`, `trimOptions`, and `withMetadata` — have been removed from `CollectionConfig['upload']`. They're now authored through `sharpTransformer({ collections })`.
-   - `imageSizes` has also been removed from `CollectionConfig['upload']`. Image sizes are now declared as `variants` on `sharpTransformer({ collections: { <slug>: { variants } } })`. The entries themselves (`name`, `width`, `height`, `generateImageName`, and so on) are unchanged. A collection that still sets `upload.imageSizes` fails the build.
-3. `sharp` is no longer a dependency of `payload` at all (previously a `devDependency`, not a runtime `dependency`). Install `@payloadcms/transformer-sharp` explicitly.
-4. The Sharp-specific types `SharpDependency`, `ImageUploadFormatOptions`, `ImageUploadTrimOptions`, and `SharpImageSizeOptions` are no longer exported from `payload`. Import `SharpDependency` from `@payloadcms/transformer-sharp`. For the option types, use `SharpCollectionConfig['formatOptions']`, `SharpCollectionConfig['trimOptions']`, and `NonNullable<SharpCollectionConfig['variants']>[number]` from the same package.
-
-```sh
-pnpm add @payloadcms/transformer-sharp
-```
+Legacy Sharp `fit: 'contain'` pads to the requested dimensions. Keep that setting in the named Sharp override to preserve padding. On `imageSizes`, `fit: 'contain'` fits within the dimensions without padding, like Sharp's `fit: 'inside'`. Use a named Sharp override for `fit: 'fill'`.
 
 ```diff
+- import sharp from 'sharp'
 + import { sharpTransformer } from '@payloadcms/transformer-sharp'
-  import { buildConfig } from 'payload'
 
   export default buildConfig({
-    collections: [
-      {
-        slug: 'media',
-        upload: {
--         resizeOptions: { width: 2048, height: 2048 },
--         imageSizes: [{ name: 'thumbnail', width: 400, height: 300 }],
-        },
-      },
-    ],
 -   sharp,
-    upload: {
-+     transformers: [
-+       sharpTransformer({
-+         sharp,
-+         collections: {
-+           media: {
-+             resizeOptions: { width: 2048, height: 2048 },
-+             variants: [{ name: 'thumbnail', width: 400, height: 300 }],
-+           },
-+         },
-+       }),
-+     ],
-    },
+    collections: [{
+      slug: 'media',
+      fields: [],
+      upload: {
+-       resizeOptions: { width: 2048 },
+-       imageSizes: [{ name: 'thumbnail', width: 320, height: 240, fit: 'contain', formatOptions: { format: 'webp' } }],
++       imageSizes: [{ name: 'thumbnail', width: 320, height: 240 }],
++       transformers: [sharpTransformer({
++         resizeOptions: { width: 2048 },
++         variants: { thumbnail: { fit: 'contain', formatOptions: { format: 'webp' } } },
++       })],
+      },
+    }],
   })
 ```
 
-Run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer` to migrate automatically. The codemod moves a top-level `sharp` dependency and inline collection Sharp options — including `crop` and `focalPoint` — into `sharpTransformer({ collections })` (writing `imageSizes` as `variants`), appends to an existing `upload.transformers` array if you already have one, and leaves anything it can't safely rewrite in place with a note — for example, a `collections` array built by a function call, or a collection defined outside the `buildConfig` call. Review those manually. For a config that already registers `sharpTransformer`, it only renames `imageSizes` to `variants` inside the existing `sharpTransformer` call and flags a leftover top-level `sharp` property; it doesn't move any remaining collection options.
+Run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer` for static v3 configs with a top-level `sharp` dependency or collection-level Sharp options. Migrate a collection manually if you share it between configs, change its upload settings after declaration, or import it from another workspace package. If the codemod flags a computed Sharp option, migrate it manually and preserve the order in which the config evaluates its values. If a collection declares only `imageSizes`, verify that its transformer or plugin provides them.
 
-Your `variants`, `crop`, and `focalPoint` are readable at `collection.upload.variants`/`.crop`/`.focalPoint` on the **sanitized** config (for example `req.payload.collections.media.config.upload.variants`). Code that read the sanitized `upload.imageSizes` in 3.x must read `upload.variants` instead. `sharpTransformer` writes a projection of what you configure back onto the sanitized collection at startup, so the Admin Panel and the rest of core see the same configuration. For a collection configured on `sharpTransformer`, a `crop` or `focalPoint` set on the transformer replaces the collection's own value; one left unset there keeps the collection's. Neither `imageSizes` nor `variants` can be set on the collection at all.
+The codemod leaves configs with a global `upload.transformers` list unchanged. If you used the v4 beta, move each transformer to the collections that need it and preserve their order.
 
-If you inject a custom Sharp build or version, pass it the same way:
+For an image service plugin, list the supported image types in the provider's `mimeTypes` and return the collection's size names as `variants` from `init({ collection })`. Attach the provider to each selected collection before transformer initialization. See [Sizes with no stored file](../upload/transformers#sizes-with-no-stored-file).
 
-```diff
-- buildConfig({ sharp: myCustomSharp })
-+ sharpTransformer({ sharp: myCustomSharp })
-```
-
-`sharpTransformer` can also resize images at request time (`/api/media/file/photo.png?width=400`). This is new in Payload 4 and **disabled by default**, so a migrated config keeps serving only the original file and your pre-generated `variants`. The codemod doesn't enable it. To opt in, pass `dynamic: true` or `dynamic: { collections: ['media'] }` — see [Dynamic (request-time) resizing](../upload/transformers#dynamic-request-time-resizing), and [Securing dynamic resizing](../upload/transformers#securing-dynamic-resizing) before enabling it on a publicly readable collection.
+`sharpTransformer` can also resize images at request time, for example at `/api/media/file/photo.png?width=400`. This is off by default. See [Dynamic resizing](../upload/transformers#dynamic-request-time-resizing).
 
 #### Upload image data now uses variants
 
@@ -2411,9 +2392,9 @@ payload migrate
 
 On MongoDB the migration renames `sizes` (and `version.sizes` on versions) with `$rename` and re-creates the indexes on those fields under the new path. Run the migration before the upgraded app writes to upload documents.
 
-#### The file endpoint changes once any transformer is registered
+#### The file endpoint changes for collections with transformers
 
-Registering any transformer under `upload.transformers` — including `sharpTransformer()` with dynamic resizing off — routes every file request through the transformer-aware handler:
+Registering any transformer under `upload.transformers` — including `sharpTransformer()` with dynamic resizing off — routes the collection’s file requests through the transformer-aware handler:
 
 - A file must belong to an upload document to be served. A file that exists in storage without a matching document now returns `404`.
 - For files whose MIME type a transformer declares (every image, with `sharpTransformer()`), `access.read` can run twice per request: once with `req.fileTransform` set to `true` to decide a possible transform, and once without it for an ordinary read. Keep `access.read` cheap, and use `req.fileTransform` to restrict transformed reads — see [Access control](../upload/transformers#access-control).

@@ -43,7 +43,9 @@ export type ServerOnlyUploadProperties = keyof Pick<
   | 'externalFileHeaderFilter'
   | 'fileOperations'
   | 'handlers'
+  | 'imageSizes'
   | 'modifyResponseHeaders'
+  | 'transformers'
   | 'uploadInstructions'
   | 'variantOwners'
 >
@@ -53,7 +55,10 @@ type ClientUploadConfig = {
     /** Whether the adapter supports resumable, segmented upload sessions. @experimental */
     supportsSegmentedUploads: boolean
   } & Pick<UploadInstructionsCapability, 'useInAdmin'>
-} & Omit<SanitizedUploadConfig, 'fileOperations' | 'uploadInstructions' | 'variantOwners'>
+} & Omit<
+  SanitizedUploadConfig,
+  'fileOperations' | 'imageSizes' | 'transformers' | 'uploadInstructions' | 'variantOwners'
+>
 
 export type ClientCollectionConfig = {
   admin: {
@@ -110,7 +115,9 @@ const serverOnlyUploadProperties: Partial<ServerOnlyUploadProperties>[] = [
   'externalFileHeaderFilter',
   'fileOperations',
   'handlers',
+  'imageSizes',
   'modifyResponseHeaders',
+  'transformers',
   'uploadInstructions',
   'variantOwners',
 ]

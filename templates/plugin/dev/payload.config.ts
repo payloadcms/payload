@@ -45,6 +45,7 @@ const buildConfigWithMemoryDB = async () => {
         fields: [],
         upload: {
           staticDir: path.resolve(dirname, 'media'),
+          transformers: [sharpTransformer()],
         },
       },
     ],
@@ -67,9 +68,6 @@ const buildConfigWithMemoryDB = async () => {
     secret: process.env.PAYLOAD_SECRET || 'test-secret_key',
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
-    },
-    upload: {
-      transformers: [sharpTransformer()],
     },
   })
 }

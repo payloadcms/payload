@@ -11,6 +11,7 @@ import { isClaimRequired } from '../transformState/transformKeyClaims.js'
 import { getNonJSONValueError } from '../transformState/transformStateInput.js'
 import { getTransformStateError } from '../transformState/validateTransformState.js'
 import { createFileSource } from './createFileSource.js'
+import { getCollectionTransformers } from './getCollectionTransformers.js'
 
 /**
  * Runs one file through every eligible `transformFile` stage in declaration order: once for the
@@ -82,7 +83,7 @@ export async function transformUploadFile({
     assertValidTransformsChange({
       next: doc._transforms,
       previous: transformsBeforeStage,
-      transformers: req.payload.config.upload?.transformers ?? [],
+      transformers: getCollectionTransformers({ collectionSlug, req }),
       transformerSlug: transformer.slug,
     })
 

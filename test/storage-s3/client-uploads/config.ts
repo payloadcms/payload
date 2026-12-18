@@ -4,6 +4,7 @@ import dotenv from 'dotenv'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
+import { withUploadConfig } from '../../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../../buildConfigWithDefaults.js'
 import { devUser } from '../../credentials.js'
 import { Media } from '../collections/Media.js'
@@ -35,11 +36,17 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
-      Media,
+      withUploadConfig({ collection: Media, upload: { transformers: [sharpTransformer()] } }),
       MediaWithPrefix,
       MediaContainer,
       MediaHeaderOnly,
-      MediaHeaderOnlyWithSizes,
+      withUploadConfig({
+        collection: MediaHeaderOnlyWithSizes,
+        upload: {
+          imageSizes: [{ name: 'thumbnail', height: 300, width: 400 }],
+          transformers: [sharpTransformer()],
+        },
+      }),
       Users,
     ],
     storage: [
@@ -74,21 +81,6 @@ export default buildConfigWithDefaults({
       limits: {
         fileSize: 10 * 1024 * 1024, // 10 MB
       },
-      transformers: [
-        sharpTransformer({
-          collections: {
-            [mediaHeaderOnlyWithSizesSlug]: {
-              variants: [
-                {
-                  name: 'thumbnail',
-                  height: 300,
-                  width: 400,
-                },
-              ],
-            },
-          },
-        }),
-      ],
     },
   },
   seed: async (payload) => {

@@ -35,7 +35,8 @@ const runPipeline = (
     ...makeDocs(),
     getOptions: () => undefined,
     originalSource: createFileSource({ file: new File(['original'], 'logo.png') }),
-    req: { payload: { config: { upload: { transformers: [] } } } } as unknown as PayloadRequest,
+    // The test supplies its pipeline directly and only needs an empty collection registry.
+    req: { payload: { collections: {} } } as PayloadRequest,
     ...args,
   })
 

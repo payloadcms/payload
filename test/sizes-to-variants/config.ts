@@ -22,25 +22,15 @@ export default buildConfigWithDefaults({
         fields: [],
         upload: {
           staticDir: path.resolve(dirname, 'media'),
+          imageSizes: [
+            { name: variantName, height: 40, width: 40 },
+            { name: camelCaseVariantName, width: 60 },
+          ],
+          transformers: [sharpTransformer({ sharp })],
         },
         versions: true,
       },
     ],
-    upload: {
-      transformers: [
-        sharpTransformer({
-          collections: {
-            [mediaSlug]: {
-              variants: [
-                { name: variantName, height: 40, width: 40 },
-                { name: camelCaseVariantName, width: 60 },
-              ],
-            },
-          },
-          sharp,
-        }),
-      ],
-    },
   },
   suite: 'sizes-to-variants',
 })

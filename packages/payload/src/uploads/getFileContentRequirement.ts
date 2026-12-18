@@ -3,7 +3,6 @@ import type { SanitizedUploadConfig } from './types.js'
 import { canCheckContentsByRanges } from './canCheckContentsByRanges.js'
 import { canResizeImage } from './canResizeImage.js'
 import { isSvgUpload } from './getFileTypeIdentity.js'
-import { isAnimatedImage } from './isAnimatedImage.js'
 import { isImage } from './isImage.js'
 
 /**
@@ -21,7 +20,7 @@ export type FileContentRequirement = 'full' | 'header' | 'none'
  * actually reads instead of always being re-downloaded in full.
  *
  * - `full`: local storage needs the real bytes, or a registered file transformer will adjust
- *   the image (`upload.hasImageAdjustments`), or the file is animated, or additional image
+ *   the image (`upload.hasImageAdjustments`), or additional image
  *   sizes will be generated from it, or the collection restricts mime types (which also runs
  *   SVG/PDF content-safety checks that must see the whole file) and the file is not a video or
  *   other non-image ISO base media (see `canCheckContentsByRanges`), or the file is an SVG (its
@@ -68,10 +67,7 @@ export function getFileContentRequirement({
   }
 
   const isResizableImage = canResizeImage(mimeType)
-  // `hasImageAdjustments` and `variants` are the transformer-agnostic projection a file
-  // transformer writes back onto the sanitized upload config at startup (see
-  // `@payloadcms/transformer-sharp`'s `initSharpCollections`), so core can make this decision
-  // without knowing which transformer is registered or how it is configured.
+  // Use the collection's transformer registrations to decide whether processing needs the file.
   const hasConfiguredAdjustments = Boolean(
     uploadConfig.hasImageAdjustments ||
     (!hasVariantsBuiltOnRequest &&
@@ -79,7 +75,7 @@ export function getFileContentRequirement({
       uploadConfig.variants.length > 0),
   )
 
-  if (hasSizeEdits || (isResizableImage && hasConfiguredAdjustments) || isAnimatedImage(mimeType)) {
+  if (hasSizeEdits || (isResizableImage && hasConfiguredAdjustments)) {
     return 'full'
   }
 

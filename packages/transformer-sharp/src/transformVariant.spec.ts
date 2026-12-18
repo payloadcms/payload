@@ -4,9 +4,9 @@ import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
-import type { SharpCollectionConfig } from './types.js'
+import type { SharpImageSizeOptions } from './types.js'
 
-import { createTransformVariant } from './transformVariant.js'
+import { sharpTransformer } from './index.js'
 
 /**
  * A two-colour image split along `splitAxis` (red/blue halves). It shows that the focal-point
@@ -63,29 +63,45 @@ const makeVariant = ({
   collectionFocalPoint,
   doc = {},
   image,
-  sharpConfig,
+  mimeType = 'image/png',
+  override,
+  size,
 }: {
   collectionFocalPoint?: boolean
   doc?: Document
   image: Buffer
-  sharpConfig: SharpCollectionConfig
+  mimeType?: 'image/jpeg' | 'image/png'
+  override?: SharpImageSizeOptions
+  size: Omit<ImageSize, 'name'>
 }): Promise<TransformVariantResult> => {
-  const transformVariant = createTransformVariant({
-    collections: { media: sharpConfig },
-    sharpDependency: sharp,
+  const { transformVariant } = sharpTransformer({
+    variants: override ? { thumb: override } : undefined,
   })
-  const source = createFileSource({ file: new File([image], 'photo.png', { type: 'image/png' }) })
+  if (!transformVariant) {
+    throw new Error('Expected Sharp to provide a variant hook.')
+  }
+
+  const filename = mimeType === 'image/jpeg' ? 'photo.jpg' : 'photo.png'
+  const source = createFileSource({ file: new File([image], filename, { type: mimeType }) })
 
   return transformVariant({
     collectionSlug: 'media',
     doc,
     options: undefined,
     originalSource: source,
-    // Only the collection's `focalPoint` setting, which is all that Sharp reads from the request.
-    // The cast is needed because a full `PayloadRequest` needs a running Payload instance.
+    // The hook only reads this collection's upload config. A full request needs running Payload.
     req: {
       payload: {
-        collections: { media: { config: { upload: { focalPoint: collectionFocalPoint } } } },
+        collections: {
+          media: {
+            config: {
+              upload: {
+                focalPoint: collectionFocalPoint,
+                imageSizes: [{ ...size, name: 'thumb' }],
+              },
+            },
+          },
+        },
       },
     } as unknown as PayloadRequest,
     signal: new AbortController().signal,
@@ -104,7 +120,7 @@ const readRaw = async ({ result }: { result: TransformVariantResult }) => {
     .toBuffer({ resolveWithObject: true })
 }
 
-describe('createTransformVariant', () => {
+describe('sharpTransformer().transformVariant', () => {
   // Each original forces one resize-priority branch, and a focal point near 80% pushes the 50px
   // cut against the far edge, so a correct cut is all blue.
   it.each<{
@@ -135,7 +151,7 @@ describe('createTransformVariant', () => {
       const result = await makeVariant({
         doc,
         image: await makeTwoColorImage(original),
-        sharpConfig: { variants: [{ name: 'thumb', height: 50, width: 50 }] },
+        size: { height: 50, width: 50 },
       })
 
       const { data, info } = await readRaw({ result })
@@ -156,7 +172,8 @@ describe('createTransformVariant', () => {
     const result = await makeVariant({
       doc,
       image: await makeTwoColorImage({ height: 100, splitAxis: 'x', width: 200 }),
-      sharpConfig: { variants: [{ name: 'thumb', height: 50, position: 'left', width: 50 }] },
+      override: { position: 'left' },
+      size: { height: 50, width: 50 },
     })
 
     expect(sampleRawPixel({ ...(await readRaw({ result })), x: 40, y: 25 })).toEqual(red)
@@ -164,20 +181,16 @@ describe('createTransformVariant', () => {
 
   // A focal point at x = 80: a cut around it is blue at x = 10, a cut from the center is red.
   it.each([
-    { collectionFocalPoint: false, sharpFocalPoint: undefined, usesFocalPoint: false },
-    { collectionFocalPoint: false, sharpFocalPoint: true, usesFocalPoint: true },
-    { collectionFocalPoint: undefined, sharpFocalPoint: undefined, usesFocalPoint: true },
+    { collectionFocalPoint: false, usesFocalPoint: false },
+    { collectionFocalPoint: undefined, usesFocalPoint: true },
   ])(
-    'should let sizes use a saved focal point when Sharp ($sharpFocalPoint) or else the collection ($collectionFocalPoint) enables it',
-    async ({ collectionFocalPoint, sharpFocalPoint, usesFocalPoint }) => {
+    'should use the saved focal point based on the collection setting ($collectionFocalPoint)',
+    async ({ collectionFocalPoint, usesFocalPoint }) => {
       const result = await makeVariant({
         collectionFocalPoint,
         doc: { _transforms: { focalPoint: { x: 80, y: 50 } } },
         image: await makeTwoColorImage({ height: 100, splitAxis: 'x', width: 200 }),
-        sharpConfig: {
-          focalPoint: sharpFocalPoint,
-          variants: [{ name: 'thumb', height: 50, width: 50 }],
-        },
+        size: { height: 50, width: 50 },
       })
 
       expect(sampleRawPixel({ ...(await readRaw({ result })), x: 10, y: 25 })).toEqual(
@@ -190,7 +203,7 @@ describe('createTransformVariant', () => {
   // it reports the format as `heif`.
   it.each<{
     expected: string
-    formatOptions: NonNullable<ImageSize['formatOptions']>
+    formatOptions: NonNullable<SharpImageSizeOptions['formatOptions']>
     name: string
   }>([
     {
@@ -204,18 +217,82 @@ describe('createTransformVariant', () => {
     async ({ expected, formatOptions }) => {
       const result = await makeVariant({
         image: await makeTwoColorImage({ height: 100, splitAxis: 'x', width: 200 }),
-        sharpConfig: { variants: [{ name: 'thumb', formatOptions, height: 50, width: 50 }] },
+        override: { formatOptions },
+        size: { height: 50, width: 50 },
       })
 
       expect(result).toMatchObject({ file: { type: expected }, status: 'complete' })
     },
   )
 
+  it.each([
+    ['source JPEG', 'jpeg', 20, {}],
+    ['WebP format object', 'webp', 37, { formatOptions: { format: sharp.format.webp } }],
+    // Sharp accepts the jpg alias at runtime, but its type only lists jpeg.
+    ['jpg alias', 'jpeg', 28, { formatOptions: { format: 'jpg' as keyof typeof sharp.format } }],
+    ['AVIF', 'avif', 55, { format: 'avif' }],
+  ] as const)(
+    'should encode %s at the configured quality',
+    async (_name, format, quality, options) => {
+      const image = await sharp({
+        create: { background: '#ac3751', channels: 3, height: 32, width: 64 },
+      })
+        .jpeg({ quality: 96 })
+        .toBuffer()
+      const result = await makeVariant({
+        image,
+        mimeType: 'image/jpeg',
+        override: { ...options, quality },
+        size: {},
+      })
+
+      if (result.status !== 'complete') {
+        throw new Error('Expected a variant file.')
+      }
+
+      expect(result.file.type).toBe(`image/${format}`)
+      expect(Buffer.from(await result.file.arrayBuffer())).toEqual(
+        await sharp(image).toFormat(format, { quality }).toBuffer(),
+      )
+    },
+  )
+
+  // EXIF orientation 6 makes the 64x32 JPEG display as 32x64.
+  it.each([
+    ['skip by default', undefined, 48, { status: 'skip' }],
+    ['skip with quality set', { quality: 20 }, 48, { status: 'skip' }],
+    ['skip explicitly', { onSmallerImage: 'skip' }, 48, { status: 'skip' }],
+    [
+      'retain the displayed dimensions',
+      { onSmallerImage: 'retain' },
+      48,
+      { status: 'complete', height: 64, width: 32 },
+    ],
+    ['enlarge', { onSmallerImage: 'enlarge' }, 48, { status: 'complete', height: 96, width: 48 }],
+    [
+      'resize when the source is large enough',
+      { onSmallerImage: 'retain' },
+      24,
+      { status: 'complete', height: 48, width: 24 },
+    ],
+  ] as const)('should %s for an oriented source', async (_name, override, width, expected) => {
+    const image = await sharp({
+      create: { background: '#ac3751', channels: 3, height: 32, width: 64 },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer()
+
+    expect(
+      await makeVariant({ image, mimeType: 'image/jpeg', override, size: { width } }),
+    ).toMatchObject(expected)
+  })
+
   // An upload of an image that Sharp cannot read still succeeds, with the size saved as null.
   it('should skip an original that Sharp cannot read', async () => {
     const result = await makeVariant({
       image: Buffer.from([1, 2, 3]),
-      sharpConfig: { variants: [{ name: 'thumb', height: 50, width: 50 }] },
+      size: { height: 50, width: 50 },
     })
 
     expect(result).toEqual({ status: 'skip' })

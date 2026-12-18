@@ -74,7 +74,7 @@ export async function getFilePrefix({
     return buildPrefixWithObjectKey({ objectKey: referenceObjectKey, prefix: containedPrefix })
   }
 
-  // Reads without a query prefix or read-access constraints skip the endpoint's document lookup.
+  // A caller outside the file endpoint may have only the filename.
   const variants = (collection?.upload as SanitizedUploadConfig)?.variants || []
 
   const filenameClause = {

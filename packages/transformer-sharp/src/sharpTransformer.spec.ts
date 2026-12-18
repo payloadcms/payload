@@ -1,10 +1,16 @@
-import type { Config, UploadCollectionSlug } from 'payload'
-
 import { describe, expect, it } from 'vitest'
+
+import type { SharpTransformerOptions } from './types.js'
 
 import { resolveSharpDynamicDefaults, sharpTransformer } from './sharpTransformer.js'
 
 describe('sharpTransformer', () => {
+  const collection = {
+    slug: 'media',
+    fields: [],
+    upload: { imageSizes: [{ name: 'thumbnail', width: 100, fit: 'cover' as const }] },
+  }
+
   it("should default mimeTypes to canResizeImage's allow-list exactly, excluding jxl", () => {
     expect(sharpTransformer().mimeTypes).toEqual([
       'image/jpeg',
@@ -46,71 +52,57 @@ describe('sharpTransformer', () => {
     expect(result).toBe(false)
   })
 
-  it('should reject dynamic.collections that are unknown or not upload-enabled on init', () => {
-    const config = {
-      collections: [
-        { slug: 'media', fields: [], upload: true },
-        { slug: 'posts', fields: [] },
-      ],
-    } as unknown as Config
+  it('rejects a Sharp override for an undeclared size', () => {
+    const transformer = sharpTransformer({ variants: { unknown: { fit: 'contain' } } })
+
+    expect(() => transformer.init?.({ collection })).toThrow(/media.*unknown.*upload.imageSizes/)
+  })
+
+  it('rejects a width in a Sharp override from JavaScript', () => {
     const transformer = sharpTransformer({
-      dynamic: { collections: ['posts', 'missing'] as unknown as UploadCollectionSlug[] },
+      // @ts-expect-error JavaScript can pass collection-owned options here.
+      variants: { thumbnail: { width: 200 } },
     })
 
-    expect(() => transformer.init!(config)).toThrow(
-      /not an upload-enabled collection: "posts", "missing"/,
-    )
+    expect(() => transformer.init?.({ collection })).toThrow(/thumbnail.*cannot set width/)
   })
 
-  it('should reject a collection whose upload settings are configured on more than one instance on init', () => {
-    const first = sharpTransformer({ collections: { media: { variants: [] } } })
-    const second = sharpTransformer({ slug: 'sharp-second', collections: { media: {} } })
-    const config = {
-      collections: [{ slug: 'media', fields: [], upload: true }],
-      upload: { transformers: [first, second] },
-    } as unknown as Config
+  it.each([
+    { override: { fit: 'cover' }, conflict: 'fit in upload.imageSizes' },
+    {
+      override: { onSmallerImage: 'enlarge', withoutEnlargement: false },
+      conflict: 'onSmallerImage and withoutEnlargement',
+    },
+    {
+      override: { format: 'webp', formatOptions: { format: 'webp' } },
+      conflict: 'format and formatOptions.format',
+    },
+    {
+      override: { quality: 40, formatOptions: { format: 'webp', options: { quality: 40 } } },
+      conflict: 'quality and formatOptions.options.quality',
+    },
+  ] as const)('rejects conflicting $conflict', ({ conflict, override }) => {
+    const transformer = sharpTransformer({ variants: { thumbnail: override } })
 
-    expect(() => second.init!(config)).toThrow(
-      /"media" has upload settings on more than one Sharp transformer: "sharp", "sharp-second"/,
-    )
+    expect(() => transformer.init?.({ collection })).toThrow(conflict)
   })
 
-  it('should run only the first of two instances that got the same collections object', async () => {
-    const collections = {}
-    const first = sharpTransformer({ collections })
-    const second = sharpTransformer({ slug: 'sharp-second', collections })
-    // Only the fields that `init` reads. The cast is needed because a full config needs a build.
-    const config = {
-      collections: [{ slug: 'media', fields: [], upload: true }],
-      upload: { transformers: [first, second] },
-    } as unknown as Config
-    first.init!(config)
-    second.init!(config)
-    // A saved crop gives Sharp work to do on a collection that no instance lists.
-    const args = {
-      collectionSlug: 'media',
-      doc: { _transforms: { crop: { height: 5, width: 5, x: 0, y: 0 } } },
-      mimeType: 'image/png',
-      operation: 'upload',
-      req: { payload: { collections: {}, config: {} } },
-    } as const
+  it.each([
+    { override: { format: 'tiff' }, message: /format.*avif.*jpeg.*png.*webp/ },
+    { override: { quality: 99.5 }, message: /quality.*1.*100/ },
+    { override: { onSmallerImage: 'scale' }, message: /onSmallerImage.*skip.*retain.*enlarge/ },
+  ])('rejects invalid shorthand from JavaScript ($message)', ({ override, message }) => {
+    // JavaScript can pass values the Sharp override type rejects.
+    const options = { variants: { thumbnail: override } } as SharpTransformerOptions
 
-    expect(await first.canTransform!(args as never)).toMatchObject({ canTransform: true })
-    expect(await second.canTransform!(args as never)).toBe(false)
+    expect(() => sharpTransformer(options).init?.({ collection })).toThrow(message)
   })
 
-  it('should allow different collections configured on different instances', () => {
-    const first = sharpTransformer({ collections: { media: {} } })
-    const second = sharpTransformer({ slug: 'sharp-second', collections: { photos: {} } })
-    const config = {
-      collections: [
-        { slug: 'media', fields: [], upload: true },
-        { slug: 'photos', fields: [], upload: true },
-      ],
-      upload: { transformers: [first, second] },
-    } as unknown as Config
-
-    expect(() => second.init!(config)).not.toThrow()
+  it('registers an image size with focalPoint as its dependency', async () => {
+    expect(await sharpTransformer().init?.({ collection })).toEqual({
+      hasImageAdjustments: false,
+      variants: [{ name: 'thumbnail', usesTransformKeys: ['focalPoint'] }],
+    })
   })
 })
 

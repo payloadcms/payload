@@ -1,9 +1,10 @@
 import type { Crop, PayloadRequest, TransformFileArgs, TransformFileResult } from 'payload'
 import type { ResizeOptions, SharpOptions } from 'sharp'
 
-import type { SharpCollectionConfig, SharpDependency } from './types.js'
+import type { SharpDependency, SharpTransformerOptions } from './types.js'
 
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
+import { hasSharpAdjustments } from './canTransformUpload.js'
 import { createSharpFromFile } from './createSharpFromFile.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
 import { probeImageFile } from './probeImage.js'
@@ -16,22 +17,17 @@ import { getSavedCrop } from './readSavedTransforms.js'
  * `transformVariant`. Never writes to storage.
  */
 export function createTransformFile({
-  collections,
+  options,
   sharpDependency,
 }: {
-  collections: Partial<Record<string, SharpCollectionConfig>>
+  options: SharpTransformerOptions
   sharpDependency: SharpDependency
 }): (args: TransformFileArgs) => Promise<TransformFileResult> {
-  return async function transformFile({ collectionSlug, doc, file, req }) {
-    const collectionUpload = collections[collectionSlug] ?? {}
+  return async function transformFile({ doc, file, req }) {
     const crop = getSavedCrop({ doc })
-    const { constructorOptions, formatOptions, resizeOptions, trimOptions, withMetadata } =
-      collectionUpload
+    const { constructorOptions, formatOptions, resizeOptions, trimOptions, withMetadata } = options
 
     const fileIsAnimatedType = ANIMATED_MIME_TYPES.includes(file.type)
-    const fileHasAdjustments = Boolean(
-      resizeOptions || formatOptions || trimOptions || constructorOptions,
-    )
     // The crop needs the file's size. A file that Sharp cannot read is not cropped.
     const originalDimensions = crop ? await probeImageFile({ file, sharpDependency }) : undefined
 
@@ -48,7 +44,7 @@ export function createTransformFile({
       })
     }
 
-    if (!fileIsAnimatedType && !fileHasAdjustments) {
+    if (!fileIsAnimatedType && !hasSharpAdjustments({ options })) {
       return { status: 'continue' }
     }
 
@@ -100,7 +96,7 @@ async function transformCrop({
   req: PayloadRequest
   resizeOptions: ResizeOptions | undefined
   sharpDependency: SharpDependency
-  withMetadata: SharpCollectionConfig['withMetadata']
+  withMetadata: SharpTransformerOptions['withMetadata']
 }): Promise<TransformFileResult> {
   const sharpOptions: SharpOptions = fileIsAnimatedType ? { animated: true } : {}
 

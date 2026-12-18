@@ -1,6 +1,7 @@
 import type { Document, PayloadRequest } from '../../../types/index.js'
 
 import { ValidationError } from '../../../errors/ValidationError.js'
+import { getCollectionTransformers } from '../../transformers/getCollectionTransformers.js'
 import { getChangedTransformKeys } from '../../transformState/getChangedTransformKeys.js'
 import { getTransformDefinitionError } from '../../transformState/validateTransformState.js'
 
@@ -35,7 +36,7 @@ export function createDeclaredTransformChecks({
   checkStageChanges: (args: CheckArgs) => Promise<void>
   checkSupplied: (args: CheckArgs) => Promise<void>
 } {
-  const hasValidators = hasTransformValidators({ req })
+  const hasValidators = hasTransformValidators({ collectionSlug, req })
   let hasCheckedSupplied = !hasValidators || !isSupplied
 
   return {
@@ -86,9 +87,14 @@ async function assertDeclaredTransformsValid({
 }
 
 /** Whether a configured transformer declares a `_transforms` key with a `validate`. */
-const hasTransformValidators = ({ req }: { req: PayloadRequest }): boolean =>
-  Boolean(
-    req.payload.config.upload?.transformers?.some(({ transformDefinitions }) =>
-      transformDefinitions?.some(({ validate }) => validate),
-    ),
+function hasTransformValidators({
+  collectionSlug,
+  req,
+}: {
+  collectionSlug: string
+  req: PayloadRequest
+}): boolean {
+  return getCollectionTransformers({ collectionSlug, req }).some(({ transformDefinitions }) =>
+    transformDefinitions?.some(({ validate }) => validate),
   )
+}

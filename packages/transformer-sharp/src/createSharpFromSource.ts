@@ -9,6 +9,7 @@ import { createSharpFromFile } from './createSharpFromFile.js'
 
 /** One full read of a source with no `File` behind it, shared by every open of that source. */
 const streamedSourceBuffers = new WeakMap<FileSource, Promise<Buffer>>()
+
 /** One size probe for each source, shared by every variant made from it. */
 const sourceProbes = new WeakMap<FileSource, Promise<ProbedImageSize | undefined>>()
 
@@ -35,7 +36,7 @@ export async function createSharpFromSource({
   return sharpDependency(await getStreamedSourceBuffer({ source }), options)
 }
 
-/** The source image's size, probed once for each source. `undefined` when Sharp cannot read it. */
+/** The displayed image size, probed once for each source. `undefined` if Sharp cannot read it. */
 export function probeSource({
   sharpDependency,
   source,
@@ -51,7 +52,19 @@ export function probeSource({
 
   const probe = createSharpFromSource({ sharpDependency, source })
     .then((sharpFile) => sharpFile.metadata())
-    .then(({ height, width }) => (height && width ? { height, width } : undefined))
+    .then(({ autoOrient, height, orientation, width }) => {
+      if (!height || !width) {
+        return
+      }
+
+      // Older injected Sharp versions expose orientation but not autoOrient dimensions.
+      return (
+        autoOrient ??
+        ([5, 6, 7, 8].includes(orientation ?? 0)
+          ? { height: width, width: height }
+          : { height, width })
+      )
+    })
     .catch(() => undefined)
   sourceProbes.set(source, probe)
 

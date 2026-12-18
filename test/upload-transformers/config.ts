@@ -3,6 +3,7 @@ import path from 'path'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { ContractMedia } from './collections/ContractMedia/index.js'
@@ -33,14 +34,6 @@ import {
   watermarkStage,
 } from './hookVariantFixtures.js'
 import {
-  convertedVariantMediaSlug,
-  hookVariantMediaSlug,
-  outsideFitMediaSlug,
-  resizePreviewMediaSlug,
-  severalOwnersMediaSlug,
-  variantMediaSlug,
-} from './shared.js'
-import {
   copyTransformer,
   countingDynamicOnlySharp,
   pdfCoverTransformer,
@@ -53,6 +46,14 @@ import {
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const copiedSharp = copyTransformer({
+  method: 'descriptors',
+  transformer: copyTransformer({
+    method: 'spread',
+    transformer: sharpTransformer({ sharp: countingDynamicOnlySharp }),
+  }),
+})
+
 export default buildConfigWithDefaults({
   suite: 'upload-transformers',
   config: {
@@ -62,99 +63,139 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
-      TransformerMedia,
-      ResizePreviewMedia,
-      OutsideFitMedia,
-      VariantMedia,
-      ConvertedVariantMedia,
-      RequestVariantsMedia,
-      UnstoredRequestVariantsMedia,
-      SeveralOwnersMedia,
-      ContractMedia,
-      HookVariantMedia,
-      ImageHookMedia,
-      VersionedHookVariantMedia,
-      NoLocalStorageHookVariantMedia,
+      {
+        slug: 'plain-attachments',
+        fields: [],
+        upload: { staticDir: path.resolve(dirname, 'media') },
+      },
+      withUploadConfig({
+        collection: TransformerMedia,
+        upload: { transformers: [copiedSharp, ...testTransformers] },
+      }),
+      withUploadConfig({
+        collection: ResizePreviewMedia,
+        upload: {
+          transformers: [sharpTransformer({ dynamic: true, sharp: countingDynamicOnlySharp })],
+        },
+      }),
+      withUploadConfig({
+        collection: OutsideFitMedia,
+        upload: {
+          imageSizes: [
+            { name: 'preview', fit: 'contain', height: 24, width: 24 },
+            { name: 'padded', height: 24, width: 24 },
+            { name: 'stretched', height: 24, width: 24 },
+            { name: 'leftCrop', fit: 'cover', height: 24, width: 24 },
+            { name: 'cover', fit: 'cover', height: 24, width: 24 },
+            { name: 'outside', height: 24, width: 24 },
+            { name: 'retained', height: 96, width: 96 },
+          ],
+          transformers: [
+            sharpTransformer({
+              dynamic: { fit: 'outside' },
+              variants: {
+                leftCrop: { position: 'left' },
+                outside: { fit: 'outside' },
+                padded: { background: '#ffffff', fit: 'contain', position: 'bottom' },
+                retained: { fit: 'contain', format: 'webp', onSmallerImage: 'retain', quality: 20 },
+                stretched: { fit: 'fill' },
+              },
+            }),
+          ],
+        },
+      }),
+      withUploadConfig({
+        collection: VariantMedia,
+        upload: {
+          imageSizes: [{ name: 'thumbnail', height: 100, width: 100 }],
+          transformers: [watermarkStage, sharpTransformer(), ...contractTransformers],
+        },
+      }),
+      withUploadConfig({
+        collection: ConvertedVariantMedia,
+        upload: {
+          imageSizes: [{ name: 'webp', height: 50, width: 50 }],
+          transformers: [
+            watermarkStage,
+            // Sharp's format object supplies its own format ID.
+            sharpTransformer({
+              variants: { webp: { formatOptions: { format: sharp.format.webp } } },
+            }),
+          ],
+        },
+      }),
+      withUploadConfig({
+        collection: RequestVariantsMedia,
+        upload: {
+          transformers: [copiedSharp, requestVariantsTransformer],
+        },
+      }),
+      withUploadConfig({
+        collection: UnstoredRequestVariantsMedia,
+        upload: {
+          imageSizes: [{ name: 'card' }],
+          transformers: [requestVariantsTransformer],
+        },
+      }),
+      withUploadConfig({
+        collection: SeveralOwnersMedia,
+        upload: {
+          imageSizes: [
+            { name: 'thumbnail', height: 100, width: 100 },
+            {
+              name: 'square',
+              generateImageName: ({ extension, originalName }) =>
+                `${originalName}-badge.${extension}`,
+              height: 50,
+              width: 50,
+            },
+          ],
+          transformers: [
+            sharpTransformer(),
+            pdfPreviewTransformer,
+            pdfCoverTransformer,
+            pngBadgeTransformer,
+          ],
+        },
+      }),
+      withUploadConfig({
+        collection: ContractMedia,
+        upload: { transformers: contractTransformers },
+      }),
+      withUploadConfig({
+        collection: HookVariantMedia,
+        upload: {
+          imageSizes: [
+            { name: 'thumbnail', height: 100, width: 100 },
+            { name: 'card', height: 300, width: 300 },
+          ],
+          transformers: [
+            sharpTransformer(),
+            posterTransformer,
+            blurTransformer,
+            stageAndHookOwnerTransformer,
+            svgThumbnailTransformer,
+            svgStampStage,
+            recordingImageStage,
+            recordingVideoOnlyStage,
+          ],
+        },
+      }),
+      withUploadConfig({
+        collection: ImageHookMedia,
+        upload: { transformers: [sharpTransformer(), imageBlurhashTransformer] },
+      }),
+      withUploadConfig({
+        collection: VersionedHookVariantMedia,
+        upload: { transformers: [sharpTransformer(), posterTransformer, squarePosterTransformer] },
+      }),
+      withUploadConfig({
+        collection: NoLocalStorageHookVariantMedia,
+        upload: { transformers: [framesTransformer] },
+      }),
     ],
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
-    },
-    upload: {
-      transformers: [
-        watermarkStage,
-        // The fallback Sharp instance, copied by two plugins that each wrap every transformer.
-        copyTransformer({
-          method: 'descriptors',
-          transformer: copyTransformer({
-            method: 'spread',
-            transformer: sharpTransformer({
-              dynamic: { collections: [resizePreviewMediaSlug] },
-              sharp: countingDynamicOnlySharp,
-            }),
-          }),
-        }),
-        sharpTransformer({
-          slug: 'sharp-outside',
-          dynamic: { collections: [outsideFitMediaSlug], fit: 'outside' },
-        }),
-        sharpTransformer({
-          slug: 'sharp-variants',
-          collections: {
-            [variantMediaSlug]: { variants: [{ name: 'thumbnail', height: 100, width: 100 }] },
-            [convertedVariantMediaSlug]: {
-              variants: [
-                // Sharp's format object, not the string, so the size's type comes from its `id`.
-                {
-                  name: 'webp',
-                  formatOptions: { format: sharp.format.webp },
-                  height: 50,
-                  width: 50,
-                },
-              ],
-            },
-            [severalOwnersMediaSlug]: {
-              variants: [
-                { name: 'thumbnail', height: 100, width: 100 },
-                // Named as `pngBadgeTransformer` would name its `badge` variant.
-                {
-                  name: 'square',
-                  generateImageName: ({ extension, originalName }) =>
-                    `${originalName}-badge.${extension}`,
-                  height: 50,
-                  width: 50,
-                },
-              ],
-            },
-          },
-        }),
-        sharpTransformer({
-          slug: 'sharp-hook-media',
-          collections: {
-            [hookVariantMediaSlug]: {
-              variants: [
-                { name: 'thumbnail', height: 100, width: 100 },
-                { name: 'card', height: 300, width: 300 },
-              ],
-            },
-          },
-        }),
-        posterTransformer,
-        squarePosterTransformer,
-        blurTransformer,
-        imageBlurhashTransformer,
-        framesTransformer,
-        stageAndHookOwnerTransformer,
-        svgThumbnailTransformer,
-        svgStampStage,
-        recordingImageStage,
-        recordingVideoOnlyStage,
-        requestVariantsTransformer,
-        ...testTransformers,
-        ...contractTransformers,
-        pdfPreviewTransformer,
-        pdfCoverTransformer,
-        pngBadgeTransformer,
-      ],
     },
   },
   seed: async (payload) => {

@@ -5,6 +5,7 @@ import type { TransformStateError } from './validateTransformState.js'
 
 import { ValidationError } from '../../errors/ValidationError.js'
 import { getImageSize } from '../getImageSize.js'
+import { getCollectionTransformers } from '../transformers/getCollectionTransformers.js'
 import { getTransformStateError, getTransformStatePath } from './validateTransformState.js'
 
 export type TransformState = {
@@ -66,7 +67,7 @@ export function assertValidTransformState({
         }
       : getTransformStateError({
           original,
-          transformers: req.payload.config.upload?.transformers ?? [],
+          transformers: getCollectionTransformers({ collectionSlug, req }),
           value: submitted,
         })
 

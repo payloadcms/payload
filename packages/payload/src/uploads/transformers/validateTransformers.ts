@@ -42,14 +42,21 @@ function isValidMimeTypePattern(pattern: unknown): boolean {
  * Validates `upload.transformers` at startup: unique, non-empty slugs; at least one
  * well-formed MIME pattern per transformer; every declared capability is a function; and every
  * transform definition has a new, unique key, a usable JSON Schema and a function `validate`.
- * Called once for the authored list and again after every transformer `init()` runs,
- * since `init()` may return a mutated transformers list.
+ * Each collection has its own list and its own set of keys.
  */
 export function validateTransformers({
+  collectionSlug,
   transformers,
 }: {
+  collectionSlug: string
   transformers: UploadTransformer[]
 }): void {
+  const configLabel = `Invalid \`upload.transformers\` on collection "${collectionSlug}"`
+
+  if (!Array.isArray(transformers)) {
+    throw new Error(`${configLabel}: expected an array.`)
+  }
+
   const errors: string[] = []
   const slugCounts = new Map<string, number>()
   const definitionOwners = new Map<string, string[]>()
@@ -109,7 +116,7 @@ export function validateTransformers({
   }
 
   if (errors.length > 0) {
-    throw new Error(`Invalid \`upload.transformers\` configuration:\n${errors.join('\n')}`)
+    throw new Error(`${configLabel}:\n${errors.join('\n')}`)
   }
 }
 

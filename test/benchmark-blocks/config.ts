@@ -2,11 +2,10 @@ import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
-import { mediaSharpTransformer } from '../__helpers/shared/mediaSharpTransformer.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { generateBlockFields, generateBlocks } from './blocks/blocks.js'
-import { MediaCollection, mediaSlug } from './collections/Media/index.js'
+import { MediaCollection } from './collections/Media/index.js'
 import { PostsCollection, postsSlug } from './collections/Posts/index.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -35,9 +34,6 @@ export default buildConfigWithDefaults({
       MediaCollection,
     ],
     editor: lexicalEditor({}),
-    upload: {
-      transformers: [mediaSharpTransformer({ mediaSlug })],
-    },
     // @ts-expect-error -- The benchmark intentionally produces more block types than generated types include.
     blocks: USE_BLOCK_REFERENCES ? generateBlocks(30 * 20, false) : undefined,
     typescript: {
