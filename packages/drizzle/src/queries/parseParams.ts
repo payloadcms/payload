@@ -1704,9 +1704,7 @@ function buildJoinedDocumentsAllCondition({
     value: undefined,
   })
 
-  const joinedDocumentsIndex = pathJoins.findIndex(
-    ({ queryPath }) => queryPath === relationshipPath,
-  )
+  const joinedDocumentsIndex = pathJoins.findIndex(({ queryPath }) => queryPath === joinPath)
 
   // The `id` of a join through a hasMany `on` field is read off the relationship rows, without
   // reaching the joined documents. `equals` or `in` query it instead.
