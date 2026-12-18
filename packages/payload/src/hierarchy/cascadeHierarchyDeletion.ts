@@ -22,7 +22,7 @@ type Args = {
 export async function cascadeHierarchyTrash({
   wasTrashed,
   ...args
-}: Args & { deletedAt: string; wasTrashed: boolean }) {
+}: { deletedAt: string; wasTrashed: boolean } & Args) {
   if (wasTrashed) {
     if (!hasDraftsEnabled(args.collection)) {
       return

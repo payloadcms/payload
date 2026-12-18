@@ -68,8 +68,8 @@ export async function recordHierarchyTrash({
   collectionSlug,
   req,
 }: {
-  id: number | string
   collectionSlug: string
+  id: number | string
   req: PayloadRequest
 }) {
   if (req.context._payloadHierarchyOperation) {
