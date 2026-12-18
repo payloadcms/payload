@@ -79,6 +79,13 @@ export const joinedCollections: CollectionConfig[] = [
     admin: { useAsTitle: 'mixedValue' },
     fields: [
       { name: 'mixedValue', type: slug === incompatibleNumbers ? 'number' : 'text' },
+      { name: 'linkedFolder', type: 'relationship', relationTo: incompatibleFolders },
+      {
+        name: 'linkedDocument',
+        type: 'relationship',
+        relationTo: [incompatibleNumbers, incompatibleText],
+      },
+      { name: 'labels', type: 'select', hasMany: true, options: ['campaign', 'internal'] },
       createFolderField({ relationTo: incompatibleFolders }),
     ],
   })),

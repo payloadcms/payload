@@ -119,9 +119,22 @@ export async function getJoinedHierarchyDocuments({
     }),
   )
 
-  // SQL adapters also require a shared query shape for each referenced field.
-  // Keep unsupported searches and Admin filters on the per-collection fallback.
-  const queryFieldNames = new Set(filters.flatMap(({ where }) => getQueryFieldNames(where)))
+  const readAccessResults = await Promise.all(
+    targets.map(async ({ config }) => ({
+      access: await executeAccess(
+        { slug: config.slug, disableErrors: true, req },
+        config.access.read,
+      ),
+    })),
+  )
+  // Access predicates are added by the join sanitizer and must share the same
+  // supported storage shape as user searches and Admin filters.
+  const queryFieldNames = new Set([
+    ...filters.flatMap(({ where }) => getQueryFieldNames(where)),
+    ...readAccessResults.flatMap(({ access }) =>
+      typeof access === 'object' ? getQueryFieldNames(access) : [],
+    ),
+  ])
   if (
     !hasCompatibleFields({
       configs: targets.map(({ config }) => config),
@@ -132,18 +145,16 @@ export async function getJoinedHierarchyDocuments({
     return undefined
   }
 
-  // The Mongo aggregate resolves a field against one schema for all targets. The
-  // generated back-reference can differ in cardinality between those targets.
-  if (isMongo) {
-    for (const { slug, config, where } of filters) {
-      const access = await executeAccess({ slug, disableErrors: true, req }, config.access.read)
-      if (
-        usesMembershipField(where, fieldName) ||
-        (typeof access === 'object' && usesMembershipField(access, fieldName))
-      ) {
-        return undefined
-      }
-    }
+  // The Mongo aggregate resolves a field against one schema for all targets.
+  // Back-reference cardinality can differ, so these predicates need fallback.
+  if (
+    isMongo &&
+    (filters.some(({ where }) => usesMembershipField(where, fieldName)) ||
+      readAccessResults.some(
+        ({ access }) => typeof access === 'object' && usesMembershipField(access, fieldName),
+      ))
+  ) {
+    return undefined
   }
 
   const joinName = join.joinPath
@@ -304,8 +315,20 @@ function hasCompatibleFields({
 
   for (const config of configs) {
     for (const field of config.flattenedFields) {
-      if (field.name === fieldName || (queryFieldNames && !queryFieldNames.has(field.name))) {
+      if (
+        (field.name === fieldName && !queryFieldNames) ||
+        (queryFieldNames && !queryFieldNames.has(field.name))
+      ) {
         continue
+      }
+
+      if (
+        queryFieldNames &&
+        (('hasMany' in field && field.hasMany && (field.type !== 'select' || field.localized)) ||
+          ((field.type === 'relationship' || field.type === 'upload') &&
+            Array.isArray(field.relationTo)))
+      ) {
+        return false
       }
 
       const definition = JSON.stringify({

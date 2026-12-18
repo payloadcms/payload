@@ -666,6 +666,17 @@ export interface JoinedIncompatibleFolder {
 export interface JoinedIncompatibleNumber {
   id: string;
   mixedValue?: number | null;
+  linkedFolder?: (string | null) | JoinedIncompatibleFolder;
+  linkedDocument?:
+    | ({
+        relationTo: 'joined-incompatible-numbers';
+        value: string | JoinedIncompatibleNumber;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-text';
+        value: string | JoinedIncompatibleText;
+      } | null);
+  labels?: ('campaign' | 'internal')[] | null;
   parent?: (string | null) | JoinedIncompatibleFolder;
   createdBy?: {
     relationTo: 'users';
@@ -685,6 +696,17 @@ export interface JoinedIncompatibleNumber {
 export interface JoinedIncompatibleText {
   id: string;
   mixedValue?: string | null;
+  linkedFolder?: (string | null) | JoinedIncompatibleFolder;
+  linkedDocument?:
+    | ({
+        relationTo: 'joined-incompatible-numbers';
+        value: string | JoinedIncompatibleNumber;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-text';
+        value: string | JoinedIncompatibleText;
+      } | null);
+  labels?: ('campaign' | 'internal')[] | null;
   parent?: (string | null) | JoinedIncompatibleFolder;
   createdBy?: {
     relationTo: 'users';
@@ -1105,6 +1127,9 @@ export interface JoinedIncompatibleFoldersSelect<T extends boolean = true> {
  */
 export interface JoinedIncompatibleNumbersSelect<T extends boolean = true> {
   mixedValue?: T;
+  linkedFolder?: T;
+  linkedDocument?: T;
+  labels?: T;
   parent?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -1117,6 +1142,9 @@ export interface JoinedIncompatibleNumbersSelect<T extends boolean = true> {
  */
 export interface JoinedIncompatibleTextSelect<T extends boolean = true> {
   mixedValue?: T;
+  linkedFolder?: T;
+  linkedDocument?: T;
+  labels?: T;
   parent?: T;
   createdBy?: T;
   updatedBy?: T;

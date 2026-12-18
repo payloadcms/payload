@@ -831,7 +831,7 @@ The Admin hierarchy contents view reads the latest drafts. For example, if a pub
 
 Joined contents honor each collection's `admin.useAsTitle` and `admin.formatDocURL`. Returning `null` from `formatDocURL` disables document navigation. Trashed documents are excluded before counting and pagination.
 
-When search or Admin filters use incompatible field types across related collections, the view falls back to per-collection results.
+When search, Admin filters, or read-access predicates use incompatible field types or unsupported relationship storage across related collections, the view falls back to per-collection results.
 
 When versioning with drafts is enabled, paths are computed based on the current read context:
 

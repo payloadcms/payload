@@ -58,9 +58,9 @@ test.suite('Joined hierarchy documents', { config: './joined.config.ts' }, () =>
     },
   )
 
-  for (const useBaseFilter of [false, true]) {
+  for (const source of ['title', 'base-filter', 'read-access'] as const) {
     test.options(
-      `should fall back for incompatible ${useBaseFilter ? 'base-filter' : 'title'} field types`,
+      `should fall back for incompatible ${source} field types`,
       { db: (adapter) => !databasesWithoutJoinAggregations.includes(adapter) },
       async ({ payload }) => {
         const req = await createRequest(payload)
@@ -96,7 +96,11 @@ test.suite('Joined hierarchy documents', { config: './joined.config.ts' }, () =>
           ).resolves.toMatchObject({ totalDocs: 2 })
         }
         const originalFilter = config.admin.baseFilter
-        if (useBaseFilter) {
+        const originalAccess = config.access.read
+        if (source === 'read-access') {
+          config.access.read = () => ({ mixedValue: { greater_than: 0 } })
+        }
+        if (source === 'base-filter') {
           config.admin.baseFilter = () => ({ mixedValue: { greater_than: 0 } })
         }
         try {
@@ -105,15 +109,137 @@ test.suite('Joined hierarchy documents', { config: './joined.config.ts' }, () =>
               collectionSlug: incompatibleFolders,
               parentID: folder.id,
               req,
-              search: useBaseFilter ? undefined : '42',
+              search: source === 'title' ? '42' : undefined,
             }),
           ).resolves.toBeUndefined()
         } finally {
           config.admin.baseFilter = originalFilter
+          config.access.read = originalAccess
         }
       },
     )
   }
+
+  for (const group of ['and', 'or']) {
+    test.options(
+      `should not bypass denied field validation beside an empty ${group} group`,
+      { db: (adapter) => !databasesWithoutJoinAggregations.includes(adapter) },
+      async ({ payload }) => {
+        const req = await createRequest(payload)
+        const folder = await payload.create({
+          overrideAccess: true,
+          collection: folders,
+          data: { name: 'Protected fields' },
+        })
+        await payload.create({
+          overrideAccess: true,
+          collection: pages,
+          data: {
+            '_h_joined-folders': folder.id,
+            scope: 'public',
+            title: 'Campaign',
+            privateTitle: 'Private marker',
+            visible: true,
+          },
+        })
+        for (const marker of ['Private marker', 'Another private marker']) {
+          await expect(
+            payload.findByID({
+              collection: folders,
+              id: folder.id,
+              draft: true,
+              req,
+              overrideAccess: false,
+              joins: {
+                _h_contents: {
+                  count: true,
+                  where: { and: [{ [group]: [] }, { privateTitle: { equals: marker } }] },
+                },
+              },
+            }),
+          ).rejects.toThrow(QueryError)
+        }
+      },
+    )
+  }
+
+  test.options(
+    'should fall back for has-many relationship filters before SQL query planning',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      const req = await createRequest(payload)
+      const folder = await payload.create({
+        overrideAccess: true,
+        collection: folders,
+        data: { name: 'Relationship filters' },
+      })
+      const tag = await payload.create({
+        overrideAccess: true,
+        collection: tags,
+        data: { name: 'Campaign' },
+      })
+      const config = payload.collections[pages].config
+      const originalFilter = config.admin.baseFilter
+      config.admin.baseFilter = () => ({ '_h_joined-tags': { in: [tag.id] } })
+      try {
+        await expect(
+          getJoinedHierarchyDocuments({ collectionSlug: folders, parentID: folder.id, req }),
+        ).resolves.toBeUndefined()
+      } finally {
+        config.admin.baseFilter = originalFilter
+      }
+    },
+  )
+
+  test.options(
+    'should fall back for polymorphic relationships while retaining scalar relationships and has-many selects',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      const req = await createRequest(payload)
+      const folder = await payload.create({
+        overrideAccess: true,
+        collection: incompatibleFolders,
+        data: { name: 'Storage shapes' },
+      })
+      await payload.create({
+        overrideAccess: true,
+        collection: incompatibleNumbers,
+        data: {
+          parent: folder.id,
+          mixedValue: 42,
+          linkedFolder: folder.id,
+          labels: ['campaign'],
+        },
+      })
+      const config = payload.collections[incompatibleNumbers].config
+      const originalFilter = config.admin.baseFilter
+      try {
+        for (const baseFilter of [
+          { linkedFolder: { equals: folder.id } },
+          { labels: { contains: 'campaign' } },
+        ]) {
+          config.admin.baseFilter = () => baseFilter
+          await expect(
+            getJoinedHierarchyDocuments({
+              collectionSlug: incompatibleFolders,
+              parentID: folder.id,
+              req,
+            }),
+          ).resolves.toMatchObject({ totalDocs: 1 })
+        }
+        config.admin.baseFilter = () => ({ linkedDocument: { exists: false } })
+        await expect(
+          getJoinedHierarchyDocuments({
+            collectionSlug: incompatibleFolders,
+            parentID: folder.id,
+            req,
+          }),
+        ).resolves.toBeUndefined()
+      } finally {
+        config.admin.baseFilter = originalFilter
+      }
+    },
+  )
 
   test.options(
     'should validate searched fields only in the selected collection without bypassing its access',
