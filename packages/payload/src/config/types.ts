@@ -332,11 +332,6 @@ export type LivePreviewConfig = {
           collectionConfig?: SanitizedCollectionConfig
           data: Record<string, any>
           globalConfig?: SanitizedGlobalConfig
-          /**
-           * @deprecated
-           * Use `req.payload` instead. This will be removed in the next major version.
-           */
-          payload: Payload
           req: PayloadRequest
         } & WithFrontendURL,
       ) => LivePreviewURLType | Promise<LivePreviewURLType>)

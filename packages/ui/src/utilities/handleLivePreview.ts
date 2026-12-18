@@ -127,7 +127,6 @@ export const handleLivePreview = async ({
         data,
         frontendURL,
         globalConfig,
-        payload: req.payload,
         req,
       })
 

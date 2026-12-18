@@ -22,6 +22,7 @@ import { migrateListViewSelectAPI } from './transforms/migrate-list-view-select-
 import { migrateNextGenerateViewportExport } from './transforms/migrate-next-generate-viewport-export/index.js'
 import { migrateNextSubpathExports } from './transforms/migrate-next-subpath-exports/index.js'
 import { migratePayloadRequestCreation } from './transforms/migrate-payload-request-creation/index.js'
+import { migratePreviewURLArgs } from './transforms/migrate-preview-url-args/index.js'
 import { migrateSharpToTransformer } from './transforms/migrate-sharp-to-transformer/index.js'
 import { migrateSlugField } from './transforms/migrate-slug-field/index.js'
 import { migrateStorageAdaptersToConfig } from './transforms/migrate-storage-adapters-to-config/index.js'
@@ -78,6 +79,7 @@ export const transforms: Transform[] = [
   removeLexicalInternalDocToHref,
   removeSEOGenerateURL,
   removeSEOHasGenerateFn,
+  migratePreviewURLArgs,
   renameTypescriptSchemaToJsonSchema,
   renameExperimentalTableFeature,
 ]
