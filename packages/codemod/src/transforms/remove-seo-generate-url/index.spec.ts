@@ -55,6 +55,20 @@ export const seo = seoPlugin({ ...options })
     expect(result.notes).toEqual([expect.stringContaining('use a spread')])
   })
 
+  it('moves the TODO comment to its own line when the options fit on one line', async () => {
+    const result = await apply(`import { seoPlugin } from '@payloadcms/plugin-seo'
+
+export const plugins = [seoPlugin({ generateURL: () => '/' })]
+`)
+
+    expect(result.output).toBe(`import { seoPlugin } from '@payloadcms/plugin-seo'
+
+export const plugins = [seoPlugin({
+  // TODO: seoPlugin no longer accepts generateURL. Add generateFrontendURL to your collections and globals instead: https://payloadcms.com/docs/configuration/collections#frontend-url
+})]
+`)
+  })
+
   it('is idempotent', async () => {
     const output = await fixture('basic.output.ts')
 
