@@ -558,7 +558,7 @@ export const getTableColumnFromPath = ({
             joins.push({
               condition: eq(
                 arrayAliasTable[onSegments.slice(1).join('_')],
-                aliasTable ? aliasTable.id : adapter.tables[tableName].id,
+                tableContainingField.id,
               ),
               fansOut: true,
               queryPath: `array:${queryPath}`,
@@ -575,10 +575,7 @@ export const getTableColumnFromPath = ({
             })
           } else {
             joins.push({
-              condition: eq(
-                newAliasTable[field.on.replaceAll('.', '_')],
-                aliasTable ? aliasTable.id : adapter.tables[tableName].id,
-              ),
+              condition: eq(newAliasTable[field.on.replaceAll('.', '_')], tableContainingField.id),
               fansOut: true,
               queryPath,
               table: newAliasTable,
