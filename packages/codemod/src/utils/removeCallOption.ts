@@ -41,6 +41,8 @@ export const removeCallOption = ({
     const filePath = sourceFile.getFilePath()
     const optionProperties: Node[] = []
 
+    const localNames = new Set<string>()
+
     for (const importDeclaration of sourceFile.getImportDeclarations()) {
       const moduleSpecifier = importDeclaration.getModuleSpecifierValue()
 
@@ -50,40 +52,35 @@ export const removeCallOption = ({
             callee.name === namedImport.getName() && callee.packageNames.includes(moduleSpecifier),
         )
 
-        if (!isCallee) {
-          continue
+        if (isCallee) {
+          localNames.add((namedImport.getAliasNode() ?? namedImport.getNameNode()).getText())
         }
+      }
+    }
 
-        const localName = namedImport.getAliasNode() ?? namedImport.getNameNode()
+    if (localNames.size === 0) {
+      continue
+    }
 
-        // Always an Identifier in valid code: a string-literal import name requires an alias.
-        if (!Node.isIdentifier(localName)) {
-          continue
-        }
+    for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+      const expression = call.getExpression()
 
-        for (const reference of localName.findReferencesAsNodes()) {
-          const call = reference.getParentIfKind(SyntaxKind.CallExpression)
+      if (!Node.isIdentifier(expression) || !localNames.has(expression.getText())) {
+        continue
+      }
 
-          if (!call || call.getExpression() !== reference) {
-            continue
-          }
+      const [options] = call.getArguments()
 
-          const [options] = call.getArguments()
+      if (!options || !Node.isObjectLiteralExpression(options)) {
+        continue
+      }
 
-          if (!options || !Node.isObjectLiteralExpression(options)) {
-            continue
-          }
+      const optionProperty = options.getProperty(optionName)
 
-          const optionProperty = options.getProperty(optionName)
-
-          if (optionProperty) {
-            optionProperties.push(optionProperty)
-          } else if (
-            options.getProperties().some((property) => Node.isSpreadAssignment(property))
-          ) {
-            filesWithSpread.add(filePath)
-          }
-        }
+      if (optionProperty) {
+        optionProperties.push(optionProperty)
+      } else if (options.getProperties().some((property) => Node.isSpreadAssignment(property))) {
+        filesWithSpread.add(filePath)
       }
     }
 
@@ -91,57 +88,73 @@ export const removeCallOption = ({
       continue
     }
 
-    if (todoComment) {
-      const fullText = sourceFile.getFullText()
-      const ranges = optionProperties.map((optionProperty) => {
-        const trailingComma = optionProperty.getNextSiblingIfKind(SyntaxKind.CommaToken)
-        const start = optionProperty.getStart()
-        const end = trailingComma?.getEnd() ?? optionProperty.getEnd()
-        const lineEnd = fullText.indexOf('\n', end)
-        const hasCodeAfter = fullText.slice(end, lineEnd === -1 ? undefined : lineEnd).trim() !== ''
+    const fullText = sourceFile.getFullText()
+    const replacements = optionProperties.map((optionProperty) =>
+      getReplacement({ fullText, optionProperty, todoComment }),
+    )
 
-        if (!hasCodeAfter) {
-          return { end, start, text: todoComment }
-        }
-
-        // A line comment would swallow the code after it, so move it and that code to their own lines.
-        const lineStart = fullText.lastIndexOf('\n', start - 1) + 1
-        const indent = /^\s*/.exec(fullText.slice(lineStart))?.[0] ?? ''
-        let paddedStart = start
-        let paddedEnd = end
-
-        while (fullText[paddedStart - 1] === ' ') {
-          paddedStart--
-        }
-
-        while (fullText[paddedEnd] === ' ') {
-          paddedEnd++
-        }
-
-        return {
-          end: paddedEnd,
-          start: paddedStart,
-          text: `\n${indent}  ${todoComment}\n${indent}`,
-        }
-      })
-
-      // Replace from the end so earlier positions stay valid.
-      for (const { end, start, text } of ranges.sort((a, b) => b.start - a.start)) {
-        sourceFile.replaceText([start, end], text)
-      }
-    } else {
-      for (const optionProperty of optionProperties) {
-        if (
-          Node.isPropertyAssignment(optionProperty) ||
-          Node.isShorthandPropertyAssignment(optionProperty)
-        ) {
-          optionProperty.remove()
-        }
-      }
+    // Replace from the end so earlier positions stay valid.
+    for (const { end, start, text } of replacements.sort((a, b) => b.start - a.start)) {
+      sourceFile.replaceText([start, end], text)
     }
 
     filesChanged.push(filePath)
   }
 
   return { filesChanged, filesWithSpread: Array.from(filesWithSpread) }
+}
+
+const getReplacement = ({
+  fullText,
+  optionProperty,
+  todoComment,
+}: {
+  fullText: string
+  optionProperty: Node
+  todoComment?: string
+}): { end: number; start: number; text: string } => {
+  const trailingComma = optionProperty.getNextSiblingIfKind(SyntaxKind.CommaToken)
+  const start = optionProperty.getStart()
+  const end = trailingComma?.getEnd() ?? optionProperty.getEnd()
+  const lineStart = fullText.lastIndexOf('\n', start - 1) + 1
+  const lineEndIndex = fullText.indexOf('\n', end)
+  const lineEnd = lineEndIndex === -1 ? fullText.length : lineEndIndex
+  const hasCodeBefore = fullText.slice(lineStart, start).trim() !== ''
+  const hasCodeAfter = fullText.slice(end, lineEnd).trim() !== ''
+
+  if (!hasCodeBefore && !hasCodeAfter) {
+    return todoComment
+      ? { end, start, text: todoComment }
+      : { end: Math.min(lineEnd + 1, fullText.length), start: lineStart, text: '' }
+  }
+
+  let paddedStart = start
+  let paddedEnd = end
+
+  while (fullText[paddedStart - 1] === ' ') {
+    paddedStart--
+  }
+
+  while (fullText[paddedEnd] === ' ') {
+    paddedEnd++
+  }
+
+  if (todoComment) {
+    // A line comment would swallow the code after it, so move it and that code to their own lines.
+    const indent = /^\s*/.exec(fullText.slice(lineStart))?.[0] ?? ''
+
+    return { end: paddedEnd, start: paddedStart, text: `\n${indent}  ${todoComment}\n${indent}` }
+  }
+
+  if (trailingComma) {
+    return { end: paddedEnd, start, text: '' }
+  }
+
+  const previousComma = optionProperty.getPreviousSiblingIfKind(SyntaxKind.CommaToken)
+
+  if (previousComma) {
+    return { end, start: previousComma.getStart(), text: '' }
+  }
+
+  return { end: paddedEnd, start: paddedStart, text: '' }
 }
