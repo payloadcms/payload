@@ -553,6 +553,7 @@ export interface Page {
     relationTo: 'users';
     value: number | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -593,6 +594,7 @@ export interface Post {
     relationTo: 'users';
     value: number | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1292,6 +1294,7 @@ export interface PagesSelect<T extends boolean = true> {
   slug?: T;
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1408,6 +1411,7 @@ export interface PostsSelect<T extends boolean = true> {
   slug?: T;
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;

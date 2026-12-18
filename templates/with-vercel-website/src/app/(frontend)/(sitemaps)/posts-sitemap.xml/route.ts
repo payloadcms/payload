@@ -1,5 +1,5 @@
 import { getServerSideSitemap } from 'next-sitemap'
-import { generateFrontendURL, getPayload } from 'payload'
+import { getPayload } from 'payload'
 import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 
@@ -24,6 +24,7 @@ const getPostsSitemap = unstable_cache(
         },
       },
       select: {
+        frontendURL: true,
         slug: true,
         updatedAt: true,
       },
@@ -31,15 +32,10 @@ const getPostsSitemap = unstable_cache(
 
     const dateFallback = new Date().toISOString()
 
-    const sitemap = await Promise.all(
-      results.docs.map(async (post) => ({
-        loc: await generateFrontendURL({ collection: 'posts', doc: post, payload }),
-        lastmod: post.updatedAt || dateFallback,
-      })),
-    )
-
-    return sitemap.flatMap(({ loc, lastmod }) =>
-      loc ? [{ loc: `${SITE_URL}${loc}`, lastmod }] : [],
+    return results.docs.flatMap((post) =>
+      post.frontendURL
+        ? [{ loc: `${SITE_URL}${post.frontendURL}`, lastmod: post.updatedAt || dateFallback }]
+        : [],
     )
   },
   ['posts-sitemap'],

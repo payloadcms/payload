@@ -1,6 +1,8 @@
 import type { SerializedAutoLinkNode, SerializedLinkNode } from '../../../../../types/nodeTypes.js'
 import type { JSXConverters } from '../types.js'
 
+import { getLinkedDocFrontendURL } from '../../../../link/getLinkedDocFrontendURL.js'
+
 export const LinkJSXConverter: (
   args?: Record<string, never>,
 ) => JSXConverters<SerializedAutoLinkNode | SerializedLinkNode> = () => ({
@@ -28,13 +30,13 @@ export const LinkJSXConverter: (
 
     let href: string = node.fields.url ?? ''
     if (node.fields.linkType === 'internal') {
-      const frontendURL = node.fields.doc?.frontendURL
+      const frontendURL = getLinkedDocFrontendURL(node.fields.doc)
 
       if (frontendURL !== undefined) {
         href = frontendURL ?? '#'
       } else {
         console.error(
-          'Lexical => JSX converter: Link converter: found internal link without a frontend URL. Add generateFrontendURL to the linked collection and fetch the document with a depth of at least 1 (the default)',
+          'Lexical => JSX converter: Link converter: found internal link without a frontend URL. Add generateFrontendURL to the linked collection, add frontendURL to its defaultPopulate and fetch the document with a depth of at least 1 (the default)',
         )
         href = '#' // fallback
       }

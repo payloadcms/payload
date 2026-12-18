@@ -41,6 +41,7 @@ export const Posts: CollectionConfig = {
   // collections array. defaultPopulate falls back to SelectType (keys no longer field-checked);
   // restore the generic once the core types are fixed.
   defaultPopulate: {
+    frontendURL: true,
     title: true,
     slug: true,
     categories: true,

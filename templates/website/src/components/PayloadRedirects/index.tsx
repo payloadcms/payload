@@ -3,7 +3,7 @@ import type React from 'react'
 import configPromise from '@payload-config'
 import { getCachedRedirects } from '@/utilities/getRedirects'
 import { notFound, redirect } from 'next/navigation'
-import { generateFrontendURL, getPayload } from 'payload'
+import { getPayload } from 'payload'
 
 interface Props {
   disableNotFound?: boolean
@@ -33,13 +33,10 @@ export const PayloadRedirects: React.FC<Props> = async ({ disableNotFound, url }
               collection: reference.relationTo,
               depth: 0,
               disableErrors: true,
+              select: { frontendURL: true, slug: true },
             })
 
-      const redirectUrl = document
-        ? await generateFrontendURL({ collection: reference.relationTo, doc: document, payload })
-        : null
-
-      if (redirectUrl) redirect(redirectUrl)
+      if (document?.frontendURL) redirect(document.frontendURL)
     }
   }
 
