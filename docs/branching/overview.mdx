@@ -121,6 +121,8 @@ Existing collection, global, and field access functions can read `req.branch` wh
 
 The Admin Panel adds a branch switcher when Content Branching is enabled. Editors can create a branch, switch between it and `main`, review pending changes, merge selected changes, discard selected changes, and inspect earlier merge events.
 
+The branch switcher puts the selected branch name in the URL. For example, opening `/admin?branch=fall-campaign` selects `fall-campaign`. Reloading or sharing that URL keeps the same branch selected for anyone with access. An Admin Panel URL without the `branch` parameter opens `main`.
+
 The active branch affects reads and writes throughout the Admin Panel. A document keeps its logical ID when it first changes on a branch. Relationships therefore continue to point to the same logical document.
 
 If a branch has no replacement for a document, reads inherit the current document from `main`. After a document changes on the branch, branch reads use that branch-owned state. Deletes and Trash changes on a branch do not alter `main` before a merge.
@@ -138,7 +140,7 @@ Merging keeps the branch available by default. Pass `closeBranch: true` to close
 
 ## Use branches through APIs
 
-Each branch has a required, unique `name`. The selector searches that name, and the admin preference and `branch` query parameter use the same value. Names are immutable after creation, and `main` is reserved. URL-encode names when building query parameters.
+Each branch has a required, unique `name`. Use this name to search in the switcher or specify a branch in API requests. Names are immutable after creation, and `main` is reserved. URL-encode names when building query parameters.
 
 Create, list, update metadata, and delete branches through ordinary collection operations on `payload-branches`. The `payload.branches` Local API exposes only `merge` and `discard`.
 
