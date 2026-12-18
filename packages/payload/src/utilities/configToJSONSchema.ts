@@ -21,6 +21,9 @@ import { optionsAreEqual } from './optionsAreEqual.js'
 /** Read (`output`) vs write (`input`) shape: `input` is what `create`/`update` accept. */
 export type SchemaVariant = 'input' | 'output'
 
+/** Discovery describes what to send. Validation checks submitted data, including existing content. */
+export type SchemaPurpose = 'discovery' | 'validation'
+
 // Virtual fields (computed) and join fields (derived from the inverse relationship) are read-only.
 const fieldIsInputExcluded = (field: FlattenedField): boolean =>
   field.type === 'join' || fieldIsVirtual(field)
@@ -403,6 +406,8 @@ export type FieldsToJSONSchemaArgs = {
   i18n?: I18n
   /** Allows you to define new top-level interfaces that can be re-used in the output schema. */
   interfaceNameDefinitions: Map<string, JSONSchema4>
+  /** Omitted for general schema and TypeScript generation. */
+  schemaPurpose?: SchemaPurpose
   /**
    * Allows you to append raw TS source to `payload-types.ts`. Identical
    * strings de-dupe naturally, so the same helper written from many fields
@@ -419,6 +424,7 @@ export function fieldsToJSONSchema({
   forceInlineBlocks,
   i18n,
   interfaceNameDefinitions,
+  schemaPurpose,
   typeStringDefinitions,
   variant = 'output',
 }: FieldsToJSONSchemaArgs): {
@@ -490,6 +496,7 @@ export function fieldsToJSONSchema({
                   forceInlineBlocks,
                   i18n,
                   interfaceNameDefinitions,
+                  schemaPurpose,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -531,6 +538,7 @@ export function fieldsToJSONSchema({
                         forceInlineBlocks,
                         i18n,
                         interfaceNameDefinitions,
+                        schemaPurpose,
                         typeStringDefinitions,
                         variant,
                       })
@@ -590,6 +598,7 @@ export function fieldsToJSONSchema({
                   forceInlineBlocks,
                   i18n,
                   interfaceNameDefinitions,
+                  schemaPurpose,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -835,6 +844,7 @@ export function fieldsToJSONSchema({
                   i18n,
                   interfaceNameDefinitions,
                   isRequired,
+                  schemaPurpose,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -917,6 +927,7 @@ export function fieldsToJSONSchema({
                 forceInlineBlocks,
                 i18n,
                 interfaceNameDefinitions,
+                schemaPurpose,
                 typeStringDefinitions,
                 variant,
               }),
@@ -981,6 +992,7 @@ export function entityToJSONSchema(
   i18n?: I18n,
   forceInlineBlocks?: boolean,
   variant: SchemaVariant = 'output',
+  schemaPurpose?: SchemaPurpose,
 ): JSONSchema4 {
   if (!collectionIDFieldTypes) {
     collectionIDFieldTypes = getCollectionIDFieldTypes({ config, defaultIDType })
@@ -1052,6 +1064,7 @@ export function entityToJSONSchema(
     forceInlineBlocks,
     i18n,
     interfaceNameDefinitions,
+    schemaPurpose,
     typeStringDefinitions,
     variant,
   })
@@ -1100,12 +1113,14 @@ export function entityToStandaloneJSONSchema({
   defaultIDType,
   entity,
   i18n,
+  schemaPurpose,
   variant = 'output',
 }: {
   config: SanitizedConfig
   defaultIDType: 'number' | 'text'
   entity: SanitizedCollectionConfig | SanitizedGlobalConfig
   i18n?: I18n
+  schemaPurpose?: SchemaPurpose
   variant?: SchemaVariant
 }): JSONSchema4 {
   const definitions = new Map<string, JSONSchema4>()
@@ -1121,6 +1136,7 @@ export function entityToStandaloneJSONSchema({
     i18n,
     true, // forceInlineBlocks
     variant,
+    schemaPurpose,
   )
 
   // Timezone fields `$ref` supportedTimezones, which lives on the root config schema, so add it here.

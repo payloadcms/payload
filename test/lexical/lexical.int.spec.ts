@@ -1099,6 +1099,21 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       expect(findSchemasWithVersion({ schema })).toEqual([])
     })
 
+    test.for([
+      { options: {}, schemaPurpose: 'discovery' },
+      { options: { shouldKeepDeprecatedProperties: true }, schemaPurpose: 'validation' },
+    ] as const)(
+      'should match the existing schema for $schemaPurpose',
+      async ({ options, schemaPurpose }, { payload }) => {
+        const req = await createPayloadRequest({ payload })
+        const args = { collectionSlug: lexicalFieldsSlug, req } as const
+
+        expect(getCollectionInputSchema({ ...args, schemaPurpose })).toEqual(
+          getCollectionInputSchema({ ...args, ...options }),
+        )
+      },
+    )
+
     test('should accept existing rich text that still contains version', async ({ payload }) => {
       const req = await createPayloadRequest({ payload })
       const lexicalDoc = await findSeededLexicalDoc({ payload })

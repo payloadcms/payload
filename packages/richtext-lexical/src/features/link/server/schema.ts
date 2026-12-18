@@ -70,6 +70,7 @@ const buildLinkFieldsJSONSchema = (
     config,
     i18n,
     interfaceNameDefinitions,
+    schemaPurpose,
     typeStringDefinitions,
     variant,
   }: JSONSchemaArgs,
@@ -83,6 +84,7 @@ const buildLinkFieldsJSONSchema = (
           fields: flattenedExtraFields,
           i18n,
           interfaceNameDefinitions,
+          schemaPurpose,
           typeStringDefinitions,
           variant,
         })

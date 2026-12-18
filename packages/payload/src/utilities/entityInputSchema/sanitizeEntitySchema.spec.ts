@@ -115,9 +115,9 @@ describe('sanitizeEntitySchema', () => {
     })
 
     it('should keep deprecated properties when validating', () => {
-      expect(
-        sanitizeEntitySchema({ schema: textNode, shouldKeepDeprecatedProperties: true }),
-      ).toStrictEqual(textNode)
+      expect(sanitizeEntitySchema({ schema: textNode, schemaPurpose: 'validation' })).toStrictEqual(
+        textNode,
+      )
     })
 
     it('should never hide a required deprecated property', () => {

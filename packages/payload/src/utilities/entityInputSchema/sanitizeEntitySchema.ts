@@ -1,3 +1,4 @@
+import type { SchemaPurpose } from '../configToJSONSchema.js'
 import type { EntityInputSchema as JsonSchemaType } from './types.js'
 
 /**
@@ -9,14 +10,10 @@ import type { EntityInputSchema as JsonSchemaType } from './types.js'
  */
 export const sanitizeEntitySchema = ({
   schema,
-  shouldKeepDeprecatedProperties = false,
+  schemaPurpose = 'discovery',
 }: {
   schema: JsonSchemaType
-  /**
-   * Keep optional properties marked `deprecated` instead of hiding them. Validation needs them, so
-   * that existing data that still contains them stays valid input.
-   */
-  shouldKeepDeprecatedProperties?: boolean
+  schemaPurpose?: SchemaPurpose
 }): JsonSchemaType => {
   // Work on a copy — the caller reuses the original schema elsewhere (e.g. when listing tools).
   let result = structuredClone(schema)
@@ -28,7 +25,7 @@ export const sanitizeEntitySchema = ({
   result = pointFieldsToObjects(result)
 
   // LLM ergonomics — hide optional properties marked `deprecated` (e.g. Lexical's node `version`).
-  if (!shouldKeepDeprecatedProperties) {
+  if (schemaPurpose === 'discovery') {
     result = removeDeprecatedProperties(result)
   }
 
