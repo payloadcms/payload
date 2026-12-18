@@ -1,8 +1,9 @@
+import type { SQLiteAdapterArgs } from '@payloadcms/db-d1-sqlite'
 import type { Payload } from 'payload'
 
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 import { describe } from '../__helpers/int/vitest.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
@@ -213,3 +214,130 @@ describe(
     })
   },
 )
+
+describe('database - D1 bound parameters limit', { db: (type) => type === 'd1' }, () => {
+  let dispose: (() => Promise<void>) | undefined
+
+  beforeAll(async () => {
+    const { getPlatformProxy } = await import('wrangler')
+    const proxy = await getPlatformProxy<{ D1: SQLiteAdapterArgs['binding'] }>({
+      configPath: path.join(dirname, 'wrangler.d1.jsonc'),
+      persist: false,
+    })
+    dispose = proxy.dispose
+    vi.stubGlobal('d1', proxy.env.D1)
+    // This binding is already empty and D1 has no libSQL execute method for dropDatabase.
+    vi.stubEnv('PAYLOAD_DROP_DATABASE', 'false')
+    ;({ payload } = await initPayloadInt(dirname))
+  })
+
+  afterAll(async () => {
+    await payload?.destroy()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    await dispose?.()
+  })
+
+  const wideRow = {
+    ...Object.fromEntries(Array.from({ length: 92 }, (_, i) => [`field${i}`, `value-${i}`])),
+    active: true,
+    field0: "What's new? 🦊",
+    field1: null,
+    metadata: { nested: ['a', 'b'] },
+    score: 2.5,
+  }
+
+  it('should save a wide row with an array through an upsert', async () => {
+    const { id } = await payload.create({
+      collection: 'wide-row',
+      data: { field1: 'clear me' },
+      overrideAccess: true,
+    })
+    const data = { ...wideRow, items: [{ label: 'item' }] }
+    const updated = await payload.update({
+      id,
+      collection: 'wide-row',
+      data,
+      overrideAccess: true,
+    })
+
+    expect(updated).toMatchObject(data)
+    expect(
+      await payload.findByID({ id, collection: 'wide-row', overrideAccess: true }),
+    ).toMatchObject(data)
+  })
+
+  it('should append many relationships to a wide row without duplicating existing ones', async () => {
+    // Each duplicate check binds the parent, path and related ID.
+    const related = await Promise.all(
+      Array.from({ length: 35 }, () =>
+        payload.create({ collection: 'simple', data: {}, overrideAccess: true }),
+      ),
+    )
+    const ids = related.map(({ id }) => id)
+    const existing = ids.pop()!
+    const { id } = await payload.create({
+      collection: 'wide-row',
+      data: { related: [existing] },
+      overrideAccess: true,
+    })
+
+    await payload.db.updateOne({
+      id,
+      collection: 'wide-row',
+      data: { ...wideRow, related: { $push: [...ids, existing] } },
+    })
+
+    const saved = await payload.findByID({
+      id,
+      collection: 'wide-row',
+      depth: 0,
+      overrideAccess: true,
+    })
+    expect(saved).toMatchObject(wideRow)
+    expect(saved.related).toEqual([existing, ...ids])
+  })
+
+  it('should count predicate parameters when updating a wide row', async () => {
+    const { id } = await payload.create({
+      collection: 'wide-row',
+      data: {
+        field0: 'before',
+        field1: 'clear me',
+        field2: 'old',
+        field3: 'more',
+        field4: 'extra',
+        score: 10,
+      },
+      overrideAccess: true,
+    })
+    // Even without an upsert, the SET and WHERE parameters together exceed 100.
+    const where = {
+      id: { equals: id },
+      field0: { equals: 'before' },
+      field1: { equals: 'clear me' },
+      field2: { equals: 'old' },
+      field3: { equals: 'more' },
+      field4: { equals: 'extra' },
+      score: { equals: 10 },
+    }
+    const updated = await payload.db.updateOne({
+      collection: 'wide-row',
+      data: { ...wideRow },
+      where,
+    })
+
+    expect(updated).toMatchObject(wideRow)
+    // A stale predicate must still prevent the whole write.
+    const stale = await payload.db.updateOne({
+      collection: 'wide-row',
+      data: { ...wideRow, field0: 'stale write' },
+      options: { atomic: true },
+      where,
+    })
+    expect(stale).toBeNull()
+    expect(
+      await payload.findByID({ id, collection: 'wide-row', overrideAccess: true }),
+    ).toMatchObject(wideRow)
+  })
+})

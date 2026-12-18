@@ -99,6 +99,18 @@ export const getConfig: () => Partial<Config> = () => ({
       ],
     },
     {
+      slug: 'wide-row',
+      fields: [
+        // Leave room for the joined array and relationships in D1’s 100-column result limit.
+        ...Array.from({ length: 92 }, (_, i): TextField => ({ name: `field${i}`, type: 'text' })),
+        { name: 'active', type: 'checkbox' },
+        { name: 'metadata', type: 'json' },
+        { name: 'score', type: 'number' },
+        { name: 'items', type: 'array', fields: [{ name: 'label', type: 'text' }] },
+        { name: 'related', type: 'relationship', hasMany: true, relationTo: 'simple' },
+      ],
+    },
+    {
       slug: simpleSlug,
       fields: [
         {

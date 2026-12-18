@@ -2,9 +2,16 @@ import type { DrizzleAdapter } from '@payloadcms/drizzle'
 import type { Connect, Migration } from 'payload'
 
 import { pushDevSchema } from '@payloadcms/drizzle'
-import { drizzle } from 'drizzle-orm/d1'
+import {
+  createTableRelationsHelpers,
+  DefaultLogger,
+  extractTablesRelationalConfig,
+} from 'drizzle-orm'
+import { DrizzleD1Database, SQLiteD1Session } from 'drizzle-orm/d1'
 
 import type { SQLiteD1Adapter } from './types.js'
+
+import { D1Dialect } from './D1Dialect.js'
 
 export const connect: Connect = async function connect(
   this: SQLiteD1Adapter,
@@ -30,11 +37,19 @@ export const connect: Connect = async function connect(
       binding = this.binding.withSession('first-primary')
     }
 
-    this.drizzle = drizzle(binding, {
-      logger,
-      schema: this.schema,
+    // The drizzle() factory hardcodes SQLiteAsyncDialect.
+    const dialect = new D1Dialect()
+    const { tableNamesMap, tables } = extractTablesRelationalConfig(
+      this.schema,
+      createTableRelationsHelpers,
+    )
+    const schema = { fullSchema: this.schema, schema: tables, tableNamesMap }
+    const session = new SQLiteD1Session(binding, dialect, schema, {
+      logger: logger === true ? new DefaultLogger() : logger || undefined,
     })
-
+    this.drizzle = Object.assign(new DrizzleD1Database('async', dialect, session, schema), {
+      $client: binding,
+    })
     this.client = this.drizzle.$client as any
 
     if (!hotReload) {

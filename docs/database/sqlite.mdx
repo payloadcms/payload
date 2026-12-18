@@ -319,6 +319,12 @@ It inherits the options from the SQLite adapter above with the exception of the 
 
 You can see our [Cloudflare D1 template](https://github.com/payloadcms/payload/tree/3.x/templates/with-cloudflare-d1) for a full example of how to set this up.
 
+### D1 limits
+
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/) each statement to 100 bound parameters. For oversized updates and upserts, the adapter reuses repeated values and binds extra scalar values as a JSON array. The write still runs as one statement.
+
+D1 also limits each table and each query result to 100 columns. When planning a large collection, count the columns in each table, including IDs and timestamps. A joined array can add a column to the result even when its rows are stored in a separate table.
+
 ### D1 Read Replicas
 
 You can enable read replicas support with the `first-primary` strategy. This is experimental.
