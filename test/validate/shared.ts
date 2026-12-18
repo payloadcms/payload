@@ -1,4 +1,4 @@
-import type { TextFieldSingleValidation } from 'payload'
+import type { Field, JSONField, TextFieldSingleValidation } from 'payload'
 
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -6,6 +6,8 @@ import { fileURLToPath } from 'url'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+export const inputSchemaCollectionSlug = 'input-schema-items'
+export const inputSchemaGlobalSlug = 'input-schema-settings'
 export const validationCollectionSlug = 'validation-items'
 export const validationFallbackCollectionSlug = 'validation-fallback-items'
 export const validationGlobalSlug = 'validation-settings'
@@ -48,4 +50,79 @@ export const validateAfterReadPreviousValue: TextFieldSingleValidation = (
   }
 
   return true
+}
+
+export const getInputSchemaFields = (): Field[] => {
+  const jsonSchema: JSONField['jsonSchema'] = {
+    fileMatch: ['a://settings.json'],
+    schema: { type: 'object', properties: { count: { type: 'number' } } },
+    uri: 'a://settings.json',
+  }
+  const coordinateTuple = {
+    type: 'array',
+    items: [{ type: 'number' }, { type: 'number' }],
+    maxItems: 2,
+    minItems: 2,
+  } satisfies NonNullable<JSONField['jsonSchema']>['schema']
+
+  return [
+    { name: 'rows', type: 'array', fields: [{ name: 'label', type: 'text', required: true }] },
+    { name: 'metadata', type: 'json', jsonSchema },
+    {
+      name: 'coordinates',
+      type: 'json',
+      jsonSchema: {
+        fileMatch: ['a://coordinates.json'],
+        schema: coordinateTuple,
+        uri: 'a://coordinates.json',
+      },
+    },
+    {
+      name: 'nullableCoordinates',
+      type: 'json',
+      jsonSchema: {
+        fileMatch: ['a://nullable-coordinates.json'],
+        schema: { anyOf: [coordinateTuple, { type: 'null' }] },
+        uri: 'a://nullable-coordinates.json',
+      },
+    },
+    {
+      name: 'location',
+      type: 'json',
+      jsonSchema: {
+        fileMatch: ['a://location.json'],
+        schema: {
+          anyOf: [
+            {
+              type: 'object',
+              properties: {
+                coords: { ...coordinateTuple, description: 'Longitude and latitude' },
+              },
+            },
+            { type: 'null' },
+          ],
+        },
+        uri: 'a://location.json',
+      },
+    },
+    {
+      name: 'exclusive',
+      type: 'json',
+      jsonSchema: {
+        fileMatch: ['a://exclusive.json'],
+        schema: { oneOf: [{ type: ['object', 'null'] }, { type: 'null' }] },
+        uri: 'a://exclusive.json',
+      },
+    },
+    { name: 'settings', type: 'json', interfaceName: 'Settings', jsonSchema },
+    {
+      name: 'requiredSettings',
+      type: 'json',
+      interfaceName: 'Settings',
+      jsonSchema,
+      required: true,
+    },
+    { name: 'content', type: 'richText' },
+    { name: 'requiredContent', type: 'richText', required: true },
+  ]
 }

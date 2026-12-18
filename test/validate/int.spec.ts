@@ -1,10 +1,19 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test"] }] -- Tests use the shared fixture wrapper. */
 import type { Payload, PayloadRequest } from 'payload'
 
+import { buildEditorState } from '@payloadcms/richtext-lexical'
 import { randomUUID } from 'crypto'
 import fs from 'fs/promises'
 import path from 'path'
-import { createPayloadRequest, initTransaction, ValidationError } from 'payload'
+import {
+  createPayloadRequest,
+  getCollectionInputSchema,
+  getGlobalInputSchema,
+  initTransaction,
+  validateCollectionData,
+  validateGlobalData,
+  ValidationError,
+} from 'payload'
 import { expect, vitest } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
@@ -30,6 +39,8 @@ import {
   defaultDraftPublishGlobalSlug,
   defaultDraftPublishUploadCollectionSlug,
   defaultDraftValidationBlockSlug,
+  inputSchemaCollectionSlug,
+  inputSchemaGlobalSlug,
   publishCollectionSlug,
   publishGlobalSlug,
   validationAccessSourceGlobalSlug,
@@ -89,6 +100,135 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
 
   test.afterEach(async () => {
     await fs.rm(validationUploadsDir, { force: true, recursive: true })
+  })
+
+  test.describe.each(['collection', 'global'] as const)('%s input schema', (entity) => {
+    const requiredData = {
+      requiredContent: buildEditorState({ text: 'Required content' }),
+      requiredSettings: { count: 1 },
+    }
+
+    const validate = ({ data, req }: { data: Record<string, unknown>; req: PayloadRequest }) =>
+      entity === 'collection'
+        ? validateCollectionData({ slug: inputSchemaCollectionSlug, data, req })
+        : validateGlobalData({ slug: inputSchemaGlobalSlug, data, req })
+
+    test('should accept populated optional fields', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+
+      expect(() =>
+        validate({
+          data: {
+            ...requiredData,
+            content: buildEditorState({ text: 'Optional content' }),
+            exclusive: {},
+            metadata: { count: 2 },
+            rows: [{ label: 'Category' }],
+            settings: { count: 3 },
+          },
+          req,
+        }),
+      ).not.toThrow()
+    })
+
+    test.for([
+      { field: 'coordinates', value: [10, 20] },
+      { field: 'coordinates', value: { latitude: 20, longitude: 10 } },
+      { field: 'nullableCoordinates', value: [10, 20] },
+      { field: 'nullableCoordinates', value: { latitude: 20, longitude: 10 } },
+      { field: 'location', value: { coords: [10, 20] } },
+      { field: 'location', value: { coords: { latitude: 20, longitude: 10 } } },
+    ])('should accept $value for $field', async ({ field, value }, { payload }) => {
+      const req = await createPayloadRequest({ payload })
+
+      expect(() => validate({ data: { ...requiredData, [field]: value }, req })).not.toThrow()
+    })
+
+    test.for([
+      'rows',
+      'metadata',
+      'settings',
+      'content',
+      'coordinates',
+      'nullableCoordinates',
+      'location',
+      'exclusive',
+    ])('should accept null for optional %s', async (field, { payload }) => {
+      const req = await createPayloadRequest({ payload })
+
+      expect(() => validate({ data: { ...requiredData, [field]: null }, req })).not.toThrow()
+    })
+
+    test.for([
+      { field: 'rows', value: [{ label: 42 }] },
+      { field: 'metadata', value: { count: 'invalid' } },
+      { field: 'coordinates', value: { latitude: 20, longitude: 'invalid' } },
+      { field: 'coordinates', value: [10, 'invalid'] },
+      { field: 'nullableCoordinates', value: [10] },
+      { field: 'location', value: { coords: [10, 'invalid'] } },
+      { field: 'exclusive', value: 42 },
+      { field: 'settings', value: { count: 'invalid' } },
+      { field: 'content', value: { root: { children: 'invalid' } } },
+      { field: 'requiredSettings', value: null },
+      { field: 'requiredContent', value: null },
+    ])('should reject invalid $value for $field', async ({ field, value }, { payload }) => {
+      const req = await createPayloadRequest({ payload })
+
+      expect(() => validate({ data: { ...requiredData, [field]: value }, req })).toThrow(
+        ValidationError,
+      )
+    })
+
+    test('should keep the default tool schema compact', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const schema =
+        entity === 'collection'
+          ? getCollectionInputSchema({ collectionSlug: inputSchemaCollectionSlug, req })
+          : getGlobalInputSchema({ globalSlug: inputSchemaGlobalSlug, req })
+
+      expect(schema?.properties).toMatchObject({
+        coordinates: {
+          type: 'object',
+          properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+        },
+        nullableCoordinates: {
+          anyOf: [
+            { type: 'array', items: [{ type: 'number' }, { type: 'number' }] },
+            { type: 'null' },
+          ],
+        },
+        location: {
+          anyOf: [{ type: 'object', properties: { coords: { type: 'array' } } }, { type: 'null' }],
+        },
+        rows: { type: 'array' },
+        metadata: { type: 'object' },
+        settings: { $ref: expect.any(String) },
+        content: { $ref: expect.any(String) },
+      })
+      expect(schema?.properties?.content).toEqual(schema?.properties?.requiredContent)
+    })
+  })
+
+  test('should reuse a named group in the collection input schema and Lexical blocks, links and uploads', async ({
+    payload,
+  }) => {
+    const req = await createPayloadRequest({ payload })
+    const schema = getCollectionInputSchema({ collectionSlug: inputSchemaCollectionSlug, req })
+
+    expect(schema?.properties?.meta).toEqual({ $ref: '#/$defs/InputMetaInput' })
+    expect(schema?.$defs?.InputMetaInput).toMatchObject({
+      properties: { details: { type: 'object' } },
+    })
+  })
+
+  test('should reject missing required fields in the collection input schema', async ({
+    payload,
+  }) => {
+    const req = await createPayloadRequest({ payload })
+
+    expect(() =>
+      validateCollectionData({ slug: inputSchemaCollectionSlug, data: {}, req }),
+    ).toThrow(ValidationError)
   })
 
   test.describe('collections', () => {

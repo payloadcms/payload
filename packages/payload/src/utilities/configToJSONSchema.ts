@@ -971,6 +971,21 @@ export function fieldsToJSONSchema({
           if (isRequired && !isOptionalOnInput && fieldSchema.required !== false) {
             requiredFieldNames.add(field.name)
           }
+
+          // Let transforms see the original editor schema. Keep nullability on the field
+          // so required and optional JSON fields can share the same definition.
+          if (
+            variant === 'input' &&
+            schemaPurpose !== 'discovery' &&
+            !isRequired &&
+            (field.type === 'json' || field.type === 'richText')
+          ) {
+            const schema = field.type === 'json' ? field.jsonSchema?.schema : fieldSchema
+            if (schema && !schemaIncludesNull({ schema })) {
+              fieldSchema = { anyOf: [fieldSchema, { type: 'null' }] }
+            }
+          }
+
           fieldSchemas.set(field.name, fieldSchema)
         }
 
@@ -1951,4 +1966,45 @@ export function configToJSONSchema(
   }
 
   return { jsonSchema, typeStringDefinitions }
+}
+
+/**
+ * Skip the null wrapper only for schemas known to accept null. An unresolved branch
+ * could be a second match in a oneOf, so keep it distinct from a definite rejection.
+ */
+const schemaIncludesNull = ({ schema }: { schema: boolean | JSONSchema4 }): boolean | undefined => {
+  if (typeof schema === 'boolean') {
+    return schema
+  }
+
+  const hasNullType =
+    schema.type === 'null' || (Array.isArray(schema.type) && schema.type.includes('null'))
+
+  if (
+    (schema.type && !hasNullType) ||
+    (schema.enum && !schema.enum.includes(null)) ||
+    ('const' in schema && schema.const !== null)
+  ) {
+    return false
+  }
+
+  if (schema.$ref || schema.not || schema.allOf || schema.if !== undefined) {
+    return undefined
+  }
+
+  if (schema.anyOf) {
+    const matches = schema.anyOf.map((child) => schemaIncludesNull({ schema: child }))
+
+    if (!matches.includes(true)) {
+      return matches.includes(undefined) ? undefined : false
+    }
+  }
+
+  if (schema.oneOf) {
+    const matches = schema.oneOf.map((child) => schemaIncludesNull({ schema: child }))
+
+    return matches.includes(undefined) ? undefined : matches.filter(Boolean).length === 1
+  }
+
+  return true
 }
