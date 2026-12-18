@@ -629,6 +629,31 @@ describe('Document View', () => {
       ).toBeVisible()
     })
 
+    test('custom select input only calls onChange when the value changes', async () => {
+      await page.goto(customFieldsURL.create)
+      const field = page.locator('.custom-select-input')
+      const input = field.getByRole('combobox')
+      const changes = field.locator('output')
+      const choose = async (name: string) => {
+        await input.click()
+        await page.getByRole('option', { exact: true, name }).click()
+      }
+
+      await choose('Option 1')
+      await expect(changes).toHaveText('Change events: 1')
+
+      await choose('Option 1')
+      await expect(changes).toHaveText('Change events: 1')
+
+      await choose('Option 2')
+      await expect(field.locator('.rs__single-value')).toHaveText('Option 2')
+      await expect(changes).toHaveText('Change events: 2')
+
+      await field.locator('.clear-indicator').click()
+      await expect(field.locator('.rs__placeholder')).toHaveText('Select a value')
+      await expect(changes).toHaveText('Change events: 3')
+    })
+
     test('custom select input can have its value cleared', async () => {
       await page.goto(customFieldsURL.create)
       await expect(page.locator('#field-customSelectInput')).toBeVisible()
