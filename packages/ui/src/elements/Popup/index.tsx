@@ -19,6 +19,7 @@ import { useModalFocus } from '../../providers/ModalFocus/index.js'
 import { ThemeProvider } from '../../providers/Theme/index.js'
 import { isComposedDescendant } from '../../utilities/shadowDom.js'
 import './index.css'
+import { PopupScrollArea } from './PopupScrollArea.js'
 import { type PopupButtonRenderProps, PopupTrigger } from './PopupTrigger/index.js'
 import { createSubmenuScope, type SubmenuScope } from './SubmenuScope.js'
 import { useSubmenuPointerIntent } from './useSubmenuPointerIntent.js'
@@ -60,6 +61,31 @@ const getMenuItems = (popup: HTMLElement): HTMLElement[] =>
     (item) => item.closest(POPUP_CONTENT_SELECTOR) === popup,
   )
 
+function shouldCloseOnClick({ event, popup }: { event: MouseEvent; popup: HTMLElement | null }) {
+  const path = event
+    .composedPath()
+    .filter((target): target is Element => (target as Node).nodeType === Node.ELEMENT_NODE)
+  const popupIndex = popup ? path.indexOf(popup) : -1
+
+  if (popupIndex < 0 || path.some((target) => target.hasAttribute('data-popup-prevent-close'))) {
+    return false
+  }
+
+  const contentPath = path.slice(0, popupIndex)
+  const actionable = contentPath.find((target) =>
+    target.matches('button, a[href], [role="button"], [role="menuitem"]'),
+  )
+
+  // A nested popup or trigger handles its own activation.
+  const isNestedInteraction = contentPath.some(
+    (target) =>
+      target.matches(POPUP_CONTENT_SELECTOR) ||
+      target.classList.contains(`${baseClass}__trigger-wrap`),
+  )
+
+  return Boolean(actionable) && !isNestedInteraction
+}
+
 export type PopupProps = {
   backgroundColor?: CSSProperties['backgroundColor']
   boundingRef?: React.RefObject<HTMLElement>
@@ -96,6 +122,10 @@ export type PopupProps = {
    * When provided, `button` and `buttonType` are ignored.
    */
   renderButton?: (props: PopupButtonRenderProps) => React.ReactNode
+  /** Show hover-scroll chevrons at edges with more menu items. */
+  scrollArrows?: boolean
+  /** Fixed content above the menu items when using scrollArrows. Its first control receives focus on open. */
+  scrollHeader?: React.ReactNode
   showOnHover?: boolean
   /**
    * By default, the scrollbar is hidden. If you want to show it, set this to true.
@@ -161,6 +191,8 @@ export const Popup: React.FC<PopupProps> = (props) => {
     portalClassName,
     render,
     renderButton,
+    scrollArrows = false,
+    scrollHeader,
     showOnHover = false,
     showScrollbar = false,
     side,
@@ -172,6 +204,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
   const popupRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLDivElement>(null)
+  const scrollBounds = useRef({ available: 0, growth: 0, limit: 0 })
   const { registerPopup } = useModalFocus()
   const getTrigger = useCallback(
     () => triggerRef.current?.querySelector<HTMLElement>('button, [tabindex="0"]') ?? null,
@@ -335,6 +368,21 @@ export const Popup: React.FC<PopupProps> = (props) => {
   // styles if the calculated position differs from current position.
   // /////////////////////////////////////
 
+  const growScrollArea = useCallback((amount: number): number => {
+    const bounds = scrollBounds.current
+    const growth = Math.min(amount, bounds.limit - bounds.available - bounds.growth)
+    if (growth <= 0) {
+      return 0
+    }
+
+    bounds.growth += growth
+    popupRef.current?.style.setProperty(
+      '--popup-available-height',
+      `${bounds.available + bounds.growth}px`,
+    )
+    return growth
+  }, [])
+
   const updatePosition = useEffectEvent(() => {
     const trigger = triggerRef.current
     const popup = popupRef.current
@@ -343,7 +391,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
     }
 
     const triggerRect = trigger.getBoundingClientRect()
-    const popupRect = popup.getBoundingClientRect()
+    let popupRect = popup.getBoundingClientRect()
 
     // Gap between the popup and the trigger/viewport edges (in pixels)
     const offset = 8
@@ -353,6 +401,44 @@ export const Popup: React.FC<PopupProps> = (props) => {
     let top: number
     let left: number
     let caretLeft: number
+    let fittedOnTop: boolean | undefined
+    let growth = 0
+
+    if (scrollArrows) {
+      const scroll = popup.querySelector<HTMLElement>(
+        `:scope > .${baseClass}__scroll-layout > .${baseClass}__overflow > .${baseClass}__scroll-container`,
+      )
+      if (scroll) {
+        // Keep the menu against its trigger. If it cannot fit, give its scroll area the
+        // space on the roomier side, with the header outside the scrolling region.
+        const insets = popupRect.height - scroll.clientHeight
+        const above = triggerRect.top - 2 * offset
+        const below = window.innerHeight - triggerRect.bottom - 2 * offset
+        const fullHeight = insets + scroll.scrollHeight
+        fittedOnTop =
+          verticalAlign === 'top'
+            ? fullHeight <= above || above >= below
+            : fullHeight > below && above > below
+        const available = resolvedSide
+          ? window.innerHeight - 2 * offset
+          : fittedOnTop
+            ? above
+            : below
+        const bounds = scrollBounds.current
+        bounds.available = Math.max(0, available)
+        bounds.limit = Math.max(
+          bounds.available,
+          Math.min(fullHeight, window.innerHeight - 2 * offset),
+        )
+        growth = Math.min(bounds.growth, bounds.limit - bounds.available)
+        bounds.growth = growth
+        const maxHeight = `${bounds.available + growth}px`
+        if (popup.style.getPropertyValue('--popup-available-height') !== maxHeight) {
+          popup.style.setProperty('--popup-available-height', maxHeight)
+          popupRect = popup.getBoundingClientRect()
+        }
+      }
+    }
 
     if (resolvedSide) {
       // /////////////////////////////////////
@@ -413,7 +499,12 @@ export const Popup: React.FC<PopupProps> = (props) => {
 
       let onTop = verticalAlign === 'top'
 
-      if (verticalAlign === 'bottom') {
+      if (fittedOnTop !== undefined) {
+        onTop = fittedOnTop
+        top = onTop
+          ? triggerRect.top - popupRect.height - offset + growth
+          : triggerRect.bottom + offset - growth
+      } else if (verticalAlign === 'bottom') {
         top = triggerRect.bottom + offset
 
         if (triggerRect.bottom + popupRect.height + offset > window.innerHeight) {
@@ -593,6 +684,20 @@ export const Popup: React.FC<PopupProps> = (props) => {
       return
     }
 
+    if (
+      scrollHeader &&
+      (e.key === 'Home' || e.key === 'End') &&
+      activeElement?.matches('input, textarea, [contenteditable="true"]')
+    ) {
+      return
+    }
+
+    if (scrollHeader && e.key === ' ' && activeElement instanceof HTMLAnchorElement) {
+      e.preventDefault()
+      activeElement.click()
+      return
+    }
+
     if (['ArrowDown', 'ArrowUp', 'End', 'Home'].includes(e.key)) {
       const menuItems = getMenuItems(popup)
       if (menuItems.length > 0) {
@@ -645,34 +750,25 @@ export const Popup: React.FC<PopupProps> = (props) => {
     }
   })
 
+  const handleSearchableFocusOut = useEffectEvent((event: FocusEvent) => {
+    const next = event.relatedTarget
+    const container = containerRef.current
+    if (
+      container &&
+      next instanceof Element &&
+      !isComposedDescendant({ ancestor: container, element: next })
+    ) {
+      closePopup({ restoreFocus: false })
+    }
+  })
+
   // /////////////////////////////////////
   // Click Handler for Actionable Elements
   // Closes popup when buttons/links inside are clicked (includes Enter/Space activation).
   // /////////////////////////////////////
 
-  const handleActionableClick = useEffectEvent((e: MouseEvent) => {
-    const path = e
-      .composedPath()
-      .filter((target): target is Element => (target as Node).nodeType === Node.ELEMENT_NODE)
-    const popupIndex = popupRef.current ? path.indexOf(popupRef.current) : -1
-
-    if (popupIndex < 0 || path.some((target) => target.hasAttribute('data-popup-prevent-close'))) {
-      return
-    }
-
-    const contentPath = path.slice(0, popupIndex)
-    const actionable = contentPath.find((target) =>
-      target.matches('button, a[href], [role="button"], [role="menuitem"]'),
-    )
-
-    // A nested popup or trigger handles its own activation.
-    const isNestedInteraction = contentPath.some(
-      (target) =>
-        target.matches(POPUP_CONTENT_SELECTOR) ||
-        target.classList.contains(`${baseClass}__trigger-wrap`),
-    )
-
-    if (actionable && !isNestedInteraction) {
+  const handleActionableClick = useEffectEvent((event: MouseEvent) => {
+    if (shouldCloseOnClick({ event, popup: popupRef.current })) {
       closePopup()
     }
   })
@@ -692,6 +788,8 @@ export const Popup: React.FC<PopupProps> = (props) => {
         popup.style.position = ''
         popup.style.top = ''
         popup.style.left = ''
+        popup.style.removeProperty('--popup-available-height')
+        scrollBounds.current.growth = 0
       }
       return
     }
@@ -730,17 +828,37 @@ export const Popup: React.FC<PopupProps> = (props) => {
 
     // /////////////////////////////////////
     // Focus Management
-    // When opened via keyboard, autofocus the first focusable button.
-    // When opened via mouse, skip autofocus to avoid unwanted highlights.
+    // Searchable popups focus their input for both pointer and keyboard activation.
+    // Other popups only move focus on keyboard activation.
     // /////////////////////////////////////
 
-    if (openedViaKeyboardRef.current) {
-      // Use requestAnimationFrame to ensure DOM is ready.
-      requestAnimationFrame(() => {
-        const firstFocusable = menuItems[0] ?? popup.querySelector<HTMLElement>(TABBABLE_SELECTOR)
-        firstFocusable?.focus()
-      })
-    }
+    const header = popup.querySelector(
+      `:scope > .${baseClass}__scroll-layout > .${baseClass}__scroll-header`,
+    )
+    const focusFrame =
+      header || openedViaKeyboardRef.current
+        ? requestAnimationFrame(() => {
+            const firstFocusable =
+              header?.querySelector<HTMLElement>(TABBABLE_SELECTOR) ??
+              getMenuItems(popup)[0] ??
+              popup.querySelector<HTMLElement>(TABBABLE_SELECTOR)
+            firstFocusable?.focus()
+          })
+        : undefined
+
+    // Filtering can replace the first result after opening. Keep one result in the tab order.
+    const menuObserver = header
+      ? new MutationObserver(() => {
+          const items = getMenuItems(popup)
+          if (!items.some((item) => item.tabIndex === 0)) {
+            items[0]?.setAttribute('tabindex', '0')
+          }
+        })
+      : undefined
+    menuObserver?.observe(popup, { childList: true, subtree: true })
+
+    const resizeObserver = scrollArrows ? new ResizeObserver(() => updatePosition()) : undefined
+    resizeObserver?.observe(popup)
 
     // /////////////////////////////////////
     // Event Listeners
@@ -778,10 +896,20 @@ export const Popup: React.FC<PopupProps> = (props) => {
 
     ownerDocument.addEventListener('mousedown', handleClickOutside)
     popup.addEventListener('keydown', handleKeyDown)
-    popup.addEventListener('click', handleActionableClick)
+    if (!scrollArrows) {
+      popup.addEventListener('click', handleActionableClick)
+    }
+    if (header) {
+      popup.addEventListener('focusout', handleSearchableFocusOut)
+    }
 
     return () => {
       cancelAnimationFrame(rafId)
+      if (focusFrame !== undefined) {
+        cancelAnimationFrame(focusFrame)
+      }
+      menuObserver?.disconnect()
+      resizeObserver?.disconnect()
       ownerWindow?.removeEventListener('resize', updatePosition)
       ownerWindow?.removeEventListener('scroll', updatePosition, { capture: true })
 
@@ -791,12 +919,17 @@ export const Popup: React.FC<PopupProps> = (props) => {
 
       ownerDocument.removeEventListener('mousedown', handleClickOutside)
       popup.removeEventListener('keydown', handleKeyDown)
-      popup.removeEventListener('click', handleActionableClick)
+      if (!scrollArrows) {
+        popup.removeEventListener('click', handleActionableClick)
+      }
+      if (header) {
+        popup.removeEventListener('focusout', handleSearchableFocusOut)
+      }
       if (popup.matches(':popover-open')) {
         popup.hidePopover()
       }
     }
-  }, [active])
+  }, [active, scrollArrows])
 
   useEffect(() => {
     if (forceOpen !== undefined) {
@@ -846,6 +979,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
 
       <PopupContext value={{ closePopupChain, popupRef, popupRole, submenuScope }}>
         <ThemeProvider targetRef={popupRef} theme={theme === 'auto' ? undefined : theme}>
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- The container delegates dismissal to its interactive children's click and keyboard activation. */}
           <div
             {...pointerIntent.contentProps}
             aria-label={popupAriaLabel}
@@ -870,16 +1004,41 @@ export const Popup: React.FC<PopupProps> = (props) => {
             data-popup-id={id || undefined}
             data-theme={theme === 'auto' ? undefined : theme}
             id={contentId}
+            onClick={
+              scrollArrows
+                ? (event) => {
+                    // The rows unmount on close. Let their React click handlers run first.
+                    if (
+                      shouldCloseOnClick({ event: event.nativeEvent, popup: event.currentTarget })
+                    ) {
+                      closePopup()
+                    }
+                  }
+                : undefined
+            }
             popover="manual"
             ref={popupRef}
             role={popupRole}
           >
-            <div
-              className={`${baseClass}__scroll-container${showScrollbar ? ` ${baseClass}__scroll-container--show-scrollbar` : ''}`}
-            >
-              {render?.({ close })}
-              {children}
-            </div>
+            {scrollArrows && active && (
+              <div className={`${baseClass}__scroll-layout`}>
+                {scrollHeader && (
+                  <div className={`${baseClass}__scroll-header`}>{scrollHeader}</div>
+                )}
+                <PopupScrollArea grow={growScrollArea} showScrollbar={showScrollbar}>
+                  {render?.({ close })}
+                  {children}
+                </PopupScrollArea>
+              </div>
+            )}
+            {!scrollArrows && (
+              <div
+                className={`${baseClass}__scroll-container${showScrollbar ? ` ${baseClass}__scroll-container--show-scrollbar` : ''}`}
+              >
+                {render?.({ close })}
+                {children}
+              </div>
+            )}
             {caret && !resolvedSide && <div className={`${baseClass}__caret`} />}
           </div>
         </ThemeProvider>

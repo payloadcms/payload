@@ -93,3 +93,63 @@
     display: none; /* Chrome/Safari/Opera */
   }
 }
+
+@layer payload-default {
+  .popup__scroll-layout {
+    display: flex;
+    flex-direction: column;
+    max-block-size: var(--popup-available-height, calc(100dvh - var(--spacer-3)));
+    border-radius: inherit;
+    overflow: hidden;
+  }
+
+  .popup__scroll-header {
+    flex: none;
+  }
+
+  .popup__overflow {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .popup__overflow > .popup__scroll-container {
+    max-block-size: none;
+    overscroll-behavior: contain;
+  }
+
+  .popup__scroll-arrow {
+    position: absolute;
+    inset-inline: 0;
+    display: grid;
+    place-items: center;
+    block-size: var(--spacer-4);
+    background: var(--popup-bg, var(--color-bg-elevated));
+  }
+
+  @media (hover: none) {
+    .popup__scroll-arrow {
+      pointer-events: none;
+    }
+  }
+
+  .popup__content[data-theme='dark'] .popup__scroll-arrow {
+    background: var(--popup-bg, var(--color-bg-menu));
+  }
+
+  @media (hover: hover) {
+    .popup__content .popup__scroll-arrow:hover {
+      background: var(--color-bg-hover);
+      color: var(--color-icon);
+    }
+  }
+
+  .popup__scroll-arrow[data-scroll-arrow='up'] {
+    inset-block-start: 0;
+  }
+
+  .popup__scroll-arrow[data-scroll-arrow='down'] {
+    inset-block-end: 0;
+  }
+}

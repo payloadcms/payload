@@ -519,6 +519,53 @@ function runPopupTests({ isShadowRoot }: { isShadowRoot: boolean }) {
     }
   })
 
+  test('should show overflow chevrons and keep the last menu item visible on keyboard navigation', async () => {
+    const onSelect = vi.fn()
+    const screen = await render(
+      <div style={{ paddingBlockStart: '25vh' }}>
+        <Popup button="Actions" popupAriaLabel="Actions menu" popupType="menu" scrollArrows>
+          <PopupList.ButtonGroup>
+            {Array.from({ length: 80 }, (_, index) => (
+              <PopupList.Button key={index} onClick={() => onSelect(index + 1)}>
+                {`Action ${index + 1}`}
+              </PopupList.Button>
+            ))}
+          </PopupList.ButtonGroup>
+        </Popup>
+      </div>,
+      { wrapper: Root },
+    )
+    const trigger = screen.getByRole('button', { name: 'Actions' })
+    const triggerElement = trigger.element() as HTMLElement
+    triggerElement.focus()
+    await userEvent.keyboard('{Enter}')
+
+    const menu = screen.getByRole('menu', { name: 'Actions menu' })
+    const hasArrow = (direction: 'down' | 'up') =>
+      Boolean(menu.element().querySelector(`[data-scroll-arrow="${direction}"]`))
+
+    await expectFocus({ locator: screen.getByRole('menuitem', { name: 'Action 1', exact: true }) })
+    await expect.poll(() => hasArrow('down')).toBe(true)
+    await expect.poll(() => hasArrow('up')).toBe(false)
+
+    await userEvent.keyboard('{End}')
+
+    const last = screen.getByRole('menuitem', { name: 'Action 80', exact: true })
+    await expectFocus({ locator: last })
+    await expect.poll(() => hasArrow('up')).toBe(true)
+    await expect.poll(() => hasArrow('down')).toBe(false)
+    await expect
+      .poll(
+        () =>
+          last.element().getBoundingClientRect().bottom <=
+          menu.element().getBoundingClientRect().bottom,
+      )
+      .toBe(true)
+    await last.click()
+    expect(onSelect).toHaveBeenCalledWith(80)
+    await expect.element(menu).not.toBeInTheDocument()
+  })
+
   test('should close when clicking outside the popup', async () => {
     const screen = await render(
       <>
