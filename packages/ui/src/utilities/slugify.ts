@@ -11,6 +11,8 @@ import {
 } from 'payload'
 import { slugify as defaultSlugify } from 'payload/shared'
 
+import { getSchemaMap } from './getSchemaMap.js'
+
 /**
  * This server function is directly related to the {@link https://payloadcms.com/docs/fields/slug | Slug Field}.
  * This is a server function that is used to invoke the user's custom slugify function from the client.
@@ -26,7 +28,18 @@ export const slugifyHandler: ServerFunction<
   SlugifyServerFunctionArgs,
   Promise<ReturnType<Slugify>>
 > = async (args) => {
-  const { id, collectionSlug, data, globalSlug, locale, path, req, valueToSlugify } = args
+  const {
+    id,
+    collectionSlug,
+    data,
+    globalSlug,
+    locale,
+    path,
+    req,
+    schemaPath,
+    siblingData = data,
+    valueToSlugify,
+  } = args
 
   const docConfig = collectionSlug
     ? req.payload.collections[collectionSlug]?.config
@@ -38,28 +51,30 @@ export const slugifyHandler: ServerFunction<
     throw new Error()
   }
 
-  const { field } = getFieldByPath({
-    config: req.payload.config,
-    fields: docConfig.flattenedFields,
-    path,
-  })
+  // A data path can't address fields inside blocks, since it has row indexes instead of block types.
+  const field = schemaPath
+    ? getSchemaMap({ collectionSlug, config: req.payload.config, globalSlug, i18n: req.i18n }).get(
+        schemaPath,
+      )
+    : getFieldByPath({ config: req.payload.config, fields: docConfig.flattenedFields, path })?.field
 
-  const customSlugify = (
-    typeof field?.custom?.slugify === 'function' ? field.custom.slugify : undefined
-  ) as Slugify
+  const slugField = field && 'type' in field && field.type === 'slug' ? field : undefined
+  const customSlugify: Slugify | undefined =
+    field && 'custom' in field && typeof field.custom?.slugify === 'function'
+      ? field.custom.slugify
+      : undefined
 
   const slugify = (valueToSlugify: unknown) =>
     customSlugify
-      ? customSlugify({ data, req, valueToSlugify })
+      ? customSlugify({ data, req, siblingData, valueToSlugify })
       : defaultSlugify(valueToSlugify as string)
 
   const result = await slugify(valueToSlugify)
 
   const collectionConfig = collectionSlug ? req.payload.collections[collectionSlug]?.config : null
 
-  // Uniqueness dedupe only applies to a collection's slug field. Globals have no collection to
-  // dedupe against, so their result is returned as-is.
-  if (!collectionConfig || !field || field.type !== 'slug' || !('name' in field)) {
+  // Only top-level collection slugs participate in document uniqueness and counter fallbacks.
+  if (!collectionConfig || !slugField || path.includes('.')) {
     return result
   }
 
@@ -78,7 +93,7 @@ export const slugifyHandler: ServerFunction<
   // A localized slug is unique per-locale, so scope the probe to the current locale — otherwise it
   // dedupes against the default locale and can hand back a colliding value. The client passes the
   // active admin locale; fall back to the request's own locale.
-  const localeToScope = field.localized ? (locale ?? req.locale ?? undefined) : undefined
+  const localeToScope = slugField.localized ? (locale ?? req.locale ?? undefined) : undefined
 
   // The current doc is excluded so a regenerate can reuse its own value rather than bump past it.
   const excludeId = typeof id === 'string' || typeof id === 'number' ? id : undefined
@@ -90,7 +105,7 @@ export const slugifyHandler: ServerFunction<
       id: excludeId,
       collection: collectionConfig.slug,
       draftsEnabled: hasDraftsEnabled(collectionConfig),
-      field: field.name,
+      field: slugField.name,
       locale: localeToScope,
       overrideAccess: true,
       req,
@@ -101,7 +116,7 @@ export const slugifyHandler: ServerFunction<
   return getSlugFallbackValue({
     id: excludeId,
     collection: collectionConfig,
-    field: field.name,
+    field: slugField.name,
     locale: localeToScope,
     overrideAccess: true,
     req,

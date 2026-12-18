@@ -10,7 +10,7 @@ import type {
   GlobalSlug,
   SanitizedPermissions,
 } from '../../index.js'
-import type { PayloadRequest, Sort, Where } from '../../types/index.js'
+import type { JsonObject, PayloadRequest, Sort, Where } from '../../types/index.js'
 import type { ColumnsFromURL } from '../../utilities/transformColumnPreferences.js'
 import type { ComponentRenderer } from '../adapters/render.js'
 
@@ -142,5 +142,16 @@ export type SlugifyServerFunctionArgs = {
    * Active admin locale, so a localized slug's fallback is deduped within the right locale.
    */
   locale?: Locale['code']
+  /**
+   * Data path of the slug field, including row indexes, e.g. `items.0.slug`.
+   */
   path?: FieldPaths['path']
-} & Omit<Parameters<Slugify>[0], 'req'>
+  /**
+   * Schema path of the slug field, including block types, e.g. `content.section.slug`.
+   */
+  schemaPath?: string
+  /**
+   * Fields alongside the slug. Defaults to `data`, which is the same for a top-level slug.
+   */
+  siblingData?: JsonObject
+} & Omit<Parameters<Slugify>[0], 'req' | 'siblingData'>

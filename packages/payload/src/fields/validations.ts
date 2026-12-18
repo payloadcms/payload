@@ -101,11 +101,15 @@ export const text: TextFieldValidation = (
 
 export type SlugFieldValidation = Validate<string, unknown, unknown, SlugField>
 
-// A slug is always populated by the field's hooks (source-derived or the `<singular>-<N>` fallback),
-// so an empty value is never a user error — `required` only drives the admin asterisk. Uniqueness is
-// enforced in the field's `beforeChange` hook (see generateSlug) rather than here, because draft
-// saves skip validation but still run hooks.
-export const slug: SlugFieldValidation = () => true
+// Generation runs in beforeChange. Only validate the result on submit, when a nested
+// slug can still be empty because it has no collection-wide fallback.
+export const slug: SlugFieldValidation = (value, { event, path, req, required }) => {
+  if (event === 'submit' && path.length > 1 && required && !value) {
+    return req.t('validation:required')
+  }
+
+  return true
+}
 
 export type PasswordFieldValidation = Validate<string, unknown, unknown, TextField>
 
