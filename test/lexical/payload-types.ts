@@ -173,6 +173,7 @@ export type LexicalNodes_A61051A9 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -260,6 +261,7 @@ export type LexicalNodes_3301105A =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -320,6 +322,7 @@ export type LexicalNodes_EC77D937 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -378,6 +381,7 @@ export type LexicalNodes_E9D07C58 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -433,6 +437,7 @@ export type LexicalNodes_FF0C2828 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -498,6 +503,7 @@ export type LexicalNodes_DF68DE62 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -557,6 +563,7 @@ export type LexicalNodes_CE945384 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -608,6 +615,7 @@ export type LexicalNodes_F1AD640A =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -734,6 +742,7 @@ export type LexicalNodes_D58421D7 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -788,6 +797,7 @@ export type LexicalNodes_AE99B463 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -844,6 +854,7 @@ export type LexicalNodes_34694258 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -900,6 +911,7 @@ export type LexicalNodes_6A968E7A =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -956,6 +968,7 @@ export type LexicalNodes_058A9B1E =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1012,6 +1025,7 @@ export type LexicalNodes_73544610 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1068,6 +1082,7 @@ export type LexicalNodes_F27571F3 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1166,6 +1181,7 @@ export type LexicalNodes_7B79BBB5 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1233,6 +1249,7 @@ export type LexicalNodes_CC0C1240 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1291,6 +1308,7 @@ export type LexicalNodes_1D7D1511 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1347,6 +1365,7 @@ export type LexicalNodes_C485DFC7 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1403,6 +1422,7 @@ export type LexicalNodes_5A9FF9A9 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1459,6 +1479,7 @@ export type LexicalNodes_9757860D =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1515,6 +1536,7 @@ export type LexicalNodes_297621C5 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1573,6 +1595,7 @@ export type LexicalNodes_BF34E62B =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1634,6 +1657,7 @@ export type LexicalNodes_951F92E7 =
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -1692,6 +1716,7 @@ export interface Config {
     'lexical-access-control': LexicalAccessControl;
     'lexical-relationship-fields': LexicalRelationshipField;
     collision: Collision;
+    'lexical-tabs': LexicalTab;
     'lexical-nested-blocks': LexicalNestedBlock;
     'lexical-copy-paste': LexicalCopyPaste;
     'rich-text-fields': RichTextField;
@@ -1733,6 +1758,7 @@ export interface Config {
     'lexical-access-control': LexicalAccessControlSelect<false> | LexicalAccessControlSelect<true>;
     'lexical-relationship-fields': LexicalRelationshipFieldsSelect<false> | LexicalRelationshipFieldsSelect<true>;
     collision: CollisionSelect<false> | CollisionSelect<true>;
+    'lexical-tabs': LexicalTabsSelect<false> | LexicalTabsSelect<true>;
     'lexical-nested-blocks': LexicalNestedBlocksSelect<false> | LexicalNestedBlocksSelect<true>;
     'lexical-copy-paste': LexicalCopyPasteSelect<false> | LexicalCopyPasteSelect<true>;
     'rich-text-fields': RichTextFieldsSelect<false> | RichTextFieldsSelect<true>;
@@ -1751,7 +1777,7 @@ export interface Config {
     'payload-llm-instructions': PayloadLlmInstructionsSelect<false> | PayloadLlmInstructionsSelect<true>;
   };
   db: {
-    defaultIDType: string;
+    defaultIDType: number;
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es' | 'he') | ('en' | 'es' | 'he')[];
   globals: {
@@ -1819,15 +1845,15 @@ export interface BlockWithBlockRef_DBAB1AB1 {
  * via the `definition` "lexical-benchmark".
  */
 export interface LexicalBenchmark {
-  id: string;
+  id: number;
   richText?: LexicalRichText<LexicalNodes_3301105A> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1837,14 +1863,14 @@ export interface LexicalBenchmark {
  * via the `definition` "users".
  */
 export interface User {
-  id: string;
+  id: number;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1878,15 +1904,15 @@ export interface User {
  * via the `definition` "lexical-fully-featured".
  */
 export interface LexicalFullyFeatured {
-  id: string;
+  id: number;
   richText?: LexicalRichText<LexicalNodes_EC77D937> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1896,7 +1922,7 @@ export interface LexicalFullyFeatured {
  * via the `definition` "lexical-autosave".
  */
 export interface LexicalAutosave {
-  id: string;
+  id: number;
   title?: string | null;
   cta?:
     | {
@@ -1906,11 +1932,11 @@ export interface LexicalAutosave {
     | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1921,15 +1947,15 @@ export interface LexicalAutosave {
  * via the `definition` "lexical-link-feature".
  */
 export interface LexicalLinkFeature {
-  id: string;
+  id: number;
   richText?: LexicalRichText<LexicalNodes_FF0C2828> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1939,15 +1965,15 @@ export interface LexicalLinkFeature {
  * via the `definition` "lexical-link-feature-autosave".
  */
 export interface LexicalLinkFeatureAutosave {
-  id: string;
+  id: number;
   richText?: LexicalRichText<LexicalNodes_FF0C2828> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1958,15 +1984,15 @@ export interface LexicalLinkFeatureAutosave {
  * via the `definition` "lexical-lists-features".
  */
 export interface LexicalListsFeature {
-  id: string;
+  id: number;
   onlyOrderedList?: LexicalRichText<LexicalNodes_0D0FC62B> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1976,15 +2002,15 @@ export interface LexicalListsFeature {
  * via the `definition` "lexical-heading-feature".
  */
 export interface LexicalHeadingFeature {
-  id: string;
+  id: number;
   richText?: LexicalRichText<LexicalNodes_DF68DE62> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -1994,15 +2020,15 @@ export interface LexicalHeadingFeature {
  * via the `definition` "lexical-jsx-converter".
  */
 export interface LexicalJsxConverter {
-  id: string;
+  id: number;
   richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2012,7 +2038,7 @@ export interface LexicalJsxConverter {
  * via the `definition` "lexical-fields".
  */
 export interface LexicalField {
-  id: string;
+  id: number;
   title: string;
   lexicalRootEditor?: LexicalRichText<LexicalNodes_CE945384> | null;
   /**
@@ -2026,11 +2052,11 @@ export interface LexicalField {
   lexicalWithBlocks_markdown?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2040,16 +2066,16 @@ export interface LexicalField {
  * via the `definition` "lexical-views".
  */
 export interface LexicalView {
-  id: string;
+  id: number;
   customDefaultView?: LexicalRichText<LexicalNodes_AE99B463> | null;
   vanillaView?: LexicalRichText<LexicalNodes_AE99B463> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2059,15 +2085,15 @@ export interface LexicalView {
  * via the `definition` "lexical-views-frontend".
  */
 export interface LexicalViewsFrontend {
-  id: string;
+  id: number;
   customFrontendViews?: LexicalRichText<LexicalNodes_34694258> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2077,17 +2103,17 @@ export interface LexicalViewsFrontend {
  * via the `definition` "lexical-views-provider".
  */
 export interface LexicalViewsProvider {
-  id: string;
+  id: number;
   viewProviderWrapper?: {
     richTextField?: LexicalRichText<LexicalNodes_6A968E7A> | null;
   };
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2097,17 +2123,17 @@ export interface LexicalViewsProvider {
  * via the `definition` "lexical-views-provider-default".
  */
 export interface LexicalViewsProviderDefault {
-  id: string;
+  id: number;
   defaultViewWrapper?: {
     richTextField?: LexicalRichText<LexicalNodes_A61051A9> | null;
   };
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2117,17 +2143,17 @@ export interface LexicalViewsProviderDefault {
  * via the `definition` "lexical-views-provider-fallback".
  */
 export interface LexicalViewsProviderFallback {
-  id: string;
+  id: number;
   fallbackViewWrapper?: {
     richTextField?: LexicalRichText<LexicalNodes_A61051A9> | null;
   };
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2137,15 +2163,15 @@ export interface LexicalViewsProviderFallback {
  * via the `definition` "lexical-views-nested".
  */
 export interface LexicalViewsNested {
-  id: string;
+  id: number;
   parentRichText?: LexicalRichText<LexicalNodes_058A9B1E> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2155,7 +2181,7 @@ export interface LexicalViewsNested {
  * via the `definition` "lexical-localized-fields".
  */
 export interface LexicalLocalizedField {
-  id: string;
+  id: number;
   title: string;
   /**
    * Non-localized field with localized block subfields
@@ -2167,11 +2193,11 @@ export interface LexicalLocalizedField {
   lexicalBlocksLocalized?: LexicalRichText<LexicalNodes_F27571F3> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2181,16 +2207,16 @@ export interface LexicalLocalizedField {
  * via the `definition` "lexicalObjectReferenceBug".
  */
 export interface LexicalObjectReferenceBug {
-  id: string;
+  id: number;
   lexicalDefault?: LexicalRichText<LexicalNodes_CE945384> | null;
   lexicalEditor?: LexicalRichText<LexicalNodes_A8EE3D36> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2200,16 +2226,16 @@ export interface LexicalObjectReferenceBug {
  * via the `definition` "LexicalInBlock".
  */
 export interface LexicalInBlock {
-  id: string;
+  id: number;
   content?: LexicalRichText<LexicalNodes_60D5D6ED> | null;
   blocks?: LexicalInBlock2[] | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2229,15 +2255,15 @@ export interface LexicalInBlock2 {
  * via the `definition` "lexical-autosave-block".
  */
 export interface LexicalAutosaveBlock {
-  id: string;
+  id: number;
   content?: LexicalRichText<LexicalNodes_7B042D0C> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2248,16 +2274,16 @@ export interface LexicalAutosaveBlock {
  * via the `definition` "lexical-access-control".
  */
 export interface LexicalAccessControl {
-  id: string;
+  id: number;
   title?: string | null;
   richText?: LexicalRichText<LexicalNodes_7B79BBB5> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2267,18 +2293,18 @@ export interface LexicalAccessControl {
  * via the `definition` "lexical-relationship-fields".
  */
 export interface LexicalRelationshipField {
-  id: string;
+  id: number;
   richText?: LexicalRichText<LexicalNodes_8E398392> | null;
   richText2?: LexicalRichText<LexicalNodes_CC0C1240> | null;
   richText3?: LexicalRichText<LexicalNodes_1D7D1511> | null;
   richTextLocalized?: LexicalRichText<LexicalNodes_8E398392> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2289,15 +2315,35 @@ export interface LexicalRelationshipField {
  * via the `definition` "collision".
  */
 export interface Collision {
-  id: string;
+  id: number;
   collision?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lexical-tabs".
+ */
+export interface LexicalTab {
+  id: number;
+  title: string;
+  body: LexicalRichText<LexicalNodes_CE945384>;
+  note?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2307,16 +2353,16 @@ export interface Collision {
  * via the `definition` "lexical-nested-blocks".
  */
 export interface LexicalNestedBlock {
-  id: string;
+  id: number;
   title: string;
   richText?: LexicalRichText<LexicalNodes_C485DFC7> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2326,17 +2372,17 @@ export interface LexicalNestedBlock {
  * via the `definition` "lexical-copy-paste".
  */
 export interface LexicalCopyPaste {
-  id: string;
+  id: number;
   sourceBlock?: LexicalRichText<LexicalNodes_5A9FF9A9> | null;
   sourceReference?: LexicalRichText<LexicalNodes_9757860D> | null;
   target?: LexicalRichText<LexicalNodes_297621C5> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2346,7 +2392,7 @@ export interface LexicalCopyPaste {
  * via the `definition` "rich-text-fields".
  */
 export interface RichTextField {
-  id: string;
+  id: number;
   title: string;
   lexicalCustomFields: LexicalRichText<LexicalNodes_BF34E62B>;
   lexicalCustomFields_html?: string | null;
@@ -2361,11 +2407,11 @@ export interface RichTextField {
   blocks?: TextBlock_9A4C1CB0[] | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2387,7 +2433,7 @@ export interface TextBlock_9A4C1CB0 {
  * via the `definition` "text-fields".
  */
 export interface TextField {
-  id: string;
+  id: number;
   text: string;
   hiddenTextField?: string | null;
   /**
@@ -2426,11 +2472,11 @@ export interface TextField {
   blocks?: BlockWithText[] | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2450,16 +2496,16 @@ export interface BlockWithText {
  * via the `definition` "uploads".
  */
 export interface Upload {
-  id: string;
+  id: number;
   text?: string | null;
-  media?: (string | null) | Upload;
+  media?: (number | null) | Upload;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2491,17 +2537,17 @@ export interface Upload {
  * via the `definition` "uploads2".
  */
 export interface Uploads2 {
-  id: string;
+  id: number;
   text?: string | null;
-  media?: (string | null) | Upload;
+  media?: (number | null) | Upload;
   altText?: string | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2533,7 +2579,7 @@ export interface Uploads2 {
  * via the `definition` "array-fields".
  */
 export interface ArrayField {
-  id: string;
+  id: number;
   title?: string | null;
   items: {
     text: string;
@@ -2625,11 +2671,11 @@ export interface ArrayField {
     | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2639,7 +2685,7 @@ export interface ArrayField {
  * via the `definition` "OnDemandForm".
  */
 export interface OnDemandForm {
-  id: string;
+  id: number;
   json?:
     | {
         [k: string]: unknown;
@@ -2651,11 +2697,11 @@ export interface OnDemandForm {
     | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2665,7 +2711,7 @@ export interface OnDemandForm {
  * via the `definition` "OnDemandOutsideForm".
  */
 export interface OnDemandOutsideForm {
-  id: string;
+  id: number;
   json?:
     | {
         [k: string]: unknown;
@@ -2678,11 +2724,11 @@ export interface OnDemandOutsideForm {
   hiddenAnchor?: LexicalRichText<LexicalNodes_951F92E7> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2692,16 +2738,16 @@ export interface OnDemandOutsideForm {
  * via the `definition` "lexical-custom-cell".
  */
 export interface LexicalCustomCell {
-  id: string;
+  id: number;
   title: string;
   richTextField?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -2711,7 +2757,7 @@ export interface LexicalCustomCell {
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
-  id: string;
+  id: number;
   key: string;
   data:
     | {
@@ -2728,144 +2774,148 @@ export interface PayloadKv {
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
-  id: string;
+  id: number;
   document?:
     | ({
         relationTo: 'lexical-benchmark';
-        value: string | LexicalBenchmark;
+        value: number | LexicalBenchmark;
       } | null)
     | ({
         relationTo: 'lexical-fully-featured';
-        value: string | LexicalFullyFeatured;
+        value: number | LexicalFullyFeatured;
       } | null)
     | ({
         relationTo: 'lexical-autosave';
-        value: string | LexicalAutosave;
+        value: number | LexicalAutosave;
       } | null)
     | ({
         relationTo: 'lexical-link-feature';
-        value: string | LexicalLinkFeature;
+        value: number | LexicalLinkFeature;
       } | null)
     | ({
         relationTo: 'lexical-link-feature-autosave';
-        value: string | LexicalLinkFeatureAutosave;
+        value: number | LexicalLinkFeatureAutosave;
       } | null)
     | ({
         relationTo: 'lexical-lists-features';
-        value: string | LexicalListsFeature;
+        value: number | LexicalListsFeature;
       } | null)
     | ({
         relationTo: 'lexical-heading-feature';
-        value: string | LexicalHeadingFeature;
+        value: number | LexicalHeadingFeature;
       } | null)
     | ({
         relationTo: 'lexical-jsx-converter';
-        value: string | LexicalJsxConverter;
+        value: number | LexicalJsxConverter;
       } | null)
     | ({
         relationTo: 'lexical-fields';
-        value: string | LexicalField;
+        value: number | LexicalField;
       } | null)
     | ({
         relationTo: 'lexical-views';
-        value: string | LexicalView;
+        value: number | LexicalView;
       } | null)
     | ({
         relationTo: 'lexical-views-frontend';
-        value: string | LexicalViewsFrontend;
+        value: number | LexicalViewsFrontend;
       } | null)
     | ({
         relationTo: 'lexical-views-provider';
-        value: string | LexicalViewsProvider;
+        value: number | LexicalViewsProvider;
       } | null)
     | ({
         relationTo: 'lexical-views-provider-default';
-        value: string | LexicalViewsProviderDefault;
+        value: number | LexicalViewsProviderDefault;
       } | null)
     | ({
         relationTo: 'lexical-views-provider-fallback';
-        value: string | LexicalViewsProviderFallback;
+        value: number | LexicalViewsProviderFallback;
       } | null)
     | ({
         relationTo: 'lexical-views-nested';
-        value: string | LexicalViewsNested;
+        value: number | LexicalViewsNested;
       } | null)
     | ({
         relationTo: 'lexical-localized-fields';
-        value: string | LexicalLocalizedField;
+        value: number | LexicalLocalizedField;
       } | null)
     | ({
         relationTo: 'lexicalObjectReferenceBug';
-        value: string | LexicalObjectReferenceBug;
+        value: number | LexicalObjectReferenceBug;
       } | null)
     | ({
         relationTo: 'LexicalInBlock';
-        value: string | LexicalInBlock;
+        value: number | LexicalInBlock;
       } | null)
     | ({
         relationTo: 'lexical-autosave-block';
-        value: string | LexicalAutosaveBlock;
+        value: number | LexicalAutosaveBlock;
       } | null)
     | ({
         relationTo: 'lexical-access-control';
-        value: string | LexicalAccessControl;
+        value: number | LexicalAccessControl;
       } | null)
     | ({
         relationTo: 'lexical-relationship-fields';
-        value: string | LexicalRelationshipField;
+        value: number | LexicalRelationshipField;
       } | null)
     | ({
         relationTo: 'collision';
-        value: string | Collision;
+        value: number | Collision;
+      } | null)
+    | ({
+        relationTo: 'lexical-tabs';
+        value: number | LexicalTab;
       } | null)
     | ({
         relationTo: 'lexical-nested-blocks';
-        value: string | LexicalNestedBlock;
+        value: number | LexicalNestedBlock;
       } | null)
     | ({
         relationTo: 'lexical-copy-paste';
-        value: string | LexicalCopyPaste;
+        value: number | LexicalCopyPaste;
       } | null)
     | ({
         relationTo: 'rich-text-fields';
-        value: string | RichTextField;
+        value: number | RichTextField;
       } | null)
     | ({
         relationTo: 'text-fields';
-        value: string | TextField;
+        value: number | TextField;
       } | null)
     | ({
         relationTo: 'uploads';
-        value: string | Upload;
+        value: number | Upload;
       } | null)
     | ({
         relationTo: 'uploads2';
-        value: string | Uploads2;
+        value: number | Uploads2;
       } | null)
     | ({
         relationTo: 'array-fields';
-        value: string | ArrayField;
+        value: number | ArrayField;
       } | null)
     | ({
         relationTo: 'OnDemandForm';
-        value: string | OnDemandForm;
+        value: number | OnDemandForm;
       } | null)
     | ({
         relationTo: 'OnDemandOutsideForm';
-        value: string | OnDemandOutsideForm;
+        value: number | OnDemandOutsideForm;
       } | null)
     | ({
         relationTo: 'lexical-custom-cell';
-        value: string | LexicalCustomCell;
+        value: number | LexicalCustomCell;
       } | null)
     | ({
         relationTo: 'users';
-        value: string | User;
+        value: number | User;
       } | null);
   globalSlug?: string | null;
   user: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   };
   updatedAt: string;
   createdAt: string;
@@ -2875,10 +2925,10 @@ export interface PayloadLockedDocument {
  * via the `definition` "payload-preferences".
  */
 export interface PayloadPreference {
-  id: string;
+  id: number;
   user: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   };
   key?: string | null;
   value?:
@@ -2898,7 +2948,7 @@ export interface PayloadPreference {
  * via the `definition` "payload-migrations".
  */
 export interface PayloadMigration {
-  id: string;
+  id: number;
   name?: string | null;
   batch?: number | null;
   updatedAt: string;
@@ -2917,11 +2967,11 @@ export interface PayloadLlmInstruction {
   systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt: string;
   createdAt: string;
@@ -3208,6 +3258,19 @@ export interface LexicalRelationshipFieldsSelect<T extends boolean = true> {
  */
 export interface CollisionSelect<T extends boolean = true> {
   collision?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lexical-tabs_select".
+ */
+export interface LexicalTabsSelect<T extends boolean = true> {
+  title?: T;
+  body?: T;
+  note?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -3612,7 +3675,7 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
  * via the `definition` "tabsWithRichText".
  */
 export interface TabsWithRichText {
-  id: string;
+  id: number;
   tab1?: {
     rt1?: LexicalRichText<LexicalNodes_A61051A9> | null;
   };
@@ -3621,11 +3684,11 @@ export interface TabsWithRichText {
   };
   createdBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedBy?: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   } | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -3701,6 +3764,7 @@ export interface CollectionQueryWidget {
       | 'lexical-access-control'
       | 'lexical-relationship-fields'
       | 'collision'
+      | 'lexical-tabs'
       | 'lexical-nested-blocks'
       | 'lexical-copy-paste'
       | 'rich-text-fields'
@@ -3757,6 +3821,7 @@ export interface ActivityWidget {
           | 'lexical-access-control'
           | 'lexical-relationship-fields'
           | 'collision'
+          | 'lexical-tabs'
           | 'lexical-nested-blocks'
           | 'lexical-copy-paste'
           | 'rich-text-fields'
@@ -4285,14 +4350,14 @@ export interface InlineBlockWithSelect {
 export interface InlineBlockWithRelationship {
   id: string;
   blockType: 'inlineBlockWithRelationship';
-  relationship?: (string | null) | TextField;
+  relationship?: (number | null) | TextField;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LinkBlock".
  */
 export interface LinkBlock {
-  relationshipInLink?: (string | null) | TextField;
+  relationshipInLink?: (number | null) | TextField;
   id?: string | null;
   blockName?: string | null;
   blockType: 'linkBlock';
@@ -4340,7 +4405,7 @@ export interface LexicalUploadFields_7C90EEAC {
  */
 export interface AssetLink {
   label?: string | null;
-  asset?: (string | null) | Upload;
+  asset?: (number | null) | Upload;
   id?: string | null;
   blockName?: string | null;
   blockType: 'assetLink';
@@ -4408,7 +4473,7 @@ export interface LexicalAndUploadBlock {
   id: string;
   blockType: 'lexicalAndUploadBlock';
   subRichTextField?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  subUploadField?: (string | null) | Upload;
+  subUploadField?: (number | null) | Upload;
   blockName?: string | null;
 }
 /**
@@ -4438,7 +4503,7 @@ export interface TextRequired {
 export interface UploadAndRichText {
   id: string;
   blockType: 'uploadAndRichText';
-  upload: string | Upload;
+  upload: number | Upload;
   richText?: LexicalRichText<LexicalNodes_A61051A9> | null;
   blockName?: string | null;
 }
@@ -4459,7 +4524,7 @@ export interface Select {
 export interface RelationshipBlock {
   id: string;
   blockType: 'relationshipBlock';
-  rel: string | Upload;
+  rel: number | Upload;
   blockName?: string | null;
 }
 /**
@@ -4472,11 +4537,11 @@ export interface RelationshipHasManyBlock {
   rel: (
     | {
         relationTo: 'text-fields';
-        value: string | TextField;
+        value: number | TextField;
       }
     | {
         relationTo: 'uploads';
-        value: string | Upload;
+        value: number | Upload;
       }
   )[];
   blockName?: string | null;
@@ -4572,9 +4637,9 @@ export interface FilterOptionsBlock {
   text?: string | null;
   group?: {
     groupText?: string | null;
-    dependsOnDocData?: (string | null) | TextField;
-    dependsOnSiblingData?: (string | null) | TextField;
-    dependsOnBlockData?: (string | null) | TextField;
+    dependsOnDocData?: (number | null) | TextField;
+    dependsOnSiblingData?: (number | null) | TextField;
+    dependsOnBlockData?: (number | null) | TextField;
   };
   blockName?: string | null;
 }
@@ -4693,7 +4758,7 @@ export interface AvatarGroupBlock {
   blockType: 'AvatarGroup';
   avatars?:
     | {
-        image?: (string | null) | Upload;
+        image?: (number | null) | Upload;
         id?: string | null;
       }[]
     | null;
@@ -4831,7 +4896,7 @@ export interface BlockLexicalLocalized {
   blockType: 'blockLexicalLocalized';
   textLocalized?: string | null;
   counter?: number | null;
-  rel?: (string | null) | LexicalLocalizedField;
+  rel?: (number | null) | LexicalLocalizedField;
   blockName?: string | null;
 }
 /**
@@ -4842,7 +4907,7 @@ export interface BlockLexicalLocalized2 {
   id: string;
   blockType: 'blockLexicalLocalized2';
   textLocalized?: string | null;
-  rel?: (string | null) | LexicalLocalizedField;
+  rel?: (number | null) | LexicalLocalizedField;
   blockName?: string | null;
 }
 /**

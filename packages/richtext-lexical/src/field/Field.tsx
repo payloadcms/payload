@@ -1,5 +1,6 @@
 'use client'
 import type { EditorState, SerializedEditorState } from 'lexical'
+import type { Validate } from 'payload'
 import type { FallbackProps } from 'react-error-boundary'
 
 import { getTranslation } from '@payloadcms/translations'
@@ -19,7 +20,6 @@ import {
 } from '@payloadcms/ui'
 import { mergeFieldStyles } from '@payloadcms/ui/shared'
 import { dequal } from 'dequal/lite'
-import { type Validate } from 'payload'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 
@@ -76,14 +76,13 @@ const RichTextComponent: React.FC<
   const editDepth = useEditDepth()
   const { isControlledByParent } = useRichTextView()
 
-  const memoizedValidate = useCallback<Validate>(
-    (value, validationOptions) => {
-      if (typeof validate === 'function') {
-        // @ts-expect-error - vestiges of when tsconfig was not strict. Feel free to improve
-        return validate(value, { ...validationOptions, required })
-      }
-      return true
-    },
+  const memoizedValidate = useMemo<undefined | Validate>(
+    () =>
+      typeof validate === 'function'
+        ? (value, validationOptions) =>
+            // @ts-expect-error - vestiges of when tsconfig was not strict. Feel free to improve
+            validate(value, { ...validationOptions, required })
+        : undefined,
     // Important: do not add props to the dependencies array.
     // This would cause an infinite loop and endless re-rendering.
     // Removing props from the dependencies array fixed this issue: https://github.com/payloadcms/payload/issues/3709

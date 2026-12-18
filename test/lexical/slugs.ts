@@ -31,6 +31,7 @@ export const arrayFieldsSlug = 'array-fields'
 export const lexicalCustomCellSlug = 'lexical-custom-cell'
 export const lexicalCopyPasteSlug = 'lexical-copy-paste'
 export const lexicalNestedBlocksSlug = 'lexical-nested-blocks'
+export const lexicalTabsSlug = 'lexical-tabs'
 export const lexicalBenchmarkSlug = 'lexical-benchmark'
 
 export const collectionSlugs = [

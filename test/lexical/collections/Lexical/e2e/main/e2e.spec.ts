@@ -28,7 +28,12 @@ import { reInitializeDB } from '../../../../../__helpers/shared/clearAndSeed/reI
 import { initPayloadE2ENoConfig } from '../../../../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../../../../../__setup/e2e/initPage.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../../../../playwright.config.js'
-import { lexicalCustomCellSlug, lexicalFieldsSlug, richTextFieldsSlug } from '../../../../slugs.js'
+import {
+  lexicalCustomCellSlug,
+  lexicalFieldsSlug,
+  lexicalTabsSlug,
+  richTextFieldsSlug,
+} from '../../../../slugs.js'
 import { lexicalDocData } from '../../data.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -435,6 +440,34 @@ describe('lexicalMain', () => {
     await expect
       .poll(async () => await contentEditable.textContent(), { timeout: POLL_TOPASS_TIMEOUT })
       .toBe('')
+  })
+
+  test('should retain server validation error on required richText field after switching tabs', async () => {
+    const url = new AdminUrlUtil(serverURL, lexicalTabsSlug)
+    await page.goto(url.create)
+    await waitForFormReady(page)
+
+    const titleField = page.locator('.field-type.text').first()
+    const richTextField = page.locator('.rich-text-lexical').first()
+    await expect(richTextField).toBeVisible()
+
+    await page.locator('#action-save').click()
+
+    await expect(titleField.locator('.field-error')).toBeVisible()
+    await expect(richTextField.locator('.field-error')).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Other' }).click()
+    await expect(richTextField).toBeHidden()
+
+    await page.getByRole('tab', { name: /^Content/ }).click()
+    await expect(richTextField).toBeVisible()
+    await expect(richTextField.locator('.ContentEditable__root')).toBeVisible()
+
+    // Allow useField's 150ms throttled validation effect to run after remount
+    await wait(400)
+
+    await expect(titleField.locator('.field-error')).toBeVisible()
+    await expect(richTextField.locator('.field-error')).toBeVisible()
   })
 
   test('ensure blocks content is not hidden behind components outside of the editor', async () => {
