@@ -105,7 +105,6 @@ export const populateBreadcrumbs = async ({
             ...allParentDocuments[i],
             [breadcrumbsFieldName]: breadcrumbs.slice(0, i + 1),
           },
-          payload: req.payload,
           req,
         })
 
