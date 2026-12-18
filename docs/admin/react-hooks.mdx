@@ -131,7 +131,7 @@ There are times when a custom field component needs to have access to data from 
 
 Thanks to the awesome package [`use-context-selector`](https://github.com/dai-shi/use-context-selector), you can retrieve a specific field's state easily. This is ideal because you can ensure you have an up-to-date field state, and your component will only re-render when _that field's state_ changes.
 
-You can pass a Redux-like selector into the hook, which will ensure that you retrieve only the field that you want. The selector takes an argument with type of `[fields: Fields, dispatch: React.Dispatch<Action>]]`.
+You can pass a Redux-like selector into the hook, which will ensure that you retrieve only the field that you want. The selector takes an argument with type of `[fields: Fields, dispatch: React.Dispatch<Action>]`.
 
 ```tsx
 'use client'
@@ -163,7 +163,7 @@ const MyComponent: React.FC = () => {
 
 ## useAllFormFields
 
-**To retrieve more than one field**, you can use the `useAllFormFields` hook. Unlike the `useFormFields` hook, this hook does not accept a "selector", and it always returns an array with type of `[fields: Fields, dispatch: React.Dispatch<Action>]]`.
+**To retrieve more than one field**, you can use the `useAllFormFields` hook. Unlike the `useFormFields` hook, this hook does not accept a "selector", and it always returns an array with type of `[fields: Fields, dispatch: React.Dispatch<Action>]`.
 
 <Banner type="warning">
   **Warning:** Your component will re-render when _any_ field changes, so use
@@ -190,9 +190,8 @@ const ExampleComponent: React.FC = () => {
   // and you will be sent all sibling data of the path that you've specified
   const siblingData = getSiblingData(fields, 'someFieldName');
 
-  return (
-    // return some JSX here if necessary
-  )
+  // Return JSX here if needed.
+  return null;
 };
 ```
 
