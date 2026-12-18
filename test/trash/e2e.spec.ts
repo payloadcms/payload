@@ -127,15 +127,15 @@ describe('Trash', () => {
 
         await page.locator('.list-selection__button[aria-label="Delete"]').click()
 
-        const confirmation = page.locator('#confirm-delete-many-docs .dialog__body p')
+        const confirmation = page.locator('#confirm-delete-many-docs')
         const deletePermanently = page.locator('#delete-forever')
         const trashMessage = 'You are about to move 1 Post to the trash'
 
-        await expect(confirmation).toHaveText(trashMessage)
+        await expect(confirmation).toHaveAccessibleDescription(trashMessage)
         await deletePermanently.check()
-        await expect(confirmation).toHaveText('You are about to delete 1 Post')
+        await expect(confirmation).toHaveAccessibleDescription('You are about to delete 1 Post')
         await deletePermanently.uncheck()
-        await expect(confirmation).toHaveText(trashMessage)
+        await expect(confirmation).toHaveAccessibleDescription(trashMessage)
       })
 
       test('Bulk delete toast message should properly correspond to trash / perma delete', async ({
