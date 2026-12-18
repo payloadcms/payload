@@ -19,6 +19,223 @@ import {
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  for (const alias of ['titleAlias', 'parentTitleAlias'] as const) {
+    test(`rejects ${alias} filters targeting private fields without disclosing matching roots`, async ({
+      payload,
+    }) => {
+      const user = await payload.create({
+        collection: usersSlug,
+        data: { email: devUser.email, password: devUser.password },
+        overrideAccess: true,
+      })
+      const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+      const parent = await payload.create({
+        collection: pagesSlug,
+        data: { title: 'Private value' },
+      })
+      const child = await payload.create({
+        collection: pagesSlug,
+        data: { parent: parent.id, title: 'Private value' },
+      })
+      req.context.denyTitleRead = true
+      for (const value of ['Private value', 'Not a match']) {
+        for (const permanentlyDelete of [false, true]) {
+          await expect(
+            getHierarchyDeletionPreview({
+              bulk: true,
+              permanentlyDelete,
+              req,
+              selections: { [pagesSlug]: { all: true } },
+              where: { and: [{ id: { equals: child.id } }, { [alias]: { equals: value } }] },
+            }),
+          ).rejects.toBeInstanceOf(QueryError)
+        }
+      }
+    })
+  }
+
+  for (const readable of [false, true]) {
+    test(`applies relationship read constraints after resolving a virtual alias when its target is ${readable ? 'readable' : 'unreadable'}`, async ({
+      payload,
+    }) => {
+      const user = await payload.create({
+        collection: usersSlug,
+        data: { email: devUser.email, password: devUser.password },
+        overrideAccess: true,
+      })
+      const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+      const parent = await payload.create({
+        collection: pagesSlug,
+        data: { title: 'Parent title' },
+      })
+      const child = await payload.create({
+        collection: pagesSlug,
+        data: { parent: parent.id, title: 'Child' },
+      })
+      const collection = payload.collections[pagesSlug].config
+      const originalRead = collection.access.read
+      collection.access.read = () => (readable ? true : { id: { not_equals: parent.id } })
+      const request = {
+        bulk: true,
+        selections: { [pagesSlug]: { all: true } },
+        where: {
+          and: [{ id: { equals: child.id } }, { parentTitleAlias: { equals: 'Parent title' } }],
+        },
+      }
+      try {
+        const previews = await getHierarchyDeletionPreviews({
+          req,
+          requestsByMode: {
+            trash: { ...request, permanentlyDelete: false },
+            permanent: { ...request, permanentlyDelete: true },
+          },
+        })
+        for (const mode of [previews.trash, previews.permanent]) {
+          expect(mode.status).toBe('ready')
+          expect(mode.items.map(({ id }) => id)).toEqual(readable ? [child.id] : [])
+        }
+      } finally {
+        collection.access.read = originalRead
+      }
+    })
+  }
+
+  for (const permission of ['delete', 'update'] as const) {
+    for (const draftMatches of [false, true]) {
+      test(`matches single trash ${permission} access against ${draftMatches ? 'the latest draft' : 'the stored fallback'}`, async ({
+        payload,
+      }) => {
+        const user = await payload.create({
+          collection: usersSlug,
+          data: { email: devUser.email, password: devUser.password },
+          overrideAccess: true,
+        })
+        const req = await createPayloadRequest({
+          payload,
+          user: { ...user, collection: usersSlug },
+        })
+        const doc = await payload.create({
+          collection: pagesSlug,
+          data: { _status: 'published', title: draftMatches ? 'Denied' : 'Allowed' },
+        })
+        await payload.update({
+          id: doc.id,
+          collection: pagesSlug,
+          data: { title: draftMatches ? 'Allowed' : 'Denied', _status: 'draft' },
+          draft: true,
+        })
+        const collection = payload.collections[pagesSlug].config
+        const originalAccess = collection.access[permission]
+        collection.access[permission] = () => ({ title: { equals: 'Allowed' } })
+        try {
+          const preview = await getHierarchyDeletionPreview({
+            permanentlyDelete: false,
+            req,
+            selections: { [pagesSlug]: { ids: [doc.id] } },
+          })
+          expect(preview.map(({ id }) => id)).toEqual([doc.id])
+          expect(preview[0]?.title).toBe(draftMatches ? 'Allowed' : 'Denied')
+          await expect(
+            payload.update({
+              id: doc.id,
+              collection: pagesSlug,
+              data: { deletedAt: new Date().toISOString() },
+              overrideAccess: false,
+              req,
+            }),
+          ).resolves.toMatchObject({ id: doc.id })
+        } finally {
+          collection.access[permission] = originalAccess
+        }
+      })
+    }
+  }
+
+  test('checks permanent-delete root readability against drafts and fills past unreadable batches', async ({
+    payload,
+  }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const ids: (number | string)[] = []
+    for (let index = 0; index < 27; index++) {
+      const readable = index === 26
+      const doc = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: readable ? 'Denied' : 'Allowed' },
+      })
+      ids.push(doc.id)
+      await payload.update({
+        id: doc.id,
+        collection: pagesSlug,
+        data: { _status: 'draft', title: readable ? 'Allowed' : 'Denied' },
+        draft: true,
+      })
+    }
+    const collection = payload.collections[pagesSlug].config
+    const originalRead = collection.access.read
+    collection.access.read = () => ({ title: { equals: 'Allowed' } })
+    const selections = { [pagesSlug]: { ids } }
+    try {
+      const previews = await getHierarchyDeletionPreviews({
+        req,
+        requestsByMode: {
+          trash: { bulk: true, permanentlyDelete: false, selections },
+          permanent: { bulk: true, permanentlyDelete: true, selections },
+        },
+      })
+      for (const mode of [previews.trash, previews.permanent]) {
+        expect(mode.status).toBe('ready')
+        expect(mode.items.map(({ id }) => id)).toEqual([ids[26]])
+        expect(mode.items[0]?.title).toBe('Allowed')
+        expect(mode.hasMoreRoots).toBe(false)
+        expect(mode.hitTotalLimit).toBe(false)
+      }
+      const result = await payload.delete({
+        collection: pagesSlug,
+        overrideAccess: false,
+        req,
+        where: { id: { in: ids } },
+      })
+      expect(result.errors).toHaveLength(0)
+      expect(result.docs.map(({ id }) => id)).toContain(ids[26])
+    } finally {
+      collection.access.read = originalRead
+    }
+  })
+
+  test('omits an unreadable single-delete root without revealing its write-access outcome', async ({
+    payload,
+  }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const doc = await payload.create({ collection: pagesSlug, data: { title: 'Hidden' } })
+    const collection = payload.collections[pagesSlug].config
+    const originalRead = collection.access.read
+    const originalDelete = collection.access.delete
+    collection.access.read = () => ({ id: { not_equals: doc.id } })
+    collection.access.delete = () => false
+    try {
+      await expect(
+        getHierarchyDeletionPreview({
+          permanentlyDelete: true,
+          req,
+          selections: { [pagesSlug]: { ids: [doc.id] } },
+        }),
+      ).resolves.toEqual([])
+    } finally {
+      collection.access.read = originalRead
+      collection.access.delete = originalDelete
+    }
+  })
+
   for (const permission of ['read', 'delete', 'update'] as const) {
     test(`allows private fields in ${permission} access predicates for preview roots`, async ({
       payload,

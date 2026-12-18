@@ -12,6 +12,7 @@ import {
   findPreviewChildren,
   findPreviewRoots,
   getPreviewRootWhere,
+  hasPreviewRootAccess,
   readPreviewCandidateBatches,
 } from './getHierarchyDeletionPreviewCandidates.js'
 
@@ -451,20 +452,22 @@ async function buildHierarchyDeletionPreview({
     const remainingRoots = topLevelLimit - topLevelItems.size
     const remainingTotal = itemLimit - itemCount
     const rootQueryLimit = Math.max(1, Math.min(remainingRoots, remainingTotal) + 1)
-    const roots = await cacheQuery(
-      readCache.documents,
-      JSON.stringify([collection.slug, deletionMode, rootWhere, rootQueryLimit]),
-      () =>
-        findPreviewRoots({
-          collection,
-          deletionMode,
-          limit: rootQueryLimit,
-          req,
-          where: rootWhere,
-        }),
-    )
+    const roots = readPreviewCandidateBatches({
+      getBatch: ({ excludedIDs, limit }) => {
+        const where = excludedIDs.length
+          ? combineQueries(rootWhere, { id: { not_in: excludedIDs } })
+          : rootWhere
+        return cacheQuery(
+          readCache.documents,
+          JSON.stringify([collection.slug, deletionMode, where, limit]),
+          () => findPreviewRoots({ collection, deletionMode, limit, req, where }),
+        )
+      },
+      limit: rootQueryLimit,
+      scanLimit: itemLimit + 1,
+    })
 
-    for (const root of roots.documents.values()) {
+    for await (const root of roots) {
       if (itemCount >= itemLimit) {
         await checkOverflowCandidate({ id: root.id, collection })
         break
@@ -474,6 +477,16 @@ async function buildHierarchyDeletionPreview({
         if (hasMoreRoots) {
           break
         }
+        continue
+      }
+      // Unreadable roots must not expose their write-access outcome.
+      const readableDocument = await cacheQuery(
+        readCache.readableDocuments,
+        `${collectionSlug}:${root.id}`,
+        () => getReadableDocument({ id: root.id, collection, req }),
+      )
+      if (!readableDocument) {
+        itemCount++
         continue
       }
       if (!bulk) {
@@ -487,11 +500,11 @@ async function buildHierarchyDeletionPreview({
               collection.access.update,
             )
           : true
-        const allowedRoot = await req.payload.db.findOne({
-          collection: collectionSlug,
-          locale: req.locale!,
+        const allowedRoot = await hasPreviewRootAccess({
+          id: root.id,
+          collection,
+          deletionMode,
           req,
-          select: { id: true },
           where: combineQueries(
             combineQueries({ id: { equals: root.id } }, deleteAccess),
             updateAccess,
@@ -513,20 +526,13 @@ async function buildHierarchyDeletionPreview({
         })
       } else {
         itemCount++
-        const readableDocument = await cacheQuery(
-          readCache.readableDocuments,
-          `${collectionSlug}:${root.id}`,
-          () => getReadableDocument({ id: root.id, collection, req }),
-        )
-        if (readableDocument) {
-          item = {
-            id: root.id,
-            action: deletionMode,
-            children: [],
-            collectionSlug,
-            hasMoreChildren: false,
-            ...readableDocument,
-          }
+        item = {
+          id: root.id,
+          action: deletionMode,
+          children: [],
+          collectionSlug,
+          hasMoreChildren: false,
+          ...readableDocument,
         }
       }
       if (item) {

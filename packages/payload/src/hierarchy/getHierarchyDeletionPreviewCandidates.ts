@@ -171,8 +171,18 @@ export async function getPreviewRootWhere({
     req,
     where: userWhere,
   })
+  // Validate aliases themselves first, then resolve and validate their target fields and relationships.
+  sanitizeWhereQuery({ fields: collection.flattenedFields, payload: req.payload, where: userWhere })
+  await validateQueryPaths({
+    collectionConfig: collection,
+    overrideAccess: false,
+    req,
+    where: userWhere,
+  })
   const readAccess = await executeAccess({ slug: collection.slug, req }, collection.access.read)
-  let rootWhere = combineQueries(userWhere, readAccess)
+  // Permanent deletion selects stored documents; row reads enforce read access against drafts.
+  const deferReadAccess = !trashData && hasDraftsEnabled(collection)
+  let rootWhere = deferReadAccess ? userWhere : combineQueries(userWhere, readAccess)
   if (bulk) {
     const deleteAccess = await executeAccess(
       { slug: collection.slug, data: trashData, req },
@@ -230,4 +240,47 @@ export async function findPreviewRoots({
       : await req.payload.db.find<PreviewDocument>(query)
   const documents = mergeHierarchyDeletionCandidates({ documents: roots.docs })
   return { documents }
+}
+
+export async function hasPreviewRootAccess({
+  id,
+  collection,
+  deletionMode,
+  req,
+  where,
+}: {
+  collection: SanitizedCollectionConfig
+  deletionMode: 'delete' | 'trash'
+  id: number | string
+  req: PayloadRequest
+  where: Where
+}): Promise<boolean> {
+  if (deletionMode === 'trash' && hasDraftsEnabled(collection)) {
+    const versions = await req.payload.db.findVersions({
+      collection: collection.slug,
+      limit: 1,
+      locale: req.locale!,
+      pagination: false,
+      req,
+      select: { parent: true },
+      sort: '-updatedAt',
+      where: combineQueries(appendVersionToQueryKey(where), {
+        and: [{ parent: { equals: id } }, { latest: { equals: true } }],
+      }),
+    })
+    if (versions.docs.length) {
+      return true
+    }
+  }
+  // Match updateByID's stored fallback when no latest version satisfies the access predicates.
+  return Boolean(
+    await req.payload.db.findOne({
+      collection: collection.slug,
+      joins: false,
+      locale: req.locale!,
+      req,
+      select: { id: true },
+      where,
+    }),
+  )
 }
