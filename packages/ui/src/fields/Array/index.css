@@ -64,8 +64,10 @@
 
   .array-field__row-header {
     display: flex;
+    flex: 1 1 0%;
     align-items: center;
     gap: var(--spacer-2);
+    min-width: 0;
     pointer-events: none;
   }
 
