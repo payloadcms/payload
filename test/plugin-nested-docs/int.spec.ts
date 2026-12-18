@@ -290,6 +290,170 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
     })
   })
 
+  test.describe('shared parent moves', () => {
+    const createPage = async ({
+      parent,
+      payload,
+      slug,
+    }: {
+      parent?: DataFromCollectionSlug<'pages'>['id']
+      payload: Payload
+      slug: string
+    }) => {
+      const page = await payload.create({
+        collection: 'pages',
+        data: { _status: 'published', parent, slug, title: slug },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      return payload.update({
+        id: page.id,
+        collection: 'pages',
+        data: { _status: 'published', slug: `de-${slug}`, title: `de-${slug}` },
+        locale: 'de',
+        overrideAccess: true,
+      })
+    }
+
+    test('should refresh existing translations and preserve pending drafts', async ({
+      payload,
+    }) => {
+      const a = await createPage({ payload, slug: 'a' })
+      const b = await createPage({ payload, slug: 'b' })
+      const child = await createPage({ parent: a.id, payload, slug: 'child' })
+      const leaf = await createPage({ parent: child.id, payload, slug: 'leaf' })
+      const draftOnly = await payload.create({
+        collection: 'pages',
+        data: { _status: 'published', parent: child.id, slug: 'english', title: 'English' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const german = {
+        collection: 'pages',
+        depth: 0,
+        fallbackLocale: false,
+        locale: 'de',
+        overrideAccess: true,
+      } as const
+
+      await payload.update({
+        ...german,
+        id: draftOnly.id,
+        data: { _status: 'draft', slug: 'entwurf', title: 'Entwurf' },
+        draft: true,
+      })
+
+      await payload.update({
+        ...german,
+        id: child.id,
+        data: { _status: 'draft', title: 'Child draft' },
+        draft: true,
+      })
+      await payload.update({
+        ...german,
+        id: leaf.id,
+        data: { _status: 'draft', parent: null, title: 'Leaf draft' },
+        draft: true,
+      })
+
+      const req = await createPayloadRequest({ locale: 'en', payload })
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { _status: 'published', parent: b.id },
+        overrideAccess: true,
+        req,
+      })
+      expect(req.locale).toBe('en')
+
+      const unpublished = await payload.findByID({ ...german, id: draftOnly.id })
+      expect(unpublished._status).not.toBe('published')
+      expect(unpublished.title).not.toBe('Entwurf')
+
+      const pending = await payload.findByID({ ...german, id: draftOnly.id, draft: true })
+      expect(pending._status).toBe('draft')
+      expect(pending.title).toBe('Entwurf')
+      expect(pending.breadcrumbs?.at(-1)?.url).toBe('/de-b/de-child/entwurf')
+
+      for (const [page, englishURL, germanURL, draftTitle, draftURL] of [
+        [child, '/b/child', '/de-b/de-child', 'Child draft', '/de-b/de-child'],
+        [leaf, '/b/child/leaf', '/de-b/de-child/de-leaf', 'Leaf draft', '/de-leaf'],
+      ] as const) {
+        const live = await payload.findByID({ ...german, id: page.id, locale: 'en' })
+        expect(live._status).toBe('published')
+        expect(live.breadcrumbs?.at(-1)?.url).toBe(englishURL)
+
+        const published = await payload.findByID({ ...german, id: page.id })
+        expect(published._status).toBe('published')
+        expect(published.title).toBe(page.title)
+        expect(published.parent).toBe(page.id === child.id ? b.id : child.id)
+        expect(published.breadcrumbs?.at(-1)).toMatchObject({ label: page.title, url: germanURL })
+
+        const draft = await payload.findByID({ ...german, id: page.id, draft: true })
+        expect(draft._status).toBe('draft')
+        expect(draft.title).toBe(draftTitle)
+        expect(draft.parent ?? null).toBe(page.id === child.id ? b.id : null)
+        expect(draft.breadcrumbs?.at(-1)).toMatchObject({ label: draftTitle, url: draftURL })
+      }
+    })
+
+    test('should refresh other locales only when a draft move to root is published', async ({
+      payload,
+    }) => {
+      const parent = await createPage({ payload, slug: 'parent' })
+      const page = await createPage({ parent: parent.id, payload, slug: 'item' })
+      const untranslated = await payload.create({
+        collection: 'pages',
+        data: { _status: 'published', parent: page.id, slug: 'only', title: 'English only' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      const query = { id: page.id, collection: 'pages', overrideAccess: true } as const
+      const read = () => payload.findByID({ ...query, fallbackLocale: false, locale: 'en' })
+
+      await payload.update({
+        ...query,
+        data: { _status: 'draft', parent: null },
+        draft: true,
+        locale: 'de',
+      })
+      expect((await read()).breadcrumbs?.at(-1)?.url).toBe('/parent/item')
+
+      await payload.update({ ...query, data: { _status: 'published' }, locale: 'de' })
+      expect((await read()).breadcrumbs?.at(-1)?.url).toBe('/item')
+
+      const missing = await payload.findByID({
+        ...query,
+        id: untranslated.id,
+        fallbackLocale: false,
+        locale: 'de',
+      })
+      expect(missing.title).toBeFalsy()
+      expect(missing.breadcrumbs?.length || 0).toBe(0)
+    })
+
+    test('should refresh custom breadcrumbs without versions', async ({ payload }) => {
+      const options = { collection: 'categories', overrideAccess: true } as const
+      const parent = await payload.create({ ...options, data: { name: 'parent' } })
+      const child = await payload.create({
+        ...options,
+        data: { name: 'child', owner: parent.id },
+        locale: 'de',
+      })
+      expect(child.categorization?.at(-1)?.url).toBe('/parent/child')
+
+      await payload.update({ ...options, id: child.id, data: { owner: null }, locale: 'en' })
+      const moved = await payload.findByID({
+        ...options,
+        id: child.id,
+        fallbackLocale: false,
+        locale: 'de',
+      })
+      expect(moved.categorization?.at(-1)?.url).toBe('/child')
+    })
+  })
+
   test.describe('versions', () => {
     const createdPageIDs: (number | string)[] = []
 
@@ -528,6 +692,18 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       })
 
       expect(draft._status).toBe('draft')
+
+      // The scheduled job publishes every locale, so each one needs a title and slug.
+      for (const locale of ['de', 'es'] as const) {
+        await payload.update({
+          id: draft.id,
+          collection: 'pages',
+          data: { slug: 'scheduled-page', title: 'Scheduled Page' },
+          draft: true,
+          locale,
+          overrideAccess: true,
+        })
+      }
 
       const currentDate = new Date()
 

@@ -23,12 +23,14 @@ export const Pages: CollectionConfig = {
     {
       name: 'title',
       label: 'Title',
+      localized: true,
       type: 'text',
       required: true,
     },
     {
       name: 'slug',
       label: 'Slug',
+      localized: true,
       type: 'text',
       required: true,
     },
