@@ -232,6 +232,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
   originalDoc?: T
   /** Whether access control is bypassed for this operation. */
   overrideAccess?: boolean
+  /** Whether document locks are bypassed for this operation. */
+  overrideLock?: boolean
   req: PayloadRequest
 }) => any
 
@@ -291,6 +293,8 @@ export type BeforeDeleteHook = (args: {
   id: number | string
   /** Whether access control is bypassed for this operation. */
   overrideAccess?: boolean
+  /** Whether document locks are bypassed for this operation. */
+  overrideLock?: boolean
   req: PayloadRequest
 }) => any
 
