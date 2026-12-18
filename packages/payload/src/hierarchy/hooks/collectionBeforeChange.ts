@@ -10,6 +10,8 @@ import { NotFound } from '../../errors/NotFound.js'
 import { ValidationError } from '../../errors/ValidationError.js'
 import { extractID } from '../../utilities/extractID.js'
 import { hasDraftsEnabled } from '../../utilities/getVersionsConfig.js'
+import { cascadeHierarchyDescendants } from '../cascadeHierarchyDescendants.js'
+import { handleHierarchyAssignmentsOnDelete } from '../handleHierarchyAssignmentsOnDelete.js'
 
 type Args = {
   parentFieldName: string
@@ -17,7 +19,54 @@ type Args = {
 
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
-  async ({ collection, data, draft, operation, originalDoc, req }) => {
+  async ({
+    collection,
+    data,
+    draft,
+    operation,
+    originalDoc,
+    overrideAccess,
+    overrideLock,
+    req,
+  }) => {
+    const isTrashAttempt = Boolean(
+      collection.trash && operation === 'update' && !draft && data.deletedAt,
+    )
+    let shouldCascadeTrash = isTrashAttempt && !originalDoc?.deletedAt
+
+    if (isTrashAttempt && originalDoc?.deletedAt && hasDraftsEnabled(collection)) {
+      // A trashed latest draft does not mean the stored document is already trashed.
+      const storedDoc = await req.payload.db.findOne<JsonObject & TypeWithID>({
+        collection: collection.slug,
+        joins: false,
+        req,
+        select: { deletedAt: true },
+        where: { id: { equals: originalDoc.id } },
+      })
+      shouldCascadeTrash = Boolean(storedDoc && !storedDoc.deletedAt)
+    }
+
+    if (shouldCascadeTrash) {
+      await cascadeHierarchyDescendants({
+        id: originalDoc.id,
+        action: 'trash',
+        collection,
+        deletedAt: data.deletedAt,
+        overrideAccess,
+        overrideLock,
+        parentFieldName,
+        req,
+      })
+      await handleHierarchyAssignmentsOnDelete({
+        id: originalDoc.id,
+        collection,
+        deletedAt: data.deletedAt,
+        overrideAccess,
+        overrideLock,
+        req,
+      })
+    }
+
     const originalParent = originalDoc?.[parentFieldName]
     const submittedParent = data[parentFieldName]
     const parent = submittedParent !== undefined ? submittedParent : originalParent
