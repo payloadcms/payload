@@ -77,6 +77,16 @@
     white-space: normal;
   }
 
+  .step-nav__item.step-nav__switcher {
+    flex-shrink: 1;
+    min-inline-size: 0;
+    overflow: visible;
+  }
+
+  .step-nav__switcher .btn {
+    max-inline-size: 100%;
+  }
+
   .step-nav__collapsed {
     flex-shrink: 0;
   }

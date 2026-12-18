@@ -1060,12 +1060,18 @@ describe('General', () => {
     test('breadcrumbs — should navigate from document to collection', async () => {
       const { id } = await createPost()
       await page.goto(postsUrl.edit(id))
-      const collectionBreadcrumb = page.locator(
-        `.step-nav a[href="${formatAdminURL({ adminRoute, includeBasePath: true, path: `/collections/${postsCollectionSlug}` })}"]`,
+      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
+      const collection = breadcrumb.getByRole('link', { name: slugPluralLabel, exact: true })
+      await expect(collection).toHaveAttribute(
+        'href',
+        formatAdminURL({
+          adminRoute,
+          includeBasePath: true,
+          path: `/collections/${postsCollectionSlug}`,
+        }),
       )
-      await expect(collectionBreadcrumb).toBeVisible()
-      await expect(collectionBreadcrumb).toHaveText(slugPluralLabel)
-      expect(page.url()).toContain(postsUrl.list)
+      await collection.click()
+      await expect(page).toHaveURL((url) => url.pathname === new URL(postsUrl.list).pathname)
     })
 
     test('should replace history when adding query params to the URL and not push a new entry', async () => {

@@ -424,6 +424,49 @@ test.describe('Admin accessibility', () => {
       await expect(posts).toHaveAttribute('aria-current', 'page')
       await expect(page.getByRole('grid', { name: 'Posts', exact: true })).toBeVisible()
     })
+    test('should search and change destinations from the breadcrumb with the keyboard', async ({
+      page,
+    }) => {
+      await page.goto(postsURL.list)
+      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
+      const switcher = breadcrumb.getByRole('button', { name: 'Posts', exact: true })
+      await switcher.press('Enter')
+
+      const dialog = breadcrumb.getByRole('dialog', { name: 'Posts', exact: true })
+      const search = dialog.getByRole('textbox')
+      await expect(search).toBeFocused()
+      await expect(dialog.getByRole('menuitem', { name: 'Posts', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+      await search.fill('no-matching-destination')
+      await expect(dialog.getByRole('status')).toHaveText(/no results/i)
+      await search.fill('Media')
+      const media = dialog.getByRole('menuitem', { name: 'Media', exact: true })
+      await page.keyboard.press('ArrowDown')
+      await expect(media).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL((url) => url.pathname === '/admin/collections/media')
+    })
+
+    test('should scroll overflowing breadcrumb destinations while keeping search visible', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 180, width: 600 })
+      await page.goto(postsURL.list)
+      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
+      await breadcrumb.getByRole('button', { name: 'Posts', exact: true }).click()
+
+      const dialog = breadcrumb.getByRole('dialog', { name: 'Posts', exact: true })
+      const scrollRegion = dialog.locator('.popup__scroll-container')
+      await dialog.locator('[data-scroll-arrow="down"]').hover()
+      await expect
+        .poll(() => scrollRegion.evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(0)
+      await expect(dialog.getByRole('textbox')).toBeInViewport({ ratio: 1 })
+      await expect(dialog.locator('[data-scroll-arrow="up"]')).toBeVisible()
+    })
+
     test('should expose full truncated breadcrumb labels without changing their accessible names', async ({
       page,
     }) => {
