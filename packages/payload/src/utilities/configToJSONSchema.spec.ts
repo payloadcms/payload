@@ -1577,13 +1577,14 @@ describe('configToJSONSchema', () => {
 
     // The generated types must not type JSON fields as `unknown`: TanStack
     // Start's createServerFn serialisability check rejects it (fixes #19783).
-    // (The `Auth` interface still contains a pre-existing
-    // `[k: string]: unknown` from the auth-operations schema — out of scope
-    // here, it is not part of any document type a server function returns.)
+    // (Other interfaces still contain pre-existing `[k: string]: unknown`
+    // shapes, e.g. auth operations and session metadata — out of scope here,
+    // they are not document types a server function returns.)
+    const postInterface = compiled.slice(compiled.indexOf('export interface Post {'))
     expect(compiled).toContain('JsonValue')
-    expect(compiled).toMatch(/metadata\?: JsonValue/)
+    expect(postInterface).toMatch(/metadata\?: JsonValue/)
     expect(compiled).toMatch(/encoding\?: \{\s*\[k: string\]: JsonValue;?\s*\}/)
-    expect(compiled).not.toMatch(/metadata\?: \{[^}]*unknown/)
+    expect(postInterface.slice(0, postInterface.indexOf('\n}'))).not.toContain('unknown')
   })
 
   it('should bundle JsonValue into the standalone schema for a json field', () => {
