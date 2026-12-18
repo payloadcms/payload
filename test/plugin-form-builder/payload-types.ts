@@ -258,7 +258,6 @@ export interface Page {
     relationTo: 'users';
     value: string | User;
   } | null;
-  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -820,7 +819,6 @@ export interface PagesSelect<T extends boolean = true> {
   form?: T;
   createdBy?: T;
   updatedBy?: T;
-  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
 }

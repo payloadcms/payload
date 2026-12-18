@@ -499,7 +499,7 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
 
           expect(
             await serializeLexical(
-              internalLink({ relationTo: 'posts', value: { id: 1, frontendURL: '/posts/hello' } }),
+              internalLink({ frontendURL: '/posts/hello', relationTo: 'posts', value: { id: 1 } }),
               [],
               'https://example.com',
             ),
@@ -507,8 +507,9 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
           expect(
             await serializeLexical(
               internalLink({
+                frontendURL: 'https://my-website.com/posts/hello',
                 relationTo: 'posts',
-                value: { id: 1, frontendURL: 'https://my-website.com/posts/hello' },
+                value: { id: 1 },
               }),
               [],
               'https://example.com',
