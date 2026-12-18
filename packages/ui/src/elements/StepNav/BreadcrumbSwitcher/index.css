@@ -1,0 +1,75 @@
+@layer payload-default {
+  .popup__content.breadcrumb-switcher__panel {
+    inline-size: max-content;
+    min-inline-size: min(calc(var(--spacer-6) * 4), calc(100vw - var(--spacer-3)));
+  }
+
+  .breadcrumb-switcher__panel .popup-button-list--with-icons .popup-list-group-label {
+    padding-inline-start: var(--spacer-4);
+  }
+
+  .breadcrumb-switcher__panel .popup-button-list__button {
+    min-block-size: var(--spacer-4);
+    white-space: normal;
+  }
+
+  .breadcrumb-switcher__panel .popup-button-list__button:focus-visible {
+    outline: var(--accessibility-outline);
+  }
+
+  .breadcrumb-switcher__panel .popup-button-list__label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .breadcrumb-switcher .breadcrumb-switcher__trigger {
+    block-size: auto;
+    min-block-size: var(--button-height);
+    padding-block: calc(var(--spacer-1) - var(--stroke-width-small));
+    padding-inline: calc(var(--spacer-2) - var(--stroke-width-small))
+      calc(var(--spacer-1) - var(--stroke-width-small));
+  }
+
+  .breadcrumb-switcher__label {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .breadcrumb-switcher__label > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .breadcrumb-switcher__label > svg {
+    flex-shrink: 0;
+  }
+
+  .breadcrumb-switcher__search {
+    contain: inline-size;
+    padding: var(--spacer-2);
+    border-block-end: var(--stroke-width-small) solid var(--color-border);
+  }
+
+  .breadcrumb-switcher__search .search-input {
+    min-block-size: var(--spacer-4);
+    background-color: var(--color-bg-secondary);
+    border-radius: var(--radius-medium);
+  }
+
+  .breadcrumb-switcher__search .search-input:has(.search-input__clear) .search-input__input {
+    padding-inline-end: var(--spacer-4);
+  }
+
+  .breadcrumb-switcher__empty {
+    margin: 0;
+  }
+
+  .breadcrumb-switcher__empty:not(:empty) {
+    padding: var(--spacer-1) var(--spacer-3);
+    color: var(--color-text-secondary);
+    font-size: var(--text-body-medium-font-size);
+    line-height: var(--text-body-medium-line-height);
+  }
+}

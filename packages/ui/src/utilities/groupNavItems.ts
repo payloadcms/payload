@@ -13,11 +13,15 @@ import { isNavEntityVisible } from './isNavEntityVisible.js'
 
 export type EntityToGroup =
   | {
-      entity: SanitizedCollectionConfig
+      entity: {
+        admin: Pick<SanitizedCollectionConfig['admin'], 'group'>
+      } & Pick<SanitizedCollectionConfig, 'labels' | 'slug'>
       type: EntityType.collection
     }
   | {
-      entity: SanitizedGlobalConfig
+      entity: {
+        admin: Pick<SanitizedGlobalConfig['admin'], 'group'>
+      } & Pick<SanitizedGlobalConfig, 'label' | 'slug'>
       type: EntityType.global
     }
 

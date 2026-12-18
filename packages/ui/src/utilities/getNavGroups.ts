@@ -1,7 +1,7 @@
-import type { SanitizedConfig, SanitizedPermissions, VisibleEntities } from 'payload'
+import type { SanitizedPermissions, VisibleEntities } from 'payload'
 
 import { type I18nClient } from '@payloadcms/translations'
-import { EntityType } from 'payload'
+import { EntityType } from 'payload/shared'
 
 import { type EntityToGroup, groupNavItems } from './groupNavItems.js'
 
@@ -9,7 +9,10 @@ import { type EntityToGroup, groupNavItems } from './groupNavItems.js'
 export function getNavGroups(
   permissions: SanitizedPermissions,
   visibleEntities: VisibleEntities,
-  config: SanitizedConfig,
+  config: {
+    collections: Extract<EntityToGroup, { type: EntityType.collection }>['entity'][]
+    globals: Extract<EntityToGroup, { type: EntityType.global }>['entity'][]
+  },
   i18n: I18nClient,
 ) {
   const collections = config.collections.filter(

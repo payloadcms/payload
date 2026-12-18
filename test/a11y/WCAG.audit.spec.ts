@@ -519,6 +519,16 @@ test.describe('WCAG 2.2 Level AA', () => {
         await gotoCreatePost({ page, postsURL })
         await expect(breadcrumb).toHaveAccessibleName(/breadcrumb/i)
         await expect(breadcrumb.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible()
+        const switcher = breadcrumb.getByRole('button', { name: 'Posts', exact: true })
+        await switcher.press('Enter')
+        const menu = breadcrumb.getByRole('dialog', { name: 'Posts', exact: true })
+        await expect(menu.getByRole('menuitem', { name: 'Dashboard', exact: true })).toHaveCount(0)
+        await expect(menu.getByRole('menuitem', { name: 'Posts', exact: true })).toHaveAttribute(
+          'aria-current',
+          'location',
+        )
+        await page.keyboard.press('Escape')
+        await expect(switcher).toBeFocused()
       },
     )
 
@@ -557,7 +567,7 @@ test.describe('WCAG 2.2 Level AA', () => {
         await expect(currentPage).toHaveCount(1)
         await expect(currentPage).toHaveText('Create New')
         await expect(
-          breadcrumb.getByRole('link', { name: 'Posts', exact: true }),
+          breadcrumb.getByRole('button', { name: 'Posts', exact: true }),
         ).not.toHaveAttribute('aria-current', 'page')
 
         await page.goto(
@@ -5414,7 +5424,9 @@ test.describe('WCAG 2.2 Level AA', () => {
           await page.keyboard.press('Enter')
           await expect(page).toHaveURL(/\/posts\/[^/?]+$/)
           await expect(page.locator('#field-title')).toHaveValue('Example post two')
-          await page.locator('.step-nav').getByRole('link', { name: 'Posts', exact: true }).click()
+          const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
+          await breadcrumb.getByRole('button', { name: 'Posts', exact: true }).press('Enter')
+          await breadcrumb.getByRole('menuitem', { name: 'Posts', exact: true }).click()
           const firstCell = grid.locator('tbody .cell--linked').first()
 
           await expect(firstCell).toHaveAttribute('tabindex', '0')
