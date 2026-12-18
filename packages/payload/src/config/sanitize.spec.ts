@@ -154,6 +154,59 @@ describe('sanitizeConfig', () => {
     ).toThrow(InvalidConfiguration)
   })
 
+  it('should accept sidebar tab order slugs for the built-in, custom, and hierarchy tabs', () => {
+    expect(() =>
+      sanitizeConfig({
+        ...configDefaults,
+        admin: {
+          components: {
+            sidebar: {
+              tabs: {
+                items: [{ slug: 'reports', components: { Content: '/Reports#Reports' } }],
+                order: ['hierarchy-folders', 'reports', 'nav'],
+              },
+            },
+          },
+        },
+        collections: [{ slug: 'folders', fields: [], folders: true }],
+      }),
+    ).not.toThrow()
+  })
+
+  it('should throw when sidebar tab order lists a slug that matches no tab', () => {
+    expect(() =>
+      sanitizeConfig({
+        ...configDefaults,
+        admin: {
+          components: {
+            sidebar: {
+              tabs: {
+                order: ['nav', 'reprots'],
+              },
+            },
+          },
+        },
+      }),
+    ).toThrow(InvalidConfiguration)
+  })
+
+  it('should throw when a custom sidebar tab uses the built-in nav slug', () => {
+    expect(() =>
+      sanitizeConfig({
+        ...configDefaults,
+        admin: {
+          components: {
+            sidebar: {
+              tabs: {
+                items: [{ slug: 'nav', components: { Content: '/Custom#Custom' } }],
+              },
+            },
+          },
+        },
+      }),
+    ).toThrow(InvalidConfiguration)
+  })
+
   it('should populate a nested default when the property is explicitly undefined', () => {
     const config: Config = {
       ...configDefaults,
