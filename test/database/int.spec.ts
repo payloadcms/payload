@@ -312,6 +312,63 @@ describe('database', () => {
         // the process, so `pool.end()` never drains after `payload.destroy()`.
         expect(pool.totalCount - pool.idleCount).toBe(0)
       })
+
+      it('should not crash when postgres terminates a client that is checked out', async () => {
+        const { pool } = payload.db as unknown as PostgresAdapter
+
+        // Two clients, so the one terminated is not the one `connect` used:
+        // that client has had an `error` listener all along.
+        const first = await pool.connect()
+        const second = await pool.connect()
+
+        try {
+          // An `error` event without a listener is thrown, which is an uncaught
+          // exception in the process. pg-pool removes its own listener for as
+          // long as a client is checked out.
+          expect(second.listenerCount('error')).toBeGreaterThan(0)
+
+          const {
+            rows: [{ pid }],
+          } = await second.query<{ pid: number }>('select pg_backend_pid() as pid')
+          const closed = new Promise((resolve) => second.once('end', resolve))
+
+          await first.query('select pg_terminate_backend($1)', [pid])
+          await closed
+        } finally {
+          first.release()
+          second.release(true)
+        }
+
+        // The lost client is gone from the pool, and the pool still serves queries
+        await expect(payload.count({ collection: 'simple' })).resolves.toHaveProperty('totalDocs')
+        expect(pool.totalCount - pool.idleCount).toBe(0)
+      })
+
+      it('should not crash when postgres terminates an idle client', async () => {
+        const { pool } = payload.db as unknown as PostgresAdapter
+
+        // pg-pool re-emits the error of an idle client on the pool
+        expect(pool.listenerCount('error')).toBeGreaterThan(0)
+
+        const idle = await pool.connect()
+        const other = await pool.connect()
+
+        try {
+          const {
+            rows: [{ pid }],
+          } = await idle.query<{ pid: number }>('select pg_backend_pid() as pid')
+          const closed = new Promise((resolve) => idle.once('end', resolve))
+
+          idle.release()
+          await other.query('select pg_terminate_backend($1)', [pid])
+          await closed
+        } finally {
+          other.release()
+        }
+
+        await expect(payload.count({ collection: 'simple' })).resolves.toHaveProperty('totalDocs')
+        expect(pool.totalCount - pool.idleCount).toBe(0)
+      })
     },
   )
 
