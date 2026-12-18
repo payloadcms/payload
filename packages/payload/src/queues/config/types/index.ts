@@ -2,7 +2,7 @@ import type { CollectionConfig, Job } from '../../../index.js'
 import type { MaybePromise, Payload, PayloadRequest, Sort } from '../../../types/index.js'
 import type { RunJobsSilent } from '../../localAPI.js'
 import type { RunJobsArgs } from '../../operations/runJobs/index.js'
-import type { JobStats } from '../global.js'
+import type { JobStats } from '../statsCollection.js'
 import type { TaskConfig } from './taskTypes.js'
 import type { WorkflowConfig } from './workflowTypes.js'
 

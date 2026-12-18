@@ -176,6 +176,12 @@ export interface BaseDatabaseAdapter {
 
   updateJobs: UpdateJobs
 
+  /**
+   * Atomically upserts the `lastScheduledRun` timestamp for a single `(queue, kind, slug)` row
+   * in the `payload-jobs-stats` collection using a monotonic (`GREATEST` / `$max`) update.
+   */
+  updateJobStatsScheduledRun?: UpdateJobStatsScheduledRun
+
   updateMany: UpdateMany
 
   updateOne: UpdateOne
@@ -747,6 +753,16 @@ export type UpdateJobsArgs = {
  * When a `processingToken` is provided, only jobs updated with that token may be returned.
  */
 export type UpdateJobs = (args: UpdateJobsArgs) => Promise<Job[] | null>
+
+export type UpdateJobStatsScheduledRunArgs = {
+  kind: 'tasks' | 'workflows'
+  lastScheduledRun: string
+  queue: string
+  req?: Partial<PayloadRequest>
+  slug: string
+}
+
+export type UpdateJobStatsScheduledRun = (args: UpdateJobStatsScheduledRunArgs) => Promise<void>
 
 export type UpsertArgs = {
   collection: CollectionSlug

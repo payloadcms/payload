@@ -3956,7 +3956,11 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
         overrideAccess: true,
       })
       const statsBefore = structuredClone(
-        await payload.db.findGlobal({ slug: 'payload-jobs-stats' }),
+        await payload.db.find({
+          collection: 'payload-jobs-stats',
+          limit: 0,
+          pagination: false,
+        }),
       )
 
       scheduleTask.schedule = [
@@ -3975,7 +3979,13 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
           (error: unknown) => ({ error }),
         )
 
-        expect(await payload.db.findGlobal({ slug: 'payload-jobs-stats' })).toEqual(statsBefore)
+        expect(
+          await payload.db.find({
+            collection: 'payload-jobs-stats',
+            limit: 0,
+            pagination: false,
+          }),
+        ).toEqual(statsBefore)
         expect(await payload.count({ collection: 'payload-jobs', overrideAccess: true })).toEqual(
           jobsBefore,
         )

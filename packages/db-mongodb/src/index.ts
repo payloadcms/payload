@@ -59,6 +59,7 @@ import { rollbackTransaction } from './transactions/rollbackTransaction.js'
 import { updateGlobal } from './updateGlobal.js'
 import { updateGlobalVersion } from './updateGlobalVersion.js'
 import { updateJobs } from './updateJobs.js'
+import { updateJobStatsScheduledRun } from './updateJobStatsScheduledRun.js'
 import { updateMany } from './updateMany.js'
 import { updateOne } from './updateOne.js'
 import { updateVersion } from './updateVersion.js'
@@ -331,6 +332,7 @@ export function mongooseAdapter({
       rollbackTransaction,
       updateGlobal,
       updateGlobalVersion,
+      updateJobStatsScheduledRun,
       updateOne,
       updateVersion,
       upsert,

@@ -40,13 +40,14 @@ const safelyCollect = (collect: () => FeatureInfo): FeatureInfo => {
 }
 
 const SYSTEM_COLLECTION_SLUGS = [
+  'payload-jobs-stats',
   'payload-llm-instructions',
   'payload-locked-documents',
   'payload-migrations',
   'payload-preferences',
   'payload-query-presets',
 ]
-const SYSTEM_GLOBAL_SLUGS = new Set(['payload-jobs-stats'])
+const SYSTEM_GLOBAL_SLUGS = new Set<string>()
 
 /**
  * Payload adds internal collections, globals and tasks during config sanitization.
