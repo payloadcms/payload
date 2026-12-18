@@ -58,6 +58,7 @@ export const Form: React.FC<FormProps> = (props) => {
     initialState, // fully formed initial field state
     isDocumentForm,
     onChange,
+    select,
     uuid,
   } = props
 
@@ -339,6 +340,7 @@ export const Form: React.FC<FormProps> = (props) => {
   contextRef.current.removeFieldRow = removeFieldRow
   contextRef.current.moveFieldRow = moveFieldRow
   contextRef.current.replaceFieldRow = replaceFieldRow
+  contextRef.current.select = select
   contextRef.current.uuid = uuid
   contextRef.current.initializing = isInitializing
   contextRef.current.isValid = isValid

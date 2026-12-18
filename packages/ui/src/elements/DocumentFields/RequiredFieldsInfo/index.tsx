@@ -2,7 +2,7 @@
 
 import type { ClientConfig, ClientField } from 'payload'
 
-import { fieldIsHiddenOrDisabled } from 'payload/shared'
+import { fieldIsHiddenOrDisabled, isFieldDisabled } from 'payload/shared'
 import React from 'react'
 
 import { InfoIcon } from '../../../icons/Info/index.js'
@@ -48,7 +48,11 @@ function hasRequiredFields({
     visited.add(fields)
 
     return fields.some((field) => {
-      if (fieldIsHiddenOrDisabled(field) || field.admin?.hidden) {
+      if (
+        fieldIsHiddenOrDisabled(field) ||
+        isFieldDisabled(field, 'field') ||
+        field.admin?.hidden
+      ) {
         return false
       }
       if ('required' in field && field.required) {
