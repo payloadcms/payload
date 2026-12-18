@@ -88,6 +88,14 @@ export interface Config {
     pages: Page;
     products: Product;
     regions: Region;
+    'joined-folders': JoinedFolder;
+    'joined-tags': JoinedTag;
+    'joined-topics': JoinedTopic;
+    'joined-pages': JoinedPage;
+    'joined-media': JoinedMedia;
+    'joined-incompatible-folders': JoinedIncompatibleFolder;
+    'joined-incompatible-numbers': JoinedIncompatibleNumber;
+    'joined-incompatible-text': JoinedIncompatibleText;
     'payload-kv': PayloadKv;
     users: User;
     'payload-locked-documents': PayloadLockedDocument;
@@ -98,6 +106,18 @@ export interface Config {
   collectionsJoins: {
     folders: {
       _h_contents: 'folders' | 'folder-tag-documents' | 'organizations' | 'products';
+    };
+    'joined-folders': {
+      _h_contents: 'joined-folders' | 'joined-pages' | 'joined-media';
+    };
+    'joined-tags': {
+      _h_contents: 'joined-tags' | 'joined-pages' | 'joined-media';
+    };
+    'joined-topics': {
+      _h_contents: 'joined-topics' | 'joined-pages' | 'joined-media';
+    };
+    'joined-incompatible-folders': {
+      _h_contents: 'joined-incompatible-folders' | 'joined-incompatible-numbers' | 'joined-incompatible-text';
     };
   };
   collectionsSelect: {
@@ -110,6 +130,14 @@ export interface Config {
     pages: PagesSelect<false> | PagesSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
     regions: RegionsSelect<false> | RegionsSelect<true>;
+    'joined-folders': JoinedFoldersSelect<false> | JoinedFoldersSelect<true>;
+    'joined-tags': JoinedTagsSelect<false> | JoinedTagsSelect<true>;
+    'joined-topics': JoinedTopicsSelect<false> | JoinedTopicsSelect<true>;
+    'joined-pages': JoinedPagesSelect<false> | JoinedPagesSelect<true>;
+    'joined-media': JoinedMediaSelect<false> | JoinedMediaSelect<true>;
+    'joined-incompatible-folders': JoinedIncompatibleFoldersSelect<false> | JoinedIncompatibleFoldersSelect<true>;
+    'joined-incompatible-numbers': JoinedIncompatibleNumbersSelect<false> | JoinedIncompatibleNumbersSelect<true>;
+    'joined-incompatible-text': JoinedIncompatibleTextSelect<false> | JoinedIncompatibleTextSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -417,6 +445,282 @@ export interface Region {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-folders".
+ */
+export interface JoinedFolder {
+  id: string;
+  '_h_joined-folders'?: (string | null) | JoinedFolder;
+  name: string;
+  localizedTitle?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _status?: ('draft' | 'published') | null;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
+  hierarchyType?: ('joined-pages' | 'joined-media')[] | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'joined-folders';
+          value: string | JoinedFolder;
+        }
+      | {
+          relationTo?: 'joined-pages';
+          value: string | JoinedPage;
+        }
+      | {
+          relationTo?: 'joined-media';
+          value: string | JoinedMedia;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-pages".
+ */
+export interface JoinedPage {
+  id: string;
+  title: string;
+  summary?: string | null;
+  rank?: number | null;
+  localizedTitle?: string | null;
+  privateTitle?: string | null;
+  scope?: string | null;
+  visible?: boolean | null;
+  '_h_joined-folders'?: (string | null) | JoinedFolder;
+  '_h_joined-tags'?: (string | JoinedTag)[] | null;
+  topicParent?: (string | JoinedTopic)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-tags".
+ */
+export interface JoinedTag {
+  id: string;
+  '_h_joined-tags'?: (string | null) | JoinedTag;
+  name: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'joined-tags';
+          value: string | JoinedTag;
+        }
+      | {
+          relationTo?: 'joined-pages';
+          value: string | JoinedPage;
+        }
+      | {
+          relationTo?: 'joined-media';
+          value: string | JoinedMedia;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-media".
+ */
+export interface JoinedMedia {
+  id: string;
+  title: string;
+  summary?: string | null;
+  rank?: number | null;
+  localizedTitle?: string | null;
+  privateTitle?: string | null;
+  scope?: string | null;
+  visible?: boolean | null;
+  '_h_joined-folders'?: (string | null) | JoinedFolder;
+  '_h_joined-tags'?: (string | JoinedTag)[] | null;
+  topicParent?: (string | JoinedTopic)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-topics".
+ */
+export interface JoinedTopic {
+  id: string;
+  topicParent?: (string | null) | JoinedTopic;
+  name: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'joined-topics';
+          value: string | JoinedTopic;
+        }
+      | {
+          relationTo?: 'joined-pages';
+          value: string | JoinedPage;
+        }
+      | {
+          relationTo?: 'joined-media';
+          value: string | JoinedMedia;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-folders".
+ */
+export interface JoinedIncompatibleFolder {
+  id: string;
+  parent?: (string | null) | JoinedIncompatibleFolder;
+  name: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'joined-incompatible-folders';
+          value: string | JoinedIncompatibleFolder;
+        }
+      | {
+          relationTo?: 'joined-incompatible-numbers';
+          value: string | JoinedIncompatibleNumber;
+        }
+      | {
+          relationTo?: 'joined-incompatible-text';
+          value: string | JoinedIncompatibleText;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-numbers".
+ */
+export interface JoinedIncompatibleNumber {
+  id: string;
+  mixedValue?: number | null;
+  linkedFolder?: (string | null) | JoinedIncompatibleFolder;
+  linkedDocument?:
+    | ({
+        relationTo: 'joined-incompatible-numbers';
+        value: string | JoinedIncompatibleNumber;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-text';
+        value: string | JoinedIncompatibleText;
+      } | null);
+  labels?: ('campaign' | 'internal')[] | null;
+  parent?: (string | null) | JoinedIncompatibleFolder;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-text".
+ */
+export interface JoinedIncompatibleText {
+  id: string;
+  mixedValue?: string | null;
+  linkedFolder?: (string | null) | JoinedIncompatibleFolder;
+  linkedDocument?:
+    | ({
+        relationTo: 'joined-incompatible-numbers';
+        value: string | JoinedIncompatibleNumber;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-text';
+        value: string | JoinedIncompatibleText;
+      } | null);
+  labels?: ('campaign' | 'internal')[] | null;
+  parent?: (string | null) | JoinedIncompatibleFolder;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -474,6 +778,38 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'regions';
         value: string | Region;
+      } | null)
+    | ({
+        relationTo: 'joined-folders';
+        value: string | JoinedFolder;
+      } | null)
+    | ({
+        relationTo: 'joined-tags';
+        value: string | JoinedTag;
+      } | null)
+    | ({
+        relationTo: 'joined-topics';
+        value: string | JoinedTopic;
+      } | null)
+    | ({
+        relationTo: 'joined-pages';
+        value: string | JoinedPage;
+      } | null)
+    | ({
+        relationTo: 'joined-media';
+        value: string | JoinedMedia;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-folders';
+        value: string | JoinedIncompatibleFolder;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-numbers';
+        value: string | JoinedIncompatibleNumber;
+      } | null)
+    | ({
+        relationTo: 'joined-incompatible-text';
+        value: string | JoinedIncompatibleText;
       } | null)
     | ({
         relationTo: 'users';
@@ -681,6 +1017,142 @@ export interface RegionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-folders_select".
+ */
+export interface JoinedFoldersSelect<T extends boolean = true> {
+  '_h_joined-folders'?: T;
+  name?: T;
+  localizedTitle?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  deletedAt?: T;
+  _status?: T;
+  _h_slugPath?: T;
+  _h_titlePath?: T;
+  hierarchyType?: T;
+  _h_contents?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-tags_select".
+ */
+export interface JoinedTagsSelect<T extends boolean = true> {
+  '_h_joined-tags'?: T;
+  name?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _h_slugPath?: T;
+  _h_titlePath?: T;
+  _h_contents?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-topics_select".
+ */
+export interface JoinedTopicsSelect<T extends boolean = true> {
+  topicParent?: T;
+  name?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _h_slugPath?: T;
+  _h_titlePath?: T;
+  _h_contents?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-pages_select".
+ */
+export interface JoinedPagesSelect<T extends boolean = true> {
+  title?: T;
+  summary?: T;
+  rank?: T;
+  localizedTitle?: T;
+  privateTitle?: T;
+  scope?: T;
+  visible?: T;
+  '_h_joined-folders'?: T;
+  '_h_joined-tags'?: T;
+  topicParent?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  deletedAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-media_select".
+ */
+export interface JoinedMediaSelect<T extends boolean = true> {
+  title?: T;
+  summary?: T;
+  rank?: T;
+  localizedTitle?: T;
+  privateTitle?: T;
+  scope?: T;
+  visible?: T;
+  '_h_joined-folders'?: T;
+  '_h_joined-tags'?: T;
+  topicParent?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-folders_select".
+ */
+export interface JoinedIncompatibleFoldersSelect<T extends boolean = true> {
+  parent?: T;
+  name?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _h_slugPath?: T;
+  _h_titlePath?: T;
+  _h_contents?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-numbers_select".
+ */
+export interface JoinedIncompatibleNumbersSelect<T extends boolean = true> {
+  mixedValue?: T;
+  linkedFolder?: T;
+  linkedDocument?: T;
+  labels?: T;
+  parent?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "joined-incompatible-text_select".
+ */
+export interface JoinedIncompatibleTextSelect<T extends boolean = true> {
+  mixedValue?: T;
+  linkedFolder?: T;
+  linkedDocument?: T;
+  labels?: T;
+  parent?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -802,6 +1274,14 @@ export interface CollectionQueryWidget {
       | 'pages'
       | 'products'
       | 'regions'
+      | 'joined-folders'
+      | 'joined-tags'
+      | 'joined-topics'
+      | 'joined-pages'
+      | 'joined-media'
+      | 'joined-incompatible-folders'
+      | 'joined-incompatible-numbers'
+      | 'joined-incompatible-text'
       | 'users';
     where?:
       | {
@@ -835,6 +1315,14 @@ export interface ActivityWidget {
           | 'pages'
           | 'products'
           | 'regions'
+          | 'joined-folders'
+          | 'joined-tags'
+          | 'joined-topics'
+          | 'joined-pages'
+          | 'joined-media'
+          | 'joined-incompatible-folders'
+          | 'joined-incompatible-numbers'
+          | 'joined-incompatible-text'
           | 'users'
         )[]
       | null;
