@@ -52,7 +52,6 @@ export function HierarchyDeletionDialog({
     isPermanentDeletion,
     openedOn,
     preview,
-    singleCollection,
     title: selectedTitle,
   } = useHierarchyDeletionPreview({
     bulk,
@@ -101,7 +100,6 @@ export function HierarchyDeletionDialog({
           isPermanentDeletion={isPermanentDeletion}
           openedOn={openedOn}
           preview={preview}
-          singleCollection={singleCollection}
         />
       </div>
       <HierarchyDeletionActions

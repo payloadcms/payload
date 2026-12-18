@@ -85,7 +85,6 @@ export function useHierarchyDeletionPreview({
   const isSingleSelection =
     selectedIDs.length === 1 && !Object.values(selections).some(({ all }) => all)
   const singleItem = isSingleSelection ? selectedPreview?.items[0] : undefined
-  const singleCollection = isSingleSelection ? collections[0] : undefined
 
   useEffect(() => {
     if (!isOpen) {
@@ -158,7 +157,6 @@ export function useHierarchyDeletionPreview({
     isPermanentDeletion,
     openedOn,
     preview: selectedPreview,
-    singleCollection,
     title: singleItem?.title ?? null,
   }
 }

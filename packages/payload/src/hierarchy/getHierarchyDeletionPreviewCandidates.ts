@@ -5,8 +5,11 @@ import type { HierarchyDeletionCandidate } from './mergeHierarchyDeletionCandida
 import { executeAccess } from '../auth/executeAccess.js'
 import { cloneWhere } from '../database/cloneWhere.js'
 import { combineQueries } from '../database/combineQueries.js'
+import { isNestedRelationshipQuery } from '../database/isNestedRelationshipQuery.js'
 import { validateQueryPaths } from '../database/queryValidation/validateQueryPaths.js'
 import { sanitizeWhereQuery } from '../database/sanitizeWhereQuery.js'
+import { QueryError } from '../errors/QueryError.js'
+import { appendNonTrashedFilter } from '../utilities/appendNonTrashedFilter.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import { mergeListSearchAndWhere } from '../utilities/mergeListSearchAndWhere.js'
@@ -142,48 +145,106 @@ export async function* readPreviewCandidateBatches({
   }
 }
 
+// Include nested relationship filters, but keep filter values out of cycle detection.
+function getFilterKeys(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap(getFilterKeys)
+  }
+  if (!isNestedRelationshipQuery(value)) {
+    return []
+  }
+  return Object.entries(value).flatMap(([key, nested]) => [key, ...getFilterKeys(nested)])
+}
+
+const MAX_ALIAS_DEPTH = 32
+
+// Resolve one alias layer at a time. Discard intermediate validation rewrites
+// so related collection policies never become caller-supplied filters.
+async function authorizePreviewFilters({
+  collection,
+  req,
+  where,
+}: {
+  collection: SanitizedCollectionConfig
+  req: PayloadRequest
+  where: Where
+}): Promise<Where> {
+  const seen = new Set<string>()
+  let current = where
+  let keys = getFilterKeys(current)
+  while (seen.size < MAX_ALIAS_DEPTH) {
+    const key = JSON.stringify(keys)
+    if (seen.has(key)) {
+      break
+    }
+    seen.add(key)
+    const expanded = cloneWhere(current)
+    sanitizeWhereQuery({
+      fields: collection.flattenedFields,
+      payload: req.payload,
+      where: expanded,
+    })
+    await validateQueryPaths({
+      collectionConfig: collection,
+      overrideAccess: false,
+      req,
+      where: current,
+    })
+    const expandedKeys = getFilterKeys(expanded)
+    // A self-reference or colliding alias can erase a constraint during expansion.
+    if (expandedKeys.length !== keys.length) {
+      break
+    }
+    if (expandedKeys.every((path, index) => path === keys[index])) {
+      return current
+    }
+    keys = expandedKeys
+    current = expanded
+  }
+  throw new QueryError([{ path: keys.join('.') }])
+}
+
 export async function getPreviewRootWhere({
   bulk,
   collection,
+  explicitIDs,
   req,
   search,
   trashData,
+  viewType,
   where,
 }: {
   bulk: boolean
   collection: SanitizedCollectionConfig
+  explicitIDs: boolean
   req: PayloadRequest
   search?: string
   trashData?: { deletedAt: string }
+  viewType?: 'trash'
   where: Where
 }): Promise<Where> {
-  const userWhere = cloneWhere(
-    mergeListSearchAndWhere({
-      collectionConfig: collection,
-      search: search ?? '',
-      where,
-    }),
-  )
-  // Access predicates can reference private fields; only user filters undergo query validation.
-  await validateQueryPaths({
+  const userWhere = mergeListSearchAndWhere({
     collectionConfig: collection,
-    overrideAccess: false,
-    req,
-    where: userWhere,
+    search: search ?? '',
+    where: cloneWhere(where),
   })
-  // Validate aliases themselves first, then resolve and validate their target fields and relationships.
-  sanitizeWhereQuery({ fields: collection.flattenedFields, payload: req.payload, where: userWhere })
-  await validateQueryPaths({
-    collectionConfig: collection,
-    overrideAccess: false,
-    req,
-    where: userWhere,
-  })
-  const readAccess = await executeAccess({ slug: collection.slug, req }, collection.access.read)
-  // Permanent deletion selects stored documents; row reads enforce read access against drafts.
-  const deferReadAccess = !trashData && hasDraftsEnabled(collection)
-  let rootWhere = deferReadAccess ? userWhere : combineQueries(userWhere, readAccess)
+  let rootWhere = await authorizePreviewFilters({ collection, req, where: userWhere })
+  // ID-only selections can use the authorized draft label. Search and list
+  // filters must also be readable on the representation the mutation selects.
+  const byID = explicitIDs && !search && !bulk
+  const draftLabelOnly = explicitIDs && !search && !trashData && hasDraftsEnabled(collection)
+  if (!byID) {
+    const readAccess = await executeAccess({ slug: collection.slug, req }, collection.access.read)
+    if (!draftLabelOnly) {
+      rootWhere = combineQueries(rootWhere, readAccess)
+    }
+  }
   if (bulk) {
+    rootWhere = appendNonTrashedFilter({
+      enableTrash: collection.trash,
+      trash: viewType === 'trash',
+      where: rootWhere,
+    })
     const deleteAccess = await executeAccess(
       { slug: collection.slug, data: trashData, req },
       collection.access.delete,

@@ -1,6 +1,6 @@
-import type { Where } from 'payload'
+import type { Payload, Where } from 'payload'
 
-import { createPayloadRequest, QueryError } from 'payload'
+import { createPayloadRequest, Forbidden, QueryError } from 'payload'
 import { getHierarchyDeletionPreview, getHierarchyDeletionPreviews } from 'payload/internal'
 import { expect, vi } from 'vitest'
 
@@ -18,7 +18,525 @@ import {
   usersSlug,
 } from './shared.js'
 
+async function previewRequest({ payload }: { payload: Payload }) {
+  const user = await payload.create({
+    overrideAccess: true,
+    collection: usersSlug,
+    data: { email: devUser.email, password: devUser.password },
+  })
+  return createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+}
+
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  test('places a selected assignment once in either selection order', async ({ payload }) => {
+    const req = await previewRequest({ payload })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
+    const doc = await payload.create({
+      collection: contentSlug,
+      data: { title: 'Doc', [folderFieldName]: folder.id },
+    })
+    const folders = { [foldersSlug]: { ids: [folder.id] } }
+    const content = { [contentSlug]: { ids: [doc.id] } }
+    for (const selections of [
+      { ...folders, ...content },
+      { ...content, ...folders },
+    ]) {
+      const preview = await getHierarchyDeletionPreview({
+        bulk: true,
+        permanentlyDelete: true,
+        req,
+        selections,
+      })
+      expect(preview).toMatchObject([
+        { id: folder.id, children: [{ id: doc.id, collectionSlug: contentSlug }] },
+      ])
+    }
+  })
+
+  test('reports branch overflow only for assignments still omitted after root placement', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    for (let index = 0; index < 25; index++) {
+      await payload.create({
+        collection: foldersSlug,
+        data: { title: 'Child', [folderFieldName]: root.id },
+      })
+    }
+    const page = await payload.create({
+      collection: contentSlug,
+      data: { title: 'Selected', [folderFieldName]: root.id },
+    })
+    const folders = { [foldersSlug]: { ids: [root.id] } }
+    const content = { [contentSlug]: { ids: [page.id] } }
+    const checkOverflow = async ({ expected }: { expected: boolean }) => {
+      for (const selections of [
+        { ...folders, ...content },
+        { ...content, ...folders },
+      ]) {
+        const items = await getHierarchyDeletionPreview({
+          bulk: true,
+          permanentlyDelete: true,
+          req,
+          selections,
+        })
+        expect(items.map(({ collectionSlug }) => collectionSlug)).toEqual(Object.keys(selections))
+        const folder = items.find(({ collectionSlug }) => collectionSlug === foldersSlug)
+        expect(folder?.children).toHaveLength(25)
+        expect(folder?.hasMoreChildren).toBe(expected)
+      }
+    }
+    await checkOverflow({ expected: false })
+    const unselected = await payload.create({
+      collection: contentSlug,
+      data: { title: 'Not selected', [folderFieldName]: root.id },
+    })
+    await checkOverflow({ expected: true })
+    const collection = payload.collections[contentSlug].config
+    const originalRead = collection.access.read
+    try {
+      collection.access.read = () => ({ id: { not_equals: unselected.id } })
+      await checkOverflow({ expected: false })
+    } finally {
+      collection.access.read = originalRead
+    }
+  })
+
+  test('uses the requested title locale when a folder assignment exists only in another locale', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { title: 'English title', localizedFolder: folder.id, _status: 'published' },
+      locale: 'en',
+    })
+    await payload.update({
+      id: page.id,
+      collection: localizedPagesSlug,
+      data: { title: 'Título en español', localizedFolder: null, _status: 'published' },
+      locale: 'es',
+    })
+    req.locale = 'es'
+    const selections = { [foldersSlug]: { ids: [folder.id] } }
+    // SQLite's generated contents join requires a non-localized column.
+    // Exercise the localized assignment without changing that join.
+    const hierarchy = payload.collections[foldersSlug].config.hierarchy
+    const assignment = hierarchy && hierarchy.relatedCollections[localizedPagesSlug]
+    if (!assignment) {
+      throw new Error('Missing folder assignment')
+    }
+    const originalField = assignment.fieldName
+    try {
+      assignment.fieldName = 'localizedFolder'
+      const modes = await getHierarchyDeletionPreviews({
+        req,
+        requestsByMode: {
+          permanent: { permanentlyDelete: true, selections },
+          trash: { permanentlyDelete: false, selections },
+        },
+      })
+      for (const mode of [modes.trash, modes.permanent]) {
+        expect(mode.items[0]?.children).toMatchObject([{ id: page.id, title: 'Título en español' }])
+      }
+      expect(req.locale).toBe('es')
+    } finally {
+      assignment.fieldName = originalField
+    }
+  })
+
+  test('keeps preview readiness advisory when a descendant write is denied', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const root = await payload.create({ collection: pagesSlug, data: { title: 'Root' } })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { title: 'Child', parent: root.id },
+    })
+    req.context.denyDeleteID = child.id
+    const selections = { [pagesSlug]: { ids: [root.id] } }
+    const modes = await getHierarchyDeletionPreviews({
+      req,
+      requestsByMode: {
+        permanent: { permanentlyDelete: true, selections },
+        trash: { permanentlyDelete: false, selections },
+      },
+    })
+    expect(modes.permanent).toMatchObject({
+      status: 'ready',
+      items: [{ id: root.id, children: [{ id: child.id }] }],
+    })
+    await expect(
+      payload.delete({ id: root.id, collection: pagesSlug, overrideAccess: false, req }),
+    ).rejects.toThrow(Forbidden)
+  })
+
+  test('uses ID-specific read access when listing is denied', async ({ payload }) => {
+    const req = await previewRequest({ payload })
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    const collection = payload.collections[foldersSlug].config
+    const originalRead = collection.access.read
+    collection.access.read = ({ id }) => id === root.id
+    try {
+      const selections = { [foldersSlug]: { ids: [root.id] } }
+      for (const permanentlyDelete of [false, true]) {
+        const items = await getHierarchyDeletionPreview({ permanentlyDelete, req, selections })
+        expect(items.map(({ id }) => id)).toEqual([root.id])
+      }
+    } finally {
+      collection.access.read = originalRead
+    }
+  })
+
+  test('filters trashed bulk roots before applying the preview limit', async ({ payload }) => {
+    const req = await previewRequest({ payload })
+    const trashed = await payload.create({ collection: foldersSlug, data: { title: 'Trashed' } })
+    const active = await payload.create({ collection: foldersSlug, data: { title: 'Active' } })
+    await payload.update({
+      collection: foldersSlug,
+      id: trashed.id,
+      data: { deletedAt: new Date().toISOString() },
+    })
+    const selections = { [foldersSlug]: { all: true } }
+    for (const permanentlyDelete of [false, true]) {
+      const items = await getHierarchyDeletionPreview({
+        bulk: true,
+        permanentlyDelete,
+        req,
+        selections,
+      })
+      expect(items.map(({ id }) => id)).toEqual([active.id])
+    }
+    const trash = await getHierarchyDeletionPreview({
+      bulk: true,
+      permanentlyDelete: true,
+      req,
+      selections,
+      viewType: 'trash',
+    })
+    expect(trash.map(({ id }) => id)).toEqual([trashed.id])
+  })
+
+  test('omits stored filter matches that are readable only as drafts', async ({ payload }) => {
+    const req = await previewRequest({ payload })
+    const page = await payload.create({
+      collection: pagesSlug,
+      data: { title: 'Stored', _status: 'published' },
+    })
+    await payload.update({
+      collection: pagesSlug,
+      id: page.id,
+      draft: true,
+      data: { title: 'Draft', _status: 'draft' },
+    })
+    const collection = payload.collections[pagesSlug].config
+    const originalRead = collection.access.read
+    collection.access.read = () => ({ title: { equals: 'Draft' } })
+    try {
+      for (const filter of [{ where: { title: { equals: 'Stored' } } }, { search: 'Stored' }]) {
+        const items = await getHierarchyDeletionPreview({
+          ...filter,
+          bulk: true,
+          permanentlyDelete: true,
+          req,
+          selections: { [pagesSlug]: { all: true } },
+        })
+        expect(items).toEqual([])
+      }
+    } finally {
+      collection.access.read = originalRead
+    }
+  })
+
+  test('validates layered aliases and keeps private relationship predicates server-side', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const parent = await payload.create({ collection: pagesSlug, data: { title: 'Visible' } })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { title: 'Visible', parent: parent.id },
+    })
+    const collection = payload.collections[pagesSlug].config
+    const alias = collection.flattenedFields.find(({ name }) => name === 'parentTitleAlias')
+    if (alias?.type !== 'text') {
+      throw new Error('Missing preview alias')
+    }
+    const originalVirtual = alias.virtual
+    const originalRead = collection.access.read
+    const preview = (where: Where) =>
+      getHierarchyDeletionPreview({
+        bulk: true,
+        permanentlyDelete: true,
+        req,
+        selections: { [pagesSlug]: { all: true } },
+        where,
+      })
+    try {
+      req.context.denyTitleRead = true
+      alias.virtual = 'titleAlias'
+      await expect(preview({ parentTitleAlias: { equals: 'Visible' } })).rejects.toBeInstanceOf(
+        QueryError,
+      )
+      req.context.denyTitleRead = false
+      const intermediate = collection.flattenedFields.find(({ name }) => name === 'titleAlias')
+      if (intermediate?.type !== 'text') {
+        throw new Error('Missing intermediate alias')
+      }
+      const originalAccess = intermediate.access
+      try {
+        intermediate.access = { read: () => false }
+        await expect(preview({ parentTitleAlias: { equals: 'Visible' } })).rejects.toBeInstanceOf(
+          QueryError,
+        )
+      } finally {
+        intermediate.access = originalAccess
+      }
+      req.context.denyTitleRead = true
+      alias.virtual = originalVirtual
+      collection.access.read = () => ({ title: { equals: 'Visible' } })
+      const items = await preview({ 'parent.createdAt': { exists: true } })
+      expect(items.map(({ id }) => id)).toEqual([child.id])
+      await expect(preview({ 'parent.title': { equals: 'Visible' } })).rejects.toBeInstanceOf(
+        QueryError,
+      )
+    } finally {
+      alias.virtual = originalVirtual
+      collection.access.read = originalRead
+    }
+  })
+
+  test('keeps private parent and assignment fields out of preview placement and overflow', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Child', [folderFieldName]: root.id },
+    })
+    const assigned = await payload.create({
+      collection: contentSlug,
+      data: { title: 'Assigned', [folderFieldName]: root.id },
+    })
+    const fields = ([foldersSlug, contentSlug] as const).map((slug) => {
+      const field = payload.collections[slug].config.flattenedFields.find(
+        ({ name }) => name === folderFieldName,
+      )
+      if (field?.type !== 'relationship') {
+        throw new Error('Missing folder field')
+      }
+      return { field, access: field.access }
+    })
+    try {
+      for (const { field } of fields) {
+        field.access = { read: () => false }
+      }
+      const selections = { [foldersSlug]: { ids: [root.id] } }
+      const preview = await getHierarchyDeletionPreview({
+        permanentlyDelete: true,
+        req,
+        selections,
+      })
+      expect(preview).toMatchObject([{ id: root.id, children: [], hasMoreChildren: false }])
+      const explicit = await getHierarchyDeletionPreview({
+        permanentlyDelete: true,
+        req,
+        selections: { ...selections, [contentSlug]: { ids: [assigned.id] } },
+      })
+      expect(explicit.map(({ collectionSlug }) => collectionSlug)).toEqual([
+        foldersSlug,
+        contentSlug,
+      ])
+      // Fill all branch slots, leaving only the restricted assignment as a probe.
+      const parentField = fields[0]!
+      parentField.field.access = parentField.access
+      for (let index = 0; index < 24; index++) {
+        await payload.create({
+          collection: foldersSlug,
+          data: { title: 'Visible', [folderFieldName]: root.id },
+        })
+      }
+      const full = await getHierarchyDeletionPreview({ permanentlyDelete: true, req, selections })
+      expect(full[0]?.children).toHaveLength(25)
+      expect(full[0]?.hasMoreChildren).toBe(false)
+    } finally {
+      for (const { field, access } of fields) {
+        field.access = access
+      }
+    }
+  })
+
+  test('traverses a trashed folder without trashing its restored assignments', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    const child = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Child', [folderFieldName]: root.id },
+    })
+    const grandchild = await payload.create({
+      collection: foldersSlug,
+      data: { title: 'Grandchild', [folderFieldName]: child.id },
+    })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { title: 'Page', [folderFieldName]: child.id },
+    })
+    const deletedAt = new Date().toISOString()
+    await payload.update({ collection: foldersSlug, id: child.id, data: { deletedAt } })
+    await payload.update({
+      collection: foldersSlug,
+      id: grandchild.id,
+      trash: true,
+      data: { deletedAt: null },
+    })
+    await payload.update({
+      collection: localizedPagesSlug,
+      id: page.id,
+      trash: true,
+      data: { deletedAt: null },
+    })
+    const selections = { [foldersSlug]: { ids: [root.id] } }
+    const previews = await getHierarchyDeletionPreviews({
+      req,
+      requestsByMode: {
+        permanent: { permanentlyDelete: true, selections },
+        trash: { permanentlyDelete: false, selections },
+      },
+    })
+    expect(previews.trash.items[0]?.children).toMatchObject([
+      { action: 'alreadyTrashed', children: [{ id: grandchild.id }] },
+    ])
+    expect(previews.permanent.items[0]?.children[0]?.children).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          collectionSlug: localizedPagesSlug,
+          id: page.id,
+          action: 'delete',
+        }),
+      ]),
+    )
+    await payload.update({ collection: foldersSlug, id: root.id, data: { deletedAt } })
+    expect(
+      (await payload.findByID({ collection: foldersSlug, id: grandchild.id, trash: true }))
+        .deletedAt,
+    ).toBeTruthy()
+    expect(
+      (await payload.findByID({ collection: localizedPagesSlug, id: page.id })).deletedAt,
+    ).toBeFalsy()
+  })
+
+  test('counts distinct roots and descendants across preview batches and at the total limit', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    const createFolder = ({ parent }: { parent?: typeof root.id }) =>
+      payload.create({
+        collection: foldersSlug,
+        data: { title: 'Folder', ...(parent ? { [folderFieldName]: parent } : {}) },
+      })
+    const ids = [root.id]
+    for (let index = 0; index < 25; index++) {
+      ids.push((await createFolder({ parent: root.id })).id)
+    }
+    const unrelated = await createFolder({})
+    const preview = async (selected: (number | string)[]) => {
+      const selections = { [foldersSlug]: { ids: selected } }
+      const modes = await getHierarchyDeletionPreviews({
+        req,
+        requestsByMode: {
+          permanent: { bulk: true, permanentlyDelete: true, selections },
+          trash: { bulk: true, permanentlyDelete: false, selections },
+        },
+      })
+      return [modes.trash, modes.permanent]
+    }
+    for (const mode of await preview([...ids, unrelated.id])) {
+      expect(mode.items.map(({ id }) => id)).toEqual([root.id, unrelated.id])
+      expect(mode.hasMoreRoots).toBe(false)
+    }
+    // Root + 25 children + 74 grandchildren fill the preview exactly.
+    for (let index = 0; index < 74; index++) {
+      await createFolder({ parent: ids[1 + (index % 3)] })
+    }
+    for (const mode of await preview(ids)) {
+      expect(mode.items).toHaveLength(1)
+      expect(mode.hitTotalLimit).toBe(false)
+      expect(mode.hasMoreRoots).toBe(false)
+    }
+    for (const mode of await preview([...ids, unrelated.id])) {
+      expect(mode.hitTotalLimit).toBe(true)
+    }
+  })
+
+  test('rejects circular preview aliases before querying roots', async ({ payload }) => {
+    const req = await previewRequest({ payload })
+    const fields = payload.collections[pagesSlug].config.flattenedFields
+    const alias = fields.find(({ name }) => name === 'titleAlias')
+    const other = fields.find(({ name }) => name === 'parentTitleAlias')
+    if (alias?.type !== 'text' || other?.type !== 'text') {
+      throw new Error('Missing preview aliases')
+    }
+    const original = alias.virtual
+    const otherOriginal = other.virtual
+    try {
+      other.virtual = 'titleAlias'
+      for (const target of ['parentTitleAlias', 'titleAlias']) {
+        alias.virtual = target
+        await expect(
+          getHierarchyDeletionPreview({
+            bulk: true,
+            permanentlyDelete: true,
+            req,
+            selections: { [pagesSlug]: { all: true } },
+            where: { titleAlias: { equals: 'Visible' } },
+          }),
+        ).rejects.toBeInstanceOf(QueryError)
+      }
+    } finally {
+      alias.virtual = original
+      other.virtual = otherOriginal
+    }
+  })
+
+  test('keeps a readable stored link when the latest draft moves, and hides it when stored read is denied', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { title: 'Page', _status: 'published', [folderFieldName]: folder.id },
+    })
+    await payload.update({
+      collection: localizedPagesSlug,
+      id: page.id,
+      draft: true,
+      data: { _status: 'draft', title: 'Draft', [folderFieldName]: null },
+    })
+    const collection = payload.collections[localizedPagesSlug].config
+    const originalRead = collection.access.read
+    const preview = () =>
+      getHierarchyDeletionPreview({
+        permanentlyDelete: true,
+        req,
+        selections: { [foldersSlug]: { ids: [folder.id] } },
+      })
+    try {
+      expect((await preview())[0]?.children).toMatchObject([{ id: page.id, title: 'Draft' }])
+      collection.access.read = () => ({ _status: { equals: 'draft' } })
+      expect((await preview())[0]?.children).toEqual([])
+    } finally {
+      collection.access.read = originalRead
+    }
+  })
+
   for (const alias of ['titleAlias', 'parentTitleAlias'] as const) {
     test(`rejects ${alias} filters targeting private fields without disclosing matching roots`, async ({
       payload,

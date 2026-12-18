@@ -51,14 +51,12 @@ export function HierarchyDeletionWarning({
   isPermanentDeletion,
   openedOn,
   preview: selectedPreview,
-  singleCollection,
 }: {
   collections: ClientCollectionConfig[]
   id?: string
   isPermanentDeletion: boolean
   openedOn?: number
   preview?: HierarchyDeletionPreviewMode
-  singleCollection?: ClientCollectionConfig
 }) {
   const { i18n, t } = useTranslation()
   const {
@@ -88,11 +86,7 @@ export function HierarchyDeletionWarning({
       const actionLabel =
         item.action === 'delete' ? t('general:permanentlyDelete') : t('general:trash')
       const docKey = `${item.collectionSlug}-${item.id}`
-      const isExpandable = Boolean(
-        item.children.length > 0 ||
-        item.hasMoreChildren ||
-        (collection?.hierarchy && !collection.hierarchy.allowHasMany),
-      )
+      const isExpandable = item.children.length > 0 || item.hasMoreChildren
       const isToggled = toggledBranches.openedOn === openedOn && toggledBranches.ids.has(docKey)
       const isExpanded = !isToggled
       const toggleLabel = `${t(isExpanded ? 'general:collapse' : 'general:expand')}: ${item.title || collectionLabel}`
@@ -155,7 +149,12 @@ export function HierarchyDeletionWarning({
               </span>
             </span>
             <span className={`${baseClass}__action-cell sr-only`}>
-              <span className="sr-only">{t('commandPalette:actions')}: </span>
+              <span className="sr-only">
+                {item.action === 'alreadyTrashed'
+                  ? t('version:status')
+                  : t('commandPalette:actions')}
+                :{' '}
+              </span>
               <span className={`${baseClass}__action`}>{actionLabel}</span>
             </span>
           </TreeRow>
@@ -165,13 +164,11 @@ export function HierarchyDeletionWarning({
                 depth: depth + 1,
                 items: item.children,
               })}
-              {(item.hasMoreChildren || item.children.length === 0) && (
+              {item.hasMoreChildren && (
                 <li className={`${baseClass}__continuation`}>
                   <TreeRow className={`${baseClass}__empty`} depth={depth + 1} layout="floating">
                     <span className={`${baseClass}__empty-label`}>
-                      {item.hasMoreChildren
-                        ? t('hierarchy:moreDocumentsNotShown')
-                        : t('general:noDocuments')}
+                      {t('hierarchy:moreDocumentsNotShown')}
                     </span>
                   </TreeRow>
                 </li>
@@ -185,16 +182,7 @@ export function HierarchyDeletionWarning({
   /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the scrollable preview. */
   return (
     <div className={baseClass}>
-      <p className={`${baseClass}__description`}>
-        {singleCollection
-          ? t(
-              isPermanentDeletion ? 'hierarchy:deleteItemContents' : 'hierarchy:trashItemContents',
-              {
-                label: getTranslation(singleCollection.labels.singular, i18n),
-              },
-            )
-          : t(isPermanentDeletion ? 'hierarchy:deleteContents' : 'hierarchy:trashContents')}
-      </p>
+      <p className={`${baseClass}__description`}>{t('version:preview')}</p>
       <div className={`${baseClass}__table`}>
         <div
           aria-busy={!selectedPreview}

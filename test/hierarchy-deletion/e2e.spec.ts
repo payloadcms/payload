@@ -223,9 +223,15 @@ test('shows a compact hierarchy confirmation with accessible branch toggles', as
     newPreviewRequests.push(request)
   }
   try {
-    await payload.create({
+    const emptyFolder = await payload.create({
       collection: foldersSlug,
       data: { [folderFieldName]: parent.id, title: 'Empty nested folder' },
+      overrideAccess: true,
+    })
+    await payload.update({
+      id: emptyFolder.id,
+      collection: foldersSlug,
+      data: { deletedAt: new Date().toISOString() },
       overrideAccess: true,
     })
     const child = await payload.create({
@@ -252,15 +258,12 @@ test('shows a compact hierarchy confirmation with accessible branch toggles', as
         has: page.getByRole('link', { name: /^Empty nested folder/ }),
       })
       .last()
-    await expect(emptyBranch.getByText('No documents', { exact: true })).toBeVisible()
-    await emptyBranch
-      .getByRole('button', { name: 'Collapse: Empty nested folder', exact: true })
-      .click()
+    await expect(emptyBranch).toBeVisible()
+    await expect(emptyBranch.locator('.hierarchy-deletion-warning__action-cell')).toHaveText(
+      'Status: Trash',
+    )
+    await expect(emptyBranch.getByRole('button')).toHaveCount(0)
     await expect(emptyBranch.getByText('No documents', { exact: true })).toHaveCount(0)
-    await emptyBranch
-      .getByRole('button', { name: 'Expand: Empty nested folder', exact: true })
-      .click()
-    await expect(emptyBranch.getByText('No documents', { exact: true })).toBeVisible()
     await expect(
       confirmation.getByRole('link', {
         name: /Permanent preview folder.*Open in new tab/,
@@ -431,7 +434,7 @@ test('shows a compact hierarchy confirmation with accessible branch toggles', as
     )
     await expect(confirmation.getByRole('heading')).toHaveText(`Move “${parent.title}” to trash`)
     await expect(confirmation.locator('.hierarchy-deletion-warning__description')).toHaveText(
-      'When you move this Folder to the trash, you’ll also move its contents:',
+      'Preview',
     )
     await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveText('Move to trash')
     await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveClass(
@@ -445,13 +448,16 @@ test('shows a compact hierarchy confirmation with accessible branch toggles', as
     await permanentToggle.focus()
     await page.keyboard.press('Space')
     await expect(permanentToggle).toBeChecked()
+    await expect(emptyBranch.locator('.hierarchy-deletion-warning__action')).toHaveText(
+      'Permanently Delete',
+    )
     await expect(childRow.locator('.hierarchy-deletion-warning__action')).toHaveText(
       'Permanently Delete',
     )
     await expect(confirmation.locator('[data-dialog-action="confirm"]')).toHaveText('Delete')
     await expect(confirmation.getByRole('heading')).toHaveText(`Delete "${parent.title}"`)
     await expect(confirmation.locator('.hierarchy-deletion-warning__description')).toHaveText(
-      'When you delete this Folder, you’ll also delete its contents:',
+      'Preview',
     )
     await page.keyboard.press('Space')
     await expect(permanentToggle).not.toBeChecked()
@@ -736,21 +742,8 @@ test('keeps the preview height stable while loading, loaded, or failed', async (
     await expect(skeletons).toHaveCount(0)
     await expect(preview).toHaveAttribute('aria-busy', 'false')
     await expect(preview).toHaveCSS('overflow-y', 'auto')
-    const emptyLabel = preview.getByText('No documents', { exact: true })
-    await expect(emptyLabel).toBeVisible()
-    await expect
-      .poll(async () => {
-        const labelLeft = await emptyLabel.evaluate(
-          (element) => element.getBoundingClientRect().left,
-        )
-        const parentIconLeft = await preview
-          .locator('.hierarchy-deletion-warning__row .hierarchy-deletion-warning__icon')
-          .first()
-          .evaluate((element) => element.getBoundingClientRect().left)
-        return Math.abs(labelLeft - parentIconLeft - 32)
-      })
-      .toBeLessThan(1)
-
+    await expect(preview.getByText('No documents', { exact: true })).toHaveCount(0)
+    await expect(preview.getByRole('button')).toHaveCount(0)
     await expect(
       confirmation.getByRole('link', { name: /Preview gate folder.*Open in new tab/ }),
     ).toBeVisible()

@@ -1,12 +1,15 @@
 import type { SanitizedCollectionConfig, TypeWithID } from '../collections/config/types.js'
 import type { JsonObject, PayloadRequest, Where } from '../types/index.js'
 import type { CandidateResult } from './getHierarchyDeletionPreviewCandidates.js'
+import type { HierarchyDeletionCandidate } from './mergeHierarchyDeletionCandidates.js'
 
 import { executeAccess } from '../auth/executeAccess.js'
 import { combineQueries } from '../database/combineQueries.js'
 import { Forbidden } from '../errors/Forbidden.js'
 import { APIError, NotFound } from '../errors/index.js'
+import { generateDocumentKey } from '../utilities/generateDocumentKey.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
+import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
 import {
   findPreviewAssignments,
   findPreviewChildren,
@@ -20,6 +23,11 @@ type PreviewDocument = { deletedAt?: string } & JsonObject & TypeWithID
 
 const DEFAULT_CHILD_LIMIT = 25
 const DEFAULT_TOTAL_LIMIT = 100
+const MAX_SCANNED_DOCUMENTS = 101
+
+type ReadableDocument = {
+  relationshipIDs: string[]
+} & Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'>
 
 export type HierarchyDeletionPreviewItem = {
   action: 'alreadyTrashed' | 'delete' | 'trash'
@@ -68,10 +76,7 @@ export type HierarchyDeletionPreviewModes = {
 type PreviewReadCache = {
   assignedDocuments: Map<string, Promise<CandidateResult>>
   documents: Map<string, Promise<CandidateResult>>
-  readableDocuments: Map<
-    string,
-    Promise<Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'> | undefined>
-  >
+  readableDocuments: Map<string, Promise<ReadableDocument | undefined>>
 }
 
 function createPreviewReadCache(): PreviewReadCache {
@@ -121,32 +126,59 @@ function getLocalizedTitle({
 async function getReadableDocument({
   id,
   collection,
+  draft,
+  fieldName,
   req,
 }: {
   collection: SanitizedCollectionConfig
+  draft: boolean
+  fieldName?: string
   id: number | string
   req: PayloadRequest
-}): Promise<Pick<HierarchyDeletionPreviewItem, 'isTrashed' | 'title'> | undefined> {
+}): Promise<ReadableDocument | undefined> {
   const titleField = collection.admin.useAsTitle
+  const localizedRelationship =
+    fieldName && collection.flattenedFields.find((field) => field.name === fieldName)?.localized
   try {
-    const doc = await req.payload.findByID({
+    const readOptions = {
       id,
       collection: collection.slug,
       depth: 0,
-      draft: hasDraftsEnabled(collection),
+      draft,
       overrideAccess: false,
+      trash: true,
+    }
+    const doc = await req.payload.findByID({
+      ...readOptions,
       req,
       select: {
         id: true,
         deletedAt: true,
         title: true,
+        ...(fieldName && !localizedRelationship ? { [fieldName]: true } : {}),
         ...(titleField ? { [titleField]: true } : {}),
       },
-      trash: true,
     })
     const visibleDoc = doc as PreviewDocument
+    // Only the assignment spans locales. Keep the display read in the editor's locale.
+    const relationshipDoc =
+      localizedRelationship && fieldName
+        ? ((await req.payload.findByID({
+            ...readOptions,
+            locale: 'all',
+            req: isolateObjectProperty(req, ['locale', 'fallbackLocale']),
+            select: { [fieldName]: true },
+          })) as PreviewDocument)
+        : visibleDoc
+    const link = fieldName ? relationshipDoc[fieldName] : undefined
+    const values =
+      localizedRelationship && link && typeof link === 'object' ? Object.values(link) : [link]
+    const relationshipIDs = values
+      .filter((value) => typeof value === 'string' || typeof value === 'number')
+      .map(String)
     return {
       isTrashed: Boolean(collection.trash) && typeof visibleDoc.deletedAt === 'string',
+      relationshipIDs,
       title:
         (titleField !== 'id' && titleField
           ? getLocalizedTitle({ doc: visibleDoc, fieldName: titleField })
@@ -177,79 +209,121 @@ async function buildHierarchyDeletionPreview({
   items: HierarchyDeletionPreviewItem[]
 }> {
   const topLevelItems = new Map<string, HierarchyDeletionPreviewItem>()
-  const visitedHierarchy = new Set<string>()
-  const previewedAssignedItems = new Map<string, HierarchyDeletionPreviewItem>()
-  const itemLimit = DEFAULT_TOTAL_LIMIT
-  const topLevelLimit = DEFAULT_CHILD_LIMIT
-  let itemCount = 0
+  const itemsByDocumentKey = new Map<string, HierarchyDeletionPreviewItem>()
+  const pendingOverflow: {
+    branch: AsyncGenerator<string, void>
+    omittedKey: string
+    parent: HierarchyDeletionPreviewItem
+  }[] = []
+  const path = new Set<string>()
+  const scannedDocuments = new Set<string>()
   let hasMoreRoots = false
   let hitTotalLimit = false
-  // Discovery can stop without a readable overflow document to report.
-  let scanLimitReached = false
 
-  async function checkOverflowCandidate({
-    id,
-    collection,
-  }: {
-    collection: SanitizedCollectionConfig
-    id: number | string
-  }): Promise<boolean> {
-    const isAtTotalLimit = itemCount >= itemLimit
-    if (isAtTotalLimit) {
-      scanLimitReached = true
-    } else {
-      itemCount++
-    }
-    const key = `${collection.slug}:${id}`
-    const readableDocument = await cacheQuery(readCache.readableDocuments, key, () =>
-      getReadableDocument({ id, collection, req }),
-    )
-    if (isAtTotalLimit && readableDocument) {
-      hitTotalLimit = true
-    }
-    return Boolean(readableDocument)
+  function discoveryFinished() {
+    return hitTotalLimit || scannedDocuments.size >= MAX_SCANNED_DOCUMENTS
   }
 
-  async function buildPreviewTree({
+  async function checkRootAccess({
     id,
     collection,
     deletionMode,
-    needsTrash,
-    path,
+    trashData,
   }: {
     collection: SanitizedCollectionConfig
     deletionMode: 'delete' | 'trash'
     id: number | string
-    needsTrash: boolean
-    path: Set<string>
-  }): Promise<HierarchyDeletionPreviewItem | undefined> {
-    if (!collection.hierarchy) {
-      return undefined
+    trashData?: { deletedAt: string }
+  }) {
+    const args = { id, slug: collection.slug, data: trashData, req }
+    const deleteAccess = await executeAccess(args, collection.access.delete)
+    const updateAccess = trashData ? await executeAccess(args, collection.access.update) : true
+    const allowed = await hasPreviewRootAccess({
+      id,
+      collection,
+      deletionMode,
+      req,
+      where: combineQueries(combineQueries({ id: { equals: id } }, deleteAccess), updateAccess),
+    })
+    if (!allowed) {
+      throw new Forbidden(req.t)
+    }
+  }
+
+  async function placeCandidate({
+    candidate,
+    collection,
+    deletionMode,
+    relationship,
+    trashData,
+  }: {
+    candidate: HierarchyDeletionCandidate
+    collection: SanitizedCollectionConfig
+    deletionMode: 'delete' | 'trash'
+    relationship?: { fieldName: string; parent: HierarchyDeletionPreviewItem }
+    trashData?: { deletedAt: string }
+  }): Promise<string | undefined> {
+    const { id, needsTrash } = candidate
+    const key = generateDocumentKey({ id, collectionSlug: collection.slug })
+    const parent = relationship?.parent
+    const existing = itemsByDocumentKey.get(key)
+    // A selected root can move under a readable parent without using a second slot.
+    if (existing && !parent) {
+      if (!bulk) {
+        await checkRootAccess({ id, collection, deletionMode, trashData })
+      }
+      return
+    }
+    if (existing && !path.has(key) && !topLevelItems.has(key)) {
+      return
     }
 
-    const key = `${collection.slug}:${id}`
+    scannedDocuments.add(key)
+    const fieldName = relationship?.fieldName
+    const draft = hasDraftsEnabled(collection)
+    const read = ({ draft, fieldName }: { draft: boolean; fieldName?: string }) =>
+      cacheQuery(readCache.readableDocuments, JSON.stringify([key, fieldName, draft]), () =>
+        getReadableDocument({ id, collection, draft, fieldName, req }),
+      )
+    const visible = await read({ draft, fieldName })
+    if (!visible) {
+      return
+    }
+
+    if (parent) {
+      // A readable label alone can't authorize a link. Stored and latest
+      // relationships can point to different parents.
+      const matches = (doc: ReadableDocument | undefined) =>
+        doc?.relationshipIDs.includes(String(parent.id)) &&
+        (deletionMode === 'delete' || !needsTrash || !doc.isTrashed)
+      if (!matches(visible) && !(draft && matches(await read({ draft: false, fieldName })))) {
+        return
+      }
+    } else if (!bulk) {
+      await checkRootAccess({ id, collection, deletionMode, trashData })
+    }
+
     if (path.has(key)) {
       throw new APIError('Cannot preview a circular hierarchy', 400)
     }
-    if (visitedHierarchy.has(key)) {
-      const topLevelItem = topLevelItems.get(key)
-      if (path.size && topLevelItem) {
+    if (existing) {
+      if (parent && parent.children.length < DEFAULT_CHILD_LIMIT) {
         topLevelItems.delete(key)
-        return topLevelItem
+        parent.children.push(existing)
       }
-      return undefined
+      return
     }
-    visitedHierarchy.add(key)
-    itemCount++
-
-    const readableDocument = await cacheQuery(readCache.readableDocuments, key, () =>
-      getReadableDocument({ id, collection, req }),
-    )
-    if (!readableDocument) {
-      return undefined
+    if (itemsByDocumentKey.size >= DEFAULT_TOTAL_LIMIT) {
+      hitTotalLimit = true
+      return
     }
-
-    const childLimit = DEFAULT_CHILD_LIMIT
+    if (parent && parent.children.length >= DEFAULT_CHILD_LIMIT) {
+      return key
+    }
+    if (!parent && topLevelItems.size >= DEFAULT_CHILD_LIMIT) {
+      hasMoreRoots = true
+      return
+    }
 
     const item: HierarchyDeletionPreviewItem = {
       id,
@@ -257,12 +331,44 @@ async function buildHierarchyDeletionPreview({
       children: [],
       collectionSlug: collection.slug,
       hasMoreChildren: false,
-      ...readableDocument,
+      isTrashed: visible.isTrashed,
+      title: visible.title,
     }
-    const nextPath = new Set(path).add(key)
-    const childWhere = { [collection.hierarchy.parentFieldName]: { equals: id } }
-    const remainingTotal = itemLimit - itemCount
-    const childQueryLimit = Math.max(1, Math.min(childLimit, remainingTotal) + 1)
+    itemsByDocumentKey.set(key, item)
+    if (parent) {
+      parent.children.push(item)
+    } else {
+      topLevelItems.set(key, item)
+    }
+
+    if (collection.hierarchy && !discoveryFinished()) {
+      path.add(key)
+      const branch = scanBranch({ collection, deletionMode, item })
+      const overflow = await branch.next()
+      if (!overflow.done) {
+        pendingOverflow.push({ branch, omittedKey: overflow.value, parent: item })
+      }
+      path.delete(key)
+    }
+  }
+
+  // Pause at the first readable omission. If another selection later places it,
+  // we can resume the same bounded child and assignment queries.
+  async function* scanBranch({
+    collection,
+    deletionMode,
+    item,
+  }: {
+    collection: SanitizedCollectionConfig
+    deletionMode: 'delete' | 'trash'
+    item: HierarchyDeletionPreviewItem
+  }): AsyncGenerator<string, void> {
+    if (!collection.hierarchy) {
+      return
+    }
+    const { id } = item
+    const { parentFieldName, relatedCollections } = collection.hierarchy
+    const childWhere = { [parentFieldName]: { equals: id } }
     const children = readPreviewCandidateBatches({
       getBatch: ({ excludedIDs, limit }) => {
         const where = excludedIDs.length
@@ -274,67 +380,39 @@ async function buildHierarchyDeletionPreview({
           () => findPreviewChildren({ collection, limit, req, where }),
         )
       },
-      limit: childQueryLimit,
-      scanLimit: itemLimit + 1,
+      limit: DEFAULT_CHILD_LIMIT + 1,
+      scanLimit: MAX_SCANNED_DOCUMENTS,
     })
-
-    for await (const child of children) {
-      if (itemCount >= itemLimit) {
-        await checkOverflowCandidate({ id: child.id, collection })
-        break
-      }
-      if (item.children.length >= childLimit) {
-        item.hasMoreChildren = await checkOverflowCandidate({ id: child.id, collection })
-        if (item.hasMoreChildren) {
-          break
-        }
-        continue
-      }
-      const nested = await buildPreviewTree({
-        id: child.id,
+    for await (const candidate of children) {
+      const omittedKey = await placeCandidate({
+        candidate,
         collection,
         deletionMode,
-        needsTrash: child.needsTrash,
-        path: nextPath,
+        relationship: { fieldName: parentFieldName, parent: item },
       })
-      if (nested) {
-        item.children.push(nested)
+      if (omittedKey) {
+        yield omittedKey
       }
-      if (scanLimitReached) {
-        break
+      if (discoveryFinished()) {
+        return
       }
     }
 
-    if (item.hasMoreChildren || scanLimitReached) {
-      return item
+    // The cascade walks through trashed children without running their update hook.
+    if (item.action === 'alreadyTrashed') {
+      return
     }
-
-    for (const [collectionSlug, { fieldName, hasMany }] of Object.entries(
-      collection.hierarchy.relatedCollections,
-    )) {
+    for (const [collectionSlug, { fieldName, hasMany }] of Object.entries(relatedCollections)) {
       const relatedCollection = req.payload.collections[collectionSlug]?.config
-      if (!relatedCollection) {
+      if (!relatedCollection || hasMany) {
         continue
       }
-      if (hasMany) {
-        continue
-      }
-      const remainingChildren = childLimit - item.children.length
-      const remainingTotal = itemLimit - itemCount
-      const assignedQueryLimit = Math.max(1, Math.min(remainingChildren, remainingTotal) + 1)
       const onlyUntrashed = deletionMode === 'trash' && Boolean(relatedCollection.trash)
       const assigned = readPreviewCandidateBatches({
         getBatch: ({ excludedIDs, limit }) =>
           cacheQuery(
             readCache.assignedDocuments,
-            JSON.stringify([
-              relatedCollection.slug,
-              fieldName,
-              id,
-              onlyUntrashed,
-              limit,
-              excludedIDs,
-            ]),
+            JSON.stringify([collectionSlug, fieldName, id, onlyUntrashed, limit, excludedIDs]),
             () =>
               findPreviewAssignments({
                 id,
@@ -346,84 +424,28 @@ async function buildHierarchyDeletionPreview({
                 req,
               }),
           ),
-        limit: assignedQueryLimit,
-        scanLimit: itemLimit + 1,
+        limit: DEFAULT_CHILD_LIMIT - item.children.length + 1,
+        scanLimit: MAX_SCANNED_DOCUMENTS,
       })
-
-      for await (const doc of assigned) {
-        const assignedKey = `${collectionSlug}:${doc.id}`
-        const action =
-          deletionMode === 'delete' || !relatedCollection.trash
-            ? 'delete'
-            : doc.needsTrash
-              ? 'trash'
-              : 'alreadyTrashed'
-        if (action === 'alreadyTrashed') {
-          continue
+      for await (const candidate of assigned) {
+        const omittedKey = await placeCandidate({
+          candidate,
+          collection: relatedCollection,
+          deletionMode: onlyUntrashed ? 'trash' : 'delete',
+          relationship: { fieldName, parent: item },
+        })
+        if (omittedKey) {
+          yield omittedKey
         }
-        const existing = previewedAssignedItems.get(assignedKey)
-        if (existing) {
-          continue
+        if (discoveryFinished()) {
+          return
         }
-        if (itemCount >= itemLimit) {
-          await checkOverflowCandidate({ id: doc.id, collection: relatedCollection })
-          break
-        }
-        if (item.children.length >= childLimit) {
-          item.hasMoreChildren = await checkOverflowCandidate({
-            id: doc.id,
-            collection: relatedCollection,
-          })
-          if (item.hasMoreChildren) {
-            break
-          }
-          continue
-        }
-        let assignedItem: HierarchyDeletionPreviewItem | undefined
-        if (relatedCollection.hierarchy) {
-          assignedItem = await buildPreviewTree({
-            id: doc.id,
-            collection: relatedCollection,
-            deletionMode: action,
-            needsTrash: doc.needsTrash,
-            path: nextPath,
-          })
-        } else {
-          itemCount++
-          const readableDocument = await cacheQuery(readCache.readableDocuments, assignedKey, () =>
-            getReadableDocument({ id: doc.id, collection: relatedCollection, req }),
-          )
-          if (!readableDocument) {
-            continue
-          }
-          assignedItem = {
-            id: doc.id,
-            action,
-            children: [],
-            collectionSlug,
-            hasMoreChildren: false,
-            ...readableDocument,
-          }
-        }
-        if (!assignedItem) {
-          continue
-        }
-        previewedAssignedItems.set(assignedKey, assignedItem)
-        item.children.push(assignedItem)
-        if (scanLimitReached) {
-          break
-        }
-      }
-      if (item.hasMoreChildren || scanLimitReached) {
-        break
       }
     }
-
-    return item
   }
 
   for (const [collectionSlug, selection] of Object.entries(selections)) {
-    if (hasMoreRoots || scanLimitReached) {
+    if (hasMoreRoots || discoveryFinished()) {
       break
     }
     const collection = req.payload.collections[collectionSlug]?.config
@@ -444,14 +466,13 @@ async function buildHierarchyDeletionPreview({
     const rootWhere = await getPreviewRootWhere({
       bulk,
       collection,
+      explicitIDs: !selection.all,
       req,
       search,
       trashData,
+      viewType,
       where: selection.all && where ? { and: [selectionWhere, where] } : selectionWhere,
     })
-    const remainingRoots = topLevelLimit - topLevelItems.size
-    const remainingTotal = itemLimit - itemCount
-    const rootQueryLimit = Math.max(1, Math.min(remainingRoots, remainingTotal) + 1)
     const roots = readPreviewCandidateBatches({
       getBatch: ({ excludedIDs, limit }) => {
         const where = excludedIDs.length
@@ -463,87 +484,26 @@ async function buildHierarchyDeletionPreview({
           () => findPreviewRoots({ collection, deletionMode, limit, req, where }),
         )
       },
-      limit: rootQueryLimit,
-      scanLimit: itemLimit + 1,
+      limit: DEFAULT_CHILD_LIMIT + 1,
+      scanLimit: MAX_SCANNED_DOCUMENTS,
     })
 
-    for await (const root of roots) {
-      if (itemCount >= itemLimit) {
-        await checkOverflowCandidate({ id: root.id, collection })
-        break
-      }
-      if (topLevelItems.size >= topLevelLimit) {
-        hasMoreRoots = await checkOverflowCandidate({ id: root.id, collection })
-        if (hasMoreRoots) {
-          break
-        }
-        continue
-      }
-      // Unreadable roots must not expose their write-access outcome.
-      const readableDocument = await cacheQuery(
-        readCache.readableDocuments,
-        `${collectionSlug}:${root.id}`,
-        () => getReadableDocument({ id: root.id, collection, req }),
-      )
-      if (!readableDocument) {
-        itemCount++
-        continue
-      }
-      if (!bulk) {
-        const deleteAccess = await executeAccess(
-          { id: root.id, slug: collectionSlug, data: trashData, req },
-          collection.access.delete,
-        )
-        const updateAccess = trashData
-          ? await executeAccess(
-              { id: root.id, slug: collectionSlug, data: trashData, req },
-              collection.access.update,
-            )
-          : true
-        const allowedRoot = await hasPreviewRootAccess({
-          id: root.id,
-          collection,
-          deletionMode,
-          req,
-          where: combineQueries(
-            combineQueries({ id: { equals: root.id } }, deleteAccess),
-            updateAccess,
-          ),
-        })
-        if (!allowedRoot) {
-          throw new Forbidden(req.t)
-        }
-      }
-
-      let item: HierarchyDeletionPreviewItem | undefined
-      if (collection.hierarchy) {
-        item = await buildPreviewTree({
-          id: root.id,
-          collection,
-          deletionMode,
-          needsTrash: root.needsTrash,
-          path: new Set(),
-        })
-      } else {
-        itemCount++
-        item = {
-          id: root.id,
-          action: deletionMode,
-          children: [],
-          collectionSlug,
-          hasMoreChildren: false,
-          ...readableDocument,
-        }
-      }
-      if (item) {
-        topLevelItems.set(`${collectionSlug}:${root.id}`, item)
-      }
-      if (scanLimitReached) {
+    for await (const candidate of roots) {
+      await placeCandidate({ candidate, collection, deletionMode, trashData })
+      if (hasMoreRoots || discoveryFinished()) {
         break
       }
     }
   }
 
+  for (const { branch, omittedKey, parent } of pendingOverflow) {
+    if (itemsByDocumentKey.has(omittedKey)) {
+      const nextOmission = await branch.next()
+      parent.hasMoreChildren = !nextOmission.done
+    } else {
+      parent.hasMoreChildren = true
+    }
+  }
   return { hasMoreRoots, hitTotalLimit, items: [...topLevelItems.values()] }
 }
 

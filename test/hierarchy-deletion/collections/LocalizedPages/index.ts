@@ -14,6 +14,7 @@ export const LocalizedPages: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text', localized: true },
     createFolderField({ relationTo: foldersSlug }),
+    { name: 'localizedFolder', type: 'relationship', localized: true, relationTo: foldersSlug },
     createTagField({ relationTo: tagsSlug }),
   ],
   hierarchy: {

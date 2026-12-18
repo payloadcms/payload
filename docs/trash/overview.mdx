@@ -55,7 +55,7 @@ From the Trash view, you can:
 
 When deleting a document from the main collection List View, Payload will soft-delete the document by default. For collections without hierarchy, a checkbox in the delete confirmation modal allows users to skip the trash and permanently delete instead.
 
-When deleting hierarchy items, the confirmation previews affected descendants and assigned documents in a collapsible tree. Documents move to Trash when their collections support it; otherwise, they are permanently deleted and marked with a warning icon.
+When deleting hierarchy items, the confirmation previews affected descendants and assigned documents in a collapsible tree. When you move items to Trash, affected documents in collections without Trash support are permanently deleted and marked with a warning icon. Choosing permanent deletion removes all affected documents, even when their collections support Trash. Warning icons appear only in the Trash operation preview.
 
 The preview shows only documents you can read and may be incomplete because of size limits. Deletion still checks access permissions. If the preview fails, confirmation stays disabled; close and reopen the dialog to retry.
 
