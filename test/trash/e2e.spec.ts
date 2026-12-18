@@ -118,7 +118,7 @@ describe('Trash', () => {
         await expect(page.locator('#delete-forever')).toBeHidden()
       })
 
-      test('Should show checkbox to delete permanently in bulk delete modal in trash enabled collection', async ({
+      test('Bulk delete confirmation should follow the permanent delete checkbox', async ({
         page,
       }) => {
         await page.goto(postsUrl.list)
@@ -126,7 +126,16 @@ describe('Trash', () => {
         await page.locator('.row-1 .cell-_select input').check()
 
         await page.locator('.list-selection__button[aria-label="Delete"]').click()
-        await expect(page.locator('#delete-forever')).toBeVisible()
+
+        const confirmation = page.locator('#confirm-delete-many-docs .dialog__body p')
+        const deletePermanently = page.locator('#delete-forever')
+        const trashMessage = 'You are about to move 1 Post to the trash'
+
+        await expect(confirmation).toHaveText(trashMessage)
+        await deletePermanently.check()
+        await expect(confirmation).toHaveText('You are about to delete 1 Post')
+        await deletePermanently.uncheck()
+        await expect(confirmation).toHaveText(trashMessage)
       })
 
       test('Bulk delete toast message should properly correspond to trash / perma delete', async ({
@@ -175,7 +184,7 @@ describe('Trash', () => {
         await expect(page.locator('#delete-forever')).toBeHidden()
       })
 
-      test('Should show checkbox to delete permanently doc controls delete modal in trash enabled collection', async ({
+      test('Document delete confirmation should follow the permanent delete checkbox', async ({
         page,
       }) => {
         await page.goto(postsUrl.edit(postsDocOneID))
@@ -185,7 +194,18 @@ describe('Trash', () => {
         await threeDotMenu.click()
 
         await page.locator('.popup__content #action-delete').click()
-        await expect(page.locator('#delete-forever')).toBeVisible()
+
+        const confirmation = page.getByRole('alertdialog')
+        const deletePermanently = page.locator('#delete-forever')
+        const trashMessage = 'You are about to move the Post Post 1 to the trash. Are you sure?'
+
+        await expect(confirmation).toHaveAccessibleDescription(trashMessage)
+        await deletePermanently.check()
+        await expect(confirmation).toHaveAccessibleDescription(
+          'You are about to delete the Post Post 1. Are you sure?',
+        )
+        await deletePermanently.uncheck()
+        await expect(confirmation).toHaveAccessibleDescription(trashMessage)
       })
 
       test('Doc view delete toast message should properly correspond to trash / perma delete', async ({
