@@ -3,7 +3,6 @@
 import type { ClientCollectionConfig, Where } from 'payload'
 import type {
   HierarchyDeletionPreviewModes,
-  HierarchyDeletionPreviewRequest,
   HierarchyDeletionPreviewRequestsByMode,
   HierarchyDeletionPreviewSelection,
 } from 'payload/internal'
@@ -30,44 +29,6 @@ export type HierarchyDeletionPreviewArgs = {
   where?: Where
 }
 
-function buildPreviewRequest({
-  bulk,
-  collections,
-  deletePermanently,
-  hasDeletePermission,
-  hasTrashPermission,
-  search,
-  selections,
-  viewType,
-  where,
-}: {
-  deletePermanently: boolean
-} & Pick<
-  HierarchyDeletionPreviewArgs,
-  | 'bulk'
-  | 'collections'
-  | 'hasDeletePermission'
-  | 'hasTrashPermission'
-  | 'search'
-  | 'selections'
-  | 'viewType'
-  | 'where'
->): HierarchyDeletionPreviewRequest {
-  return {
-    bulk,
-    permanentlyDelete: shouldPermanentlyDelete({
-      deletePermanently,
-      hasDeletePermission,
-      hasTrashPermission: collections.some(({ trash }) => Boolean(trash)) && hasTrashPermission,
-      isTrashView: viewType === 'trash',
-    }),
-    search,
-    selections: Object.fromEntries(collections.map(({ slug }) => [slug, selections[slug]])),
-    viewType,
-    where,
-  }
-}
-
 export function useHierarchyDeletionPreview({
   bulk,
   collections,
@@ -90,34 +51,35 @@ export function useHierarchyDeletionPreview({
     requestKey: string
   }>()
 
-  const requestParams = {
-    bulk,
-    collections,
+  const deletionOptions = {
     hasDeletePermission,
-    hasTrashPermission,
+    hasTrashPermission: collections.some(({ trash }) => Boolean(trash)) && hasTrashPermission,
+    isTrashView: viewType === 'trash',
+  }
+  const request = {
+    bulk,
     search,
-    selections,
+    selections: Object.fromEntries(collections.map(({ slug }) => [slug, selections[slug]])),
     viewType,
     where,
   }
-  const previewRequestKey = JSON.stringify({
-    permanent: buildPreviewRequest({
-      ...requestParams,
-      deletePermanently: true,
-    }),
-    trash: buildPreviewRequest({
-      ...requestParams,
-      deletePermanently: false,
-    }),
-  } satisfies HierarchyDeletionPreviewRequestsByMode)
+  const requestsByMode = {
+    permanent: {
+      ...request,
+      permanentlyDelete: shouldPermanentlyDelete({ ...deletionOptions, deletePermanently: true }),
+    },
+    trash: {
+      ...request,
+      permanentlyDelete: shouldPermanentlyDelete({ ...deletionOptions, deletePermanently: false }),
+    },
+  } satisfies HierarchyDeletionPreviewRequestsByMode
+  const previewMode = permanentlyDelete ? 'permanent' : 'trash'
+  const previewRequestKey = JSON.stringify(requestsByMode)
   const selectedPreview =
     preview?.requestKey === previewRequestKey && (!isOpen || preview.openedOn === openedOn)
-      ? preview.modes[permanentlyDelete ? 'permanent' : 'trash']
+      ? preview.modes[previewMode]
       : undefined
-  const isPermanentDeletion = buildPreviewRequest({
-    ...requestParams,
-    deletePermanently: permanentlyDelete,
-  }).permanentlyDelete
+  const isPermanentDeletion = requestsByMode[previewMode].permanentlyDelete
 
   const selectedIDs = Object.values(selections).flatMap(({ ids = [] }) => ids)
   const isSingleSelection =

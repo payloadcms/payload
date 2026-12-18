@@ -220,6 +220,65 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
   }
 
   for (const assigned of [false, true]) {
+    for (const hiddenFirst of [false, true]) {
+      test(`continues preview batches past unreadable ${assigned ? 'assignments' : 'children'} to ${hiddenFirst ? 'fill visible rows' : 'confirm readable overflow'}`, async ({
+        payload,
+      }) => {
+        const user = await payload.create({
+          collection: usersSlug,
+          data: { email: devUser.email, password: devUser.password },
+          overrideAccess: true,
+        })
+        const req = await createPayloadRequest({
+          payload,
+          user: { ...user, collection: usersSlug },
+        })
+        const root = await payload.create({
+          collection: foldersSlug,
+          data: { title: 'Resource library' },
+        })
+        const collectionSlug = assigned ? contentSlug : foldersSlug
+        const hiddenIDs: (number | string)[] = []
+        const visibleIDs: (number | string)[] = []
+        const count = hiddenFirst ? 52 : 27
+        for (let index = 0; index < count; index++) {
+          const doc = await payload.create({
+            collection: collectionSlug,
+            data: { [folderFieldName]: root.id, title: `Resource ${index}` },
+          })
+          const hidden = hiddenFirst ? index < 26 : index === 25
+          if (hidden) {
+            hiddenIDs.push(doc.id)
+          } else {
+            visibleIDs.push(doc.id)
+          }
+        }
+        const collection = payload.collections[collectionSlug].config
+        const originalRead = collection.access.read
+        collection.access.read = () => ({ id: { not_in: hiddenIDs } })
+        const selections = { [foldersSlug]: { ids: [root.id] } }
+        try {
+          const previews = await getHierarchyDeletionPreviews({
+            req,
+            requestsByMode: {
+              trash: { permanentlyDelete: false, selections },
+              permanent: { permanentlyDelete: true, selections },
+            },
+          })
+          for (const mode of [previews.trash, previews.permanent]) {
+            expect(mode.status).toBe('ready')
+            expect(mode.items[0]?.children.map(({ id }) => id)).toEqual(visibleIDs.slice(0, 25))
+            expect(mode.items[0]?.hasMoreChildren).toBe(true)
+            expect(mode.hitTotalLimit).toBe(false)
+          }
+        } finally {
+          collection.access.read = originalRead
+        }
+      })
+    }
+  }
+
+  for (const assigned of [false, true]) {
     for (const visibleCount of [0, 25]) {
       test(`does not disclose unreadable overflow for ${assigned ? 'assigned documents' : 'hierarchy children'} after ${visibleCount} visible rows`, async ({
         payload,

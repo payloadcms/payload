@@ -1,6 +1,6 @@
 import type { ServerFunction } from 'payload'
 
-import { getHierarchyDeletionPreviewHandler } from '../elements/HierarchyDeletionWarning/getHierarchyDeletionPreview.server.js'
+import { getHierarchyDeletionPreviewHandler } from '../elements/HierarchyDeletionDialog/getHierarchyDeletionPreview.server.js'
 import { renderTabHandler } from '../elements/Nav/SidebarTabs/renderTabServerFn.js'
 import { _internal_renderFieldHandler } from '../forms/fieldSchemasToFormState/serverFunctions/renderFieldServerFn.js'
 import { buildFormStateHandler } from '../utilities/buildFormState.js'

@@ -1,19 +1,19 @@
 import type { SanitizedCollectionConfig, TypeWithID } from '../collections/config/types.js'
 import type { JsonObject, PayloadRequest, Where } from '../types/index.js'
+import type { CandidateResult } from './getHierarchyDeletionPreviewCandidates.js'
 
 import { executeAccess } from '../auth/executeAccess.js'
-import { cloneWhere } from '../database/cloneWhere.js'
 import { combineQueries } from '../database/combineQueries.js'
-import { validateQueryPaths } from '../database/queryValidation/validateQueryPaths.js'
-import { sanitizeWhereQuery } from '../database/sanitizeWhereQuery.js'
 import { Forbidden } from '../errors/Forbidden.js'
 import { APIError, NotFound } from '../errors/index.js'
 import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
-import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
-import { mergeListSearchAndWhere } from '../utilities/mergeListSearchAndWhere.js'
-import { appendVersionToQueryKey } from '../versions/drafts/appendVersionToQueryKey.js'
-import { getQueryDraftsSelect } from '../versions/drafts/getQueryDraftsSelect.js'
-import { getQueryDraftsSort } from '../versions/drafts/getQueryDraftsSort.js'
+import {
+  findPreviewAssignments,
+  findPreviewChildren,
+  findPreviewRoots,
+  getPreviewRootWhere,
+  readPreviewCandidateBatches,
+} from './getHierarchyDeletionPreviewCandidates.js'
 
 type PreviewDocument = { deletedAt?: string } & JsonObject & TypeWithID
 
@@ -63,10 +63,6 @@ export type HierarchyDeletionPreviewModes = {
   permanent: HierarchyDeletionPreviewMode
   trash: HierarchyDeletionPreviewMode
 }
-
-type DeletionCandidate = { id: number | string; needsTrash: boolean }
-type DeletionCandidates = Map<string, DeletionCandidate>
-type CandidateResult = { documents: DeletionCandidates }
 
 type PreviewReadCache = {
   assignedDocuments: Map<string, Promise<CandidateResult>>
@@ -163,111 +159,6 @@ async function getReadableDocument({
     }
     throw error
   }
-}
-
-async function findStoredAndDraftMatches({
-  collection,
-  limit,
-  overrideAccess = true,
-  req,
-  where,
-}: {
-  collection: SanitizedCollectionConfig
-  limit: number
-  overrideAccess?: boolean
-  req: PayloadRequest
-  where: Where
-}): Promise<CandidateResult> {
-  const findArgs = {
-    collection: collection.slug,
-    depth: 0,
-    limit,
-    overrideAccess,
-    pagination: false,
-    req,
-    select: { id: true, deletedAt: true } as const,
-    sort: 'id',
-    trash: true,
-    where,
-  }
-  const stored = await req.payload.find(findArgs)
-  const latest = hasDraftsEnabled(collection)
-    ? await req.payload.find({ ...findArgs, draft: true })
-    : stored
-  const documents: DeletionCandidates = new Map()
-
-  for (const doc of [...stored.docs, ...latest.docs]) {
-    const key = String(doc.id)
-    documents.set(key, {
-      id: doc.id,
-      needsTrash: documents.get(key)?.needsTrash === true || !doc.deletedAt,
-    })
-  }
-
-  return { documents }
-}
-
-async function findAssignedDocuments({
-  id,
-  collection,
-  fieldName,
-  limit,
-  onlyUntrashed,
-  req,
-}: {
-  collection: SanitizedCollectionConfig
-  fieldName: string
-  id: number | string
-  limit: number
-  onlyUntrashed: boolean
-  req: PayloadRequest
-}): Promise<CandidateResult> {
-  const allLocalesReq = isolateObjectProperty(req, 'locale')
-  allLocalesReq.locale = 'all'
-  const query = { collection: collection.slug, locale: 'all' as const, req: allLocalesReq }
-  const relationWhere = { [fieldName]: { equals: id } }
-  const where: Where = onlyUntrashed
-    ? { and: [relationWhere, { deletedAt: { exists: false } }] }
-    : relationWhere
-  const stored = await req.payload.db.find<PreviewDocument>({
-    ...query,
-    joins: false,
-    limit,
-    pagination: false,
-    select: { id: true, deletedAt: true },
-    sort: 'id',
-    where,
-  })
-  const latest = hasDraftsEnabled(collection)
-    ? await req.payload.db.findVersions<PreviewDocument>({
-        ...query,
-        limit,
-        pagination: false,
-        select: { parent: true, version: { deletedAt: true } },
-        sort: 'parent',
-        where: {
-          and: [appendVersionToQueryKey(where), { latest: { equals: true } }],
-        },
-      })
-    : null
-  const documents: DeletionCandidates = new Map()
-
-  for (const doc of stored.docs) {
-    const key = String(doc.id)
-    documents.set(key, {
-      id: doc.id,
-      needsTrash: documents.get(key)?.needsTrash === true || !doc.deletedAt,
-    })
-  }
-  for (const { parent, version } of latest?.docs ?? []) {
-    const key = String(parent)
-    documents.set(key, {
-      id: parent,
-      needsTrash: documents.get(key)?.needsTrash === true || !version?.deletedAt,
-    })
-  }
-
-  return { documents }
 }
 
 async function buildHierarchyDeletionPreview({
@@ -371,14 +262,22 @@ async function buildHierarchyDeletionPreview({
     const childWhere = { [collection.hierarchy.parentFieldName]: { equals: id } }
     const remainingTotal = itemLimit - itemCount
     const childQueryLimit = Math.max(1, Math.min(childLimit, remainingTotal) + 1)
-    const children = await cacheQuery(
-      readCache.documents,
-      JSON.stringify([collection.slug, true, childWhere, childQueryLimit]),
-      () =>
-        findStoredAndDraftMatches({ collection, limit: childQueryLimit, req, where: childWhere }),
-    )
+    const children = readPreviewCandidateBatches({
+      getBatch: ({ excludedIDs, limit }) => {
+        const where = excludedIDs.length
+          ? combineQueries(childWhere, { id: { not_in: excludedIDs } })
+          : childWhere
+        return cacheQuery(
+          readCache.documents,
+          JSON.stringify([collection.slug, true, where, limit]),
+          () => findPreviewChildren({ collection, limit, req, where }),
+        )
+      },
+      limit: childQueryLimit,
+      scanLimit: itemLimit + 1,
+    })
 
-    for (const child of children.documents.values()) {
+    for await (const child of children) {
       if (itemCount >= itemLimit) {
         await checkOverflowCandidate({ id: child.id, collection })
         break
@@ -423,21 +322,34 @@ async function buildHierarchyDeletionPreview({
       const remainingTotal = itemLimit - itemCount
       const assignedQueryLimit = Math.max(1, Math.min(remainingChildren, remainingTotal) + 1)
       const onlyUntrashed = deletionMode === 'trash' && Boolean(relatedCollection.trash)
-      const assigned = await cacheQuery(
-        readCache.assignedDocuments,
-        JSON.stringify([relatedCollection.slug, fieldName, id, onlyUntrashed, assignedQueryLimit]),
-        () =>
-          findAssignedDocuments({
-            id,
-            collection: relatedCollection,
-            fieldName,
-            limit: assignedQueryLimit,
-            onlyUntrashed,
-            req,
-          }),
-      )
+      const assigned = readPreviewCandidateBatches({
+        getBatch: ({ excludedIDs, limit }) =>
+          cacheQuery(
+            readCache.assignedDocuments,
+            JSON.stringify([
+              relatedCollection.slug,
+              fieldName,
+              id,
+              onlyUntrashed,
+              limit,
+              excludedIDs,
+            ]),
+            () =>
+              findPreviewAssignments({
+                id,
+                collection: relatedCollection,
+                excludedIDs,
+                fieldName,
+                limit,
+                onlyUntrashed,
+                req,
+              }),
+          ),
+        limit: assignedQueryLimit,
+        scanLimit: itemLimit + 1,
+      })
 
-      for (const doc of assigned.documents.values()) {
+      for await (const doc of assigned) {
         const assignedKey = `${collectionSlug}:${doc.id}`
         const action =
           deletionMode === 'delete' || !relatedCollection.trash
@@ -528,39 +440,13 @@ async function buildHierarchyDeletionPreview({
       : viewType === 'trash'
         ? { and: [{ id: { in: selection.ids ?? [] } }, { deletedAt: { exists: true } }] }
         : { id: { in: selection.ids ?? [] } }
-    const userWhere = cloneWhere(
-      mergeListSearchAndWhere({
-        collectionConfig: collection,
-        search: search ?? '',
-        where: selection.all && where ? { and: [selectionWhere, where] } : selectionWhere,
-      }),
-    )
-    // Access predicates can reference private fields; only user filters undergo query validation.
-    await validateQueryPaths({
-      collectionConfig: collection,
-      overrideAccess: false,
+    const rootWhere = await getPreviewRootWhere({
+      bulk,
+      collection,
       req,
-      where: userWhere,
-    })
-    const readAccess = await executeAccess({ slug: collectionSlug, req }, collection.access.read)
-    let rootWhere = combineQueries(userWhere, readAccess)
-    if (bulk) {
-      const deleteAccess = await executeAccess(
-        { slug: collectionSlug, data: trashData, req },
-        collection.access.delete,
-      )
-      const updateAccess = trashData
-        ? await executeAccess(
-            { slug: collectionSlug, data: trashData, req },
-            collection.access.update,
-          )
-        : true
-      rootWhere = combineQueries(combineQueries(rootWhere, deleteAccess), updateAccess)
-    }
-    sanitizeWhereQuery({
-      fields: collection.flattenedFields,
-      payload: req.payload,
-      where: rootWhere,
+      search,
+      trashData,
+      where: selection.all && where ? { and: [selectionWhere, where] } : selectionWhere,
     })
     const remainingRoots = topLevelLimit - topLevelItems.size
     const remainingTotal = itemLimit - itemCount
@@ -568,34 +454,14 @@ async function buildHierarchyDeletionPreview({
     const roots = await cacheQuery(
       readCache.documents,
       JSON.stringify([collection.slug, deletionMode, rootWhere, rootQueryLimit]),
-      async () => {
-        // Root eligibility follows the mutation; row labels still read the latest draft.
-        const query = {
-          collection: collection.slug,
-          joins: false as const,
+      () =>
+        findPreviewRoots({
+          collection,
+          deletionMode,
           limit: rootQueryLimit,
-          locale: req.locale!,
-          pagination: false,
           req,
-          select: { id: true, deletedAt: true } as const,
-          sort: 'id',
           where: rootWhere,
-        }
-        const roots =
-          deletionMode === 'trash' && hasDraftsEnabled(collection)
-            ? await req.payload.db.queryDrafts<PreviewDocument>({
-                ...query,
-                select: getQueryDraftsSelect({ select: query.select }),
-                sort: getQueryDraftsSort({ collectionConfig: collection, sort: query.sort }),
-                where: appendVersionToQueryKey(rootWhere),
-              })
-            : await req.payload.db.find<PreviewDocument>(query)
-        const documents: DeletionCandidates = new Map()
-        for (const doc of roots.docs) {
-          documents.set(String(doc.id), { id: doc.id, needsTrash: !doc.deletedAt })
-        }
-        return { documents }
-      },
+        }),
     )
 
     for (const root of roots.documents.values()) {
