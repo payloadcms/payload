@@ -109,6 +109,7 @@ export function DeleteMany({
 
   const [deletePermanently, setDeletePermanently] = React.useState(false)
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`
+  const descriptionID = `${confirmManyDeleteDrawerSlug}-description`
 
   const handleDelete = React.useCallback(async () => {
     const deletingOneCollection = Object.keys(selections).length === 1
@@ -319,9 +320,10 @@ export function DeleteMany({
         {t('general:delete')}
       </ListSelectionButton>
       <ConfirmationModal
+        aria-describedby={descriptionID}
         body={
           <React.Fragment>
-            <p>
+            <p id={descriptionID}>
               {trash && hasTrashPermission ? (
                 viewType === 'trash' ? (
                   <Translation
