@@ -211,6 +211,8 @@ export const etTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Selle kasutajanimega kasutaja on juba registreeritud.',
     usernameOrPasswordIncorrect: 'Sisestatud kasutajanimi või parool on vale.',
     valueMustBeUnique: 'Väärtus peab olema unikaalne',
+    valueMustBeUniqueInTrash:
+      'Väärtus peab olema kordumatu. Prügikastis olev dokument kasutab seda väärtust juba.',
     verificationTokenInvalid: 'Kinnituskood on vigane.',
   },
   fields: {

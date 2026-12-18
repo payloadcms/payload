@@ -218,6 +218,8 @@ export const roTranslations: DefaultTranslationsObject = {
       'Un utilizator cu numele de utilizator furnizat este deja înregistrat.',
     usernameOrPasswordIncorrect: 'Numele de utilizator sau parola furnizate sunt incorecte.',
     valueMustBeUnique: 'Valoarea trebuie să fie unică',
+    valueMustBeUniqueInTrash:
+      'Valoarea trebuie să fie unică. Un document din coșul de gunoi folosește deja această valoare.',
     verificationTokenInvalid: 'Tokenul de verificare este invalid.',
   },
   fields: {

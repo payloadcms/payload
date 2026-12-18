@@ -220,6 +220,8 @@ export const frTranslations: DefaultTranslationsObject = {
       "Un utilisateur avec le nom d'utilisateur donné est déjà enregistré.",
     usernameOrPasswordIncorrect: "Le nom d'utilisateur ou le mot de passe fourni est incorrect.",
     valueMustBeUnique: 'La valeur doit être unique',
+    valueMustBeUniqueInTrash:
+      'La valeur doit être unique. Un document dans la corbeille utilise déjà cette valeur.',
     verificationTokenInvalid: 'Le jeton de vérification n’est pas valide.',
   },
   fields: {

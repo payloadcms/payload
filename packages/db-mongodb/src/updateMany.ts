@@ -124,7 +124,7 @@ export const updateMany: UpdateMany = async function updateMany(
 
     await Model.updateMany(query, data, baseOptions)
   } catch (error) {
-    handleError({ collection: collectionSlug, error, req })
+    await handleError({ collection: collectionSlug, error, req })
   }
 
   if (returning === false) {

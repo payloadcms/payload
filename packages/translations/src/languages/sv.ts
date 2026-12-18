@@ -212,6 +212,8 @@ export const svTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'En användare med det angivna användarnamnet är redan registrerad.',
     usernameOrPasswordIncorrect: 'Användarnamnet eller lösenordet som angavs är felaktigt.',
     valueMustBeUnique: 'Värdet måste vara unikt',
+    valueMustBeUniqueInTrash:
+      'Värdet måste vara unikt. Ett dokument i papperskorgen använder redan det här värdet.',
     verificationTokenInvalid: 'Verifieringstoken är ogiltigt',
   },
   fields: {

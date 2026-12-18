@@ -59,9 +59,8 @@ export const validateUniqueConstraints = async ({
   })
 
   const conflicts = await runUniqueChecks({
-    check: async (uniqueFieldValue) => ({
-      ...uniqueFieldValue,
-      exists: await fieldValueExists({
+    check: async (uniqueFieldValue) => {
+      const exists = await fieldValueExists({
         id,
         collection: collection.slug,
         field: uniqueFieldValue.field,
@@ -70,16 +69,38 @@ export const validateUniqueConstraints = async ({
         req,
         shouldUseTransaction: true,
         value: uniqueFieldValue.value,
-      }),
-    }),
+      })
+      const isTrashedConflict = Boolean(
+        exists &&
+        collection.trash &&
+        (await documentMatchingWhereExists({
+          id,
+          collection: collection.slug,
+          locale: req.locale ?? undefined,
+          overrideAccess: true,
+          req,
+          shouldUseTransaction: true,
+          where: {
+            and: [
+              { [uniqueFieldValue.field]: { equals: uniqueFieldValue.value } },
+              { deletedAt: { exists: true } },
+            ],
+          },
+        })),
+      )
+
+      return { ...uniqueFieldValue, exists, isTrashedConflict }
+    },
     items: uniqueFieldValues,
     req,
   })
   const errors: ValidationFieldError[] = conflicts
     .filter(({ exists }) => exists)
-    .map(({ label, path }) => ({
+    .map(({ isTrashedConflict, label, path }) => ({
       label,
-      message: req.t('error:valueMustBeUnique'),
+      message: req.t(
+        isTrashedConflict ? 'error:valueMustBeUniqueInTrash' : 'error:valueMustBeUnique',
+      ),
       path,
     }))
 

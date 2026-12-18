@@ -209,6 +209,8 @@ export const faTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'کاربری با این نام کاربری قبلاً ثبت‌نام کرده است.',
     usernameOrPasswordIncorrect: 'نام کاربری یا رمز عبور اشتباه است.',
     valueMustBeUnique: 'این مقدار باید منحصر به فرد باشد.',
+    valueMustBeUniqueInTrash:
+      'مقدار باید یکتا باشد. سندی در سطل زباله در حال حاضر از این مقدار استفاده می‌کند.',
     verificationTokenInvalid: 'توکن تأیید نامعتبر است.',
   },
   fields: {
