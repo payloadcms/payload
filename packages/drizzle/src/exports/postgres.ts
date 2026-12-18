@@ -14,3 +14,4 @@ export { migratePostgresV2toV3 } from '../postgres/predefinedMigrations/v2-v3/in
 export { createRequireDrizzleKit, requireDrizzleKit } from '../postgres/requireDrizzleKit.js'
 export { geometryColumn } from '../postgres/schema/geometryColumn.js'
 export * from '../postgres/types.js'
+export { updateJobStatsScheduledRun } from '../postgres/updateJobStatsScheduledRun.js'
