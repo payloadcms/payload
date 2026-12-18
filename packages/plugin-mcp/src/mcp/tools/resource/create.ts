@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { JSONSchema4 } from 'json-schema'
 import type { PayloadRequest, SelectType, TypedUser } from 'payload'
 
+import { hasDraftsEnabled, hasDraftValidationEnabled } from 'payload/shared'
 import { z } from 'zod'
 
 import type { MCPPluginConfig } from '../../../types.js'
@@ -23,6 +24,24 @@ export const createResourceTool = (
   collections: MCPPluginConfig['collections'],
   schema: JSONSchema4,
 ) => {
+  const errorResponse = (errorMessage: string) => {
+    const response = {
+      content: [
+        {
+          type: 'text' as const,
+          text: `Error creating resource in collection "${collectionSlug}": ${errorMessage}`,
+        },
+      ],
+    }
+
+    return (collections?.[collectionSlug]?.overrideResponse?.(response, {}, req) || response) as {
+      content: Array<{
+        text: string
+        type: 'text'
+      }>
+    }
+  }
+
   const tool = async (
     data: string,
     depth: number = 0,
@@ -114,30 +133,36 @@ ${JSON.stringify(result)}
         `[payload-mcp] Error creating resource in ${collectionSlug}: ${errorMessage}`,
       )
 
-      const response = {
-        content: [
-          {
-            type: 'text' as const,
-            text: `Error creating resource in collection "${collectionSlug}": ${errorMessage}`,
-          },
-        ],
-      }
-
-      return (collections?.[collectionSlug]?.overrideResponse?.(response, {}, req) || response) as {
-        content: Array<{
-          text: string
-          type: 'text'
-        }>
-      }
+      return errorResponse(errorMessage)
     }
   }
 
   if (collections?.[collectionSlug]?.enabled) {
-    const convertedFields = convertCollectionSchemaToZod(schema)
+    // The tool's own parameters replace collection fields of the same name
+    const convertedFields = convertCollectionSchemaToZod(schema).omit({
+      depth: true,
+      draft: true,
+      fallbackLocale: true,
+      locale: true,
+      select: true,
+    })
+    const collectionConfig = req.payload.collections[collectionSlug]?.config
+    const requiredFieldNames = Object.keys(convertedFields.shape).filter(
+      (name) => !convertedFields.shape[name]?.isOptional(),
+    )
+    // Payload skips validation when saving a draft, so a draft may leave out
+    // required fields, nested ones included. Anything else is still checked
+    // against the full schema.
+    const draftsMayOmitRequiredFields =
+      collectionConfig !== undefined &&
+      hasDraftsEnabled(collectionConfig) &&
+      !hasDraftValidationEnabled(collectionConfig)
 
     // Create a new schema that combines the converted fields with create-specific parameters
     const createResourceSchema = z.object({
-      ...convertedFields.shape,
+      ...(draftsMayOmitRequiredFields
+        ? convertedFields.deepPartial().shape
+        : convertedFields.shape),
       depth: z
         .number()
         .int()
@@ -150,7 +175,11 @@ ${JSON.stringify(result)}
         .boolean()
         .optional()
         .default(false)
-        .describe('Whether to create the document as a draft'),
+        .describe(
+          draftsMayOmitRequiredFields && requiredFieldNames.length > 0
+            ? `Whether to create the document as a draft. A draft may leave out required fields (${requiredFieldNames.join(', ')})`
+            : 'Whether to create the document as a draft',
+        ),
       fallbackLocale: z
         .string()
         .optional()
@@ -165,7 +194,7 @@ ${JSON.stringify(result)}
         .record(z.string(), z.unknown())
         .optional()
         .describe(
-          "Optional: define exactly which fields you'd like to return in the response, e.g., {\"title\": true}",
+          'Optional: define exactly which fields you\'d like to return in the response, e.g., {"title": true}',
         ),
     })
 
@@ -177,6 +206,24 @@ ${JSON.stringify(result)}
       },
       async (params: Record<string, unknown>) => {
         const { depth, draft, fallbackLocale, locale, select, ...fieldData } = params
+
+        if (draftsMayOmitRequiredFields && !draft) {
+          const result = convertedFields.safeParse(fieldData)
+
+          if (!result.success) {
+            const issues = result.error.issues
+              .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+              .join(', ')
+
+            return {
+              ...errorResponse(
+                `${issues}. Set draft to true to save a draft without required fields.`,
+              ),
+              isError: true,
+            }
+          }
+        }
+
         const data = JSON.stringify(fieldData)
         return await tool(
           data,

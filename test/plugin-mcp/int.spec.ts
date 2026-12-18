@@ -424,9 +424,8 @@ describe('@payloadcms/plugin-mcp', () => {
       )
 
       expect(json.result.tools[1].inputSchema).toBeDefined()
-      expect(json.result.tools[1].inputSchema.required).toBeDefined()
-      expect(json.result.tools[1].inputSchema.required).toHaveLength(1)
-      expect(json.result.tools[1].inputSchema.required[0]).toBe('title')
+      // Posts have drafts, which may leave out required fields
+      expect(json.result.tools[1].inputSchema.required).not.toBeDefined()
       expect(json.result.tools[1].inputSchema.type).toBe('object')
       expect(json.result.tools[1].inputSchema.additionalProperties).toBe(false)
       expect(json.result.tools[1].inputSchema.$schema).toBe(
@@ -457,7 +456,7 @@ describe('@payloadcms/plugin-mcp', () => {
       expect(json.result.tools[1].inputSchema.properties.draft).toBeDefined()
       expect(json.result.tools[1].inputSchema.properties.draft.type).toBe('boolean')
       expect(json.result.tools[1].inputSchema.properties.draft.description).toBe(
-        'Whether to create the document as a draft',
+        'Whether to create the document as a draft. A draft may leave out required fields (title)',
       )
       expect(json.result.tools[1].inputSchema.properties.fallbackLocale).toBeDefined()
       expect(json.result.tools[1].inputSchema.properties.fallbackLocale.type).toBe('string')
@@ -941,6 +940,74 @@ describe('@payloadcms/plugin-mcp', () => {
       expect(json.result.content[0].text).toContain('"content":"Content for test post."')
       expect(json.result.content[1].type).toBe('text')
       expect(json.result.content[1].text).toContain('Override MCP response for Posts!')
+    })
+
+    it('should create a draft without required fields', async () => {
+      const apiKey = await getApiKey()
+      const response = await restClient.POST('/mcp', {
+        body: JSON.stringify({
+          id: 1,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: {
+            name: 'createPosts',
+            arguments: {
+              content: 'Draft without a title.',
+              draft: true,
+            },
+          },
+        }),
+        headers: {
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const json = await parseStreamResponse(response)
+
+      expect(json.error).toBeUndefined()
+      expect(json.result.content[0].text).toContain(
+        'Resource created successfully in collection "posts"!',
+      )
+
+      const createdDoc = extractJsonBlock(json.result.content[0].text)
+
+      expect(createdDoc._status).toBe('draft')
+      expect(createdDoc.content).toBe('Draft without a title.')
+
+      await payload.delete({ id: createdDoc.id, collection: 'posts' })
+    })
+
+    it('should require required fields when not creating a draft', async () => {
+      const apiKey = await getApiKey()
+      const { totalDocs } = await payload.count({ collection: 'posts' })
+      const response = await restClient.POST('/mcp', {
+        body: JSON.stringify({
+          id: 1,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: {
+            name: 'createPosts',
+            arguments: {
+              content: 'Published post without a title.',
+            },
+          },
+        }),
+        headers: {
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const json = await parseStreamResponse(response)
+
+      expect(json.result.isError).toBe(true)
+      expect(json.result.content[0].text).toBe(
+        'Error creating resource in collection "posts": title: Required. Set draft to true to save a draft without required fields.',
+      )
+      expect((await payload.count({ collection: 'posts' })).totalDocs).toBe(totalDocs)
     })
 
     it('should call createPosts with select to limit returned fields', async () => {
