@@ -13,6 +13,7 @@ import { InvalidConfiguration } from '../errors/InvalidConfiguration.js'
 import { MissingEditorProp } from '../errors/MissingEditorProp.js'
 import { fieldAffectsData, fieldIsVirtual } from '../fields/config/types.js'
 import { generateJobsJSONSchemas } from '../queues/config/generateJobsJSONSchemas.js'
+import { getTransformStateObjectSchema } from '../uploads/transformState/transformStateSchema.js'
 import { flattenAllFields } from './flattenAllFields.js'
 import { formatNames, toWords } from './formatLabels.js'
 import { getCollectionIDFieldTypes } from './getCollectionIDFieldTypes.js'
@@ -677,16 +678,27 @@ export function fieldsToJSONSchema({
               $ref: `#/$defs/${jsonValueDefinitionKey}`,
             }
 
-            // The `_transforms` schema splits its open object into an `allOf`
-            // intersection so the generated type compiles. Read as JSON Schema
-            // that split rejects the transformer-owned keys it means to allow,
-            // so discovery/validation schemas get the open object back.
+            // The `_transforms` schema above is rewritten for type generation:
+            // its open object is split into an `allOf` intersection so the
+            // generated type compiles, and declared value schemas are made
+            // serialisable. Read as JSON Schema that split rejects the
+            // transformer-owned keys it means to allow, and undoing it cannot
+            // tell Payload's split from an intersection a transformer declared
+            // itself. Discovery/validation schemas get the original runtime
+            // schema instead, declared shapes included.
             if (
               schemaPurpose &&
               field.name === '_transforms' &&
               field.interfaceName === 'UploadTransforms'
             ) {
-              fieldSchema = mergeOpenObjectSplits(fieldSchema)
+              fieldSchema = {
+                anyOf: [
+                  getTransformStateObjectSchema({
+                    transformers: config?.upload.transformers ?? [],
+                  }),
+                  { type: 'null' },
+                ],
+              }
             }
 
             if (field.interfaceName && field.jsonSchema?.schema) {
@@ -1176,6 +1188,14 @@ export function entityToStandaloneJSONSchema({
     schemaHasRef([schema, ...definitions.values()], '#/$defs/supportedTimezones')
   ) {
     definitions.set('supportedTimezones', timezonesToJSONSchema(supportedTimezones))
+  }
+
+  // Same reservation as root generation: a user definition under the shared
+  // key would be overwritten by the definition added below.
+  if (definitions.has(jsonValueDefinitionKey)) {
+    throw new InvalidConfiguration(
+      `interfaceName "${jsonValueDefinitionKey}" is reserved for Payload's shared JsonValue definition. Give the field, block, task or workflow a different interfaceName.`,
+    )
   }
 
   // JSON fields `$ref` the shared definition, which lives on the root config schema, so add it here.
@@ -1715,9 +1735,9 @@ export function registerBlockInterface(
 /**
  * The `$defs` key of the shared `JsonValue` definition. `payload.`-prefixed
  * keys are reserved for Payload's own definitions. It is listed last in the
- * root `$defs` so no spread can replace it, and `configToJSONSchema` rejects
- * a user definition that claims it (a job task's `interfaceName` is merged
- * after, so listing order alone would not hold there).
+ * root `$defs` so no spread can replace it, and root and standalone
+ * generation reject a user definition that claims it (a job task's
+ * `interfaceName` is merged after, so listing order alone would not hold).
  */
 const jsonValueDefinitionKey = 'payload.JsonValue'
 
@@ -1748,58 +1768,6 @@ function createJsonValueSchema(title = 'JsonValue'): JSONSchema4 {
     ],
     title,
   }
-}
-
-/**
- * Undo the `allOf` split used to make an open object compile as TypeScript:
- * `[{ properties, additionalProperties: false }, { additionalProperties: X }]`
- * becomes the single open object it stands for. Applied recursively, so
- * nested declared objects reopen too.
- */
-function mergeOpenObjectSplits(schema: JSONSchema4): JSONSchema4 {
-  if (!schema || typeof schema !== 'object') {
-    return schema
-  }
-
-  const next: JSONSchema4 = { ...schema }
-
-  for (const key of ['anyOf', 'oneOf', 'allOf'] as const) {
-    if (Array.isArray(next[key])) {
-      next[key] = next[key].map((branch) => mergeOpenObjectSplits(branch))
-    }
-  }
-  for (const key of ['properties', 'patternProperties'] as const) {
-    if (next[key]) {
-      next[key] = Object.fromEntries(
-        Object.entries(next[key]).map(([name, value]) => [
-          name,
-          typeof value === 'object' ? mergeOpenObjectSplits(value) : value,
-        ]),
-      )
-    }
-  }
-  if (next.items && typeof next.items === 'object' && !Array.isArray(next.items)) {
-    next.items = mergeOpenObjectSplits(next.items)
-  }
-  if (next.additionalProperties && typeof next.additionalProperties === 'object') {
-    next.additionalProperties = mergeOpenObjectSplits(next.additionalProperties)
-  }
-
-  if (Array.isArray(next.allOf) && next.allOf.length === 2) {
-    const [closed, open] = next.allOf as [JSONSchema4, JSONSchema4]
-    const isOpenBranch =
-      open.type === 'object' &&
-      open.additionalProperties !== undefined &&
-      open.additionalProperties !== false &&
-      Object.keys(open).every((key) => key === 'type' || key === 'additionalProperties')
-
-    if (closed.additionalProperties === false && closed.properties && isOpenBranch) {
-      const { allOf: _allOf, ...rest } = next
-      return { ...rest, ...closed, additionalProperties: open.additionalProperties }
-    }
-  }
-
-  return next
 }
 
 /**

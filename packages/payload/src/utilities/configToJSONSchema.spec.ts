@@ -1787,9 +1787,18 @@ describe('configToJSONSchema', () => {
         },
       ],
     }
-    expect(() => configToJSONSchema(sanitizeConfig(groupConfig), 'text')).toThrow(
-      'payload.JsonValue',
-    )
+    const sanitizedGroupConfig = sanitizeConfig(groupConfig)
+    expect(() => configToJSONSchema(sanitizedGroupConfig, 'text')).toThrow('payload.JsonValue')
+
+    // Standalone generation must not overwrite the group with the shared
+    // definition either.
+    expect(() =>
+      entityToStandaloneJSONSchema({
+        config: sanitizedGroupConfig,
+        defaultIDType: 'text',
+        entity: sanitizedGroupConfig.collections[0]!,
+      }),
+    ).toThrow('payload.JsonValue')
 
     // @ts-expect-error partial config
     const taskConfig: Config = {
@@ -1828,13 +1837,55 @@ describe('configToJSONSchema', () => {
 
     // The allOf split exists for the generated TypeScript type. As JSON Schema
     // it would reject transformer-owned keys the upload subsystem permits, so
-    // the input schema gets the open object instead.
+    // the input schema gets the original open object instead.
     const transforms = schema.$defs?.UploadTransformsInput as JSONSchema4
     const objectBranch = (transforms.anyOf as JSONSchema4[])[0]!
     expect(objectBranch.allOf).toBeUndefined()
-    expect(objectBranch.additionalProperties).toStrictEqual({
-      $ref: '#/$defs/payload.JsonValue',
-    })
+    expect(objectBranch.additionalProperties).toBe(true)
     expect(objectBranch.properties?.clip).toBeDefined()
+  })
+
+  it('should keep a transformer-declared intersection in the standalone input schema', () => {
+    const declared = {
+      allOf: [
+        {
+          type: 'object',
+          properties: { label: { type: 'string' } },
+          additionalProperties: false,
+        },
+        { type: 'object', additionalProperties: true },
+      ],
+    }
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'media', fields: [], upload: true }],
+      upload: {
+        transformers: [
+          {
+            slug: 'test-transformer',
+            mimeTypes: ['image/*'],
+            transformDefinitions: [{ key: 'custom', schema: declared }],
+          },
+        ],
+      },
+    }
+    const sanitizedConfig = sanitizeConfig(config)
+    const entity = sanitizedConfig.collections.find((collection) => collection.slug === 'media')!
+
+    for (const schemaPurpose of ['discovery', 'validation'] as const) {
+      const schema = entityToStandaloneJSONSchema({
+        config: sanitizedConfig,
+        defaultIDType: 'text',
+        entity,
+        schemaPurpose,
+        variant: 'input',
+      })
+
+      // The closed branch is the transformer's own constraint, not Payload's
+      // type-generation split, so it must not be merged open.
+      const transforms = schema.$defs?.UploadTransformsInput as JSONSchema4
+      const objectBranch = (transforms.anyOf as JSONSchema4[])[0]!
+      expect(objectBranch.properties?.custom).toStrictEqual(declared)
+    }
   })
 })
