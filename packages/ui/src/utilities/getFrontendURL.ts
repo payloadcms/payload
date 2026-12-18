@@ -1,5 +1,7 @@
 import type { PayloadRequest } from 'payload'
 
+import { generateFrontendURL } from 'payload'
+
 /**
  * Returns the frontend URL of the data of a document or global, or `null` when it has none.
  * Errors are logged so that a throwing `generateFrontendURL` doesn't break the Admin Panel.
@@ -19,11 +21,16 @@ export const getFrontendURL = async ({
 }): Promise<null | string> => {
   try {
     if (collectionSlug) {
-      return await req.payload.generateFrontendURL({ collection: collectionSlug, doc: data, req })
+      return await generateFrontendURL({
+        collection: collectionSlug,
+        doc: data,
+        payload: req.payload,
+        req,
+      })
     }
 
     if (globalSlug) {
-      return await req.payload.generateFrontendURL({ doc: data, global: globalSlug, req })
+      return await generateFrontendURL({ doc: data, global: globalSlug, payload: req.payload, req })
     }
   } catch (err) {
     req.payload.logger.error({
