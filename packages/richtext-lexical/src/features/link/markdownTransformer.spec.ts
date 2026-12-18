@@ -92,7 +92,7 @@ describe('createPayloadLinkTransformer', () => {
         const link = $createLinkNode({
           fields: {
             linkType: 'internal',
-            doc: { relationTo: 'pages', value: { id: '1', frontendURL: '/about', slug: 'about' } },
+            doc: { frontendURL: '/about', relationTo: 'pages', value: { id: '1', slug: 'about' } },
             newTab: false,
           },
         })

@@ -4,7 +4,6 @@ import type { RequestContext, TypedFallbackLocale } from '../../../index.js'
 import type { JsonObject, PayloadRequest, PopulateType, SelectType } from '../../../types/index.js'
 
 import { getSelectMode } from '../../../utilities/getSelectMode.js'
-import { attachFrontendURL } from '../../baseFields/frontendURL.js'
 import { traverseFields } from './traverseFields.js'
 
 export type AfterReadArgs<T extends JsonObject> = {
@@ -46,7 +45,6 @@ export type AfterReadArgs<T extends JsonObject> = {
  * - Execute field hooks
  * - Execute read access control
  * - Populate relationships
- * - Set `frontendURL` when the collection or global has `generateFrontendURL`
  */
 
 export async function afterRead<T extends JsonObject>(args: AfterReadArgs<T>): Promise<T> {
@@ -134,17 +132,5 @@ export async function afterRead<T extends JsonObject>(args: AfterReadArgs<T>): P
       )
     }
   }
-
-  if (triggerHooks !== false) {
-    await attachFrontendURL({
-      collection,
-      doc: incomingDoc,
-      global,
-      locale,
-      req,
-      select,
-    })
-  }
-
   return incomingDoc
 }

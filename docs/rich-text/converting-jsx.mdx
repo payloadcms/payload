@@ -32,7 +32,7 @@ If you want to share the same node rendering logic between the admin panel and y
 
 ### Internal Links
 
-Internal links store a reference to a document, not a URL. To render them, add [`generateFrontendURL`](../configuration/collections#frontend-url) to the linked collections, and select `frontendURL` in their `defaultPopulate`:
+Internal links store a reference to a document, not a URL. To render them, add [`generateFrontendURL`](../configuration/collections#frontend-url) to the linked collections:
 
 ```ts
 import type { CollectionConfig } from 'payload'
@@ -40,17 +40,13 @@ import type { CollectionConfig } from 'payload'
 export const Posts: CollectionConfig = {
   slug: 'posts',
   generateFrontendURL: ({ doc }) => `/posts/${doc.slug}`,
-  defaultPopulate: {
-    frontendURL: true,
-    slug: true,
-  },
   fields: [
     // ...
   ],
 }
 ```
 
-The JSX, HTML and Markdown converters use the [`frontendURL`](../configuration/collections#frontend-url) of the populated document (`fields.doc.value.frontendURL`) as the `href` as is, so paths stay relative and full URLs stay absolute. `frontendURL` is opt-in, so set [`defaultPopulate`](../queries/select#defaultpopulate-collection-config-property) on the linked collection to `frontendURL` plus the fields your `generateFrontendURL` reads, like `{ frontendURL: true, slug: true }`, or pass [`populate`](../queries/select#populate) per query. The default `depth` of 1 already populates links, so you don't need to raise it.
+When the link is populated, Payload adds the URL to `fields.doc.frontendURL`, and the JSX, HTML and Markdown converters use it as the `href` as is, so paths stay relative and full URLs stay absolute. The default `depth` of 1 already populates links, so you don't need to raise it. Raising `depth` populates every relationship in the document and can get expensive. To keep links cheap, set [`defaultPopulate`](../queries/select#defaultpopulate-collection-config-property) on the linked collection to only the fields your URL needs, like `{ slug: true }`, or pass [`populate`](../queries/select#populate) per query.
 
 Without a frontend URL, the converters log an error and fall back to `#` (or an empty href in Markdown).
 

@@ -140,13 +140,9 @@ The following arguments are provided to `generateFrontendURL`:
 | **`doc`**        | The document. It may not include every field, see below. In previews, it includes changes that are not saved yet. |
 | **`req`**        | The Payload Request object, with the current `locale`, `user` and transaction.                                    |
 
-Payload also adds a `frontendURL` field to the Collection, so you can read `doc.frontendURL` from REST, GraphQL and the Local API, including on populated relationships. It's a [virtual field](../fields/overview#virtual-fields), so it's never stored, and it's hidden and read-only in the Admin Panel. Your config can't have its own field named `frontendURL` when `generateFrontendURL` is set.
+The `doc` may not include every field. For example, populated documents only include the fields selected by [`defaultPopulate`](../queries/select#defaultpopulate-collection-config-property), so make sure it selects the fields your URL needs. If a URL is missing, add those fields to `defaultPopulate` or [`populate`](../queries/select#populate) instead of raising `depth`, which populates every relationship in the document and can get expensive.
 
-`frontendURL` is opt-in, so reads that don't need it never run your function. It's only computed when it's selected with [`select`](../queries/select), or for populated documents, with [`defaultPopulate`](../queries/select#defaultpopulate-collection-config-property) or [`populate`](../queries/select#populate). In GraphQL, pass `select: true` to the query. It's computed once the rest of the document has been read, in the locale of the query.
-
-Your function only receives the selected fields, so select `frontendURL` along with the fields your URL needs, like `{ frontendURL: true, slug: true }`. With `locale: 'all'` there is no single URL, so `frontendURL` is left out.
-
-You can also call it from your own code with the `generateFrontendURL` utility, for example to get the URL of data that isn't saved yet. Pass `req` from hooks or endpoints, so your function gets the current locale, user and transaction:
+You can also call it from your own code with the `generateFrontendURL` utility. Pass `req` from hooks or endpoints, so your function gets the current locale, user and transaction:
 
 ```ts
 import { generateFrontendURL } from 'payload'

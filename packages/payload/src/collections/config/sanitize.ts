@@ -19,7 +19,6 @@ import {
   createUpdatedByField,
   sanitizeAuthorship,
 } from '../../fields/baseFields/authorship/index.js'
-import { addFrontendURLField } from '../../fields/baseFields/frontendURL.js'
 import { sanitizeFields } from '../../fields/config/sanitize.js'
 import { fieldAffectsData } from '../../fields/config/types.js'
 import { mergeBaseFields } from '../../fields/mergeBaseFields.js'
@@ -213,13 +212,6 @@ export const sanitizeCollection = (
         sanitized.fields.push(createUpdatedByField({ authCollections }))
       }
     }
-  }
-
-  if (sanitized.generateFrontendURL) {
-    addFrontendURLField({
-      entityLabel: `Collection "${sanitized.slug}"`,
-      fields: sanitized.fields,
-    })
   }
 
   sanitized.fields = sanitizeFields({

@@ -1481,17 +1481,13 @@ The deprecated `isHTMLElement` utility has been removed from `@payloadcms/richte
 
 ### Lexical: `internalDocToHref` removed from link converters
 
-The `internalDocToHref` option of `LinkJSXConverter`, `LinkHTMLConverter`, `LinkHTMLConverterAsync` and `LinkFeature` has been removed. Add [`generateFrontendURL`](/docs/configuration/collections#frontend-url) to the linked collections instead, and add `frontendURL` to their `defaultPopulate` with the fields your function reads. The converters use the `frontendURL` of the populated document (`fields.doc.value.frontendURL`) as the `href`.
+The `internalDocToHref` option of `LinkJSXConverter`, `LinkHTMLConverter`, `LinkHTMLConverterAsync` and `LinkFeature` has been removed. Add [`generateFrontendURL`](/docs/configuration/collections#frontend-url) to the linked collections instead. When a link is populated, Payload adds the URL to `fields.doc.frontendURL`, and the converters use it as the `href`.
 
 ```diff
   // collections/Posts.ts
   export const Posts: CollectionConfig = {
     slug: 'posts',
 +   generateFrontendURL: ({ doc }) => `/posts/${doc.slug}`,
-+   defaultPopulate: {
-+     frontendURL: true,
-+     slug: true,
-+   },
     fields: [
       // ...
     ],
@@ -1506,7 +1502,7 @@ The `internalDocToHref` option of `LinkJSXConverter`, `LinkHTMLConverter`, `Link
   })
 ```
 
-The default converters already handle internal links, so you can usually remove `LinkJSXConverter` from your custom converters. Links are populated at the default `depth` of 1. `frontendURL` is opt-in, so without it in `defaultPopulate` (or in [`populate`](/docs/queries/select#populate) per query), populated links don't get one. Internal links without a frontend URL render with an `href` of `#`, or an empty `href` in Markdown.
+The default converters already handle internal links, so you can usually remove `LinkJSXConverter` from your custom converters. Links are populated at the default `depth` of 1. Internal links without a frontend URL render with an `href` of `#`, or an empty `href` in Markdown.
 
 ### Lexical now uses the upstream Markdown package
 

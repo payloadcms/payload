@@ -154,7 +154,6 @@ export interface Page {
     relationTo: 'users';
     value: string | User;
   } | null;
-  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -326,7 +325,6 @@ export interface PagesSelect<T extends boolean = true> {
       };
   createdBy?: T;
   updatedBy?: T;
-  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -431,7 +429,6 @@ export interface MyGlobal {
     relationTo: 'users';
     value: string | User;
   } | null;
-  frontendURL?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -443,7 +440,6 @@ export interface MyGlobalSelect<T extends boolean = true> {
   title?: T;
   createdBy?: T;
   updatedBy?: T;
-  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
