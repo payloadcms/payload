@@ -36,7 +36,7 @@ export const LinkHTMLConverterAsync: (
       } else {
         // eslint-disable-next-line no-console
         console.error(
-          'Lexical => HTML converter: Link converter: found internal link without a frontend URL. Add generateFrontendURL to the linked collection, fetch the document with a depth of at least 1 (the default) and add frontendURL to its defaultPopulate if it has one',
+          'Lexical => HTML converter: Link converter: found internal link without a frontend URL. Add generateFrontendURL to the linked collection, add frontendURL to its defaultPopulate and fetch the document with a depth of at least 1 (the default)',
         )
         href = '#' // fallback
       }

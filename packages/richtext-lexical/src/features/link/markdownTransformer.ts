@@ -54,7 +54,7 @@ export const createPayloadLinkTransformer = (): TextMatchTransformer => ({
       } else {
         // eslint-disable-next-line no-console
         console.warn(
-          'Lexical → Markdown converter: found internal link without a frontend URL, so the link will have an empty href. Add generateFrontendURL to the linked collection, fetch the document with a depth of at least 1 (the default) and add frontendURL to its defaultPopulate if it has one',
+          'Lexical → Markdown converter: found internal link without a frontend URL, so the link will have an empty href. Add generateFrontendURL to the linked collection, add frontendURL to its defaultPopulate and fetch the document with a depth of at least 1 (the default)',
         )
         url = ''
       }

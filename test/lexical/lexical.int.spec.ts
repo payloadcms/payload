@@ -528,6 +528,7 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         collection: richTextFieldsSlug,
         depth: 1,
         overrideAccess: true,
+        populate: { [textFieldsSlug]: { frontendURL: true, text: true } },
       })
 
       const frontendURL = `/${textFieldsSlug}/${createdTextDocID}`
@@ -564,22 +565,33 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       })
     })
 
-    test('should add the frontend URL to internal links in GraphQL', async ({ restClient }) => {
-      const { data } = await restClient
-        .GRAPHQL_POST({
-          body: JSON.stringify({
-            query: `query {
-              RichTextField(id: ${JSON.stringify(createdRichTextDocID)}) {
-                lexicalCustomFields(depth: 1)
-              }
-            }`,
-          }),
-        })
-        .then((res) => res.json())
+    test('should add the frontend URL to internal links in GraphQL', async ({
+      payload,
+      restClient,
+    }) => {
+      const textCollection = payload.collections[textFieldsSlug].config
+      const { defaultPopulate } = textCollection
+      textCollection.defaultPopulate = { frontendURL: true, text: true }
 
-      const linkNode = data.RichTextField.lexicalCustomFields.root.children[1].children[3]
+      try {
+        const { data } = await restClient
+          .GRAPHQL_POST({
+            body: JSON.stringify({
+              query: `query {
+                RichTextField(id: ${JSON.stringify(createdRichTextDocID)}) {
+                  lexicalCustomFields(depth: 1)
+                }
+              }`,
+            }),
+          })
+          .then((res) => res.json())
 
-      expect(linkNode.fields.doc.value.frontendURL).toBe(`/${textFieldsSlug}/${createdTextDocID}`)
+        const linkNode = data.RichTextField.lexicalCustomFields.root.children[1].children[3]
+
+        expect(linkNode.fields.doc.value.frontendURL).toBe(`/${textFieldsSlug}/${createdTextDocID}`)
+      } finally {
+        textCollection.defaultPopulate = defaultPopulate
+      }
     })
 
     test('should populate relationship node', async ({ payload }) => {
@@ -1414,7 +1426,8 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       restClient,
     }) => {
       const textCollection = payload.collections[textFieldsSlug].config
-      const { generateFrontendURL } = textCollection
+      const { defaultPopulate, generateFrontendURL } = textCollection
+      textCollection.defaultPopulate = { frontendURL: true, text: true }
       textCollection.generateFrontendURL = ({ doc, req }) =>
         `/${req.locale}/${textFieldsSlug}/${doc.id}`
 
@@ -1488,6 +1501,7 @@ test.suite('Lexical', { config: './config.ts' }, () => {
             .frontendURL,
         ).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
       } finally {
+        textCollection.defaultPopulate = defaultPopulate
         textCollection.generateFrontendURL = generateFrontendURL
         await payload.delete({
           id: doc.id,

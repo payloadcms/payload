@@ -48,8 +48,9 @@ export const addFrontendURLField = ({
 }
 
 /**
- * Sets `doc.frontendURL` with the `generateFrontendURL` of the collection or global. Runs after all
- * field hooks and populations so the function receives the document as it is returned.
+ * Sets `doc.frontendURL` with the `generateFrontendURL` of the collection or global, when the read
+ * selects it. Runs after all field hooks and populations so the function receives the document as
+ * it is returned.
  */
 export const attachFrontendURL = async ({
   collection,
@@ -105,12 +106,8 @@ export const attachFrontendURL = async ({
   return doc
 }
 
-const isFrontendURLSelected = (select?: SelectType): boolean => {
-  if (!select) {
-    return true
-  }
-
-  return getSelectMode(select) === 'include'
-    ? Boolean(select[frontendURLFieldName])
-    : select[frontendURLFieldName] !== false
-}
+/**
+ * `frontendURL` is opt-in, so reads that don't select it never pay for `generateFrontendURL`.
+ */
+const isFrontendURLSelected = (select?: SelectType): boolean =>
+  Boolean(select && getSelectMode(select) === 'include' && select[frontendURLFieldName])

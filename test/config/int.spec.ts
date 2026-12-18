@@ -149,22 +149,63 @@ test.suite('Config', { config: './config.ts' }, () => {
         createdPageIDs.length = 0
       })
 
-      test('should add the frontend URL to documents read from the database', async ({
-        payload,
-      }) => {
-        const page = await payload.create({ collection: 'pages', data: { title: 'hello' } })
+      test('should add the frontend URL to documents when it is selected', async ({ payload }) => {
+        const page = await payload.create({
+          collection: 'pages',
+          data: { title: 'hello' },
+          select: { frontendURL: true, title: true },
+        })
         createdPageIDs.push(page.id)
 
-        const foundPage = await payload.findByID({ id: page.id, collection: 'pages' })
+        const foundPage = await payload.findByID({
+          id: page.id,
+          collection: 'pages',
+          select: { frontendURL: true, title: true },
+        })
 
         expect(page.frontendURL).toBe('/pages/hello')
         expect(foundPage.frontendURL).toBe('/pages/hello')
       })
 
+      test('should not run generateFrontendURL when the frontend URL is not selected', async ({
+        payload,
+      }) => {
+        const page = await payload.create({ collection: 'pages', data: { title: 'hello' } })
+        createdPageIDs.push(page.id)
+
+        const generateFrontendURLSpy = vi.spyOn(
+          payload.collections.pages.config,
+          'generateFrontendURL',
+        )
+
+        const withoutSelect = await payload.findByID({ id: page.id, collection: 'pages' })
+        const withOtherFields = await payload.findByID({
+          id: page.id,
+          collection: 'pages',
+          select: { title: true },
+        })
+        const excludingFrontendURL = await payload.findByID({
+          id: page.id,
+          collection: 'pages',
+          select: { frontendURL: false },
+        })
+
+        expect(withoutSelect).not.toHaveProperty('frontendURL')
+        expect(withOtherFields).not.toHaveProperty('frontendURL')
+        expect(excludingFrontendURL).not.toHaveProperty('frontendURL')
+        expect(generateFrontendURLSpy).not.toHaveBeenCalled()
+
+        generateFrontendURLSpy.mockRestore()
+      })
+
       test('should set the frontend URL to null when generateFrontendURL returns nothing', async ({
         payload,
       }) => {
-        const page = await payload.create({ collection: 'pages', data: {} })
+        const page = await payload.create({
+          collection: 'pages',
+          data: {},
+          select: { frontendURL: true },
+        })
         createdPageIDs.push(page.id)
 
         expect(page.frontendURL).toBeNull()
@@ -175,10 +216,18 @@ test.suite('Config', { config: './config.ts' }, () => {
       }) => {
         const logErrorSpy = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
 
-        const page = await payload.create({ collection: 'pages', data: { title: 'throw' } })
+        const page = await payload.create({
+          collection: 'pages',
+          data: { title: 'throw' },
+          select: { frontendURL: true, title: true },
+        })
         createdPageIDs.push(page.id)
 
-        const foundPage = await payload.findByID({ id: page.id, collection: 'pages' })
+        const foundPage = await payload.findByID({
+          id: page.id,
+          collection: 'pages',
+          select: { frontendURL: true, title: true },
+        })
 
         expect(page.frontendURL).toBeNull()
         expect(foundPage.frontendURL).toBeNull()
@@ -190,31 +239,6 @@ test.suite('Config', { config: './config.ts' }, () => {
         )
 
         logErrorSpy.mockRestore()
-      })
-
-      test('should only add the frontend URL when it is selected', async ({ payload }) => {
-        const page = await payload.create({ collection: 'pages', data: { title: 'hello' } })
-        createdPageIDs.push(page.id)
-
-        const withoutFrontendURL = await payload.findByID({
-          id: page.id,
-          collection: 'pages',
-          select: { title: true },
-        })
-        const withFrontendURL = await payload.findByID({
-          id: page.id,
-          collection: 'pages',
-          select: { frontendURL: true, title: true },
-        })
-        const excludingFrontendURL = await payload.findByID({
-          id: page.id,
-          collection: 'pages',
-          select: { frontendURL: false },
-        })
-
-        expect(withoutFrontendURL).not.toHaveProperty('frontendURL')
-        expect(withFrontendURL.frontendURL).toBe('/pages/hello')
-        expect(excludingFrontendURL).not.toHaveProperty('frontendURL')
       })
 
       test('should not add the field to collections without generateFrontendURL', ({ payload }) => {
@@ -254,7 +278,11 @@ test.suite('Config', { config: './config.ts' }, () => {
     })
 
     test('should add the frontend URL to the global', async ({ payload }) => {
-      const global = await payload.findGlobal({ slug: 'my-global', overrideAccess: true })
+      const global = await payload.findGlobal({
+        slug: 'my-global',
+        overrideAccess: true,
+        select: { frontendURL: true },
+      })
 
       expect(global.frontendURL).toBe('https://my-website.com/')
     })
