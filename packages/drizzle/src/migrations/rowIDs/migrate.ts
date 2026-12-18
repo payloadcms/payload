@@ -142,7 +142,6 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
       const result = await db.execute(sql`
         SELECT
           EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid = relation.oid AND NOT tgisinternal) AS has_triggers,
-          relation.relacl IS NOT NULL AS has_grants,
           EXISTS(SELECT 1 FROM pg_index idx JOIN pg_class index_relation ON index_relation.oid = idx.indexrelid
             WHERE idx.indrelid = relation.oid AND NOT idx.indisprimary
               AND ${
@@ -158,9 +157,9 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
       `)
       const rows = Array.isArray(result) ? result : result.rows
 
-      if (rows.some((row) => row.has_triggers || row.has_grants || row.has_indexes)) {
+      if (rows.some((row) => row.has_triggers || row.has_indexes)) {
         throw new Error(
-          `Table ${table.name} has custom triggers, grants, or indexes. Write a custom row ID migration to preserve them.`,
+          `Table ${table.name} has custom triggers or indexes. Write a custom row ID migration to preserve them.`,
         )
       }
     } else {
@@ -179,6 +178,9 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
       }
     }
   }
+
+  const postgresTableGrants =
+    plan.dialect === 'postgresql' ? await readPostgresTableGrants({ db, tables: plan.tables }) : []
 
   const statements = []
   const tableSQL = ({ name, schema }: { name: string; schema?: string }) =>
@@ -263,6 +265,17 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
   for (const table of [...plan.tables].reverse()) {
     statements.push(sql`DROP TABLE ${tableSQL(table)}`)
   }
+  if (plan.dialect === 'postgresql') {
+    // New tables receive default privileges when created; clear them so the original ACL can be restored exactly.
+    for (const table of plan.tables) {
+      statements.push(
+        buildClearPostgresTableGrantsStatement({
+          schema: table.schema || 'public',
+          table: table.temporary,
+        }),
+      )
+    }
+  }
   for (const table of plan.tables) {
     statements.push(
       sql`ALTER TABLE ${tableSQL({ name: table.temporary, schema: table.schema })} RENAME TO ${sql.identifier(table.name)}`,
@@ -276,6 +289,21 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
           sql`SELECT setval(pg_get_serial_sequence(${qualifiedName}, ${column}), COALESCE((SELECT max(${sql.identifier(column)}) FROM ${tableSQL(table)}), 1), EXISTS(SELECT 1 FROM ${tableSQL(table)}))`,
         )
       }
+
+      const tableGrants = postgresTableGrants.filter(
+        (grant) =>
+          grant.schemaName === (table.schema || 'public') && grant.tableName === table.name,
+      )
+
+      for (const grant of tableGrants) {
+        const grantee = grant.isPublic ? sql.raw('PUBLIC') : sql.identifier(grant.grantee)
+
+        statements.push(
+          grant.isGrantable
+            ? sql`GRANT ${sql.raw(grant.privilegeType)} ON TABLE ${tableSQL(table)} TO ${grantee} WITH GRANT OPTION`
+            : sql`GRANT ${sql.raw(grant.privilegeType)} ON TABLE ${tableSQL(table)} TO ${grantee}`,
+        )
+      }
     }
   }
   statements.push(...plan.indexStatements.map((statement) => sql.raw(statement)))
@@ -285,6 +313,95 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
     }
   }
   return statements
+}
+
+type PostgresTableGrant = {
+  grantee: string
+  isGrantable: boolean
+  isPublic: boolean
+  privilegeType: string
+  schemaName: string
+  tableName: string
+}
+
+const escapeSqlLiteral = (value: string) => value.replaceAll("'", "''")
+
+const isTruthyPostgresBoolean = (value: unknown) =>
+  value === true || value === 't' || value === 'true'
+
+async function readPostgresTableGrants({
+  db,
+  tables,
+}: {
+  db: MigrationDatabase
+  tables: RowIDMigrationPlan['tables']
+}): Promise<PostgresTableGrant[]> {
+  if (!tables.length) {
+    return []
+  }
+
+  const tablePairs = sql.join(
+    tables.map((table) => sql`(${table.schema || 'public'}, ${table.name})`),
+    sql`, `,
+  )
+  const result = await db.execute(sql`
+    SELECT
+      namespace.nspname AS schema_name,
+      relation.relname AS table_name,
+      acl.grantee = 0 AS is_public,
+      CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantee) END AS grantee,
+      acl.privilege_type,
+      acl.is_grantable
+    FROM pg_class relation
+    JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+    CROSS JOIN LATERAL aclexplode(relation.relacl) acl
+    WHERE (namespace.nspname, relation.relname) IN (${tablePairs})
+  `)
+  const rows = (Array.isArray(result) ? result : result.rows) as {
+    grantee: string
+    is_grantable: boolean | string
+    is_public: boolean | string
+    privilege_type: string
+    schema_name: string
+    table_name: string
+  }[]
+
+  return rows.map((row) => ({
+    grantee: row.grantee,
+    isGrantable: isTruthyPostgresBoolean(row.is_grantable),
+    isPublic: isTruthyPostgresBoolean(row.is_public),
+    privilegeType: row.privilege_type,
+    schemaName: row.schema_name,
+    tableName: row.table_name,
+  }))
+}
+
+function buildClearPostgresTableGrantsStatement({
+  schema,
+  table,
+}: {
+  schema: string
+  table: string
+}) {
+  const escapedSchema = escapeSqlLiteral(schema)
+  const escapedTable = escapeSqlLiteral(table)
+
+  return sql.raw(`
+    DO $payload_row_ids$
+    DECLARE grant_row record;
+    BEGIN
+      FOR grant_row IN
+        SELECT CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(acl.grantee)) END AS grantee
+        FROM pg_class relation
+        JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+        CROSS JOIN LATERAL aclexplode(relation.relacl) acl
+        WHERE namespace.nspname = '${escapedSchema}' AND relation.relname = '${escapedTable}'
+      LOOP
+        EXECUTE format('REVOKE ALL ON TABLE %I.%I FROM %s', '${escapedSchema}', '${escapedTable}', grant_row.grantee);
+      END LOOP;
+    END
+    $payload_row_ids$;
+  `)
 }
 
 async function assertNoExternalReferences({
