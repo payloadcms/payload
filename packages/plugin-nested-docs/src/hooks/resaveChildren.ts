@@ -24,11 +24,16 @@ export const resaveChildren =
       req,
     })
 
+    // Read the children in this locale only. With the locale fallback, a child that has no
+    // breadcrumbs in this locale yet would come back with another locale's rows, row ids
+    // included, and writing them back here duplicates those ids (and copies that locale's
+    // other values into this one). See #16054.
     const initialDraftChildren = await req.payload.find({
       collection: collection.slug,
       depth: 0,
       disableErrors: true,
       draft: true,
+      fallbackLocale: false,
       limit: 0,
       locale: req.locale,
       overrideAccess: overrideBreadcrumbAccess,
@@ -47,6 +52,7 @@ export const resaveChildren =
       depth: 0,
       disableErrors: true,
       draft: false,
+      fallbackLocale: false,
       limit: 0,
       locale: req.locale,
       overrideAccess: overrideBreadcrumbAccess,
