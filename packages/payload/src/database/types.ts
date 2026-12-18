@@ -176,6 +176,12 @@ export interface BaseDatabaseAdapter {
 
   updateJobs: UpdateJobs
 
+  /**
+   * Atomically update a single queue/task or queue/workflow `lastScheduledRun` entry
+   * in the `payload-jobs-stats` global without clobbering concurrent updates to other queues.
+   */
+  updateJobStatsScheduledRun?: UpdateJobStatsScheduledRun
+
   updateMany: UpdateMany
 
   updateOne: UpdateOne
@@ -784,6 +790,16 @@ export type DeleteOneArgs = {
  * @todo type as Promise<Document | null> in 4.0
  */
 export type DeleteOne = (args: DeleteOneArgs) => Promise<Document>
+
+export type UpdateJobStatsScheduledRunArgs = {
+  kind: 'tasks' | 'workflows'
+  lastScheduledRun: string
+  queue: string
+  req?: Partial<PayloadRequest>
+  slug: string
+}
+
+export type UpdateJobStatsScheduledRun = (args: UpdateJobStatsScheduledRunArgs) => Promise<void>
 
 export type DeleteManyArgs = {
   collection: CollectionSlug
