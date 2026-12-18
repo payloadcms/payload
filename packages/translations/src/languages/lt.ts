@@ -529,6 +529,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     settings: 'Nustatymai',
     showAllLabel: 'Rodyti visus {{label}}',
     showHelpTooltips: 'Rodyti naudojimo patarimus',
+    showingCurrentOfTotal: 'Rodoma {{current}} iš {{total}}',
     shownInTable: 'Rodoma lentelėje',
     showSidebar: 'Rodyti šoninę juostą',
     skipToContent: 'Pereiti prie turinio',

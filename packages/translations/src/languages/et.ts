@@ -520,6 +520,7 @@ export const etTranslations: DefaultTranslationsObject = {
     settings: 'Seaded',
     showAllLabel: 'Näita kõiki {{label}}',
     showHelpTooltips: 'Kuva juhendavad näpunäited',
+    showingCurrentOfTotal: 'Kuvatakse {{current}} / {{total}}',
     shownInTable: 'Kuvatud tabelis',
     showSidebar: 'Kuva külgriba',
     skipToContent: 'Liigu sisu juurde',

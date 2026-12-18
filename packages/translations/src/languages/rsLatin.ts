@@ -524,6 +524,7 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     settings: 'Podešavanja',
     showAllLabel: 'Prikaži sve {{label}}',
     showHelpTooltips: 'Prikaži savete za korišćenje',
+    showingCurrentOfTotal: 'Prikazano {{current}} od {{total}}',
     shownInTable: 'Prikazano u tabeli',
     showSidebar: 'Prikaži bočnu traku',
     skipToContent: 'Pređi na sadržaj',

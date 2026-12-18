@@ -525,6 +525,7 @@ export const viTranslations: DefaultTranslationsObject = {
     settings: 'Cài đặt',
     showAllLabel: 'Hiển thị tất cả {{label}}',
     showHelpTooltips: 'Hiển thị mẹo hướng dẫn',
+    showingCurrentOfTotal: 'Đang hiển thị {{current}} trên {{total}}',
     shownInTable: 'Hiển thị trong bảng',
     showSidebar: 'Hiển thị thanh bên',
     skipToContent: 'Chuyển đến nội dung',

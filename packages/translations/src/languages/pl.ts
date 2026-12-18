@@ -524,6 +524,7 @@ export const plTranslations: DefaultTranslationsObject = {
     settings: 'Ustawienia',
     showAllLabel: 'Pokaż wszystkie {{label}}',
     showHelpTooltips: 'Pokaż wskazówki dotyczące obsługi',
+    showingCurrentOfTotal: 'Wyświetlono {{current}} z {{total}}',
     shownInTable: 'Wyświetlane w tabeli',
     showSidebar: 'Pokaż pasek boczny',
     skipToContent: 'Przejdź do treści',
