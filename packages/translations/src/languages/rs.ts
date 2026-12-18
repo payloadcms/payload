@@ -154,6 +154,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Korisnik sa datim korisničkim imenom je već registrovan.',
     usernameOrPasswordIncorrect: 'Korisničko ime ili lozinka koje ste uneli su netačni.',
     valueMustBeUnique: 'Вредност мора бити јединствена.',
+    valueMustBeUniqueInTrash:
+      'Вредност мора бити јединствена. Документ у корпи за отпатке већ користи ову вредност.',
     verificationTokenInvalid: 'Верификациони токен је невалидан.',
   },
   fields: {

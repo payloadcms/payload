@@ -57,7 +57,7 @@ export const create: Create = async function create(
   try {
     ;[doc] = await Model.create([data], options)
   } catch (error) {
-    handleError({ collection: collectionSlug, error, req })
+    await handleError({ collection: collectionSlug, error, req })
   }
   if (returning === false) {
     return null

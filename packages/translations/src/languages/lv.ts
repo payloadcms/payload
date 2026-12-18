@@ -153,6 +153,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Lietotājs ar šo lietotājvārdu jau ir reģistrēts.',
     usernameOrPasswordIncorrect: 'Norādītais lietotājvārds vai parole nav pareiza.',
     valueMustBeUnique: 'Vērtībai jābūt unikālai',
+    valueMustBeUniqueInTrash: 'Vērtībai jābūt unikālai. Šo vērtību jau izmanto dokuments atkritnē.',
     verificationTokenInvalid: 'Verifikācijas tokens nav derīgs.',
   },
   fields: {

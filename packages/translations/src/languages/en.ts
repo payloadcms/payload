@@ -153,6 +153,8 @@ export const enTranslations = {
     usernameAlreadyRegistered: 'A user with the given username is already registered.',
     usernameOrPasswordIncorrect: 'The username or password provided is incorrect.',
     valueMustBeUnique: 'Value must be unique',
+    valueMustBeUniqueInTrash:
+      'Value must be unique. A document in the trash is already using this value.',
     verificationTokenInvalid: 'Verification token is invalid.',
   },
   fields: {

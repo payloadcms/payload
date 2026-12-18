@@ -193,7 +193,7 @@ export const updateJobs: UpdateJobs = async function updateMany(
         })
       }
     }
-    handleError({ collection: collectionConfig.slug, error, req })
+    await handleError({ id, collection: collectionConfig.slug, error, req })
   }
 
   transform({

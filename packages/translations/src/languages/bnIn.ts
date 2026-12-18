@@ -154,6 +154,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
       'প্রদত্ত ব্যবহারকারীর নাম সহ একটি ব্যবহারকারী ইতিমধ্যে নিবন্ধিত হয়েছে।',
     usernameOrPasswordIncorrect: 'প্রদত্ত ব্যবহারকারীর নাম বা পাসওয়ার্ড ভুল।',
     valueMustBeUnique: 'মানটি অনন্য হতে হবে',
+    valueMustBeUniqueInTrash: 'মানটি অনন্য হতে হবে। ট্র্যাশে থাকা একটি নথি ইতিমধ্যেই এই মান ব্যবহার করছে।',
     verificationTokenInvalid: 'যাচাইকরণ টোকেন অবৈধ।',
   },
   fields: {

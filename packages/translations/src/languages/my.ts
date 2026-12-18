@@ -154,6 +154,8 @@ export const myTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'ပေးထားသော အသုံးပြုသူအမည်ဖြင့် အသုံးပြုသူ တစ်ဦး ရှိပြီးဖြစ်သည်။',
     usernameOrPasswordIncorrect: 'ပေးထားသော အသုံးပြုသူအမည် သို့မဟုတ် စကားဝှက်သည် မမှန်ပါ။',
     valueMustBeUnique: 'value သည် အဓိပ္ပာယ်ရှိရပါမည်။',
+    valueMustBeUniqueInTrash:
+      'တန်ဖိုးသည် တစ်မူထူးခြားရပါမည်။ အမှိုက်ပုံးထဲရှိ စာရွက်စာတမ်းတစ်ခုက ဤတန်ဖိုးကို အသုံးပြုနေပြီးဖြစ်သည်။',
     verificationTokenInvalid: 'အတည်ပြုခြင်းတိုကင်သည် မမှန်ကန်ပါ။',
   },
   fields: {

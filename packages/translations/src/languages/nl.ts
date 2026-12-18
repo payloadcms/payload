@@ -155,6 +155,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Een gebruiker met de opgegeven gebruikersnaam is al geregistreerd.',
     usernameOrPasswordIncorrect: 'De opgegeven gebruikersnaam of wachtwoord is onjuist.',
     valueMustBeUnique: 'De waarde moet uniek zijn',
+    valueMustBeUniqueInTrash:
+      'De waarde moet uniek zijn. Een document in de prullenbak gebruikt deze waarde al.',
     verificationTokenInvalid: 'Verificatietoken is ongeldig.',
   },
   fields: {

@@ -157,6 +157,8 @@ export const esTranslations: DefaultTranslationsObject = {
     usernameOrPasswordIncorrect:
       'El nombre de usuario o la contraseña proporcionados son incorrectos.',
     valueMustBeUnique: 'El valor debe ser único',
+    valueMustBeUniqueInTrash:
+      'El valor debe ser único. Un documento de la papelera ya está usando este valor.',
     verificationTokenInvalid: 'Token de verificación inválido.',
   },
   fields: {

@@ -152,6 +152,8 @@ export const taTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'கொடுக்கப்பட்ட பயனர் பெயர் ஏற்கனவே பதிவுசெய்யப்பட்டுள்ளது.',
     usernameOrPasswordIncorrect: 'கொடுக்கப்பட்ட பயனர் பெயர் அல்லது கடவுச்சொல் தவறானது.',
     valueMustBeUnique: 'மதிப்பு தனித்துவமானதாக இருக்க வேண்டும்.',
+    valueMustBeUniqueInTrash:
+      'மதிப்பு தனித்துவமாக இருக்க வேண்டும். குப்பையில் உள்ள ஒரு ஆவணம் ஏற்கனவே இந்த மதிப்பைப் பயன்படுத்துகிறது.',
     verificationTokenInvalid: 'சரிபார்ப்பு டோக்கன் தவறானது.',
   },
   fields: {

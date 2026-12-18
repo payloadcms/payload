@@ -143,6 +143,7 @@ export interface Page {
 export interface Post {
   id: string;
   title: string;
+  slug?: string | null;
   localizedField?: string | null;
   richText?: {
     root: {
@@ -336,6 +337,7 @@ export interface PagesSelect<T extends boolean = true> {
  */
 export interface PostsSelect<T extends boolean = true> {
   title?: T;
+  slug?: T;
   localizedField?: T;
   richText?: T;
   richTextInTab?: T;

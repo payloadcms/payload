@@ -153,6 +153,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Потребител със зададеното потребителско име вече е регистриран.',
     usernameOrPasswordIncorrect: 'Предоставеното потребителско име или парола са неправилни.',
     valueMustBeUnique: 'Стойността трябва да е уникална',
+    valueMustBeUniqueInTrash:
+      'Стойността трябва да е уникална. Документ в кошчето вече използва тази стойност.',
     verificationTokenInvalid: 'Ключът за верификация е невалиден.',
   },
   fields: {

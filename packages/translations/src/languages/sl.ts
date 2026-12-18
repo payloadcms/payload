@@ -153,6 +153,8 @@ export const slTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Uporabnik s tem uporabniškim imenom je že registriran.',
     usernameOrPasswordIncorrect: 'Vneseno uporabniško ime ali geslo je napačno.',
     valueMustBeUnique: 'Vrednost mora biti unikatna',
+    valueMustBeUniqueInTrash:
+      'Vrednost mora biti enolična. Dokument v košu to vrednost že uporablja.',
     verificationTokenInvalid: 'Žeton za preverjanje je neveljaven.',
   },
   fields: {
