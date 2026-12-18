@@ -1,4 +1,6 @@
-import { createPayloadRequest } from 'payload'
+import type { Where } from 'payload'
+
+import { createPayloadRequest, QueryError } from 'payload'
 import { getHierarchyDeletionPreview, getHierarchyDeletionPreviews } from 'payload/internal'
 import { expect, vi } from 'vitest'
 
@@ -17,6 +19,157 @@ import {
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  for (const permission of ['read', 'delete', 'update'] as const) {
+    test(`allows private fields in ${permission} access predicates for preview roots`, async ({
+      payload,
+    }) => {
+      const user = await payload.create({
+        collection: usersSlug,
+        data: { email: devUser.email, password: devUser.password },
+        overrideAccess: true,
+      })
+      const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+      const allowed = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: 'Allowed' },
+      })
+      const denied = await payload.create({
+        collection: pagesSlug,
+        data: { _status: 'published', title: 'Denied' },
+      })
+      const collection = payload.collections[pagesSlug].config
+      const originalAccess = collection.access[permission]
+      collection.access[permission] = () => ({ title: { equals: 'Allowed' } })
+      req.context.denyTitleRead = true
+      const selections = { [pagesSlug]: { ids: [allowed.id, denied.id] } }
+      try {
+        const previews = await getHierarchyDeletionPreviews({
+          req,
+          requestsByMode: {
+            trash: { bulk: true, permanentlyDelete: false, selections },
+            permanent: { bulk: true, permanentlyDelete: true, selections },
+          },
+        })
+        expect(previews.trash.status).toBe('ready')
+        expect(previews.trash.items.map(({ id }) => id)).toEqual([allowed.id])
+        expect(previews.permanent.status).toBe('ready')
+        expect(previews.permanent.items).toHaveLength(permission === 'update' ? 2 : 1)
+        for (const mode of [previews.trash, previews.permanent]) {
+          for (const item of mode.items) {
+            expect(item.title).toBe(String(item.id))
+          }
+        }
+      } finally {
+        collection.access[permission] = originalAccess
+      }
+    })
+  }
+
+  test('rejects private fields supplied as user filters for either preview mode', async ({
+    payload,
+  }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    await payload.create({
+      collection: pagesSlug,
+      data: { _status: 'published', title: 'Allowed' },
+    })
+    req.context.denyTitleRead = true
+    for (const permanentlyDelete of [false, true]) {
+      await expect(
+        getHierarchyDeletionPreview({
+          bulk: true,
+          permanentlyDelete,
+          req,
+          selections: { [pagesSlug]: { all: true } },
+          where: { title: { equals: 'Allowed' } },
+        }),
+      ).rejects.toBeInstanceOf(QueryError)
+    }
+  })
+
+  for (const filter of ['access', 'where'] as const) {
+    for (const permanentlyDelete of [false, true]) {
+      test(`matches bulk ${permanentlyDelete ? 'delete' : 'trash'} roots to the mutation when ${filter} differs between stored and draft documents`, async ({
+        payload,
+      }) => {
+        const user = await payload.create({
+          collection: usersSlug,
+          data: { email: devUser.email, password: devUser.password },
+          overrideAccess: true,
+        })
+        const req = await createPayloadRequest({
+          payload,
+          user: { ...user, collection: usersSlug },
+        })
+        const ids: (number | string)[] = []
+        for (const [storedTitle, draftTitle] of [
+          ['Allowed', 'Denied'],
+          ['Denied', 'Allowed'],
+          ['Allowed', 'Allowed'],
+        ]) {
+          const doc = await payload.create({
+            collection: pagesSlug,
+            data: { _status: 'published', title: storedTitle },
+          })
+          ids.push(doc.id)
+          await payload.update({
+            id: doc.id,
+            collection: pagesSlug,
+            data: { _status: 'draft', title: draftTitle },
+            draft: true,
+          })
+        }
+        const collection = payload.collections[pagesSlug].config
+        const originalDelete = collection.access.delete
+        const titleWhere: Where = { title: { equals: 'Allowed' } }
+        const where: Where = filter === 'where' ? titleWhere : { id: { in: ids } }
+        if (filter === 'access') {
+          collection.access.delete = () => titleWhere
+        }
+        try {
+          const selections = { [pagesSlug]: filter === 'where' ? { all: true } : { ids } }
+          const previews = await getHierarchyDeletionPreviews({
+            req,
+            requestsByMode: {
+              trash: { bulk: true, permanentlyDelete: false, selections, where },
+              permanent: { bulk: true, permanentlyDelete: true, selections, where },
+            },
+          })
+          expect(previews.permanent.status).toBe('ready')
+          expect(new Set(previews.permanent.items.map(({ id }) => id))).toEqual(
+            new Set([ids[0], ids[2]]),
+          )
+          expect(previews.permanent.items.find(({ id }) => id === ids[0])?.title).toBe('Denied')
+          expect(previews.trash.status).toBe('ready')
+          expect(new Set(previews.trash.items.map(({ id }) => id))).toEqual(
+            new Set([ids[1], ids[2]]),
+          )
+          const result = permanentlyDelete
+            ? await payload.delete({ collection: pagesSlug, overrideAccess: false, req, where })
+            : await payload.update({
+                collection: pagesSlug,
+                data: { deletedAt: new Date().toISOString() },
+                overrideAccess: false,
+                req,
+                where,
+              })
+          expect(result.errors).toHaveLength(0)
+          const preview = permanentlyDelete ? previews.permanent : previews.trash
+          expect(new Set(preview.items.map(({ id }) => id))).toEqual(
+            new Set(result.docs.map(({ id }) => id)),
+          )
+        } finally {
+          collection.access.delete = originalDelete
+        }
+      })
+    }
+  }
+
   for (const permission of ['delete', 'update'] as const) {
     test(`filters bulk preview roots by ${permission} access before applying the limit`, async ({
       payload,
