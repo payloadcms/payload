@@ -56,6 +56,7 @@ import {
   findDocumentLocks,
   init,
   insert,
+  updateJobStatsScheduledRun,
 } from '@payloadcms/drizzle/postgres'
 import { pgEnum, pgSchema, pgTable } from 'drizzle-orm/pg-core'
 import { createDatabaseAdapter, defaultBeginTransaction, findMigrationDir } from 'payload'
@@ -215,6 +216,7 @@ export function vercelPostgresAdapter(args: Args = {}): DatabaseAdapterObj<Verce
       rollbackTransaction,
       updateGlobal,
       updateGlobalVersion,
+      updateJobStatsScheduledRun,
       updateMany,
       updateOne,
       updateVersion,

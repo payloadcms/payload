@@ -1,5 +1,4 @@
 import path from 'path'
-import { describe, beforeAll, afterAll, afterEach, beforeEach, it, expect } from 'vitest'
 import {
   _internal_jobSystemGlobals,
   _internal_resetJobSystemGlobals,
@@ -9,11 +8,12 @@ import {
 } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
-import { devUser } from '../credentials.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
+import { devUser } from '../credentials.js'
 import { clearAndSeedEverything } from './seed.js'
 import { timeFreeze, timeTravel, waitUntilAutorunIsDone, withoutAutoRun } from './utilities.js'
 
@@ -114,6 +114,85 @@ describe('Queues - scheduling, without automatic scheduling handling', () => {
         'scheduledRuns.queues.default.tasks.EverySecondMax2.lastScheduledRun',
         expect.any(String),
       )
+    })
+  })
+
+  it('should not lose lastScheduledRun when multiple queues run handleSchedules concurrently', async () => {
+    await withoutAutoRun(async () => {
+      let prevAutorun = ''
+      let prevDefault = ''
+
+      for (let round = 0; round < 5; round++) {
+        await wait(20)
+        await Promise.all([
+          payload.jobs.handleSchedules({ queue: 'autorunSecond' }),
+          payload.jobs.handleSchedules({ queue: 'default' }),
+        ])
+
+        const statsDoc = await payload.findGlobal({
+          slug: 'payload-jobs-stats',
+          overrideAccess: true,
+        })
+        const queues = (
+          statsDoc?.stats as
+            | {
+                scheduledRuns?: {
+                  queues?: Record<string, { tasks?: Record<string, { lastScheduledRun?: string }> }>
+                }
+              }
+            | undefined
+        )?.scheduledRuns?.queues
+        const nextAutorun = queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun
+        const nextDefault = queues?.default?.tasks?.EverySecondMax2?.lastScheduledRun
+
+        expect(nextAutorun).toBeTruthy()
+        expect(nextDefault).toBeTruthy()
+        expect(nextAutorun! > prevAutorun).toBe(true)
+        expect(nextDefault! > prevDefault).toBe(true)
+
+        prevAutorun = nextAutorun!
+        prevDefault = nextDefault!
+      }
+    })
+  })
+
+  it('should not regress lastScheduledRun when an older timestamp is written concurrently', async () => {
+    await withoutAutoRun(async () => {
+      if (!payload.db.updateJobStatsScheduledRun) {
+        return
+      }
+
+      const newer = '2099-01-01T00:00:00.000Z'
+      const older = '2020-01-01T00:00:00.000Z'
+
+      await payload.db.updateJobStatsScheduledRun({
+        slug: 'EverySecond',
+        kind: 'tasks',
+        lastScheduledRun: newer,
+        queue: 'autorunSecond',
+      })
+
+      await payload.db.updateJobStatsScheduledRun({
+        slug: 'EverySecond',
+        kind: 'tasks',
+        lastScheduledRun: older,
+        queue: 'autorunSecond',
+      })
+
+      const statsDoc = await payload.findGlobal({
+        slug: 'payload-jobs-stats',
+        overrideAccess: true,
+      })
+      const saved = (
+        statsDoc?.stats as
+          | {
+              scheduledRuns?: {
+                queues?: Record<string, { tasks?: Record<string, { lastScheduledRun?: string }> }>
+              }
+            }
+          | undefined
+      )?.scheduledRuns?.queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun
+      expect(saved).toBe(newer)
     })
   })
 
