@@ -142,11 +142,26 @@ test.suite(
           queue: 'autorunSecond',
         })
 
+        // Also verify queue/slug names containing quotes and dots
+        await payload.db.updateJobStatsScheduledRun({
+          slug: 'task."quoted"',
+          kind: 'tasks',
+          lastScheduledRun: newer,
+          queue: 'queue."quoted"',
+        })
+
+        await payload.db.updateJobStatsScheduledRun({
+          slug: 'task."quoted"',
+          kind: 'tasks',
+          lastScheduledRun: older,
+          queue: 'queue."quoted"',
+        })
+
         const statsDoc = await payload.findGlobal({
           slug: 'payload-jobs-stats',
           overrideAccess: true,
         })
-        const saved = (
+        const queues = (
           statsDoc?.stats as
             | {
                 scheduledRuns?: {
@@ -154,8 +169,9 @@ test.suite(
                 }
               }
             | undefined
-        )?.scheduledRuns?.queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun
-        expect(saved).toBe(newer)
+        )?.scheduledRuns?.queues
+        expect(queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun).toBe(newer)
+        expect(queues?.['queue."quoted"']?.tasks?.['task."quoted"']?.lastScheduledRun).toBe(newer)
       })
     })
 

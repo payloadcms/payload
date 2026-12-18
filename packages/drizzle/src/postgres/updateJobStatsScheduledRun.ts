@@ -1,3 +1,4 @@
+import type { SQL } from 'drizzle-orm'
 import type { UpdateJobStatsScheduledRunArgs } from 'payload'
 
 import { sql } from 'drizzle-orm'
@@ -12,6 +13,10 @@ import { getTransaction } from '../utilities/getTransaction.js'
 import { markWrite } from '../utilities/readAfterWrite.js'
 
 const INIT_LOCK_KEY = 'payload-jobs-stats:init'
+
+function jsonbObjectOrEmpty(expr: SQL): SQL {
+  return sql`CASE WHEN jsonb_typeof(${expr}) = 'object' THEN ${expr} ELSE '{}'::jsonb END`
+}
 
 /**
  * Atomically merges a single `lastScheduledRun` timestamp into `payload_jobs_stats.stats`
@@ -34,17 +39,22 @@ export async function updateJobStatsScheduledRun(
   const db = getPrimaryDb(this, await getTransaction(this, req)) as BasePostgresAdapter['drizzle']
 
   const runAtomicUpdate = async (targetDb: typeof db): Promise<boolean> => {
-    const existingLeaf = sql`${table.stats}->'scheduledRuns'->'queues'->${queue}::text->${kind}::text->${slug}::text->>'lastScheduledRun'`
+    const rootObj = jsonbObjectOrEmpty(sql`${table.stats}`)
+    const scheduledRunsObj = jsonbObjectOrEmpty(sql`${rootObj}->'scheduledRuns'`)
+    const queuesObj = jsonbObjectOrEmpty(sql`${scheduledRunsObj}->'queues'`)
+    const queueObj = jsonbObjectOrEmpty(sql`${queuesObj}->${queue}::text`)
+    const kindObj = jsonbObjectOrEmpty(sql`${queueObj}->${kind}::text`)
+    const existingLeaf = sql`${kindObj}->${slug}::text->>'lastScheduledRun'`
     const nextStats = sql`
-      COALESCE(${table.stats}, '{}'::jsonb) || jsonb_build_object(
+      ${rootObj} || jsonb_build_object(
         'scheduledRuns',
-        COALESCE(${table.stats}->'scheduledRuns', '{}'::jsonb) || jsonb_build_object(
+        ${scheduledRunsObj} || jsonb_build_object(
           'queues',
-          COALESCE(${table.stats}->'scheduledRuns'->'queues', '{}'::jsonb) || jsonb_build_object(
+          ${queuesObj} || jsonb_build_object(
             ${queue}::text,
-            COALESCE(${table.stats}->'scheduledRuns'->'queues'->${queue}::text, '{}'::jsonb) || jsonb_build_object(
+            ${queueObj} || jsonb_build_object(
               ${kind}::text,
-              COALESCE(${table.stats}->'scheduledRuns'->'queues'->${queue}::text->${kind}::text, '{}'::jsonb) || jsonb_build_object(
+              ${kindObj} || jsonb_build_object(
                 ${slug}::text,
                 jsonb_build_object(
                   'lastScheduledRun',
