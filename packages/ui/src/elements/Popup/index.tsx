@@ -853,8 +853,22 @@ export const Popup: React.FC<PopupProps> = (props) => {
       root.addEventListener('scroll', updatePosition, { capture: true, passive: true })
     }
 
+    const handlePopupKeyDown = (event: KeyboardEvent) => {
+      const target = event.target
+      if (
+        event.key === 'ArrowLeft' &&
+        target instanceof HTMLElement &&
+        header?.contains(target) &&
+        (target.matches('input, textarea') || target.isContentEditable)
+      ) {
+        return
+      }
+
+      handleKeyDown(event)
+    }
+
     ownerDocument.addEventListener('mousedown', handleClickOutside)
-    popup.addEventListener('keydown', handleKeyDown)
+    popup.addEventListener('keydown', handlePopupKeyDown)
     if (!scrollArrows) {
       popup.addEventListener('click', handleActionableClick)
     }
@@ -877,7 +891,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
       }
 
       ownerDocument.removeEventListener('mousedown', handleClickOutside)
-      popup.removeEventListener('keydown', handleKeyDown)
+      popup.removeEventListener('keydown', handlePopupKeyDown)
       if (!scrollArrows) {
         popup.removeEventListener('click', handleActionableClick)
       }

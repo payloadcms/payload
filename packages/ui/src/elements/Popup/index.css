@@ -130,7 +130,7 @@
 
   @media (hover: none) {
     .popup__scroll-arrow {
-      pointer-events: none;
+      display: none;
     }
   }
 
