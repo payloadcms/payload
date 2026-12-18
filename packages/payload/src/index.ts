@@ -2158,6 +2158,7 @@ export {
   isSameShape,
   registerBlockInterface,
   registerExplicitInterface,
+  type SchemaPurpose,
   type SchemaVariant,
   withNullableJSONSchemaType,
 } from './utilities/configToJSONSchema.js'

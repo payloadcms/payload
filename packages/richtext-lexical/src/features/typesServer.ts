@@ -229,6 +229,7 @@ export type JSONSchemaArgs = {
   | 'config'
   | 'i18n'
   | 'interfaceNameDefinitions'
+  | 'schemaPurpose'
   | 'typeStringDefinitions'
   | 'variant'
 >

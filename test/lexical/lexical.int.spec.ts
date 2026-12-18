@@ -1099,6 +1099,26 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       expect(findSchemasWithVersion({ schema })).toEqual([])
     })
 
+    test('should use discovery by default', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const args = { collectionSlug: lexicalFieldsSlug, req } as const
+
+      expect(getCollectionInputSchema(args)).toEqual(
+        getCollectionInputSchema({ ...args, schemaPurpose: 'discovery' }),
+      )
+    })
+
+    test('should include the node version in the validation schema', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const schema = getCollectionInputSchema({
+        collectionSlug: lexicalFieldsSlug,
+        req,
+        schemaPurpose: 'validation',
+      })
+
+      expect(findSchemasWithVersion({ schema }).length).toBeGreaterThan(0)
+    })
+
     test('should accept existing rich text that still contains version', async ({ payload }) => {
       const req = await createPayloadRequest({ payload })
       const lexicalDoc = await findSeededLexicalDoc({ payload })
