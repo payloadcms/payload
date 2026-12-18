@@ -17,6 +17,163 @@ import {
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  for (const permission of ['delete', 'update'] as const) {
+    test(`filters bulk preview roots by ${permission} access before applying the limit`, async ({
+      payload,
+    }) => {
+      const user = await payload.create({
+        collection: usersSlug,
+        data: { email: devUser.email, password: devUser.password },
+        overrideAccess: true,
+      })
+      const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+      const deniedIDs: (number | string)[] = []
+      for (let index = 0; index < 26; index++) {
+        const doc = await payload.create({
+          collection: foldersSlug,
+          data: { title: `Denied ${index}` },
+        })
+        deniedIDs.push(doc.id)
+      }
+      const allowed = await payload.create({ collection: foldersSlug, data: { title: 'Allowed' } })
+      const collection = payload.collections[foldersSlug].config
+      const originalAccess = collection.access[permission]
+      collection.access[permission] = () => ({ id: { equals: allowed.id } })
+      const selections = { [foldersSlug]: { ids: [...deniedIDs, allowed.id] } }
+      try {
+        const previews = await getHierarchyDeletionPreviews({
+          req,
+          requestsByMode: {
+            trash: { bulk: true, permanentlyDelete: false, selections },
+            permanent: { bulk: true, permanentlyDelete: true, selections },
+          },
+        })
+        expect(previews.trash.status).toBe('ready')
+        expect(previews.trash.items.map(({ id }) => id)).toEqual([allowed.id])
+        expect(previews.trash.hasMoreRoots).toBe(false)
+        expect(previews.permanent.status).toBe('ready')
+        expect(previews.permanent.items).toHaveLength(permission === 'delete' ? 1 : 25)
+        await expect(
+          getHierarchyDeletionPreview({
+            req,
+            permanentlyDelete: false,
+            selections: { [foldersSlug]: { ids: [deniedIDs[0]!] } },
+          }),
+        ).rejects.toThrow()
+      } finally {
+        collection.access[permission] = originalAccess
+      }
+    })
+  }
+
+  for (const assigned of [false, true]) {
+    for (const visibleCount of [0, 25]) {
+      test(`does not disclose unreadable overflow for ${assigned ? 'assigned documents' : 'hierarchy children'} after ${visibleCount} visible rows`, async ({
+        payload,
+      }) => {
+        const user = await payload.create({
+          collection: usersSlug,
+          data: { email: devUser.email, password: devUser.password },
+          overrideAccess: true,
+        })
+        const req = await createPayloadRequest({
+          payload,
+          user: { ...user, collection: usersSlug },
+        })
+        const root = await payload.create({
+          collection: foldersSlug,
+          data: { title: 'Visible root' },
+        })
+        const collectionSlug = assigned ? contentSlug : foldersSlug
+        const hiddenIDs: (number | string)[] = []
+        for (let index = 0; index < 26; index++) {
+          const doc = await payload.create({
+            collection: collectionSlug,
+            data: { [folderFieldName]: root.id, title: `Document ${index}` },
+          })
+          if (index >= visibleCount) {
+            hiddenIDs.push(doc.id)
+          }
+        }
+        const collection = payload.collections[collectionSlug].config
+        const originalRead = collection.access.read
+        collection.access.read = () => ({ id: { not_in: hiddenIDs } })
+        const selections = { [foldersSlug]: { ids: [root.id] } }
+        try {
+          const previews = await getHierarchyDeletionPreviews({
+            req,
+            requestsByMode: {
+              trash: { permanentlyDelete: false, selections },
+              permanent: { permanentlyDelete: true, selections },
+            },
+          })
+          for (const mode of [previews.trash, previews.permanent]) {
+            expect(mode.status).toBe('ready')
+            expect(mode.items[0]?.children).toHaveLength(visibleCount)
+            expect(mode.items[0]?.hasMoreChildren).toBe(false)
+            expect(mode.hitTotalLimit).toBe(false)
+            expect(mode.hasMoreRoots).toBe(false)
+          }
+        } finally {
+          collection.access.read = originalRead
+        }
+      })
+    }
+  }
+
+  test('keeps the scan bounded without exposing unreadable matches at the total limit', async ({
+    payload,
+  }) => {
+    const user = await payload.create({
+      collection: usersSlug,
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+    const req = await createPayloadRequest({ payload, user: { ...user, collection: usersSlug } })
+    const ids: (number | string)[] = []
+    for (let rootIndex = 0; rootIndex < 4; rootIndex++) {
+      const root = await payload.create({
+        collection: foldersSlug,
+        data: { title: `Root ${rootIndex}` },
+      })
+      ids.push(root.id)
+      for (let index = 0; index < 26; index++) {
+        await payload.create({
+          collection: contentSlug,
+          data: { [folderFieldName]: root.id, title: `Hidden ${index}` },
+        })
+      }
+    }
+    const collection = payload.collections[contentSlug].config
+    const originalRead = collection.access.read
+    collection.access.read = () => false
+    const findByID = vi.spyOn(payload, 'findByID')
+    const selections = { [foldersSlug]: { ids } }
+    try {
+      const previews = await getHierarchyDeletionPreviews({
+        req,
+        requestsByMode: {
+          trash: { permanentlyDelete: false, selections },
+          permanent: { permanentlyDelete: true, selections },
+        },
+      })
+      for (const mode of [previews.trash, previews.permanent]) {
+        expect(mode.status).toBe('ready')
+        expect(mode.items).toHaveLength(4)
+        expect(mode.hitTotalLimit).toBe(false)
+        expect(
+          mode.items.every(
+            ({ children, hasMoreChildren }) => children.length === 0 && !hasMoreChildren,
+          ),
+        ).toBe(true)
+      }
+      expect(findByID.mock.calls.length).toBeLessThanOrEqual(101)
+    } finally {
+      findByID.mockRestore()
+      collection.access.read = originalRead
+    }
+  })
+
   for (const denyCollectionRead of [false, true]) {
     test(`omits unreadable assigned documents and branches with ${denyCollectionRead ? 'collection' : 'document'} read restrictions`, async ({
       payload,
@@ -151,7 +308,9 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
         selections: { [pagesSlug]: { ids: [page.id] } },
       })
       expect(preview[0]).toMatchObject({ id: page.id, title: String(page.id) })
-      const readArgs = findByID.mock.calls.find(([args]) => args.id === page.id)?.[0]
+      const readArgs = findByID.mock.calls.find(
+        ([args]) => args.collection === pagesSlug && args.id === page.id,
+      )?.[0]
       expect(readArgs?.overrideAccess).toBe(false)
       expect(readArgs?.select).toEqual({ id: true, deletedAt: true, title: true })
     } finally {

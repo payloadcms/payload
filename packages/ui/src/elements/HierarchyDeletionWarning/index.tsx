@@ -94,7 +94,7 @@ export function HierarchyDeletionWarning({
         (collection?.hierarchy && !collection.hierarchy.allowHasMany),
       )
       const isToggled = toggledBranches.openedOn === openedOn && toggledBranches.ids.has(docKey)
-      const isExpanded = depth === 0 ? !isToggled : isToggled
+      const isExpanded = !isToggled
       const toggleLabel = `${t(isExpanded ? 'general:collapse' : 'general:expand')}: ${item.title || collectionLabel}`
 
       return (

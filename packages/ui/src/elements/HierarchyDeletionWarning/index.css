@@ -36,7 +36,7 @@
   }
 
   .hierarchy-deletion-warning__scroll:focus-visible {
-    outline: var(--stroke-width-medium) solid var(--color-border-selected-strong);
+    outline: var(--stroke-width-medium) solid var(--accessibility-focus-color);
     outline-offset: calc(var(--stroke-width-medium) * -1);
   }
 

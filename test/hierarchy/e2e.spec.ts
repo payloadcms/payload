@@ -129,13 +129,13 @@ test.describe('Hierarchy Sidebar', () => {
       data: { title: 'Branch to delete' },
       overrideAccess: true,
     })
-    const child = await payload.create({
-      collection: 'pages',
-      data: { parent: parent.id, title: 'Nested page' },
-      overrideAccess: true,
-    })
-
     try {
+      const child = await payload.create({
+        collection: 'pages',
+        data: { parent: parent.id, title: 'Nested page' },
+        overrideAccess: true,
+      })
+
       await page.goto(new AdminUrlUtil(serverURL, 'pages').edit(parent.id))
       await page.locator('.doc-controls__popup').click()
       await page.locator('.popup__content #action-delete').click()
@@ -172,13 +172,15 @@ test.describe('Hierarchy Sidebar', () => {
       data: { name: 'Folder to delete' },
       overrideAccess: true,
     })
-    const product = await payload.create({
-      collection: 'products',
-      data: { name: 'Assigned product', parentFolder: folder.id },
-      overrideAccess: true,
-    })
-
+    let productID: number | string | undefined
     try {
+      const product = await payload.create({
+        collection: 'products',
+        data: { name: 'Assigned product', parentFolder: folder.id },
+        overrideAccess: true,
+      })
+      productID = product.id
+
       await page.goto(new AdminUrlUtil(serverURL, 'folders').edit(folder.id))
       await page.locator('.doc-controls__popup').click()
       await page.locator('.popup__content #action-delete').click()
@@ -191,9 +193,11 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(dialog).toBeHidden()
     } finally {
       await payload.delete({ id: folder.id, collection: 'folders', overrideAccess: true })
-      await payload
-        .delete({ id: product.id, collection: 'products', overrideAccess: true })
-        .catch(() => {})
+      if (productID !== undefined) {
+        await payload
+          .delete({ id: productID, collection: 'products', overrideAccess: true })
+          .catch(() => {})
+      }
     }
   })
 
