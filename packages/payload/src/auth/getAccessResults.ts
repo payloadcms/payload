@@ -1,6 +1,8 @@
 import type { AllOperations, PayloadRequest } from '../types/index.js'
 import type { Permissions, SanitizedPermissions } from './types.js'
 
+import { hasPendingBranchMerge, resolveBranch } from '../branching/resolveBranch.js'
+import { MAIN_BRANCH } from '../branching/types.js'
 import { getEntityPermissions } from '../utilities/getEntityPermissions/getEntityPermissions.js'
 import { sanitizePermissions } from '../utilities/sanitizePermissions.js'
 
@@ -28,6 +30,10 @@ export async function getAccessResults({
     results.canAccessAdmin = false
   }
   const blockReferencesPermissions = {}
+  // Share the lookup across this permission calculation only. The caller may reuse req
+  // after queueing or canceling a merge.
+  const branch = resolveBranch({ req })
+  const isBranchScheduled = branch !== MAIN_BRANCH && (await hasPendingBranchMerge({ branch, req }))
 
   await Promise.all(
     payload.config.collections.map(async (collection) => {
@@ -56,6 +62,7 @@ export async function getAccessResults({
         entity: collection,
         entityType: 'collection',
         fetchData: false,
+        isBranchScheduled,
         operations: collectionOperations,
         req,
       })
@@ -76,6 +83,7 @@ export async function getAccessResults({
         entity: global,
         entityType: 'global',
         fetchData: false,
+        isBranchScheduled,
         operations: globalOperations,
         req,
       })

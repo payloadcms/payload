@@ -4,7 +4,7 @@ import { APIError } from '../../errors/index.js'
 import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { branchesCollectionSlug } from '../types.js'
 
-const createBranchStatusRequest = ({ req }: { req: PayloadRequest }): PayloadRequest => {
+export const createBranchStatusRequest = ({ req }: { req: PayloadRequest }): PayloadRequest => {
   const statusReq = isolateObjectProperty(req, 'transactionID')
 
   delete statusReq.transactionID

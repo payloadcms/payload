@@ -32,7 +32,7 @@ export type ScheduledMerge = {
   id: string
   /** True when the schedule named no selection, so it takes whatever is pending. */
   isEverything: boolean
-  waitUntil: string
+  waitUntil?: string
 }
 
 const formatWhen = (value: string) =>
@@ -47,9 +47,8 @@ const formatWhen = (value: string) =>
  * diff the review list shows — the diff is against main either way, so it is the same
  * question asked about a future moment.
  *
- * Several schedules can coexist: schedule a merge, keep working, schedule another. The
- * banner names the soonest and the modal holds the rest, which is why actions live
- * there rather than being repeated per row.
+ * The banner shows the earliest scheduled merge. Users can manage all schedules
+ * in the dialog while the branch is read-only.
  */
 export const ScheduledMerges: React.FC<{
   branchID: number | string
@@ -103,7 +102,9 @@ export const ScheduledMerges: React.FC<{
     <React.Fragment>
       <div className={`${baseClass}__banner`}>
         <span className={`${baseClass}__banner-text`}>
-          {t('branching:scheduledToMergeOn', { date: formatWhen(soonest.waitUntil) })}
+          {soonest.waitUntil
+            ? t('branching:scheduledToMergeOn', { date: formatWhen(soonest.waitUntil) })
+            : t('branching:scheduledToMerge')}
         </span>
         <span className={`${baseClass}__banner-actions`}>
           {schedules.length > 1 && (
@@ -121,7 +122,9 @@ export const ScheduledMerges: React.FC<{
         {schedules.map((schedule) => (
           <section className={`${baseClass}__schedule`} key={schedule.id}>
             <header className={`${baseClass}__schedule-header`}>
-              <h4 className={`${baseClass}__when`}>{formatWhen(schedule.waitUntil)}</h4>
+              <h4 className={`${baseClass}__when`}>
+                {schedule.waitUntil ? formatWhen(schedule.waitUntil) : t('general:noDateSelected')}
+              </h4>
               <span className={`${baseClass}__meta`}>
                 {schedule.isEverything
                   ? t('branching:scheduleWillApplyAll', { count: schedule.changes.length })
@@ -131,12 +134,10 @@ export const ScheduledMerges: React.FC<{
             </header>
 
             {schedule.changes.length > 0 ? (
-              // Read-only: what merges is decided, and the checkboxes on the review
-              // list below are for a different, immediate decision.
+              // The checkboxes in the review list apply only to new schedules.
               <ChangedDocuments branch={branchName} changes={schedule.changes} selectable={false} />
             ) : (
-              // A selection whose changes were all discarded since. The job will still
-              // fire and find nothing, which is harmless but worth saying.
+              // An earlier merge may have applied all the selected changes.
               <p className={`${baseClass}__empty`}>{t('branching:scheduleHasNothingLeft')}</p>
             )}
           </section>
@@ -154,7 +155,9 @@ export const ScheduledMerges: React.FC<{
               <li className={`${baseClass}__manage-row`} key={schedule.id}>
                 <div className={`${baseClass}__manage-details`}>
                   <span className={`${baseClass}__manage-when`}>
-                    {formatWhen(schedule.waitUntil)}
+                    {schedule.waitUntil
+                      ? formatWhen(schedule.waitUntil)
+                      : t('general:noDateSelected')}
                   </span>
                   <span className={`${baseClass}__meta`}>
                     {schedule.isEverything

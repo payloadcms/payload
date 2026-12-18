@@ -24,6 +24,9 @@ vi.mock('payload/shared', () => ({
 vi.mock('../../fields/Checkbox/Input.js', () => ({ CheckboxInput: () => null }))
 vi.mock('../../fields/FieldLabel/index.js', () => ({ FieldLabel: () => null }))
 vi.mock('../../fields/RadioGroup/Radio/index.js', () => ({ Radio: () => null }))
+vi.mock('../../providers/Branch/index.js', () => ({
+  useBranch: () => ({ branches: [] }),
+}))
 vi.mock('../../providers/Config/index.js', () => ({
   useConfig: () => ({
     config: { routes: { api: '/api' }, serverURL: 'http://localhost:3000' },

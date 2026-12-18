@@ -239,6 +239,10 @@ const discardBranchChangesInternal = async (
       }),
     })
 
+    if (shouldCheckBranchWritable) {
+      await assertBranchWritable({ branch, req, shouldCheckCommitted: true })
+    }
+
     for (const change of applicable) {
       // A global has no shadow row to look up and no tombstone to undo: its branch copy
       // *is* the change, so dropping the copy is the entire discard, and the branch reads

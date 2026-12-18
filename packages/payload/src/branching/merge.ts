@@ -4,14 +4,19 @@ import type { BlockedChange } from './preflight.js'
 import type { MergeableChange, MergeProgress, MergeWarning } from './types.js'
 import type { BranchMergeValidationError } from './validation.js'
 
+import { Forbidden } from '../errors/Forbidden.js'
 import { scheduleAfterTransactionRollback } from '../utilities/transactionCallbacks.js'
 import { assertBranchUpdateAccess } from './assertBranchUpdateAccess.js'
 import { discardBranchChanges } from './discard.js'
-import { beginBranchMerge, restoreBranchAfterMerge } from './merge/branchMergeStatus.js'
+import {
+  beginBranchMerge,
+  createBranchStatusRequest,
+  restoreBranchAfterMerge,
+} from './merge/branchMergeStatus.js'
 import { executeMerge, unknownMergeCommitResultContextKey } from './merge/executeMerge.js'
 import { prepareMerge, revalidatePreparedMerge } from './merge/prepareMerge.js'
 import { retryFailedCleanups } from './merge/retryFailedCleanups.js'
-import { refreshBranchState } from './resolveBranch.js'
+import { hasPendingBranchMerge, refreshBranchState } from './resolveBranch.js'
 import { branchChangesCollectionSlug, branchesCollectionSlug } from './types.js'
 
 export type MergeResult = {
@@ -78,23 +83,32 @@ export type MergeOptions = {
  * validation and version creation behave exactly as they would for a hand-made
  * edit on main.
  */
-export const mergeBranch = async (
-  payload: Payload,
-  {
-    branch,
-    changes: selected,
-    closeBranch = false,
-    dryRun = false,
-    onProgress,
-    overrideAccess = false,
-    req: incomingReq,
-    user,
-  }: MergeOptions,
-): Promise<MergeResult> => {
+export const mergeBranch = (payload: Payload, options: MergeOptions): Promise<MergeResult> =>
+  applyBranchMerge({ ...options, isScheduled: false, payload })
+
+/** Only the queue task can apply a scheduled branch. Recheck the scheduling user's access. */
+export const mergeScheduledBranch = (
+  options: { payload: Payload } & Omit<MergeOptions, 'overrideAccess'>,
+): Promise<MergeResult> =>
+  applyBranchMerge({ ...options, isScheduled: true, overrideAccess: false })
+
+const applyBranchMerge = async ({
+  branch,
+  changes: selected,
+  closeBranch = false,
+  dryRun = false,
+  isScheduled,
+  onProgress,
+  overrideAccess = false,
+  payload,
+  req: incomingReq,
+  user,
+}: { isScheduled: boolean; payload: Payload } & MergeOptions): Promise<MergeResult> => {
   const prepared = await prepareMerge({
     branch,
     dryRun,
     incomingReq,
+    isScheduled,
     overrideAccess,
     payload,
     selected,
@@ -116,6 +130,15 @@ export const mergeBranch = async (
   await beginBranchMerge({ branchDocID: branchDoc.id, payload, req })
 
   try {
+    // A job may have committed during preflight. Once the branch is merging,
+    // new schedules are refused, so this check also covers cleanup retries.
+    if (
+      !isScheduled &&
+      (await hasPendingBranchMerge({ branch, req: createBranchStatusRequest({ req }) }))
+    ) {
+      throw new Forbidden(req.t)
+    }
+
     if (retryableCleanups.length) {
       const cleanupRetry = await retryFailedCleanups({ branch, payload, req, selected })
       const retryableChangeIDs = new Set(retryableCleanups.map(({ changeID }) => String(changeID)))

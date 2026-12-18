@@ -1,6 +1,7 @@
 import type { SharedLocalAPIOptions } from '../types/operations.js'
 import type { JobFromTask } from './config/types/workflowTypes.js'
 
+import { queueBranchMerge } from '../branching/schedule/queueBranchMerge.js'
 import {
   createPayloadRequest,
   Forbidden,
@@ -199,14 +200,17 @@ export const getJobsLocalAPI = (payload: Payload) => ({
       ? Job<TTaskOrWorkflowSlug>
       : JobFromTask<TTaskOrWorkflowSlug> // Type assertion is still needed here
 
-    return jobAfterRead({
-      config: payload.config,
-      doc: await payload.db.create({
-        collection: jobsCollectionSlug,
-        data,
-        req,
-      }),
-    }) as unknown as ReturnType
+    const createJob = () => payload.db.create({ collection: jobsCollectionSlug, data, req })
+    const branch =
+      data.taskSlug === 'scheduleMerge' && payload.config.branching?.enabled
+        ? (data.input as { branch?: unknown } | undefined)?.branch
+        : undefined
+    const doc =
+      typeof branch === 'string'
+        ? await queueBranchMerge({ branch, createJob, req })
+        : await createJob()
+
+    return jobAfterRead({ config: payload.config, doc }) as unknown as ReturnType
   },
 
   run: async (

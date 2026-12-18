@@ -4,7 +4,7 @@ import type { MergeResult } from '../merge.js'
 
 import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { createIsolatedDeferredCleanupContext } from '../../utilities/transactionCallbacks.js'
-import { mergeBranch } from '../merge.js'
+import { mergeScheduledBranch } from '../merge.js'
 import { branchesCollectionSlug } from '../types.js'
 
 export type ScheduleMergeTaskInput = {
@@ -41,10 +41,8 @@ type Args = {
  * would turn a deleted account into an unchecked one — the job fails instead, and a
  * failed job is a signal someone can act on.
  *
- * **What if the branch moved?** Queued change IDs that no longer exist are skipped:
- * `mergeBranch` matches the selection against what is pending, so a discarded or
- * already-merged change simply does not match. A schedule with no selection applies
- * whatever is pending when it fires, which is what "merge this branch at 9am" means.
+ * **What if another schedule ran first?** Skip changes it already applied.
+ * A schedule without a selection applies every remaining change.
  *
  * **What if main moved?** It proceeds. `main-moved` is advisory even interactively —
  * branch data wins outright (§16) — and failing would leave the branch unmerged with
@@ -138,11 +136,11 @@ export const getScheduleMergeTask = ({
     let result: MergeResult
 
     try {
-      result = await mergeBranch(req.payload, {
+      result = await mergeScheduledBranch({
         branch: input.branch,
         changes: input.changes?.length ? input.changes : undefined,
         closeBranch: Boolean(input.closeBranch),
-        overrideAccess: false,
+        payload: req.payload,
         req,
         user,
       })

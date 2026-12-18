@@ -106,13 +106,14 @@ export const useScheduleBranchMerge = ({
 
         await loadUpcoming()
         toast.success(t('general:deletedSuccessfully'))
+        await startRouteTransition(() => router.refresh())
       } catch (_err) {
         toast.error(t('error:unknown'))
       } finally {
         setIsScheduling(false)
       }
     },
-    [loadUpcoming, serverFunction, t],
+    [loadUpcoming, router, serverFunction, startRouteTransition, t],
   )
 
   return { cancelScheduledMerge, isScheduling, scheduleMerge }

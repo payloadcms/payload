@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { MergeBranchModalPhase, MergeMode } from './types.js'
 
+import { useBranch } from '../../providers/Branch/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { Button } from '../Button/index.js'
@@ -61,10 +62,16 @@ const getModalPhase = ({
 
 export const MergeBranchModal: React.FC = () => {
   const { closeMerge, target } = useMergeBranch()
+  const { branches } = useBranch()
   const { getEntityConfig } = useConfig()
   const { i18n, t } = useTranslation()
   const { isModalOpen } = useModal()
-  const [mode, setMode] = useState<MergeMode>('now')
+  const [selectedMode, setMode] = useState<MergeMode>()
+  // The refreshed branch includes running jobs that the cancellation list omits.
+  const branch = target && branches.find(({ name }) => name === target.branchName)
+  const isScheduled = branch?.isScheduled ?? target?.isScheduled ?? false
+  const initialMode = target?.isScheduled ? 'schedule' : 'now'
+  const mode = isScheduled ? 'schedule' : (selectedMode ?? initialMode)
   const [scheduledFor, setScheduledFor] = useState<Date | undefined>()
   const [closeBranch, setCloseBranch] = useState(false)
   const isOpen = isModalOpen(mergeBranchModalSlug)
@@ -87,7 +94,7 @@ export const MergeBranchModal: React.FC = () => {
     useMergeBranchAction(mergeActionArgs)
 
   const reset = useCallback(() => {
-    setMode('now')
+    setMode(undefined)
     setScheduledFor(undefined)
     setCloseBranch(false)
     clearUpcoming()
@@ -193,16 +200,17 @@ export const MergeBranchModal: React.FC = () => {
             closeBranch={closeBranch}
             dismiss={dismiss}
             isMerging={isMerging}
+            isScheduled={isScheduled}
             isScheduling={isScheduling}
             mode={mode}
             onCancelScheduledMerge={cancelScheduledMerge}
             onCloseBranchChange={() => setCloseBranch((previous) => !previous)}
             onModeChange={setMode}
             onScheduledForChange={setScheduledFor}
+            reviewURL={target.reviewURL}
             scheduledFor={scheduledFor}
             summary={summary}
             summaryChanges={summaryChanges}
-            target={target}
             upcoming={upcoming}
           />
         )}

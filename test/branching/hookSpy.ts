@@ -5,7 +5,7 @@ import type { Access, BranchMergeValidate, PayloadRequest } from 'payload'
  * without rebuilding the config.
  */
 export const hookSpy: {
-  afterChange?: (args: any) => void
+  afterChange?: (args: any) => Promise<void> | void
   allowRestrictedCreate?: boolean
   allowRestrictedLocalizedCreate?: boolean
   allowRestrictedNestedFieldWrite?: boolean

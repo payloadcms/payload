@@ -11,6 +11,7 @@ import type { FindOptions } from './local/find.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../../auth/types.js'
+import { assertBranchWritable } from '../../branching/assertBranchWritable.js'
 import { forkDocument } from '../../branching/forkDocument.js'
 import { assertBranchMergeValidationWriteAllowed } from '../../branching/mergeWriteGuard.js'
 import {
@@ -84,7 +85,7 @@ export const restoreVersionOperation = async <
     showHiddenFields,
   } = args
   let shouldCommit = false
-  const branch = resolveBranch({ req: req })
+  const branch = resolveBranch({ req })
   const isBranchableCollection =
     payload.config.branching?.branchableCollections.has(collectionConfig.slug) ?? false
   const isBranchingDocument = branch !== MAIN_BRANCH && isBranchableCollection
@@ -302,6 +303,10 @@ export const restoreVersionOperation = async <
     // Ensure status respects restoreAsDraft arg
     result._status = draftArg ? 'draft' : result._status
     const writeRestoredVersion = async (restored: JsonObject) => {
+      if (isBranchingDocument) {
+        await assertBranchWritable({ branch, req, shouldCheckCommitted: true })
+      }
+
       if (collectionConfig.upload) {
         result = restoreUploadDataFromDocument(result, restored, { clearMissing: true })
       }
@@ -436,14 +441,14 @@ export const restoreVersionOperation = async <
     }
 
     if (isBranchingDocument) {
-      refreshRequestDataLoader({ req: req })
+      refreshRequestDataLoader({ req })
     }
 
     return result
   } catch (error: unknown) {
     if (shouldCommit) {
       await killTransaction(req)
-      resetBranchState({ req: req })
+      resetBranchState({ req })
     }
 
     if (hasFileOperationScope) {

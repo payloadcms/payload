@@ -3,6 +3,7 @@ import type { MergeResult } from '../merge.js'
 import type { BranchOperation, MergeableChange, MergeWarning } from '../types.js'
 import type { BranchMergeValidationError } from '../validation.js'
 
+import { Forbidden } from '../../errors/Forbidden.js'
 import { createPayloadRequest } from '../../utilities/createPayloadRequest.js'
 import { assertBranchActionAccess } from '../assertBranchActionAccess.js'
 import { resolveEffectiveOperations } from '../effectiveOperations.js'
@@ -11,7 +12,7 @@ import {
   runMergeDependencyPreflight,
   runMergePreflight,
 } from '../preflight.js'
-import { withoutBranch } from '../resolveBranch.js'
+import { hasPendingBranchMerge, withoutBranch } from '../resolveBranch.js'
 import { selectBranchChanges } from '../selectBranchChanges.js'
 import {
   branchChangesCollectionSlug,
@@ -46,6 +47,7 @@ export const prepareMerge = async ({
   branch,
   dryRun,
   incomingReq,
+  isScheduled,
   overrideAccess,
   payload,
   selected,
@@ -54,6 +56,7 @@ export const prepareMerge = async ({
   branch: string
   dryRun: boolean
   incomingReq?: PayloadRequest
+  isScheduled: boolean
   overrideAccess: boolean
   payload: Payload
   selected?: (number | string)[]
@@ -83,6 +86,10 @@ export const prepareMerge = async ({
 
   if (!overrideAccess) {
     await assertBranchActionAccess({ action: 'mergeBranch', branchDoc, req })
+  }
+
+  if (!dryRun && !isScheduled && (await hasPendingBranchMerge({ branch, req }))) {
+    throw new Forbidden(req.t)
   }
 
   const cleanupRetry = dryRun

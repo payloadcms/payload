@@ -4,6 +4,7 @@ import type { BranchOperation, SanitizedBranchingConfig } from './types.js'
 import { getDataLoader } from '../collections/dataloader.js'
 import { extractRelationshipID } from '../utilities/extractRelationshipID.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
+import { buildPendingBranchMergeWhere } from './schedule/buildPendingBranchMergeWhere.js'
 import { branchesCollectionSlug, MAIN_BRANCH } from './types.js'
 
 /**
@@ -333,6 +334,25 @@ export const loadBranchRow = async ({
   }
 
   return row
+}
+
+/** A schedule can change between operations on the same request. */
+export const hasPendingBranchMerge = async ({
+  branch,
+  req,
+}: {
+  branch: string
+  req: PayloadRequest
+}): Promise<boolean> => {
+  const pending = await req.payload.db.findOne({
+    branch: false,
+    collection: 'payload-jobs',
+    req,
+    select: { id: true },
+    where: buildPendingBranchMergeWhere({ branch }),
+  })
+
+  return Boolean(pending)
 }
 
 /** Replaces the memoized branch row after something changed it. */

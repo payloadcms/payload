@@ -31,6 +31,7 @@ export const BranchChanges: React.FC<{
   historyPage?: number
   historyTotalPages?: number
   isClosed?: boolean
+  isScheduled?: boolean
   mergeEvents?: MergeEvent[]
   scheduledMerges?: ScheduledMerge[]
 }> = ({
@@ -40,6 +41,7 @@ export const BranchChanges: React.FC<{
   historyPage = 1,
   historyTotalPages = 1,
   isClosed = false,
+  isScheduled = false,
   mergeEvents = [],
   scheduledMerges = [],
 }) => {
@@ -90,10 +92,11 @@ export const BranchChanges: React.FC<{
       branchID,
       branchName,
       changes: changes.filter((change) => selected.has(change.id)),
+      isScheduled,
       selectedChangeIDs,
       totalChanges: changes.length,
     }),
-    [branchID, branchName, changes, selected, selectedChangeIDs],
+    [branchID, branchName, changes, isScheduled, selected, selectedChangeIDs],
   )
 
   const hasPending = changes.length > 0
@@ -118,17 +121,15 @@ export const BranchChanges: React.FC<{
               ? t('branching:branchHistory')
               : t('branching:reviewingChangedDocuments')}
         </h2>
-        {/* Closed branches take nothing further, and a branch with nothing pending
-            has nothing to take — in both cases the buttons would be a dead end.
-            Discard sits beside merge and is scoped by the same checkboxes: the two
-            are the same decision about the same set, pointed in opposite directions. */}
         {hasPending && !isClosed && (
           <div className={`${baseClass}__actions`}>
-            <DiscardChangesButton
-              branchID={branchID}
-              selectedChangeIDs={selectedChangeIDs}
-              totalChanges={changes.length}
-            />
+            {!isScheduled && (
+              <DiscardChangesButton
+                branchID={branchID}
+                selectedChangeIDs={selectedChangeIDs}
+                totalChanges={changes.length}
+              />
+            )}
             <MergeChangesButton disabled={!selected.size} target={mergeTarget} />
           </div>
         )}

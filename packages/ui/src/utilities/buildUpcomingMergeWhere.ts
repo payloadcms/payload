@@ -1,17 +1,23 @@
 import type { Where } from 'payload'
 
-/**
- * Builds the query for a branch's upcoming scheduled merges.
- *
- * This client-safe helper mirrors `buildUpcomingScheduleWhere`: the same jobs
- * collection shape, filtered by the branch name carried in the job input.
- */
+import { buildPendingBranchMergeWhere } from 'payload/shared'
+
+/** The branch page also loads running jobs to keep the branch read-only. */
+export const hasActiveMergeLease = ({
+  processingUntil,
+}: {
+  processingUntil?: Date | null | string
+}): boolean => Boolean(processingUntil && new Date(processingUntil).getTime() > Date.now())
+
+/** Jobs that can still be canceled, including overdue jobs waiting for a worker. */
 export const buildUpcomingMergeWhere = ({ branchName }: { branchName: string }): Where => ({
   and: [
-    { taskSlug: { equals: 'scheduleMerge' } },
-    { completedAt: { exists: false } },
-    { processingUntil: { exists: false } },
-    { waitUntil: { greater_than: new Date() } },
-    { 'input.branch': { equals: branchName } },
+    buildPendingBranchMergeWhere({ branch: branchName }),
+    {
+      or: [
+        { processingUntil: { exists: false } },
+        { processingUntil: { less_than_equal: new Date().toISOString() } },
+      ],
+    },
   ],
 })

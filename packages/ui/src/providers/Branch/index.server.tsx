@@ -1,7 +1,7 @@
 import type { PayloadRequest } from 'payload'
 
 import { resolveBranch } from 'payload'
-import { branchesCollectionSlug, MAIN_BRANCH } from 'payload/shared'
+import { branchesCollectionSlug, buildPendingBranchMergeWhere, MAIN_BRANCH } from 'payload/shared'
 import React from 'react'
 
 import type { BranchOption } from './index.js'
@@ -74,18 +74,12 @@ export const RenderBranchProvider = async ({
       const { docs: scheduled } = await payload.find({
         collection: 'payload-jobs',
         depth: 0,
-        limit: 100,
+        limit: 0,
         overrideAccess: true,
         pagination: false,
         req,
         select: { input: true },
-        where: {
-          and: [
-            { taskSlug: { equals: 'scheduleMerge' } },
-            // eslint-disable-next-line react/purity -- This async server component queries schedules relative to the current request.
-            { waitUntil: { greater_than: new Date() } },
-          ],
-        },
+        where: buildPendingBranchMergeWhere({}),
       })
 
       scheduledNames = new Set(

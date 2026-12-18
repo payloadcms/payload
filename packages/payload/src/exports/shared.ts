@@ -13,6 +13,7 @@ export { extractBearerToken, extractJWT } from '../auth/extractJWT.js'
 export { getLoginOptions } from '../auth/getLoginOptions.js'
 export { addSessionToUser, removeExpiredSessions } from '../auth/sessions.js'
 
+export { buildPendingBranchMergeWhere } from '../branching/schedule/buildPendingBranchMergeWhere.js'
 export {
   branchChangesCollectionSlug,
   branchesCollectionSlug,

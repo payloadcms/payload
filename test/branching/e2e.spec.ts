@@ -1453,6 +1453,79 @@ test.describe('Branching', () => {
       await deleteScheduledJobs()
     })
 
+    async function createScheduledPost() {
+      await switchBranch({ name: branchName, page })
+      await gotoAndWaitForForm(page, withCurrentBranch({ page, href: postsURL.create }))
+      await page.locator('#field-title').fill('Scheduled post')
+      await saveDocAndAssert(page)
+      await expect(page).not.toHaveURL(/\/create/)
+
+      return page.url()
+    }
+
+    async function createPostAndScheduleMerge() {
+      const editURL = await createScheduledPost()
+
+      await gotoBranchView()
+      await openMergeModal()
+      await scheduleFromModal('12/31/2030 9:00 AM')
+      await expect(page.locator('.scheduled-merges__banner')).toBeVisible()
+
+      return editURL
+    }
+
+    test('should show scheduled branch content as read-only until cancellation', async () => {
+      const editURL = await createPostAndScheduleMerge()
+
+      await expect(page.getByRole('button', { name: /Discard/ })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Merge changes' })).toHaveCount(0)
+
+      await page.goto(editURL)
+      await expect(page.locator('#field-title')).toHaveValue('Scheduled post')
+      await expect(page.locator('#field-title')).not.toBeEditable()
+      await expect(page.locator('#action-save')).toBeHidden()
+      await expect(page.locator('.branch-selector__trigger')).toHaveAccessibleName(
+        /Scheduled to merge/,
+      )
+
+      await page.goto(withCurrentBranch({ page, href: postsURL.list }))
+      await expect(page.getByText('Scheduled post', { exact: true })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Create New' })).toHaveCount(0)
+
+      await gotoBranchView()
+      await page.getByRole('button', { name: 'Manage', exact: true }).press('Enter')
+      await page.getByRole('button', { name: 'Cancel merge' }).press('Enter')
+      await expect(page.locator('.scheduled-merges__banner')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Merge changes' })).toBeEnabled()
+
+      await page.goto(editURL)
+      await expect(page.locator('#field-title')).toBeEditable()
+      await expect(page.locator('#action-save')).toBeVisible()
+    })
+
+    test('should let a keyboard user find and cancel a merge without a date', async () => {
+      await createScheduledPost()
+      await payload.create({
+        collection: 'payload-jobs',
+        data: { input: { branch: branchName }, taskSlug: 'scheduleMerge' },
+        overrideAccess: true,
+      })
+
+      await gotoBranchView()
+      await expect(page.locator('.scheduled-merges__banner')).toContainText('Scheduled to merge')
+      await page.getByRole('button', { name: 'Schedule another merge' }).press('Enter')
+      await expect(page.locator('.merge-branch-modal__upcoming-row')).toContainText(
+        'No date selected',
+      )
+      await page.keyboard.press('Escape')
+
+      await page.getByRole('button', { name: 'Manage', exact: true }).press('Enter')
+      await expect(page.locator('.scheduled-merges__manage-row')).toContainText('No date selected')
+      await page.getByRole('button', { name: 'Cancel merge' }).press('Enter')
+      await expect(page.locator('.scheduled-merges__banner')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Merge changes' })).toBeEnabled()
+    })
+
     test('should render every schedule on a branch', async () => {
       await payload.create({ branch: branchName, collection: postsSlug, data: { title: 'Treat' } })
 
@@ -1460,9 +1533,8 @@ test.describe('Branching', () => {
       await openMergeModal()
       await scheduleFromModal('12/31/2030 9:00 AM')
 
-      // Scheduling does not end the branch, so a second one is a legitimate move:
-      // schedule a merge, keep working, schedule another.
-      await openMergeModal()
+      await page.getByRole('button', { name: 'Schedule another merge' }).click()
+      await expect(page.getByRole('radio', { name: 'Merge now' })).toBeDisabled()
       await scheduleFromModal('01/31/2031 9:00 AM')
 
       await expect(page.locator('.scheduled-merges__schedule')).toHaveCount(2)
@@ -1471,6 +1543,43 @@ test.describe('Branching', () => {
       await expect(page.locator('.scheduled-merges__banner .pill')).toContainText('2')
 
       await deleteScheduledJobs()
+    })
+
+    test('should enable Merge now in the open dialog only after canceling the last scheduled merge', async () => {
+      await createPostAndScheduleMerge()
+      await payload.create({
+        collection: 'payload-jobs',
+        data: {
+          input: { branch: branchName },
+          taskSlug: 'scheduleMerge',
+          waitUntil: new Date('2031-01-31').toISOString(),
+        },
+        overrideAccess: true,
+      })
+      await page.getByRole('button', { name: 'Schedule another merge' }).click()
+
+      const dialog = page.locator('.merge-branch-modal')
+      const mergeNow = dialog.getByRole('radio', { name: 'Merge now' })
+      const schedules = dialog.locator('.merge-branch-modal__upcoming-row')
+
+      await expect(schedules).toHaveCount(2)
+      await schedules.first().getByRole('button', { name: 'Cancel' }).click()
+      await expect(schedules).toHaveCount(1)
+      await expect(mergeNow).toBeDisabled()
+
+      const cancelLast = schedules.getByRole('button', { name: 'Cancel' })
+
+      await expect(cancelLast).toBeEnabled()
+      await cancelLast.press('Enter')
+      await expect(schedules).toHaveCount(0)
+      await expect(mergeNow).toBeEnabled()
+      await expect(dialog.getByRole('radio', { name: 'Schedule merge' })).toBeChecked()
+      await mergeNow.press('Space')
+      await expect(mergeNow).toBeChecked()
+      await expect(dialog.getByRole('button', { exact: true, name: 'Merge' })).toBeEnabled()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.scheduled-merges__banner')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Merge changes' })).toBeEnabled()
     })
 
     test('should cancel a scheduled merge from the branch view', async () => {

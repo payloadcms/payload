@@ -17,6 +17,10 @@ export type DeferredCleanupScope = {
 }
 
 const callbacksByDatabase = new WeakMap<object, Map<TransactionID, TransactionCallbackEntry[]>>()
+const commitChecksByDatabase = new WeakMap<
+  object,
+  Map<TransactionID, Map<string, TransactionCallback>>
+>()
 const rollbackCallbacksByDatabase = new WeakMap<
   object,
   Map<TransactionID, TransactionCallbackEntry[]>
@@ -116,6 +120,46 @@ const resolveTransactionID = async ({
 }): Promise<TransactionID | undefined> =>
   req.transactionID instanceof Promise ? await req.transactionID : req.transactionID
 
+/** Check once per key just before commit, or immediately for an untransactional write. */
+export const checkBeforeTransactionCommit = async ({
+  callback,
+  key,
+  req,
+}: {
+  callback: TransactionCallback
+  key: string
+  req: PayloadRequest
+}): Promise<void> => {
+  const transactionID = await resolveTransactionID({ req })
+
+  if (transactionID === undefined || transactionID === null) {
+    return callback()
+  }
+
+  const database = req.payload.db
+  const transactions = commitChecksByDatabase.get(database) ?? new Map()
+  const checks = transactions.get(transactionID) ?? new Map()
+
+  checks.set(key, callback)
+  transactions.set(transactionID, checks)
+  commitChecksByDatabase.set(database, transactions)
+}
+
+export const runTransactionCommitChecks = async ({
+  req,
+  transactionID,
+}: {
+  req: MarkRequired<Partial<PayloadRequest>, 'payload'>
+  transactionID: TransactionID
+}): Promise<void> => {
+  const checks = commitChecksByDatabase.get(req.payload.db)?.get(transactionID)
+  if (checks) {
+    for (const check of checks.values()) {
+      await check()
+    }
+  }
+}
+
 export const scheduleAfterTransactionCommit = async ({
   callback,
   req,
@@ -182,6 +226,7 @@ export const runTransactionCommitCallbacks = async ({
   transactionID: TransactionID
 }): Promise<void> => {
   const callbacksByTransaction = callbacksByDatabase.get(req.payload.db)
+  commitChecksByDatabase.get(req.payload.db)?.delete(transactionID)
   const callbacks = callbacksByTransaction?.get(transactionID) ?? []
   const scopedCallbacks = closeTransactionScopes({ req, transactionID })
 
@@ -206,6 +251,7 @@ export const clearTransactionCommitCallbacks = ({
   transactionID: TransactionID
 }): void => {
   const callbacksByTransaction = callbacksByDatabase.get(req.payload.db)
+  commitChecksByDatabase.get(req.payload.db)?.delete(transactionID)
 
   closeTransactionScopes({ req, transactionID })
   callbacksByTransaction?.delete(transactionID)
