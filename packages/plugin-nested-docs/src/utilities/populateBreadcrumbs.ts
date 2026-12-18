@@ -1,6 +1,6 @@
 import type { Data, Document, PayloadRequest, SanitizedCollectionConfig } from 'payload'
 
-import { ValidationError } from 'payload'
+import { generateFrontendURL, ValidationError } from 'payload'
 
 import type { Breadcrumb, GenerateLabel } from '../types.js'
 
@@ -99,12 +99,13 @@ export const populateBreadcrumbs = async ({
   if (collection.generateFrontendURL) {
     await Promise.all(
       breadcrumbs.map(async (breadcrumb, i) => {
-        const frontendURL = await req.payload.generateFrontendURL({
+        const frontendURL = await generateFrontendURL({
           collection: collection.slug,
           doc: {
             ...allParentDocuments[i],
             [breadcrumbsFieldName]: breadcrumbs.slice(0, i + 1),
           },
+          payload: req.payload,
           req,
         })
 
