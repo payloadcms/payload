@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import dotenv from 'dotenv'
+import { randomBytes } from 'node:crypto'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -101,6 +102,46 @@ test.describe('storage-s3 client uploads E2E', () => {
       fileName: 'ios-image.jpeg',
       history: await getToastHistory(),
     })
+  })
+
+  test('should start uploading a file of 8 MiB or more as soon as it is picked', async () => {
+    test.setTimeout(TEST_TIMEOUT_LONG)
+
+    // Over the default 8 MiB upload session threshold, under this config's 10 MB size limit.
+    const fileSize = 9 * 1024 * 1024
+    const sessionRequests: string[] = []
+    const recordSessionRequest = (request: { method: () => string; url: () => string }) => {
+      if (new URL(request.url()).pathname.includes('/payload-upload-sessions')) {
+        sessionRequests.push(`${request.method()} ${new URL(request.url()).pathname}`)
+      }
+    }
+
+    page.on('request', recordSessionRequest)
+
+    try {
+      await gotoAndWaitForForm(page, mediaURL.create)
+
+      // Recorded, not read live: a fast upload can finish and remove its toast between checks.
+      const getToastHistory = await recordToastHistory({ page })
+
+      await page.setInputFiles('input[type="file"]', {
+        name: 'nine-mib.bin',
+        buffer: randomBytes(fileSize),
+        mimeType: 'application/octet-stream',
+      })
+
+      // The upload runs before Save is pressed.
+      await expect
+        .poll(async () => (await getToastHistory()).some((text) => text.includes('nine-mib.bin')), {
+          timeout: POLL_TOPASS_TIMEOUT,
+        })
+        .toBe(true)
+      await expect.poll(() => sessionRequests.some((call) => call.startsWith('POST'))).toBe(true)
+
+      await saveDocAndAssert(page)
+    } finally {
+      page.off('request', recordSessionRequest)
+    }
   })
 
   test('should upload file directly to S3, not through the Payload server', async ({ browser }) => {
