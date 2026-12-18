@@ -604,7 +604,11 @@ describe('Trash', () => {
       test('Should show `trash` and doc name in breadcrumbs', async ({ page }) => {
         await page.goto(postsUrl.trashEdit(trashedPostDocOne.id))
 
-        await expect(page.locator('.step-nav.app-header__step-nav a').nth(2)).toContainText('Trash')
+        await expect(
+          page
+            .locator('.step-nav.app-header__step-nav')
+            .getByRole('link', { name: 'Trash', exact: true }),
+        ).toBeVisible()
         await expect(page.locator('.step-nav.app-header__step-nav .step-nav__last')).toContainText(
           'Trashed Post',
         )
@@ -621,7 +625,10 @@ describe('Trash', () => {
       }) => {
         await page.goto(postsUrl.trashEdit(trashedPostDocOne.id))
 
-        await page.locator('.step-nav.app-header__step-nav a').nth(2).click()
+        await page
+          .locator('.step-nav.app-header__step-nav')
+          .getByRole('link', { name: 'Trash', exact: true })
+          .click()
 
         await expect(page).toHaveURL(/\/admin\/collections\/posts\/trash/)
       })
@@ -900,7 +907,11 @@ describe('Trash', () => {
 
         await page.getByRole('link', { name: 'Versions' }).click()
 
-        await expect(page.locator('.step-nav.app-header__step-nav a').nth(2)).toContainText('Trash')
+        await expect(
+          page
+            .locator('.step-nav.app-header__step-nav')
+            .getByRole('link', { name: 'Trash', exact: true }),
+        ).toBeVisible()
         await expect(page.locator('.step-nav.app-header__step-nav .step-nav__last')).toContainText(
           'Versions',
         )
@@ -952,12 +963,19 @@ describe('Trash', () => {
 
         await page.getByRole('link', { name: 'Versions' }).click()
 
-        await expect(page.locator('.step-nav.app-header__step-nav a').nth(2)).toContainText('Trash')
+        await expect(
+          page
+            .locator('.step-nav.app-header__step-nav')
+            .getByRole('link', { name: 'Trash', exact: true }),
+        ).toBeVisible()
         await expect(page.locator('.step-nav.app-header__step-nav .step-nav__last')).toContainText(
           'Versions',
         )
 
-        await page.locator('.step-nav.app-header__step-nav a').nth(3).click()
+        await page
+          .locator('.step-nav.app-header__step-nav')
+          .getByRole('link', { name: 'Post 1', exact: true })
+          .click()
 
         await expect(page.locator('.step-nav.app-header__step-nav .step-nav__last')).toContainText(
           'Post 1',
@@ -1013,7 +1031,11 @@ describe('Trash', () => {
         // Click on the first version link
         await page.locator('.versions table tbody tr td.cell-updatedAt a').first().click()
 
-        await expect(page.locator('.step-nav.app-header__step-nav a').nth(2)).toContainText('Trash')
+        await expect(
+          page
+            .locator('.step-nav.app-header__step-nav')
+            .getByRole('link', { name: 'Trash', exact: true }),
+        ).toBeVisible()
         await expect
           .poll(async () => {
             const text = await page
@@ -1068,7 +1090,11 @@ describe('Trash', () => {
 
         await page.getByRole('link', { name: 'API' }).click()
 
-        await expect(page.locator('.step-nav.app-header__step-nav a').nth(2)).toContainText('Trash')
+        await expect(
+          page
+            .locator('.step-nav.app-header__step-nav')
+            .getByRole('link', { name: 'Trash', exact: true }),
+        ).toBeVisible()
         await expect(page.locator('.step-nav.app-header__step-nav .step-nav__last')).toContainText(
           'API',
         )
@@ -1119,12 +1145,19 @@ describe('Trash', () => {
         await page.getByRole('link', { name: 'API' }).waitFor({ state: 'visible' })
         await page.getByRole('link', { name: 'API' }).click()
 
-        await expect(page.locator('.step-nav.app-header__step-nav a').nth(2)).toContainText('Trash')
+        await expect(
+          page
+            .locator('.step-nav.app-header__step-nav')
+            .getByRole('link', { name: 'Trash', exact: true }),
+        ).toBeVisible()
         await expect(page.locator('.step-nav.app-header__step-nav .step-nav__last')).toContainText(
           'API',
         )
 
-        await page.locator('.step-nav.app-header__step-nav a').nth(3).click()
+        await page
+          .locator('.step-nav.app-header__step-nav')
+          .getByRole('link', { name: 'Post 1', exact: true })
+          .click()
 
         await expect(page.locator('.step-nav.app-header__step-nav .step-nav__last')).toContainText(
           'Post 1',

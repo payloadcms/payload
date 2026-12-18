@@ -253,7 +253,8 @@ describe('Document View', () => {
     test('List drawer should not effect underlying breadcrumbs', async () => {
       await navigateToDoc(page, postsUrl)
 
-      await expect(page.locator('.step-nav.app-header__step-nav a').nth(1)).toHaveText('Posts')
+      const collection = page.locator('.app-header__step-nav .step-nav__switcher button')
+      await expect(collection).toHaveText('Posts')
 
       await page.locator('#field-upload button.upload__listToggler').click()
       await expect(page.locator('[id^=list-drawer_1_]')).toBeVisible()
@@ -263,7 +264,7 @@ describe('Document View', () => {
         page.locator('.step-nav.app-header__step-nav .step-nav__last'),
       ).not.toContainText('Uploads')
 
-      await expect(page.locator('.step-nav.app-header__step-nav a').nth(1)).toHaveText('Posts')
+      await expect(collection).toHaveText('Posts')
     })
   })
 

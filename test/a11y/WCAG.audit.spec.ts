@@ -6922,13 +6922,21 @@ test.describe('WCAG 2.2 Level AA', () => {
             await workflowPage.keyboard.type(value)
             const breadcrumb = workflowPage
               .locator('.step-nav')
-              .getByRole('link', { name: 'Posts', exact: true })
+              .getByRole('button', { name: 'Posts', exact: true })
 
             await tabToWorkflowControl({
               control: breadcrumb,
               direction: 'Shift+Tab',
               page: workflowPage,
             })
+            await workflowPage.keyboard.press('Enter')
+            const switcher = workflowPage.getByRole('dialog', { name: 'Posts', exact: true })
+            await expect(switcher.getByRole('textbox')).toBeFocused()
+            await workflowPage.keyboard.type('Posts')
+            await workflowPage.keyboard.press('ArrowDown')
+            await expect(
+              switcher.getByRole('menuitem', { name: 'Posts', exact: true }),
+            ).toBeFocused()
             await workflowPage.keyboard.press('Enter')
             const dialog = workflowPage.getByRole('dialog', {
               name: 'Leave without saving',

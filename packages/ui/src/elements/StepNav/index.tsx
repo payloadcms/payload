@@ -127,6 +127,9 @@ const StepNav: React.FC<{
       return (
         <span className={`${itemClassName} ${baseClass}__switcher`}>
           <BreadcrumbSwitcher
+            currentDestinationHref={
+              item.url?.split(/[?#]/, 1)[0] === activeEntityHref ? item.url : undefined
+            }
             currentHref={activeEntityHref}
             isCurrentPage={isCurrent}
             label={StepLabel}

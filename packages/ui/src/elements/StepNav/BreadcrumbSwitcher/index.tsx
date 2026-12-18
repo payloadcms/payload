@@ -18,10 +18,12 @@ import { SearchInput } from '../../Search/SearchInput/index.js'
 import './index.css'
 
 export function BreadcrumbSwitcher({
+  currentDestinationHref,
   currentHref,
   isCurrentPage,
   label,
 }: {
+  currentDestinationHref?: string
   currentHref: string
   isCurrentPage?: boolean
   label: string
@@ -59,8 +61,10 @@ export function BreadcrumbSwitcher({
 
     return (
       <PopupList.Button
-        ariaCurrent={isCurrent ? (href === pathname ? 'page' : 'location') : undefined}
-        href={href}
+        ariaCurrent={
+          isCurrent ? (isCurrentPage && href === pathname ? 'page' : 'location') : undefined
+        }
+        href={isCurrent ? (currentDestinationHref ?? href) : href}
         icon={isCurrent ? <CheckIcon size={16} /> : undefined}
         key={href}
       >

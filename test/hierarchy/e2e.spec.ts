@@ -315,9 +315,8 @@ test.describe('Hierarchy Sidebar', () => {
       const stepNav = page.locator('.step-nav')
 
       await page.goto(organizationsURL.hierarchy)
-      await expect(
-        stepNav.getByRole('link', { name: 'Organizations', exact: true }),
-      ).toHaveAttribute('href', '/admin/collections/organizations?view=hierarchy')
+      const collection = stepNav.getByRole('button', { name: 'Organizations', exact: true })
+      await expect(collection).toBeVisible()
 
       await page.getByRole('link', { name: 'Acme Corp', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
@@ -368,7 +367,14 @@ test.describe('Hierarchy Sidebar', () => {
       await expect(stepNav).not.toContainText('Engineering Division')
       await expect(stepNav).not.toContainText('Frontend Team')
 
-      await stepNav.getByRole('link', { name: 'Organizations', exact: true }).press('Enter')
+      await collection.press('Enter')
+      const collectionRoot = stepNav.getByRole('menuitem', { name: 'Organizations', exact: true })
+      await expect(collectionRoot).toHaveAttribute('aria-current', 'location')
+      await expect(collectionRoot).toHaveAttribute(
+        'href',
+        '/admin/collections/organizations?view=hierarchy',
+      )
+      await collectionRoot.press('Enter')
       await expect(page).toHaveURL(/[?&]view=hierarchy(?:&|$)/)
       await expect.poll(() => new URL(page.url()).searchParams.has('parent')).toBe(false)
       await expect(page.getByRole('button', { name: 'By Organization' })).toBeDisabled()

@@ -1060,12 +1060,19 @@ describe('General', () => {
     test('breadcrumbs — should navigate from document to collection', async () => {
       const { id } = await createPost()
       await page.goto(postsUrl.edit(id))
-      const collectionBreadcrumb = page.locator(
-        `.step-nav a[href="${formatAdminURL({ adminRoute, includeBasePath: true, path: `/collections/${postsCollectionSlug}` })}"]`,
+      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
+      await breadcrumb.getByRole('button', { name: slugPluralLabel, exact: true }).click()
+      const collection = breadcrumb.getByRole('menuitem', { name: slugPluralLabel, exact: true })
+      await expect(collection).toHaveAttribute(
+        'href',
+        formatAdminURL({
+          adminRoute,
+          includeBasePath: true,
+          path: `/collections/${postsCollectionSlug}`,
+        }),
       )
-      await expect(collectionBreadcrumb).toBeVisible()
-      await expect(collectionBreadcrumb).toHaveText(slugPluralLabel)
-      expect(page.url()).toContain(postsUrl.list)
+      await collection.click()
+      await expect(page).toHaveURL((url) => url.pathname === new URL(postsUrl.list).pathname)
     })
 
     test('should replace history when adding query params to the URL and not push a new entry', async () => {
@@ -1555,7 +1562,9 @@ describe('General', () => {
       const newTitle = 'new title'
       await page.locator('#field-title').fill(newTitle)
 
-      await page.locator(`header.app-header a[href="/admin/collections/posts"]`).click()
+      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
+      await breadcrumb.getByRole('button', { name: slugPluralLabel, exact: true }).click()
+      await breadcrumb.getByRole('menuitem', { name: slugPluralLabel, exact: true }).click()
 
       // Locate the modal container
       const modalContainer = page.locator('.payload__modal-container')
@@ -1578,12 +1587,14 @@ describe('General', () => {
     const newTitle = 'new title'
     await page.locator('#field-title').fill(newTitle)
 
+    const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true })
+    await breadcrumb.getByRole('button', { name: slugPluralLabel, exact: true }).click()
+    const collection = breadcrumb.getByRole('menuitem', { name: slugPluralLabel, exact: true })
+
     // Open link in a new tab by holding down the Meta or Control key
     const [newPage] = await Promise.all([
       page.context().waitForEvent('page'),
-      page
-        .locator(`header.app-header a[href="/admin/collections/posts"]`)
-        .click({ modifiers: ['ControlOrMeta'] }),
+      collection.click({ modifiers: ['ControlOrMeta'] }),
     ])
 
     // Wait for navigation to complete in the new tab and ensure correct URL
