@@ -962,27 +962,41 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
         expect(second.slug).toBe('slug-autosave-2')
       })
 
-      test('should skip a localized fallback slug still held by a published doc when its latest draft changed it', async ({
+      test('should skip a localized fallback slug still held by the main row after autosaving a draft', async ({
         payload,
       }) => {
         const first = await payload.create({
           collection: 'slug-autosave',
+          draft: true,
           data: {},
           locale: 'en',
           overrideAccess: true,
         })
+
         created.push(first.id)
         expect(first.localizedSlug).toBe('slug-autosave-1')
 
-        // Updating the draft changes the latest version's localizedSlug while the published doc still holds `slug-autosave-1`.
-        await payload.update({
+        const autosaved = await payload.update({
           collection: 'slug-autosave',
           id: first.id,
+          autosave: true,
           draft: true,
-          data: { localizedSlug: 'renamed-localized-draft-slug' },
+          data: { localizedTitle: 'Portugal', localizedSlug: 'portugal' },
           locale: 'en',
           overrideAccess: true,
         })
+
+        expect(autosaved.localizedSlug).toBe('portugal')
+
+        const persisted = await payload.findByID({
+          collection: 'slug-autosave',
+          id: first.id,
+          draft: false,
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        expect(persisted.localizedSlug).toBe('slug-autosave-1')
 
         const second = await payload.create({
           collection: 'slug-autosave',
@@ -991,6 +1005,7 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
           locale: 'en',
           overrideAccess: true,
         })
+
         created.push(second.id)
         expect(second.localizedSlug).toBe('slug-autosave-2')
       })
