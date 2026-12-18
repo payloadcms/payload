@@ -1,4 +1,4 @@
-import type { PayloadRequest } from 'payload'
+import type { PayloadRequest, WithFrontendURL } from 'payload'
 
 import { generateFrontendURL } from 'payload'
 
@@ -18,7 +18,7 @@ export const getFrontendURL = async ({
   data: Record<string, unknown>
   globalSlug?: string
   req: PayloadRequest
-}): Promise<null | string> => {
+}): Promise<WithFrontendURL['frontendURL']> => {
   try {
     if (collectionSlug) {
       return await generateFrontendURL({ collection: collectionSlug, doc: data, req })
