@@ -481,6 +481,42 @@ function runPopupTests({ isShadowRoot }: { isShadowRoot: boolean }) {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  test('should let ArrowLeft move the caret in a submenu search field', async () => {
+    const screen = await render(
+      <Popup button="Actions" popupType="menu">
+        <Popup
+          button="More actions"
+          popupType="menu"
+          scrollArrows
+          scrollHeader={<input aria-label="Search actions" defaultValue="abc" />}
+        >
+          <PopupList.Button onClick={() => {}}>Nested action</PopupList.Button>
+        </Popup>
+      </Popup>,
+      { wrapper: Root },
+    )
+
+    await screen.getByRole('button', { name: 'Actions', exact: true }).click()
+    const trigger = screen.getByRole('menuitem', { name: 'More actions' })
+
+    await trigger.click()
+    const search = screen.getByRole('textbox', { name: 'Search actions' })
+
+    await expectFocus({ locator: search })
+    const input = search.element() as HTMLInputElement
+
+    input.setSelectionRange(2, 2)
+    await userEvent.keyboard('{ArrowLeft}')
+    await expectFocus({ locator: search })
+    expect(input.selectionStart).toBe(1)
+
+    await userEvent.keyboard('{ArrowDown}')
+    await expectFocus({ locator: screen.getByRole('menuitem', { name: 'Nested action' }) })
+    await userEvent.keyboard('{ArrowLeft}')
+    await expectFocus({ locator: trigger })
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
   test('should notify each searchable menu once when tabbing out of the menu chain', async () => {
     const onClose = vi.fn()
     const onNestedClose = vi.fn()

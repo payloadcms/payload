@@ -453,7 +453,7 @@ export const Popup: React.FC<PopupProps> = (props) => {
       let onTop = verticalAlign === 'top'
 
       if (scrollArrows) {
-        // As in Figma Menu V2, try the opposite side first, then shift the
+        // Try the opposite side if the preferred side is too small. Shift the
         // viewport-capped panel into view when neither side fits.
         const topIfAbove = triggerRect.top - popupRect.height - offset
         const topIfBelow = triggerRect.bottom + offset
@@ -786,7 +786,8 @@ export const Popup: React.FC<PopupProps> = (props) => {
 
     // /////////////////////////////////////
     // Focus Management
-    // Searchable popups focus their input for both pointer and keyboard activation.
+    // To avoid unwanted highlights, only autofocus on pointer open if there's a scroll header.
+    // Popups with a header focus its first tabbable control or fall back to the first menu item.
     // Other popups only move focus on keyboard activation.
     // /////////////////////////////////////
 
