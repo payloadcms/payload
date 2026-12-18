@@ -2653,6 +2653,45 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
     })
 
     test.describe('nested arrays', () => {
+      test('should clear blocks omitted from a replacement row in a localized array', async ({
+        payload,
+      }) => {
+        const collection = 'nested-arrays'
+        const { id } = await payload.db.create({
+          collection,
+          data: {
+            arrayWithBlocks: {
+              en: [
+                {
+                  id: '000000000000000000000001',
+                  blocksWithinArray: [{ id: '000000000000000000000002', blockType: 'someBlock' }],
+                },
+              ],
+            },
+          },
+        })
+
+        try {
+          await payload.db.updateOne({
+            id,
+            collection,
+            data: { arrayWithBlocks: { en: [{ id: '000000000000000000000003' }] } },
+          })
+
+          const updated = await payload.findByID({
+            id,
+            collection,
+            locale: 'en',
+            overrideAccess: true,
+          })
+
+          expect(updated.arrayWithBlocks).toHaveLength(1)
+          expect(updated.arrayWithBlocks?.[0]?.blocksWithinArray ?? []).toEqual([])
+        } finally {
+          await payload.db.deleteOne({ collection, where: { id: { equals: id } } })
+        }
+      })
+
       test('should not duplicate block rows for blocks within localized array fields', async ({
         payload,
       }) => {

@@ -80,6 +80,7 @@ runs:
       shell: bash
       run: |
         supabase init
+        trap 'sudo ss -tanp "sport = :54322" || true' ERR
         # Tests connect directly to Postgres on 54322 (see test/dbAdapters.ts), so exclude every
         # other service. This kills the flaky edge-runtime container whose Deno-dependency boot
         # fails health checks with a 502 on CI, and slashes startup time/RAM.
