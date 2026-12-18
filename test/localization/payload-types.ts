@@ -423,6 +423,8 @@ export interface LocalizedDateField {
   id: string;
   localizedDate?: string | null;
   date?: string | null;
+  count?: number | null;
+  active?: boolean | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1389,6 +1391,8 @@ export interface LocalizedFieldAccessSelect<T extends boolean = true> {
 export interface LocalizedDateFieldsSelect<T extends boolean = true> {
   localizedDate?: T;
   date?: T;
+  count?: T;
+  active?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
