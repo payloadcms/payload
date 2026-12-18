@@ -449,55 +449,63 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
         const collection = getEntityConfig({ collectionSlug: relation })
         const fieldToSelect = collection?.admin?.useAsTitle || 'id'
 
-        const query = {
-          depth: 0,
-          draft: true,
-          limit: idsToLoad.length,
-          locale,
-          select: {
-            ...selectOptionFields,
-            [fieldToSelect]: true,
-          },
-          where: {
-            id: {
-              in: idsToLoad,
-            },
-          },
-        }
-
         if (!errorLoading) {
-          const response = await fetch(
-            formatAdminURL({
-              apiRoute: api,
-              path: `/${relation}`,
-            }),
-            {
-              body: qs.stringify(query),
-              credentials: 'include',
-              headers: {
-                'Accept-Language': i18n.language,
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Payload-HTTP-Method-Override': 'GET',
+          // Keep each query under qs's default 1000-parameter limit: a long hasMany
+          // relationship list would otherwise drop every id after ~996.
+          const idsChunkSize = 250
+
+          for (let index = 0; index < idsToLoad.length; index += idsChunkSize) {
+            const idsChunk = idsToLoad.slice(index, index + idsChunkSize)
+
+            const query = {
+              depth: 0,
+              draft: true,
+              limit: idsChunk.length,
+              locale,
+              select: {
+                ...selectOptionFields,
+                [fieldToSelect]: true,
               },
-              method: 'POST',
-            },
-          )
-          let docs = []
+              where: {
+                id: {
+                  in: idsChunk,
+                },
+              },
+            }
 
-          if (response.ok) {
-            const data = await response.json()
-            docs = data.docs
+            const response = await fetch(
+              formatAdminURL({
+                apiRoute: api,
+                path: `/${relation}`,
+              }),
+              {
+                body: qs.stringify(query),
+                credentials: 'include',
+                headers: {
+                  'Accept-Language': i18n.language,
+                  'Content-Type': 'application/x-www-form-urlencoded',
+                  'X-Payload-HTTP-Method-Override': 'GET',
+                },
+                method: 'POST',
+              },
+            )
+            let docs = []
+
+            if (response.ok) {
+              const data = await response.json()
+              docs = data.docs
+            }
+
+            dispatchOptions({
+              type: 'ADD',
+              collection,
+              config,
+              docs,
+              i18n,
+              ids: idsChunk,
+              sort: true,
+            })
           }
-
-          dispatchOptions({
-            type: 'ADD',
-            collection,
-            config,
-            docs,
-            i18n,
-            ids: idsToLoad,
-            sort: true,
-          })
         }
       }
     }, Promise.resolve())
