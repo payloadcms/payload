@@ -85,7 +85,7 @@ export async function getJoinedHierarchyDocuments({
 
   if (
     isMongo &&
-    !hasCompatibleMongoFields({ configs: targets.map(({ config }) => config), fieldName })
+    !hasCompatibleFields({ configs: targets.map(({ config }) => config), fieldName })
   ) {
     return undefined
   }
@@ -118,6 +118,19 @@ export async function getJoinedHierarchyDocuments({
       }
     }),
   )
+
+  // SQL adapters also require a shared query shape for each referenced field.
+  // Keep unsupported searches and Admin filters on the per-collection fallback.
+  const queryFieldNames = new Set(filters.flatMap(({ where }) => getQueryFieldNames(where)))
+  if (
+    !hasCompatibleFields({
+      configs: targets.map(({ config }) => config),
+      fieldName,
+      queryFieldNames,
+    })
+  ) {
+    return undefined
+  }
 
   // The Mongo aggregate resolves a field against one schema for all targets. The
   // generated back-reference can differ in cardinality between those targets.
@@ -254,7 +267,7 @@ export async function getJoinedHierarchyDocuments({
 export const getJoinedHierarchyDocumentsHandler: ServerFunction<
   JoinedHierarchyDocumentsArgs,
   Promise<JoinedDocuments | undefined>
-> = async ({ collectionSlug, page, parentID, req, search, typeFilter }) => {
+> = async ({ collectionSlug, page = 1, parentID, req, search, typeFilter }) => {
   await canAccessAdmin({ req })
 
   if (
@@ -273,18 +286,25 @@ export const getJoinedHierarchyDocumentsHandler: ServerFunction<
   return getJoinedHierarchyDocuments({ collectionSlug, page, parentID, req, search, typeFilter })
 }
 
-function hasCompatibleMongoFields({
+function hasCompatibleFields({
   configs,
   fieldName,
+  queryFieldNames,
 }: {
   configs: SanitizedCollectionConfig[]
   fieldName: string
+  queryFieldNames?: Set<string>
 }): boolean {
+  // Nested query paths can traverse separate-row fields. Let each collection's
+  // own reader handle them rather than assuming their storage shapes match.
+  if (queryFieldNames && [...queryFieldNames].some((name) => name.includes('.'))) {
+    return false
+  }
   const definitions = new Map<string, string>()
 
   for (const config of configs) {
     for (const field of config.flattenedFields) {
-      if (field.name === fieldName) {
+      if (field.name === fieldName || (queryFieldNames && !queryFieldNames.has(field.name))) {
         continue
       }
 
@@ -293,6 +313,10 @@ function hasCompatibleMongoFields({
         date: field.type === 'date' ? field.admin?.date : undefined,
         hasMany: 'hasMany' in field ? Boolean(field.hasMany) : false,
         localized: Boolean(field.localized),
+        options:
+          queryFieldNames && (field.type === 'select' || field.type === 'radio')
+            ? field.options.map((option) => (typeof option === 'string' ? option : option.value))
+            : undefined,
         relationTo: 'relationTo' in field ? field.relationTo : undefined,
       })
 
@@ -304,9 +328,24 @@ function hasCompatibleMongoFields({
         definitions.has(field.name) &&
         (definitions.get(field.name) !== definition ||
           (!isDraftStatus &&
-            !['checkbox', 'date', 'number', 'relationship', 'text', 'textarea', 'upload'].includes(
-              field.type,
-            )))
+            !(
+              queryFieldNames
+                ? [
+                    'checkbox',
+                    'code',
+                    'date',
+                    'email',
+                    'number',
+                    'radio',
+                    'relationship',
+                    'select',
+                    'slug',
+                    'text',
+                    'textarea',
+                    'upload',
+                  ]
+                : ['checkbox', 'date', 'number', 'relationship', 'text', 'textarea', 'upload']
+            ).includes(field.type)))
       ) {
         return false
       }
@@ -314,6 +353,14 @@ function hasCompatibleMongoFields({
     }
   }
   return true
+}
+
+function getQueryFieldNames(where: Where): string[] {
+  return Object.entries(where).flatMap(([key, value]) =>
+    ['and', 'or'].includes(key.toLowerCase()) && Array.isArray(value)
+      ? value.flatMap((condition) => getQueryFieldNames(condition))
+      : [key],
+  )
 }
 
 function usesMembershipField(where: Where, fieldName: string): boolean {
