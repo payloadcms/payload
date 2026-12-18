@@ -8,7 +8,7 @@ import type { SelectAllStatus } from '../Selection/index.js'
  */
 export type SelectableDocument = {
   _isLocked?: boolean
-  _userEditing?: { id: string }
+  _userEditing?: { id: number | string }
   id: number | string
 }
 
@@ -18,7 +18,7 @@ export type SelectableDocument = {
  */
 export type CollectionData<TDoc extends SelectableDocument = SelectableDocument> = Record<
   string,
-  { docs: TDoc[] }
+  { docs: TDoc[]; getMetadata?: (doc: TDoc) => SelectionMetadata }
 >
 
 /**
@@ -89,13 +89,23 @@ export type DocumentSelectionContextValue = {
   getTotalCount: () => number
 
   /** Check if a specific document is locked (and not editable by current user) */
-  isLocked: (args: { collectionSlug: string; id: number | string }) => boolean
+  isLocked: (args: {
+    collectionSlug: string
+    doc?: SelectableDocument
+    id: number | string
+  }) => boolean
 
   /** Check if a specific document is selected */
   isSelected: (args: { collectionSlug: string; id: number | string }) => boolean
 
   /** Raw selection state for direct access if needed */
   selections: SelectionState
+
+  /** Replace the selection for the collections represented by the selectable rows on this page. */
+  setPageSelection: (args: {
+    checked: boolean
+    rows: { collectionSlug: string; id: number | string; metadata: SelectionMetadata }[]
+  }) => void
 
   /**
    * Toggle selection of all documents in a collection (current page only).
@@ -124,6 +134,6 @@ export type DocumentSelectionProviderProps<TDoc extends SelectableDocument = Sel
   /** Collection data mapping slugs to their documents */
   readonly collectionData: CollectionData<TDoc>
   /** Current user ID for determining document lock status */
-  readonly currentUserId?: string
+  readonly currentUserId?: number | string
   readonly preserveSelectionWithinScope?: string
 }

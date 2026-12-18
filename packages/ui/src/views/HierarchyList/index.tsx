@@ -8,6 +8,7 @@ import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } fr
 import { toast } from 'sonner'
 
 import type { CollectionOption } from '../../elements/CreateDocumentButton/index.js'
+import type { HierarchyDocument } from '../../elements/Hierarchy/Tree/types.js'
 import type { DocumentLayout } from '../../elements/LayoutToggle/index.js'
 import type { StepNavItem } from '../../elements/StepNav/index.js'
 
@@ -19,6 +20,7 @@ import { RenderCustomComponent } from '../../elements/RenderCustomComponent/inde
 import { ListSearchFilter } from '../../elements/Search/ListSearchFilter/index.js'
 import { useStepNav } from '../../elements/StepNav/index.js'
 import { ViewDescription } from '../../elements/ViewDescription/index.js'
+import { useAuth } from '../../providers/Auth/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { DocumentSelectionProvider } from '../../providers/DocumentSelection/index.js'
 import { useHierarchy } from '../../providers/Hierarchy/index.js'
@@ -51,6 +53,7 @@ export function HierarchyListView(props: ListViewClientProps) {
     viewType,
   } = props
 
+  const { user } = useAuth()
   const router = useRouter()
   const { setPreference } = usePreferences()
   const [layout, setLayout] = useState<DocumentLayout>(documentLayout ?? 'table')
@@ -75,6 +78,10 @@ export function HierarchyListView(props: ListViewClientProps) {
   const hierarchyConfig =
     collectionConfig?.hierarchy && typeof collectionConfig.hierarchy === 'object'
       ? collectionConfig.hierarchy
+      : undefined
+  const collectionSpecificFieldName =
+    hierarchyConfig?.collectionSpecific && typeof hierarchyConfig.collectionSpecific === 'object'
+      ? hierarchyConfig.collectionSpecific.fieldName
       : undefined
   const parentFieldName = hierarchyConfig?.parentFieldName
 
@@ -210,10 +217,6 @@ export function HierarchyListView(props: ListViewClientProps) {
   if (parentId !== null) {
     hierarchyInitialData[parentFieldName] = parentId
 
-    const collectionSpecificFieldName =
-      hierarchyConfig?.collectionSpecific && typeof hierarchyConfig.collectionSpecific === 'object'
-        ? hierarchyConfig.collectionSpecific.fieldName
-        : undefined
     const parentCollectionSpecificValues = collectionSpecificFieldName
       ? (parent?.[collectionSpecificFieldName] as string[] | undefined)
       : undefined
@@ -394,7 +397,14 @@ export function HierarchyListView(props: ListViewClientProps) {
     }
 
     const data = {
-      [collectionSlug]: { docs: hierarchyData.childrenData.docs },
+      [collectionSlug]: {
+        docs: hierarchyData.childrenData.docs,
+        getMetadata: (doc: HierarchyDocument) => ({
+          allowedCollections: collectionSpecificFieldName
+            ? (doc[collectionSpecificFieldName] as string[] | undefined)
+            : undefined,
+        }),
+      },
       ...Object.fromEntries(
         Object.entries(hierarchyData.relatedDocumentsByCollection || {}).map(([slug, related]) => [
           slug,
@@ -407,7 +417,7 @@ export function HierarchyListView(props: ListViewClientProps) {
       group.docs.push(doc)
     }
     return data
-  }, [collectionSlug, hierarchyData, joinedDocuments])
+  }, [collectionSlug, collectionSpecificFieldName, hierarchyData, joinedDocuments])
   const viewKey = JSON.stringify([collectionSlug, parentId, searchFromURL, typeFilterFromURL])
 
   return (
@@ -416,6 +426,7 @@ export function HierarchyListView(props: ListViewClientProps) {
         {BeforeList}
         <DocumentSelectionProvider
           collectionData={collectionData}
+          currentUserId={user?.id}
           preserveSelectionWithinScope={joinedDocuments ? viewKey : undefined}
         >
           <div className={`${baseClass}__wrap`}>

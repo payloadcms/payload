@@ -99,7 +99,7 @@ export type SlotTableProps<TRow = Record<string, unknown>> = {
   /**
    * Callback when "select all" checkbox is toggled
    */
-  onSelectAllChange?: (checked: boolean) => void
+  onSelectAllChange?: (args: { checked: boolean; rows: TRow[] }) => void
   /**
    * Parent ID for the table
    */
@@ -131,11 +131,21 @@ export function SlotTable<TRow extends Record<string, unknown> = Record<string, 
   selectedIds = new Set(),
 }: SlotTableProps<TRow>) {
   const { t } = useTranslation()
-  const allSelected = data.length > 0 && data.every((row, i) => selectedIds.has(getRowId(row, i)))
-  const someSelected = data.some((row, i) => selectedIds.has(getRowId(row, i)))
+  const selectableRows: TRow[] = []
+  let selectedCount = 0
+  data.forEach((row, index) => {
+    if (!getRowLockedUser?.(row, index)) {
+      selectableRows.push(row)
+      if (selectedIds.has(getRowId(row, index))) {
+        selectedCount++
+      }
+    }
+  })
+  const allSelected = selectableRows.length > 0 && selectedCount === selectableRows.length
+  const someSelected = selectedCount > 0
 
   const handleSelectAll = () => {
-    onSelectAllChange?.(!allSelected)
+    onSelectAllChange?.({ checked: !allSelected, rows: selectableRows })
   }
 
   const handleRowCheckbox = (row: TRow, index: number, isSelected: boolean) => {
@@ -173,6 +183,7 @@ export function SlotTable<TRow extends Record<string, unknown> = Record<string, 
                       className={selectRowClass}
                       onToggle={handleSelectAll}
                       partialChecked={someSelected && !allSelected}
+                      readOnly={selectableRows.length === 0}
                       variant="muted"
                     />
                   )}
@@ -201,6 +212,7 @@ export function SlotTable<TRow extends Record<string, unknown> = Record<string, 
                           className={selectRowClass}
                           onToggle={handleSelectAll}
                           partialChecked={someSelected && !allSelected}
+                          readOnly={selectableRows.length === 0}
                           variant="muted"
                         />
                         {col.heading}

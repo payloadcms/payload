@@ -823,6 +823,8 @@ For hierarchies with related collections and no custom list component, the Admin
 
 The Admin saves your Table or Grid layout preference. Opening a document and using Back returns to the saved layout. Searching within the current level temporarily shows results in Table until you clear the search.
 
+**Select all** selects the rows in the current table that are available to you, including any rows added with **Load more**. It skips documents locked by another user. When collections have separate tables, changing pages clears the selection in that table and keeps selections in the others.
+
 ### Draft Version Handling
 
 The Admin hierarchy contents view reads the latest drafts. For example, if a published article belongs to Folder A and a saved draft moves it to Folder B, the contents view shows it in Folder B with its draft title. When joined paging is available, draft-enabled and unversioned collections share one sorted, paginated list.

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import path from 'path'
-import { formatAdminURL } from 'payload/shared'
+import { DEFAULT_HIERARCHY_LIST_LIMIT, formatAdminURL } from 'payload/shared'
 import * as qs from 'qs-esm'
 import { fileURLToPath } from 'url'
 
@@ -124,6 +124,45 @@ test.describe('Hierarchy Sidebar', () => {
       'true',
     )
     await expect(table.getByRole('link', { name: 'Alpha Child 1', exact: true })).toHaveCount(0)
+  })
+
+  test('should select only the visible filtered page of unassigned documents', async () => {
+    const ids: string[] = []
+    const folders = new AdminUrlUtil(serverURL, joinedFolders)
+    try {
+      for (let index = 0; index < DEFAULT_HIERARCHY_LIST_LIMIT + 2; index++) {
+        const doc = await payload.create({
+          collection: joinedPages,
+          data: {
+            scope: index === 0 ? 'private' : 'public',
+            title: `Campaign page ${index}`,
+            visible: true,
+          },
+          overrideAccess: true,
+        })
+        ids.push(doc.id)
+      }
+
+      await page.goto(folders.hierarchy)
+      const all = page.getByRole('checkbox', { name: 'Select all rows' })
+      await all.check()
+      const count = page.locator('.list-selection__count')
+      await expect(count).toHaveText(`${DEFAULT_HIERARCHY_LIST_LIMIT} selected`)
+      await page.getByRole('button', { name: 'Next table page' }).click()
+      const rows = page.getByRole('row').filter({ hasText: 'Campaign page' })
+      await expect(rows).toHaveCount(1)
+      await expect(rows).not.toContainText('Campaign page 0')
+      await expect(count).toHaveCount(0)
+      await all.check()
+      await expect(rows.getByRole('checkbox')).toBeChecked()
+      await expect(count).toHaveText('1 selected')
+      await all.uncheck()
+      await expect(count).toHaveCount(0)
+    } finally {
+      for (const id of ids) {
+        await payload.delete({ id, collection: joinedPages, overrideAccess: true })
+      }
+    }
   })
 
   test.describe('Document layouts', () => {

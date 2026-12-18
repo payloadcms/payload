@@ -10,13 +10,10 @@ import type {
 
 import { getTranslation } from '@payloadcms/translations'
 import { getAncestors } from 'payload'
-import {
-  combineWhereConstraints,
-  DEFAULT_HIERARCHY_LIST_LIMIT,
-  HIERARCHY_CONTENTS_FIELD,
-} from 'payload/shared'
+import { combineWhereConstraints } from 'payload/shared'
 
 import { getJoinedHierarchyDocuments } from './getJoinedHierarchyDocuments.js'
+import { getRelatedHierarchyDocuments } from './getRelatedHierarchyDocuments.js'
 
 /**
  * Fetches hierarchy data for a collection with a selected parent.
@@ -197,68 +194,19 @@ export const handleHierarchy = async ({
 
     const { fieldName, hasMany } = fieldInfo
 
-    // Get baseFilter for this related collection
-    const relatedBaseFilter = await (
-      relatedCollectionConfig.admin?.baseFilter ?? relatedCollectionConfig.admin?.baseListFilter
-    )?.({
-      limit: DEFAULT_HIERARCHY_LIST_LIMIT,
-      page: 1,
-      req,
-      sort: undefined,
-    })
-
-    if (relatedBaseFilter) {
-      relatedBaseFilters[relatedSlug] = relatedBaseFilter
-    }
-
-    // Build where clause based on whether we're at root or nested level
-    let relationshipWhere: Record<string, unknown>
-
-    if (parentId === null) {
-      // Root level: find documents where hierarchy field doesn't exist, is null, or is empty array
-      const conditions: Record<string, unknown>[] = [
-        { [fieldName]: { exists: false } },
-        { [fieldName]: { equals: null } },
-      ]
-      if (hasMany) {
-        // hasMany fields store cleared values as empty arrays
-        conditions.push({ [fieldName]: { equals: [] } })
-      }
-      relationshipWhere = { or: conditions }
-    } else {
-      // Nested level: find documents assigned to this hierarchy item
-      // "in" operator works for both hasMany and single relationship fields
-      relationshipWhere = {
-        [fieldName]: { in: [parentId] },
-      }
-    }
-
-    // Add search filter if provided
-    const relatedUseAsTitle = relatedCollectionConfig.admin?.useAsTitle || 'id'
-    const whereWithSearch = search
-      ? { and: [relationshipWhere, { [relatedUseAsTitle]: { like: search } }] }
-      : relationshipWhere
-
-    // Combine relationship where with related collection's baseFilter
-    const where = combineWhereConstraints([whereWithSearch, relatedBaseFilter])
-
     try {
-      const data = await req.payload.find({
-        collection: relatedSlug,
-        depth: 0,
-        draft: true,
-        fallbackLocale: false,
-        includeLockStatus: true,
-        joins: { [HIERARCHY_CONTENTS_FIELD]: false },
-        limit: DEFAULT_HIERARCHY_LIST_LIMIT,
-        locale: req.locale,
-        overrideAccess: false,
+      const { data, relatedBaseFilter } = await getRelatedHierarchyDocuments({
+        collectionSlug,
         page: 1,
+        parentId,
+        relatedSlug,
         req,
+        search,
         user,
-        where,
       })
-
+      if (relatedBaseFilter) {
+        relatedBaseFilters[relatedSlug] = relatedBaseFilter
+      }
       if (data.totalDocs > 0) {
         relatedDocumentsByCollection[relatedSlug] = {
           fieldName,

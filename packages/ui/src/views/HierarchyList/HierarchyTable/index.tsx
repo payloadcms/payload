@@ -1,18 +1,16 @@
 'use client'
 
-import type { HierarchyViewData, PaginatedDocs, Where } from 'payload'
+import type { HierarchyViewData, PaginatedDocs } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import {
-  combineWhereConstraints,
   DEFAULT_HIERARCHY_LIST_LIMIT,
   formatAdminURL,
   getBestFitFromSizes,
-  HIERARCHY_CONTENTS_FIELD,
   isImage,
 } from 'payload/shared'
-import * as qs from 'qs-esm'
 import React, { useCallback, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import type { CollectionOption } from '../../../elements/CreateDocumentButton/index.js'
 import type { HierarchyDocument } from '../../../elements/Hierarchy/Tree/types.js'
@@ -32,6 +30,7 @@ import { TableSection } from '../../../elements/TableSection/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentSelection } from '../../../providers/DocumentSelection/index.js'
 import { useRouteCache } from '../../../providers/RouteCache/index.js'
+import { useServerFunctions } from '../../../providers/ServerFunctions/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { getHierarchyListURL } from '../getHierarchyListURL.js'
 import { ChildNameCell } from './ChildNameCell.js'
@@ -53,6 +52,12 @@ const CollectionCell: SlotColumn<TableRow>['Cell'] = ({ row }) => (
   <span>{row._collectionLabel}</span>
 )
 
+const getRowSelection = (row: TableRow) => ({
+  id: row.id,
+  collectionSlug: row._collectionSlug,
+  metadata: { allowedCollections: row._allowedCollections as string[] | undefined },
+})
+
 export type HierarchyTableProps = {
   childrenData?: PaginatedDocs<HierarchyDocument>
   /** Collections available for creation (for empty state) */
@@ -65,8 +70,6 @@ export type HierarchyTableProps = {
   layout?: DocumentLayout
   onLoadMoreDocuments?: (onLastPage: () => void) => void
   parentId: null | number | string
-  /** Base filters for related collections (keyed by collection slug) */
-  relatedBaseFilters?: Record<string, Where>
   relatedGroups: RelatedGroup[]
   search?: string
 }
@@ -82,7 +85,6 @@ export function HierarchyTable({
   layout = 'table',
   onLoadMoreDocuments,
   parentId,
-  relatedBaseFilters,
   relatedGroups,
   search,
 }: HierarchyTableProps) {
@@ -91,12 +93,12 @@ export function HierarchyTable({
   const { clearRouteCache } = useRouteCache()
   const {
     config: {
-      routes: { admin: adminRoute, api: apiRoute },
-      serverURL,
+      routes: { admin: adminRoute },
     },
     getEntityConfig,
   } = useConfig()
 
+  const { serverFunction } = useServerFunctions()
   const childDocs = childrenData?.docs
 
   // Related groups pagination state (per collection)
@@ -131,12 +133,13 @@ export function HierarchyTable({
   })
 
   // Get selection functions from context
-  const { isLocked, isSelected, toggleAllInCollection, toggleSelection } = useDocumentSelection()
+  const { clearCollection, isLocked, isSelected, setPageSelection, toggleSelection } =
+    useDocumentSelection()
 
   // Get the user who is locking a row (for SlotTable to show lock icon instead of checkbox)
   const getRowLockedUser = useCallback(
     (row: TableRow) => {
-      const locked = isLocked({ id: row.id, collectionSlug: row._collectionSlug })
+      const locked = isLocked({ id: row.id, collectionSlug: row._collectionSlug, doc: row })
       return locked ? row._userEditing : undefined
     },
     [isLocked],
@@ -150,102 +153,34 @@ export function HierarchyTable({
         return
       }
 
-      // Find the group to get field info
-      const group = relatedGroups.find((g) => g.collectionSlug === relatedSlug)
-      if (!group) {
-        return
-      }
-
       setRelatedState((prev) => ({
         ...prev,
         [relatedSlug]: { ...prev[relatedSlug], isLoading: true },
       }))
 
       try {
-        // Build relationship condition based on whether we're at root or in a parent
-        let relationshipCondition: Record<string, unknown>
-        if (parentId) {
-          // Nested level: find documents assigned to this hierarchy item
-          // "in" operator works for both hasMany and single relationship fields
-          relationshipCondition = { [group.fieldName]: { in: [parentId] } }
-        } else {
-          // Root level: find documents where hierarchy field doesn't exist, is null, or is empty array
-          const conditions: Record<string, unknown>[] = [
-            { [group.fieldName]: { exists: false } },
-            { [group.fieldName]: { equals: null } },
-          ]
-          if (group.hasMany) {
-            // hasMany fields store cleared values as empty arrays
-            conditions.push({ [group.fieldName]: { equals: [] } })
-          }
-          relationshipCondition = { or: conditions }
-        }
-
-        const relatedConfig = getEntityConfig({ collectionSlug: relatedSlug })
-        const relatedUseAsTitle = relatedConfig?.admin?.useAsTitle || 'id'
-
-        const searchCondition = search ? { [relatedUseAsTitle]: { like: search } } : undefined
-        const relatedBaseFilter = relatedBaseFilters?.[relatedSlug]
-        const where = combineWhereConstraints([
-          relationshipCondition,
-          searchCondition,
-          relatedBaseFilter,
-        ])
-
-        const queryString = qs.stringify(
-          {
-            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
-            limit: DEFAULT_HIERARCHY_LIST_LIMIT,
-            page,
-            where,
-          },
-          { addQueryPrefix: true },
-        )
-        const url = formatAdminURL({
-          apiRoute,
-          path: `/${relatedSlug}${queryString}`,
-          serverURL,
-        })
-
-        const response = await fetch(url, { credentials: 'include' })
-
-        if (!response.ok) {
+        const result = (await serverFunction({
+          name: 'get-related-hierarchy-documents',
+          args: { collectionSlug, page, parentId, relatedSlug, search },
+        })) as PaginatedDocs | undefined
+        if (!result) {
           throw new Error('Failed to load page')
         }
-
-        const result: PaginatedDocs = await response.json()
+        clearCollection({ collectionSlug: relatedSlug })
 
         setRelatedState((prev) => ({
           ...prev,
-          [relatedSlug]: {
-            docs: result.docs,
-            hasNextPage: result.hasNextPage,
-            hasPrevPage: result.hasPrevPage,
-            isLoading: false,
-            limit: result.limit,
-            page: result.page,
-            pagingCounter: result.pagingCounter,
-            totalDocs: result.totalDocs,
-            totalPages: result.totalPages,
-          },
+          [relatedSlug]: { ...result, isLoading: false },
         }))
-      } catch (_error) {
+      } catch {
+        toast.error(t('error:unknown'))
         setRelatedState((prev) => ({
           ...prev,
           [relatedSlug]: { ...prev[relatedSlug], isLoading: false },
         }))
       }
     },
-    [
-      apiRoute,
-      getEntityConfig,
-      parentId,
-      relatedBaseFilters,
-      relatedGroups,
-      relatedState,
-      search,
-      serverURL,
-    ],
+    [clearCollection, collectionSlug, parentId, relatedState, search, serverFunction, t],
   )
 
   // Get allowedCollections field name from hierarchy config
@@ -378,30 +313,13 @@ export function HierarchyTable({
     [collectionSlug, combinedRows],
   )
 
-  const handleCheckboxChange = useCallback(
-    (row: TableRow) => {
-      toggleSelection({
-        id: row.id,
-        collectionSlug: row._collectionSlug,
-        metadata: { allowedCollections: row._allowedCollections as string[] | undefined },
-      })
-    },
-    [toggleSelection],
-  )
+  const handleCheckboxChange = (row: TableRow) => {
+    toggleSelection(getRowSelection(row))
+  }
 
-  const handleSelectAllChange = useCallback(
-    (checked: boolean) => {
-      for (const row of combinedRows) {
-        if (
-          !isLocked({ id: row.id, collectionSlug: row._collectionSlug }) &&
-          isSelected({ id: row.id, collectionSlug: row._collectionSlug }) !== checked
-        ) {
-          handleCheckboxChange(row)
-        }
-      }
-    },
-    [combinedRows, handleCheckboxChange, isLocked, isSelected],
-  )
+  const handleSelectAllChange = ({ checked, rows }: { checked: boolean; rows: TableRow[] }) => {
+    setPageSelection({ checked, rows: rows.map(getRowSelection) })
+  }
 
   const getRowSelectionLabel = useCallback(
     (row: TableRow) => {
@@ -488,7 +406,7 @@ export function HierarchyTable({
         : !isHierarchyItem && typeof row.thumbnailURL === 'string'
           ? row.thumbnailURL
           : undefined
-    const isRowLocked = isLocked({ id: row.id, collectionSlug: row._collectionSlug })
+    const isRowLocked = isLocked({ id: row.id, collectionSlug: row._collectionSlug, doc: row })
 
     return (
       <DocumentCard
@@ -581,11 +499,7 @@ export function HierarchyTable({
     />
   )
 
-  const renderTable = (
-    docs: TableRow[],
-    slug: string,
-    onSelectAllChange: (checked: boolean) => void,
-  ) => (
+  const renderTable = (docs: TableRow[], slug: string) => (
     <SlotTable
       collectionSlug={slug}
       columns={columns}
@@ -599,7 +513,7 @@ export function HierarchyTable({
       getRowSelectionLabel={joinedDocuments ? getRowSelectionLabel : undefined}
       mergeCheckboxHeader={false}
       onCheckboxChange={handleCheckboxChange}
-      onSelectAllChange={onSelectAllChange}
+      onSelectAllChange={handleSelectAllChange}
       parentId={parentId}
       selectedIds={
         new Set(
@@ -622,9 +536,7 @@ export function HierarchyTable({
             <TableSection.Content>
               {layout === 'grid'
                 ? renderGrid(group.docs, group.label)
-                : renderTable(group.docs, group.slug, () =>
-                    toggleAllInCollection({ collectionSlug: group.slug }),
-                  )}
+                : renderTable(group.docs, group.slug)}
             </TableSection.Content>
           </TableSection>
         ))}
@@ -643,7 +555,7 @@ export function HierarchyTable({
       <TableSection>
         <TableSection.Content>
           {layout === 'table' ? (
-            renderTable(combinedRows, collectionSlug, handleSelectAllChange)
+            renderTable(combinedRows, collectionSlug)
           ) : (
             <div className={`${baseClass}__joined-grids`}>
               {hasChildren && renderGrid(childTableData, childrenLabel)}
