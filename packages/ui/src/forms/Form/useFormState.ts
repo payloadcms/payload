@@ -457,12 +457,15 @@ export const useFormState = ({
         }
 
         if (isDocumentForm) {
-          const { livePreviewURL, lockedState, previewURL, staleDataState, state } = successResponse
+          const { frontendURL, livePreviewURL, lockedState, previewURL, staleDataState, state } =
+            successResponse
 
           if (savedDocument) {
             if (document.docConfig && 'upload' in document.docConfig && document.docConfig.upload) {
               delete state.file
             }
+
+            document.setFrontendURL?.(frontendURL ?? null)
 
             if (
               livePreview?.isLivePreviewEnabled &&

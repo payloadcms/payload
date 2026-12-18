@@ -28,6 +28,7 @@ import { buildFormState } from '../../utilities/buildFormState.js'
 import { getDocPreferences } from '../../utilities/getDocPreferences.js'
 import { getDocumentData } from '../../utilities/getDocumentData.js'
 import { getDocumentPermissions } from '../../utilities/getDocumentPermissions.js'
+import { getFrontendURL } from '../../utilities/getFrontendURL.js'
 import { getHasScheduledPublish } from '../../utilities/getHasScheduledPublish.js'
 import { getIsLocked } from '../../utilities/getIsLocked.js'
 import { getVersions } from '../../utilities/getVersions.js'
@@ -425,6 +426,8 @@ export const renderDocument = async ({
     req,
   })
 
+  const frontendURL = await getFrontendURL({ collectionSlug, data: doc, globalSlug, req })
+
   return {
     data: doc,
     Document: (
@@ -434,6 +437,7 @@ export const renderDocument = async ({
         currentEditor={currentEditor}
         disableActions={disableActions ?? false}
         docPermissions={docPermissions}
+        frontendURL={frontendURL}
         globalSlug={globalConfig?.slug}
         hasDeletePermission={hasDeletePermission}
         hasPublishedDoc={hasPublishedDoc}

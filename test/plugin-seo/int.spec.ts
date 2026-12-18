@@ -613,7 +613,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
     expect(pageInDefaultLocale.meta.description).toBe('This is a test page')
   })
 
-  test('should add the frontend URL to the form state on load and after saving', async ({
+  test('should return the frontend URL from the form state when it is requested', async ({
     payload,
   }) => {
     const req = await createPayloadRequest({ payload })
@@ -643,24 +643,18 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
     payload.importMap = {}
 
     try {
-      const { state: loadedState } = await buildFormState({
-        ...formStateArgs,
-        data: page,
-        renderAllFields: true,
-      })
-      const { state: savedState } = await buildFormState({
+      const { frontendURL } = await buildFormState({
         ...formStateArgs,
         data: { ...page, slug: 'saved-slug' },
         returnFrontendURL: true,
       })
-      const { state: changedState } = await buildFormState({
+      const { frontendURL: frontendURLWhenNotRequested } = await buildFormState({
         ...formStateArgs,
-        data: { ...page, slug: 'unsaved-slug' },
+        data: page,
       })
 
-      expect(loadedState.frontendURL?.value).toBe('/en/test-page')
-      expect(savedState.frontendURL?.value).toBe('/en/saved-slug')
-      expect(changedState.frontendURL?.value).not.toBe('/en/unsaved-slug')
+      expect(frontendURL).toBe('/en/saved-slug')
+      expect(frontendURLWhenNotRequested).toBeUndefined()
     } finally {
       payload.importMap = previousImportMap
     }

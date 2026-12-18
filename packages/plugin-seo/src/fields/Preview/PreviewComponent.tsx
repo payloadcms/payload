@@ -4,7 +4,7 @@ import '../colors.css'
 
 import type { UIField } from 'payload'
 
-import { useAllFormFields, useConfig, useTranslation } from '@payloadcms/ui'
+import { useAllFormFields, useConfig, useDocumentInfo, useTranslation } from '@payloadcms/ui'
 import React, { useEffect, useState } from 'react'
 
 import type { PluginSEOTranslationKeys, PluginSEOTranslations } from '../../translations/index.js'
@@ -24,14 +24,13 @@ export const PreviewComponent: React.FC<PreviewProps> = (props) => {
   } = useConfig()
 
   const [fields] = useAllFormFields()
+  const { frontendURL } = useDocumentInfo()
 
   const descriptionPath = descriptionPathFromContext || 'meta.description'
   const titlePath = titlePathFromContext || 'meta.title'
 
   const metaDescription = fields[descriptionPath]?.value
   const metaTitle = fields[titlePath]?.value
-  const frontendURLValue = fields.frontendURL?.value
-  const frontendURL = typeof frontendURLValue === 'string' ? frontendURLValue : undefined
 
   // `window` is only available after hydration, so paths stay relative on the server render.
   const [origin, setOrigin] = useState(serverURL)

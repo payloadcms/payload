@@ -37,6 +37,8 @@ export type DocumentInfoProps = {
   readonly disableCreate?: boolean
   readonly disableLeaveWithoutSaving?: boolean
   readonly docPermissions?: SanitizedDocumentPermissions
+  /** The frontend URL of the saved document, from `generateFrontendURL`. Updated after each save. */
+  readonly frontendURL?: null | string
   readonly globalSlug?: SanitizedGlobalConfig['slug']
   /**
    * Whether the user can permanently delete documents when trash is enabled.
@@ -92,6 +94,7 @@ export type DocumentInfoContext = {
     fieldPreferences: { [key: string]: unknown } & Partial<InsideFieldsPreferences>,
   ) => void
   setDocumentIsLocked?: React.Dispatch<React.SetStateAction<boolean>>
+  setFrontendURL?: React.Dispatch<React.SetStateAction<null | string>>
   setHasPublishedDoc: React.Dispatch<React.SetStateAction<boolean>>
   setHasScheduledPublish: React.Dispatch<React.SetStateAction<boolean>>
   setIsStale: React.Dispatch<React.SetStateAction<boolean>>

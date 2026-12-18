@@ -35,6 +35,7 @@ export type StaleDataState = {
 export type BuildFormStateSuccessResult = {
   clientConfig?: ClientConfig
   errors?: never
+  frontendURL?: string
   indexPath?: string
   livePreviewURL?: string
   lockedState?: LockedState
@@ -44,6 +45,7 @@ export type BuildFormStateSuccessResult = {
 }
 
 type BuildFormStateErrorResult = {
+  frontendURL?: never
   livePreviewURL?: never
   lockedState?: never
   previewURL?: never
@@ -209,19 +211,6 @@ export const buildFormState = async (
     data.id = id
   }
 
-  const entityConfig = collectionSlug
-    ? payload.collections[collectionSlug]?.config
-    : config.globals.find((global) => global.slug === globalSlug)
-
-  // `frontendURL` is opt-in on reads, so the edit view computes it here with the full data.
-  if (
-    entityConfig?.generateFrontendURL &&
-    schemaPath === (collectionSlug || globalSlug) &&
-    (renderAllFields || returnFrontendURL)
-  ) {
-    data.frontendURL = await getFrontendURL({ collectionSlug, data, globalSlug, req })
-  }
-
   const formStateResult = await fieldSchemasToFormState({
     id,
     clientFieldSchemaMap: clientSchemaMap,
@@ -282,6 +271,16 @@ export const buildFormState = async (
     lockedState: lockedStateResult,
     staleDataState: staleDataStateResult,
     state: formStateResult,
+  }
+
+  if (returnFrontendURL) {
+    const frontendURL = await getFrontendURL({ collectionSlug, data, globalSlug, req })
+
+    // Important: only set this when not null,
+    // Otherwise it will travel through the network as `$undefined`
+    if (frontendURL) {
+      res.frontendURL = frontendURL
+    }
   }
 
   if (returnLivePreviewURL) {

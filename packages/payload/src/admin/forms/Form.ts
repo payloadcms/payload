@@ -148,8 +148,7 @@ export type BuildFormStateArgs = {
   renderAllFields?: boolean
   req: PayloadRequest
   /**
-   * If true, sets the `frontendURL` field of the document from `generateFrontendURL` and the current data.
-   * It's always set when `renderAllFields` is true.
+   * If true, will return the frontend URL of the document from `generateFrontendURL` and the current data.
    */
   returnFrontendURL?: boolean
   /**
