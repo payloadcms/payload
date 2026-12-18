@@ -225,6 +225,8 @@ export interface DeletionArticle {
 export interface DeletionPage {
   id: string;
   title: string;
+  titleAlias?: string | null;
+  parentTitleAlias?: string | null;
   parent?: (string | null) | DeletionPage;
   createdBy?: {
     relationTo: 'users';
@@ -350,6 +352,7 @@ export interface DeletionLocalizedPage {
   parent?: (string | null) | DeletionLocalizedPage;
   title?: string | null;
   '_h_deletion-folders'?: (string | null) | DeletionFolder;
+  localizedFolder?: (string | null) | DeletionFolder;
   '_h_deletion-tags'?: (string | DeletionTag)[] | null;
   createdBy?: {
     relationTo: 'users';
@@ -537,6 +540,8 @@ export interface DeletionArticlesSelect<T extends boolean = true> {
  */
 export interface DeletionPagesSelect<T extends boolean = true> {
   title?: T;
+  titleAlias?: T;
+  parentTitleAlias?: T;
   parent?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -600,6 +605,7 @@ export interface DeletionLocalizedPagesSelect<T extends boolean = true> {
   parent?: T;
   title?: T;
   '_h_deletion-folders'?: T;
+  localizedFolder?: T;
   '_h_deletion-tags'?: T;
   createdBy?: T;
   updatedBy?: T;

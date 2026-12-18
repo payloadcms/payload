@@ -446,6 +446,7 @@ export const plTranslations: DefaultTranslationsObject = {
     nextPage: 'Następna strona tabeli',
     no: 'Nie',
     noDateSelected: 'Nie wybrano daty',
+    noDocuments: 'Brak dokumentów',
     noFiltersSet: 'Brak ustawionych filtrów',
     noLabel: '<Bez {{label}}>',
     noMatchesFound: 'Brak wyników dla tego wyszukiwania',
@@ -582,18 +583,30 @@ export const plTranslations: DefaultTranslationsObject = {
     yes: 'Tak',
   },
   hierarchy: {
+    deleteContents: 'Trwałe usunięcie tych elementów spowoduje również usunięcie ich zawartości.',
+    deleteItemContents:
+      'Usunięcie tego elementu ({{label}}) spowoduje również usunięcie jego zawartości:',
     folderLocation: 'Lokalizacja folderu',
     goTo: 'Przejdź do "{{name}}"',
     invalidParent: 'Wybierz inny dokument nadrzędny. Ten wybór utworzyłby cykl.',
     itemsMovedTo: '{{title}} został przeniesiony do {{destination}}',
     itemsMovedToRoot: '{{title}} przeniesiony do głównego katalogu',
+    moreDocumentsNotShown: 'Więcej dokumentów nie zostało pokazanych',
     moveTo: 'Przenieś do...',
     moveToRoot: 'Przenieś do korzenia',
+    moveToTrash: 'Przenieś do kosza',
     noParent: 'Brak rodzica',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Usuń z {{label}}',
     searchLabel: 'Szukaj {{label}}',
     searchResults: 'Znaleziono: {{count}}',
+    trashContents:
+      'Przeniesienie tych elementów do kosza spowoduje również przeniesienie ich zawartości.',
+    trashItemContents:
+      'Przeniesienie tego elementu ({{label}}) do kosza spowoduje również przeniesienie jego zawartości:',
+    trashSelection: 'Przenieś wybrane elementy do kosza',
+    trashTitle: 'Przenieś „{{title}}” do kosza',
+    untrashableDocuments: 'Dokumenty w kolekcjach, które nie obsługują kosza, są trwale usuwane.',
   },
   llmInstructions: {
     additionalInstructions: 'Dodatkowe instrukcje',

@@ -1,0 +1,60 @@
+@layer payload-default {
+  .hierarchy-deletion-dialog__body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: var(--spacer-3);
+    overflow-y: auto;
+  }
+
+  .hierarchy-deletion-dialog__footer {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    min-inline-size: 0;
+    border-block-start: var(--stroke-width-small) solid var(--color-border);
+  }
+
+  .hierarchy-deletion-dialog__toggle {
+    display: flex;
+    align-items: center;
+    flex: 1 1 100%;
+    min-inline-size: 0;
+    margin: 0;
+    padding-block: var(--spacer-2);
+    padding-inline: var(--spacer-3);
+    border: 0;
+    border-block-end: var(--stroke-width-small) solid var(--color-border);
+  }
+
+  .hierarchy-deletion-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacer-2);
+    inline-size: 100%;
+    padding-block: var(--spacer-2);
+    padding-inline-start: var(--spacer-3);
+    padding-inline-end: var(--spacer-2);
+  }
+
+  @media (min-width: 768px) {
+    .hierarchy-deletion-dialog__footer {
+      gap: var(--spacer-2);
+      padding-block: var(--spacer-2);
+      padding-inline-start: var(--spacer-3);
+      padding-inline-end: var(--spacer-2);
+    }
+
+    .hierarchy-deletion-dialog__toggle {
+      flex-basis: auto;
+      padding: 0;
+      border-block-end: 0;
+    }
+
+    .hierarchy-deletion-dialog__actions {
+      inline-size: auto;
+      margin-inline-start: auto;
+      padding: 0;
+    }
+  }
+}

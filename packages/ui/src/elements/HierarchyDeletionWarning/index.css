@@ -1,0 +1,178 @@
+@layer payload-default {
+  .hierarchy-deletion-warning {
+    --tree-toggle-width: var(--spacer-4);
+    --tree-gutter: var(--spacer-1-5);
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-2-5);
+  }
+
+  .hierarchy-deletion-warning__description,
+  .hierarchy-deletion-warning__notice {
+    margin: 0;
+  }
+
+  .hierarchy-deletion-warning__table {
+    block-size: min(
+      calc(var(--spacer-5) * 7 + var(--spacer-2) + var(--stroke-width-small) * 2),
+      50dvh
+    );
+    border: var(--stroke-width-small) solid var(--color-border);
+    border-radius: var(--radius-large);
+    overflow: hidden;
+  }
+
+  .hierarchy-deletion-warning__scroll {
+    block-size: 100%;
+    padding-block: var(--spacer-1);
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-color) transparent;
+  }
+
+  .hierarchy-deletion-warning__scroll[aria-busy='true'] {
+    overflow: clip;
+  }
+
+  .hierarchy-deletion-warning__scroll:focus-visible {
+    outline: var(--stroke-width-medium) solid var(--accessibility-focus-color);
+    outline-offset: calc(var(--stroke-width-medium) * -1);
+  }
+
+  .hierarchy-deletion-warning__notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacer-2);
+    color: var(--color-text-secondary);
+  }
+
+  .hierarchy-deletion-warning__items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hierarchy-deletion-warning__row,
+  .hierarchy-deletion-warning__continuation > .tree-row {
+    --tree-toggle-gap: 0px;
+    --tree-indent: var(--spacer-4);
+  }
+
+  .hierarchy-deletion-warning__row {
+    min-block-size: var(--spacer-5);
+    padding-block: var(--spacer-1);
+    padding-inline-end: var(--spacer-3);
+  }
+
+  .hierarchy-deletion-warning__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 var(--spacer-4);
+    block-size: var(--spacer-4);
+    margin-inline-end: var(--spacer-2);
+    color: var(--color-icon-secondary);
+    line-height: 0;
+  }
+
+  .hierarchy-deletion-warning__title {
+    flex: 1;
+    min-inline-size: 0;
+    margin-inline-end: var(--spacer-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hierarchy-deletion-warning__title-link {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  .hierarchy-deletion-warning__warning-icon {
+    display: inline-flex;
+    flex: 0 0 var(--spacer-3);
+    align-items: center;
+    block-size: var(--spacer-3);
+    color: var(--color-icon-secondary);
+  }
+
+  .hierarchy-deletion-warning__warning-icon .icon--warning {
+    color: inherit;
+  }
+
+  .hierarchy-deletion-warning__collection {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hierarchy-deletion-warning__collection-cell {
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-2);
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: calc(var(--spacer-6) * 3);
+    color: var(--color-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hierarchy-deletion-warning__empty {
+    min-block-size: var(--spacer-5);
+    padding-block: var(--spacer-1);
+    padding-inline-end: var(--spacer-3);
+    color: var(--color-text-secondary);
+  }
+
+  .hierarchy-deletion-warning__empty-label {
+    margin-inline-start: var(--spacer-2);
+  }
+
+  .hierarchy-deletion-warning__items > .hierarchy-deletion-warning__empty {
+    padding: var(--spacer-2) var(--spacer-3);
+  }
+
+  .hierarchy-deletion-warning__status {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--spacer-2);
+    align-items: center;
+    min-block-size: calc(var(--spacer-5) * 4);
+    margin: 0;
+    padding: var(--spacer-3);
+  }
+
+  .hierarchy-deletion-warning__skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-2);
+    block-size: var(--spacer-5);
+    padding-inline: var(--spacer-3);
+  }
+
+  .hierarchy-deletion-warning__skeleton-icon {
+    flex: 0 0 var(--spacer-3);
+    block-size: var(--spacer-3);
+  }
+
+  .hierarchy-deletion-warning__skeleton-title {
+    flex: 1;
+    max-inline-size: calc(var(--spacer-6) * 4);
+    block-size: var(--spacer-2-5);
+  }
+
+  .hierarchy-deletion-warning__skeleton-collection {
+    flex: 0 0 calc(var(--spacer-4) * 2);
+    block-size: var(--spacer-2-5);
+    margin-inline-start: auto;
+  }
+}

@@ -123,6 +123,84 @@ test.describe('Hierarchy Sidebar', () => {
     await expect(table.getByRole('link', { name: 'Alpha Child 1', exact: true })).toHaveCount(0)
   })
 
+  test('previews descendants before deleting a hierarchy item', async () => {
+    const parent = await payload.create({
+      collection: 'pages',
+      data: { title: 'Branch to delete' },
+      overrideAccess: true,
+    })
+    try {
+      const child = await payload.create({
+        collection: 'pages',
+        data: { parent: parent.id, title: 'Nested page' },
+        overrideAccess: true,
+      })
+
+      await page.goto(new AdminUrlUtil(serverURL, 'pages').edit(parent.id))
+      await page.locator('.doc-controls__popup').click()
+      await page.locator('.popup__content #action-delete').click()
+
+      const dialog = page.getByRole('alertdialog', { name: 'Delete "Branch to delete"' })
+      const preview = dialog.locator('.hierarchy-deletion-warning')
+      await expect(preview.getByText('Branch to delete')).toBeVisible()
+      await expect(preview.getByText('Nested page')).toBeVisible()
+      await expect(preview.getByText('Permanently Delete', { exact: true })).toHaveCount(2)
+      await expect(
+        preview
+          .locator('.hierarchy-deletion-warning__row')
+          .first()
+          .locator('.colored-diagram-icon'),
+      ).toHaveCSS('color', 'rgb(255, 20, 147)')
+      await expect(preview.locator('.hierarchy-deletion-warning__icon svg').first()).toHaveCSS(
+        'width',
+        '24px',
+      )
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+
+      await expect
+        .poll(async () => (await payload.findByID({ id: child.id, collection: 'pages' })).id)
+        .toBe(child.id)
+    } finally {
+      await payload.delete({ id: parent.id, collection: 'pages', overrideAccess: true })
+    }
+  })
+
+  test('previews assigned documents before deleting a folder', async () => {
+    const folder = await payload.create({
+      collection: 'folders',
+      data: { name: 'Folder to delete' },
+      overrideAccess: true,
+    })
+    let productID: number | string | undefined
+    try {
+      const product = await payload.create({
+        collection: 'products',
+        data: { name: 'Assigned product', parentFolder: folder.id },
+        overrideAccess: true,
+      })
+      productID = product.id
+
+      await page.goto(new AdminUrlUtil(serverURL, 'folders').edit(folder.id))
+      await page.locator('.doc-controls__popup').click()
+      await page.locator('.popup__content #action-delete').click()
+
+      const dialog = page.getByRole('alertdialog', { name: 'Move “Folder to delete” to trash' })
+      const preview = dialog.locator('.hierarchy-deletion-warning')
+      await expect(preview.getByText('Folder to delete')).toBeVisible()
+      await expect(preview.getByText('Assigned product')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+    } finally {
+      await payload.delete({ id: folder.id, collection: 'folders', overrideAccess: true })
+      if (productID !== undefined) {
+        await payload
+          .delete({ id: productID, collection: 'products', overrideAccess: true })
+          .catch(() => {})
+      }
+    }
+  })
+
   test.describe('Document layouts', () => {
     test.afterEach(async () => {
       await page.goto(organizationsURL.hierarchy)

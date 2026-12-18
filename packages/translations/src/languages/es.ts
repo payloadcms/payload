@@ -452,6 +452,7 @@ export const esTranslations: DefaultTranslationsObject = {
     nextPage: 'Página siguiente de la tabla',
     no: 'No',
     noDateSelected: 'No se seleccionó ninguna fecha',
+    noDocuments: 'No hay documentos',
     noFiltersSet: 'No hay filtros establecidos',
     noLabel: '<Sin {{label}}>',
     noMatchesFound: 'No se encontraron resultados para esta búsqueda.',
@@ -591,18 +592,31 @@ export const esTranslations: DefaultTranslationsObject = {
     yes: 'Sí',
   },
   hierarchy: {
+    deleteContents:
+      'Al eliminar estos elementos permanentemente, también se eliminará su contenido.',
+    deleteItemContents:
+      'Cuando elimines este elemento ({{label}}), también eliminarás su contenido:',
     folderLocation: 'Ubicación de la carpeta',
     goTo: 'Ir a "{{name}}"',
     invalidParent: 'Elija otro documento principal. Esta selección crearía un ciclo.',
     itemsMovedTo: '{{title}} se trasladó a {{destination}}',
     itemsMovedToRoot: '{{title}} se movió a la raíz',
+    moreDocumentsNotShown: 'Hay más documentos sin mostrar',
     moveTo: 'Mover a...',
     moveToRoot: 'Mover a Raíz',
+    moveToTrash: 'Mover a la papelera',
     noParent: 'Sin Padre',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Eliminar de {{label}}',
     searchLabel: 'Buscar {{label}}',
     searchResults: 'Se encontraron {{count}}',
+    trashContents: 'Al mover estos elementos a la papelera, también se moverá su contenido.',
+    trashItemContents:
+      'Cuando muevas este elemento ({{label}}) a la papelera, también moverás su contenido:',
+    trashSelection: 'Mover los elementos seleccionados a la papelera',
+    trashTitle: 'Mover «{{title}}» a la papelera',
+    untrashableDocuments:
+      'Los documentos de las colecciones que no admiten la papelera se eliminan permanentemente.',
   },
   llmInstructions: {
     additionalInstructions: 'Instrucciones adicionales',

@@ -449,6 +449,7 @@ export const itTranslations: DefaultTranslationsObject = {
     nextPage: 'Pagina successiva della tabella',
     no: 'No',
     noDateSelected: 'Nessuna data selezionata',
+    noDocuments: 'Nessun documento',
     noFiltersSet: 'Nessun filtro impostato',
     noLabel: '<No {{label}}>',
     noMatchesFound: 'Nessuna corrispondenza trovata per questa ricerca',
@@ -590,18 +591,31 @@ export const itTranslations: DefaultTranslationsObject = {
     yes: 'Sì',
   },
   hierarchy: {
+    deleteContents:
+      'Eliminando definitivamente questi elementi, verrà eliminato anche il loro contenuto.',
+    deleteItemContents:
+      'Quando elimini questo elemento ({{label}}), elimini anche il suo contenuto:',
     folderLocation: 'Posizione della cartella',
     goTo: 'Vai a "{{name}}"',
     invalidParent: 'Scegli un altro documento padre. Questa selezione creerebbe un ciclo.',
     itemsMovedTo: '{{title}} è stato spostato a {{destination}}',
     itemsMovedToRoot: '{{title}} spostato alla radice',
+    moreDocumentsNotShown: 'Altri documenti non sono mostrati',
     moveTo: 'Sposta in...',
     moveToRoot: 'Sposta alla Root',
+    moveToTrash: 'Sposta nel cestino',
     noParent: 'Nessun Genitore',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Rimuovi da {{label}}',
     searchLabel: 'Cerca {{label}}',
     searchResults: 'Trovati: {{count}}',
+    trashContents: 'Spostando questi elementi nel cestino, verrà spostato anche il loro contenuto.',
+    trashItemContents:
+      'Quando sposti questo elemento ({{label}}) nel cestino, sposti anche il suo contenuto:',
+    trashSelection: 'Sposta gli elementi selezionati nel cestino',
+    trashTitle: 'Sposta “{{title}}” nel cestino',
+    untrashableDocuments:
+      'I documenti delle raccolte che non supportano il cestino vengono eliminati definitivamente.',
   },
   llmInstructions: {
     additionalInstructions: 'Istruzioni aggiuntive',

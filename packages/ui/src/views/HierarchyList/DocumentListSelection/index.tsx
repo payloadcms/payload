@@ -10,6 +10,7 @@ import { DeleteMany } from '../../../elements/DeleteMany/index.js'
 import { useDocumentDrawer } from '../../../elements/DocumentDrawer/index.js'
 import { EditMany } from '../../../elements/EditMany/index.js'
 import { MoveMany } from '../../../elements/Hierarchy/MoveMany/index.js'
+import { HierarchyDeletionDialog } from '../../../elements/HierarchyDeletionDialog/index.js'
 import { ListSelection_v4, ListSelectionButton } from '../../../elements/ListSelection/index.js'
 import { PublishMany } from '../../../elements/PublishMany/index.js'
 import { UnpublishMany } from '../../../elements/UnpublishMany/index.js'
@@ -70,12 +71,34 @@ function DeleteSelectedDocuments({
     return null
   }
 
+  const selectedCollections = config.collections.filter((collection) => selections[collection.slug])
+  const includesHierarchyCollection = selectedCollections.some((collection) => collection.hierarchy)
+
   return (
     <DeleteMany
       afterDelete={afterDelete}
       hasDeletePermission={canDelete}
       hasTrashPermission={canDelete}
       modalPrefix="hierarchy-list"
+      renderConfirmation={
+        includesHierarchyCollection
+          ? ({ deletePermanently, isOpen, modalSlug, onConfirm, onDeletePermanentlyChange }) => (
+              <HierarchyDeletionDialog
+                bulk
+                collections={selectedCollections}
+                hasDeletePermission={canDelete}
+                hasTrashPermission={canDelete}
+                isOpen={isOpen}
+                modalSlug={modalSlug}
+                onConfirm={onConfirm}
+                onDeletePermanentlyChange={onDeletePermanentlyChange}
+                permanentlyDelete={deletePermanently}
+                selections={selections}
+                viewType={viewType === 'trash' ? 'trash' : undefined}
+              />
+            )
+          : undefined
+      }
       selections={selections}
       trash={collectionSlugs.every((slug) =>
         Boolean(config.collections.find((collection) => collection.slug === slug)?.trash),

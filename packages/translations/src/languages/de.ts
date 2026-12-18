@@ -457,6 +457,7 @@ export const deTranslations: DefaultTranslationsObject = {
     nextPage: 'Nächste Tabellenseite',
     no: 'Nein',
     noDateSelected: 'Kein Datum ausgewählt',
+    noDocuments: 'Keine Dokumente',
     noFiltersSet: 'Keine Filter gesetzt',
     noLabel: '<Kein {{label}}>',
     noMatchesFound: 'Für diese Suche wurden keine Übereinstimmungen gefunden.',
@@ -598,19 +599,31 @@ export const deTranslations: DefaultTranslationsObject = {
     yes: 'Ja',
   },
   hierarchy: {
+    deleteContents: 'Wenn Sie diese Elemente endgültig löschen, wird auch ihr Inhalt gelöscht.',
+    deleteItemContents:
+      'Wenn du dieses Element ({{label}}) löschst, wird auch sein Inhalt gelöscht:',
     folderLocation: 'Ordnerpfad',
     goTo: 'Gehen Sie zu "{{name}}"',
     invalidParent:
       'Wählen Sie ein anderes übergeordnetes Dokument. Diese Auswahl würde einen Kreis erzeugen.',
     itemsMovedTo: '{{title}} wurde nach {{destination}} verschoben.',
     itemsMovedToRoot: '{{title}} wurde zur Wurzel verschoben',
+    moreDocumentsNotShown: 'Weitere Dokumente werden nicht angezeigt',
     moveTo: 'Verschieben nach...',
     moveToRoot: 'Zur Root verschieben',
+    moveToTrash: 'In den Papierkorb verschieben',
     noParent: 'Kein Elternteil',
     noResults: 'No results for "{{query}}"',
     removeFrom: 'Aus {{label}} entfernen',
     searchLabel: 'Suche {{label}}',
     searchResults: '{{count}} gefunden',
+    trashContents:
+      'Wenn Sie diese Elemente in den Papierkorb verschieben, wird auch ihr Inhalt verschoben.',
+    trashItemContents:
+      'Wenn du dieses Element ({{label}}) in den Papierkorb verschiebst, wird auch sein Inhalt verschoben:',
+    trashSelection: 'Ausgewählte Elemente in den Papierkorb verschieben',
+    trashTitle: '„{{title}}“ in den Papierkorb verschieben',
+    untrashableDocuments: 'Dokumente in Sammlungen ohne Papierkorb werden dauerhaft gelöscht.',
   },
   llmInstructions: {
     additionalInstructions: 'Zusätzliche Anweisungen',

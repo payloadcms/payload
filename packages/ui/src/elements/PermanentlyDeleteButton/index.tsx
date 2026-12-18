@@ -19,6 +19,7 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
 import { Button } from '../Button/index.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
+import { HierarchyDeletionDialog } from '../HierarchyDeletionDialog/index.js'
 import { Translation } from '../Translation/index.js'
 
 export type Props = {
@@ -55,7 +56,7 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
   const { i18n, t } = useTranslation()
   const { title } = useDocumentTitle()
   const { startRouteTransition } = useRouteTransition()
-  const { openModal } = useModal()
+  const { isModalOpen, openModal } = useModal()
 
   const modalSlug = `perma-delete-${id}`
 
@@ -154,25 +155,41 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
         >
           {t('general:permanentlyDelete')}
         </Button>
-        <ConfirmationModal
-          body={
-            <Translation
-              elements={{
-                '1': ({ children }) => <strong>{children}</strong>,
-              }}
-              i18nKey="general:aboutToPermanentlyDelete"
-              t={t}
-              variables={{
-                label: getTranslation(singularLabel, i18n),
-                title: titleFromProps || title || id,
-              }}
-            />
-          }
-          confirmingLabel={t('general:deleting')}
-          heading={t('general:confirmDeletion')}
-          modalSlug={modalSlug}
-          onConfirm={handleDelete}
-        />
+        {collectionConfig.hierarchy ? (
+          <HierarchyDeletionDialog
+            bulk
+            collections={[collectionConfig]}
+            hasDeletePermission
+            hasTrashPermission
+            isOpen={isModalOpen(modalSlug)}
+            modalSlug={modalSlug}
+            onConfirm={handleDelete}
+            permanentlyDelete
+            selections={{ [collectionSlug]: { ids: [id] } }}
+            title={titleFromProps || title || id}
+            viewType="trash"
+          />
+        ) : (
+          <ConfirmationModal
+            body={
+              <Translation
+                elements={{
+                  '1': ({ children }) => <strong>{children}</strong>,
+                }}
+                i18nKey="general:aboutToPermanentlyDelete"
+                t={t}
+                variables={{
+                  label: getTranslation(singularLabel, i18n),
+                  title: titleFromProps || title || id,
+                }}
+              />
+            }
+            confirmingLabel={t('general:deleting')}
+            heading={t('general:confirmDeletion')}
+            modalSlug={modalSlug}
+            onConfirm={handleDelete}
+          />
+        )}
       </Fragment>
     )
   }
