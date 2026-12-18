@@ -5,6 +5,7 @@ import {
   type Operation,
   type PayloadRequest,
   type SanitizedConfig,
+  type WithFrontendURL,
 } from 'payload'
 
 import { getFrontendURL } from './getFrontendURL.js'
@@ -53,12 +54,10 @@ export const handlePreview = async ({
   collectionSlug?: string
   config: SanitizedConfig
   data: Record<string, unknown>
-  /** The frontend URL of `data`, when the caller already has it. Generated from `data` otherwise. */
-  frontendURL?: null | string
   globalSlug?: string
   operation?: Operation
   req: PayloadRequest
-}): Promise<{
+} & Partial<WithFrontendURL>): Promise<{
   isPreviewEnabled?: boolean
   previewURL?: string
 }> => {

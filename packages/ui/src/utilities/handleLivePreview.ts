@@ -6,6 +6,7 @@ import type {
   Operation,
   PayloadRequest,
   SanitizedConfig,
+  WithFrontendURL,
 } from 'payload'
 
 import { getFrontendURL } from './getFrontendURL.js'
@@ -78,12 +79,10 @@ export const handleLivePreview = async ({
   collectionSlug?: string
   config: SanitizedConfig
   data: Record<string, unknown>
-  /** The frontend URL of `data`, when the caller already has it. Generated from `data` otherwise. */
-  frontendURL?: null | string
   globalSlug?: string
   operation?: Operation
   req: PayloadRequest
-}): Promise<{
+} & Partial<WithFrontendURL>): Promise<{
   isLivePreviewEnabled?: boolean
   livePreviewConfig?: LivePreviewConfig
   livePreviewURL?: LivePreviewURLType
