@@ -94,7 +94,7 @@ export const DefaultListViewTabs: React.FC<DefaultListViewTabsProps> = ({
         id={allButtonId}
         onClick={() => handleViewChange('list')}
       >
-        {`${t('general:all')} ${collectionLabel}`}
+        {allButtonLabel}
       </Button>
 
       {isHierarchyEnabled && (

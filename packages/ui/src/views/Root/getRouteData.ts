@@ -17,6 +17,7 @@ import { formatAdminURL, isNumber } from 'payload/shared'
 
 import type { ViewFromConfig } from './getCustomViewByRoute.js'
 
+import { hasHierarchyContents } from '../../elements/Hierarchy/hasHierarchyContents.js'
 import { isPathMatchingRoute } from '../../utilities/isPathMatchingRoute.js'
 import { TrashView } from '../CollectionTrash/index.js'
 import { DocumentView } from '../Document/index.js'
@@ -202,10 +203,21 @@ export const getRouteData = ({
         // --> /collections/:collectionSlug'
         routeParams.collection = collectionConfig.slug
 
+        const defaultToHierarchy =
+          hasHierarchyContents({ collection: collectionConfig }) &&
+          collectionConfig.admin.components?.views?.list?.Component === undefined
+        const prefersHierarchy = collectionPreferences?.listViewType
+          ? collectionPreferences.listViewType === 'hierarchy'
+          : defaultToHierarchy
+        // Links to filtered lists can predate the view selector.
+        const hasListFilter =
+          searchParams.preset ||
+          Object.keys(searchParams).some((key) => key === 'where' || key.startsWith('where['))
+
         if (
           collectionConfig.hierarchy &&
           (searchParams.view === 'hierarchy' ||
-            (!searchParams.view && collectionPreferences?.listViewType === 'hierarchy'))
+            (!searchParams.view && !hasListFilter && prefersHierarchy))
         ) {
           ViewToRender = {
             Component: HierarchyView,
