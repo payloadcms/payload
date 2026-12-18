@@ -4439,6 +4439,27 @@ describe('Fields', () => {
         expect(notEquals.docs).toHaveLength(0)
       })
 
+      for (const { structuredValue, text } of [
+        { structuredValue: { a: 1 }, text: '{"a":1}' },
+        { structuredValue: [1, 2], text: '[1,2]' },
+      ]) {
+        it(`should only match the string ${text} with nested JSON equals`, async () => {
+          for (const value of [text, structuredValue]) {
+            await payload.create({
+              collection: 'json-fields',
+              data: { json: { value } },
+            })
+          }
+
+          const { docs } = await payload.find({
+            collection: 'json-fields',
+            where: { 'json.value': { equals: text } },
+          })
+
+          expect(docs.map(({ json }) => json?.value)).toEqual([text])
+        })
+      }
+
       it('should query nested numbers - equals', async () => {
         const { docs } = await payload.find({
           collection: 'json-fields',
@@ -4830,52 +4851,34 @@ describe('Fields', () => {
         ).rejects.toBeTruthy()
       })
 
-      it('should disallow unsafe query values', { db: 'drizzle' }, async () => {
-        await expect(
-          payload.find({
+      for (const value of [
+        'Spring Campaign',
+        'Campaign/UK',
+        "Editor's Pick",
+        'Café',
+        'select(',
+        '"quoted"',
+        'path\\file',
+        'discount=50%',
+      ]) {
+        it(`should match the exact nested JSON string ${value}`, async () => {
+          const match = await payload.create({
             collection: 'json-fields',
-            where: {
-              'json.value': { equals: 'select(' },
-            },
-          }),
-        ).rejects.toBeTruthy()
+            data: { json: { value } },
+          })
+          await payload.create({
+            collection: 'json-fields',
+            data: { json: { value: `${value} 2` } },
+          })
 
-        await expect(
-          payload.find({
+          const { docs } = await payload.find({
             collection: 'json-fields',
-            where: {
-              'json.value': { equals: '"unsafe' },
-            },
-          }),
-        ).rejects.toBeTruthy()
+            where: { 'json.value': { equals: value } },
+          })
 
-        await expect(
-          payload.find({
-            collection: 'json-fields',
-            where: {
-              'json.value': { equals: `'unsafe` },
-            },
-          }),
-        ).rejects.toBeTruthy()
-
-        await expect(
-          payload.find({
-            collection: 'json-fields',
-            where: {
-              'json.value': { equals: `unsafe\\` },
-            },
-          }),
-        ).rejects.toBeTruthy()
-
-        await expect(
-          payload.find({
-            collection: 'json-fields',
-            where: {
-              'json.value': { equals: `unsafe=` },
-            },
-          }),
-        ).rejects.toBeTruthy()
-      })
+          expect(docs.map(({ id }) => id)).toEqual([match.id])
+        })
+      }
 
       it('should reject disallowed characters in JSON field path segments', async () => {
         // Path segments in JSON queries must only contain word characters.
