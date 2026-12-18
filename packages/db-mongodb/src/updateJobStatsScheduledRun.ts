@@ -23,6 +23,7 @@ export const updateJobStatsScheduledRun: UpdateJobStatsScheduledRun =
   ) {
     const { Model } = getGlobal({ adapter: this, globalSlug: jobStatsGlobalSlug })
     const session = await getSession(this, req)
+    const nowDate = new Date(lastScheduledRun)
 
     if (isSafeDotPathSegment(queue) && isSafeDotPathSegment(slug)) {
       const leafPath = `stats.scheduledRuns.queues.${queue}.${kind}.${slug}.lastScheduledRun`
@@ -34,10 +35,10 @@ export const updateJobStatsScheduledRun: UpdateJobStatsScheduledRun =
             [leafPath]: lastScheduledRun,
           },
           $set: {
-            updatedAt: lastScheduledRun,
+            updatedAt: nowDate,
           },
           $setOnInsert: {
-            createdAt: lastScheduledRun,
+            createdAt: nowDate,
             globalType: jobStatsGlobalSlug,
           },
         },
@@ -116,10 +117,10 @@ export const updateJobStatsScheduledRun: UpdateJobStatsScheduledRun =
       [
         {
           $set: {
-            createdAt: { $ifNull: ['$createdAt', { $literal: lastScheduledRun }] },
+            createdAt: { $ifNull: ['$createdAt', nowDate] },
             globalType: { $literal: jobStatsGlobalSlug },
             stats: nextStats,
-            updatedAt: { $literal: lastScheduledRun },
+            updatedAt: nowDate,
           },
         },
       ],

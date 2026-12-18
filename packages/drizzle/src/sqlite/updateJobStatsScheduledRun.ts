@@ -10,6 +10,7 @@ import type { BaseSQLiteAdapter } from './types.js'
 
 import { getPrimaryDb } from '../utilities/getPrimaryDb.js'
 import { getTransaction } from '../utilities/getTransaction.js'
+import { markWrite } from '../utilities/readAfterWrite.js'
 
 // Serialize cold-start row creation per adapter instance so concurrent first-tick
 // calls never insert duplicate rows into `payload_jobs_stats`.
@@ -81,7 +82,12 @@ export async function updateJobStatsScheduledRun(
       .where(sql`${table.id} = (SELECT ${table.id} FROM ${table} ORDER BY ${table.id} ASC LIMIT 1)`)
       .returning({ id: table.id })
 
-    return updated.length > 0
+    if (updated.length > 0) {
+      markWrite(adapter)
+      return true
+    }
+
+    return false
   }
 
   // Fast path: row already exists

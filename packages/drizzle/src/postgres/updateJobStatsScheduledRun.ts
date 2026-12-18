@@ -9,6 +9,7 @@ import type { BasePostgresAdapter } from './types.js'
 import { upsertRow } from '../upsertRow/index.js'
 import { getPrimaryDb } from '../utilities/getPrimaryDb.js'
 import { getTransaction } from '../utilities/getTransaction.js'
+import { markWrite } from '../utilities/readAfterWrite.js'
 
 const INIT_LOCK_KEY = 'payload-jobs-stats:init'
 
@@ -65,7 +66,12 @@ export async function updateJobStatsScheduledRun(
       .where(sql`${table.id} = (SELECT ${table.id} FROM ${table} ORDER BY ${table.id} ASC LIMIT 1)`)
       .returning({ id: table.id })
 
-    return updated.length > 0
+    if (updated.length > 0) {
+      markWrite(this)
+      return true
+    }
+
+    return false
   }
 
   // Fast path: row already exists (99.99%+ of calls)
@@ -111,7 +117,7 @@ export async function updateJobStatsScheduledRun(
     (config) => config.slug === jobStatsGlobalSlug,
   )
 
-  await this.drizzle.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${INIT_LOCK_KEY}))`)
     if (await runAtomicUpdate(tx)) {
       return
