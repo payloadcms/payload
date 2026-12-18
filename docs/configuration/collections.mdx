@@ -142,16 +142,19 @@ The following arguments are provided to `generateFrontendURL`:
 
 The `doc` may not include every field. For example, populated documents only include the fields selected by [`defaultPopulate`](../queries/select#defaultpopulate-collection-config-property), so make sure it selects the fields your URL needs. If a URL is missing, add those fields to `defaultPopulate` or [`populate`](../queries/select#populate) instead of raising `depth`, which populates every relationship in the document and can get expensive.
 
-You can also call it from your own code with the `generateFrontendURL` utility. Pass `req` from hooks or endpoints, so your function gets the current locale, user and transaction:
+You can also call it from your own code with the `generateFrontendURL` utility. Pass `req` from hooks or endpoints, so your function gets the current locale, user and transaction, or `payload` where there is no request, like in a sitemap:
 
 ```ts
 import { generateFrontendURL } from 'payload'
 
+// In hooks and endpoints
+const url = await generateFrontendURL({ collection: 'posts', doc: post, req })
+
+// Without a request
 const url = await generateFrontendURL({
   collection: 'posts',
   doc: post,
   payload,
-  req,
 })
 ```
 

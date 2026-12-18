@@ -992,6 +992,18 @@ describe('Types testing', () => {
       })
     })
 
+    test('should take either payload or a full req', () => {
+      const req = {} as PayloadRequest
+
+      expect(generateFrontendURL).type.toBeCallableWith({ collection: 'posts', doc: {}, req })
+      expect(generateFrontendURL).type.not.toBeCallableWith({ collection: 'posts', doc: {} })
+      expect(generateFrontendURL).type.not.toBeCallableWith({
+        collection: 'posts',
+        doc: {},
+        req: {} as Partial<PayloadRequest>,
+      })
+    })
+
     test('should pass a partial doc to the config function', () => {
       expect<Parameters<GenerateCollectionFrontendURL<'posts'>>[0]['doc']>().type.toBe<
         Partial<Post>

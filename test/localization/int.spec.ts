@@ -6354,7 +6354,6 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
       await generateFrontendURL({
         collection: localizedPostsSlug,
         doc: { title: 'hello' },
-        payload,
         req,
       })
 

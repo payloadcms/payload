@@ -9,14 +9,7 @@ import { createPayloadRequest } from './createPayloadRequest.js'
 export type GenerateFrontendURLOptions<
   TSlug extends CollectionSlug = CollectionSlug,
   TGlobalSlug extends GlobalSlug = GlobalSlug,
-> = {
-  payload: Payload
-  /**
-   * The `PayloadRequest` object. Pass it from hooks or endpoints so that `generateFrontendURL`
-   * receives the current locale, user and transaction.
-   */
-  req?: Partial<PayloadRequest>
-} & (
+> = (
   | {
       collection: TSlug
       doc: Partial<DataFromCollectionSlug<TSlug>>
@@ -27,11 +20,30 @@ export type GenerateFrontendURLOptions<
       doc: Partial<DataFromGlobalSlug<TGlobalSlug>>
       global: TGlobalSlug
     }
-)
+) &
+  (
+    | {
+        payload: Payload
+        /**
+         * The `PayloadRequest` object. Pass it from hooks or endpoints so that `generateFrontendURL`
+         * receives the current locale, user and transaction.
+         */
+        req?: Partial<PayloadRequest>
+      }
+    | {
+        payload?: never
+        /**
+         * The `PayloadRequest` object from hooks or endpoints, so that `generateFrontendURL`
+         * receives the current locale, user and transaction. `payload` is read from it.
+         */
+        req: PayloadRequest
+      }
+  )
 
 /**
  * Returns the frontend URL of a document or global using its `generateFrontendURL` config.
- * Creates a request when none is passed, so it also works outside of hooks, e.g. in a sitemap.
+ * Pass `req` in hooks and endpoints, or `payload` where there is no request, e.g. in a sitemap.
+ * Creates a request when none is passed.
  *
  * @returns the path or full URL, or `null` when there is no frontend page.
  */
@@ -39,7 +51,8 @@ export async function generateFrontendURL<
   TSlug extends CollectionSlug,
   TGlobalSlug extends GlobalSlug,
 >(options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>): Promise<null | string> {
-  const { collection: collectionSlug, doc, global: globalSlug, payload } = options
+  const { collection: collectionSlug, doc, global: globalSlug } = options
+  const payload = options.payload ?? (options.req as PayloadRequest).payload
 
   const resolve = async (
     generate: (

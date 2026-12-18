@@ -55,7 +55,6 @@ export const attachFrontendURL = async ({
   doc.frontendURL = await generateFrontendURL({
     collection: doc.relationTo,
     doc: doc.value,
-    payload: req.payload,
     req: locale ? withLocale(req, locale) : req,
   })
 }
