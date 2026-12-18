@@ -281,6 +281,7 @@ export const databaseAdapter = sqliteD1Adapter({ binding: global.d1, autoIncreme
 export type DatabaseAdapterType = keyof typeof dbAdapters
 
 export const defaultPostgresUrl = `postgres://payload:payload@${POSTGRES.host}:${POSTGRES.port}/payload`
+export const defaultMongoUrl = `mongodb://payload:payload@${MONGO.host}:${MONGO.port}/payload?authSource=admin&directConnection=true&replicaSet=rs0`
 
 /**
  * Write the chosen adapter's source to test/databaseAdapter.js.

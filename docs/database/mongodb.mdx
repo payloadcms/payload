@@ -38,6 +38,7 @@ export default buildConfig({
 | `collectionsSchemaOptions`        | Customize Mongoose schema options for collections.                                                                                                                                                                                                                                                           |
 | `disableIndexHints`               | Set to true to disable hinting to MongoDB to use 'id' as index. This is currently done when counting documents for pagination, as it increases the speed of the count function used in that query. Disabling this optimization might fix some problems with AWS DocumentDB. Defaults to false                |
 | `migrationDir`                    | Customize the directory that migrations are stored.                                                                                                                                                                                                                                                          |
+| `query.operatorHandlers`          | Customize how the `contains`, `like`, and `not_like` query operators build their regular expression, for example to make text matching accent-insensitive. [More details](#custom-query-operators).                                                                                                          |
 | `transactionOptions`              | An object with configuration properties used in [transactions](https://www.mongodb.com/docs/manual/core/transactions/) or `false` which will disable the use of transactions.                                                                                                                                |
 | `collation`                       | Enable language-specific string comparison with customizable options. Available on MongoDB 3.4+. Defaults locale to "en". Example: `{ strength: 3 }`. For a full list of collation options and their definitions, see the [MongoDB documentation](https://www.mongodb.com/docs/manual/reference/collation/). |
 | `allowAdditionalKeys`             | By default, Payload strips all additional keys from MongoDB data that don't exist in the Payload schema. If you have some data that you want to include to the result but it doesn't exist in Payload, you can set this to `true`. Be careful as Payload access control _won't_ work for this data.          |
@@ -79,6 +80,63 @@ We export compatibility options for [DocumentDB](https://aws.amazon.com/document
 
 - Azure Cosmos DB does not support transactions that update two or more documents in different collections, which is a common case when using Payload (via hooks).
 - Azure Cosmos DB requires the root config property `indexSortableFields` to be set to `true`.
+
+## Custom query operators
+
+The MongoDB adapter builds `contains`, `like`, and `not_like` as case-insensitive regular expressions, so by default `cafe` does not match `Café`. Collation does not help here: MongoDB ignores collation for `$regex`. To change how these comparisons are built, configure `query.operatorHandlers`.
+
+### `mongooseAccentInsensitive()`
+
+The `mongooseAccentInsensitive()` preset makes `contains`, `like`, and `not_like` accent-insensitive for `text` and `textarea` fields. Each letter with accented variants becomes a character class that lists them, so `cafe`, `Café`, and `CAFÉ` match each other, including text stored in decomposed (NFD) form:
+
+```ts
+import {
+  mongooseAdapter,
+  mongooseAccentInsensitive,
+} from '@payloadcms/db-mongodb'
+
+export default buildConfig({
+  db: mongooseAdapter({
+    url: process.env.DATABASE_URL,
+    query: {
+      operatorHandlers: [mongooseAccentInsensitive()],
+    },
+  }),
+})
+```
+
+This also applies to the admin panel's list search and relationship search, which query with `like`. `equals` and other operators stay exact.
+
+### Custom regex transform
+
+A handler receives the field, operator, path, the raw value, and the `pattern` built so far: the value escaped for a regular expression, then transformed by earlier matching handlers, in configuration order. It returns the pattern to use:
+
+```ts
+import type { MongooseOperatorHandler } from '@payloadcms/db-mongodb'
+
+const prefixMatch: MongooseOperatorHandler = {
+  name: 'prefix-match',
+  fieldTypes: ['text'],
+  operators: ['like'],
+  transformRegex: ({ pattern }) => `^${pattern}`,
+}
+```
+
+`like` and `not_like` call the handler once per space-separated word. A handler targeting any other operator fails at initialization.
+
+### Limitations
+
+- Handlers only apply where the adapter builds a `$regex`: `contains`, `like`, and `not_like`. Rich text and JSON queries are not affected.
+- `mongooseAccentInsensitive()` covers Latin letters with diacritics (for example `á`, `ç`, `ñ`, `ü`). Letters that are not a base letter plus a diacritic, such as `ß` or `æ`, are matched only as typed.
+- Values longer than 256 characters keep the default pattern, to stay well within MongoDB's regular expression size limit.
+
+### Indexing
+
+Unanchored, case-insensitive regular expressions cannot use a standard index efficiently, with or without this feature, so the preset does not change how these queries use indexes. If you need indexed accent-insensitive lookups at scale, consider a normalized field or MongoDB Atlas Search.
+
+### Security
+
+The pattern is sent to MongoDB as a regular expression. Keep the user's input literal: start from the `pattern` you receive, which is already escaped, rather than from `value`, and avoid constructs that can backtrack heavily, such as nested quantifiers.
 
 ## Using collation
 
