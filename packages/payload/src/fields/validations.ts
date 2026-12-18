@@ -488,6 +488,11 @@ export const number: NumberFieldValidation = (
     }
   }
 
+  // NaN is not a missing value. `!NaN` is true, so it must be rejected before the empty check.
+  if (typeof value === 'number' && Number.isNaN(value)) {
+    return t('validation:enterNumber')
+  }
+
   if (!value && !isNumber(value)) {
     // if no value is present, validate based on required
     if (required) {
@@ -506,6 +511,10 @@ export const number: NumberFieldValidation = (
     }
 
     const numberValue = parseFloat(number as unknown as string)
+
+    if (Number.isNaN(numberValue)) {
+      return t('validation:enterNumber')
+    }
 
     if (typeof max === 'number' && numberValue > max) {
       return t('validation:greaterThanMax', { label: t('general:value'), max, value: numberValue })
