@@ -10,6 +10,7 @@ import { branchChangesCollectionSlug, branchesCollectionSlug } from 'payload/sha
 
 import type { SummarizableChange } from '../elements/ChangeSummary/index.js'
 
+import { getBranchReviewWhere } from '../views/Branch/getBranchReviewWhere.js'
 import { buildUpcomingMergeWhere } from './buildUpcomingMergeWhere.js'
 
 export type ScheduleMergeHandlerArgs = {
@@ -79,7 +80,13 @@ export const getBranchMergeSummaryHandler: ServerFunction<
       globalSlug: true,
       operation: true,
     },
-    where: { branch: { equals: branch.name } },
+    sort: '-createdAt',
+    where: await getBranchReviewWhere({
+      branch: branch.name,
+      limit: sampleLimitToUse,
+      req,
+      sort: '-createdAt',
+    }),
   })
 
   const docs = summary.docs.reduce<SummarizableChange[]>((summaries, change) => {
