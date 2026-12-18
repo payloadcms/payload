@@ -119,14 +119,14 @@ describe('List View', () => {
 
     adminRoutes = getRoutes({ customAdminRoutes })
 
-    user = await payload.login({
+    ;({ user } = await payload.login({
       collection: 'users',
       data: {
         email: devUser.email,
         password: devUser.password,
       },
       overrideAccess: true,
-    })
+    }))
   })
 
   beforeEach(async () => {
@@ -2372,7 +2372,11 @@ describe('List View', () => {
           page.getByRole('link', { name: String(customLinkDoc.id), exact: true }),
         ).toHaveAttribute('href', '/custom-destination')
       } finally {
-        await page.getByRole('radio', { name: 'Table' }).check()
+        await deletePreferences({
+          key: `collection-${formatDocURLCollectionSlug}`,
+          payload,
+          user,
+        })
       }
     })
 
@@ -2415,9 +2419,11 @@ describe('List View', () => {
         if (!page.isClosed() && (await drawer.isVisible())) {
           await drawer.locator('.list-drawer__header .close-modal-button').click()
         }
-        if (!page.isClosed()) {
-          await page.getByRole('radio', { name: 'Table' }).check()
-        }
+        await deletePreferences({
+          key: `collection-${formatDocURLCollectionSlug}`,
+          payload,
+          user,
+        })
       }
     })
 
@@ -2463,6 +2469,106 @@ describe('List View', () => {
   })
 
   describe('default layout', () => {
+    for (const failure of ['HTTP error', 'network error']) {
+      test(`should preserve other settings when a layout retry cannot read preferences (${failure})`, async ({
+        page: listPage,
+      }) => {
+        const key = `collection-${postsCollectionSlug}`
+        const preferenceURL = formatAdminURL({
+          apiRoute: '/api',
+          path: `/payload-preferences/${key}`,
+          serverURL,
+        })
+        const grid = listPage.getByRole('radio', { name: 'Grid' })
+        const table = listPage.getByRole('radio', { name: 'Table' })
+        const error = listPage.locator('.toast-error')
+        let writes = 0
+
+        await upsertPreferences({
+          key,
+          payload,
+          user,
+          value: { documentLayout: 'table', limit: 10 },
+        })
+        await listPage.goto(postsUrl.list)
+        await expect(table).toBeChecked()
+        await listPage.route(preferenceURL, (route) => {
+          if (route.request().method() === 'POST') {
+            writes++
+            return route.fulfill({ json: {}, status: 500 })
+          }
+
+          return failure === 'HTTP error' ? route.fulfill({ json: {}, status: 500 }) : route.abort()
+        })
+
+        await grid.press('Space')
+        await expect(error).toHaveText('Failed to save layout.')
+        await expect(table).toBeChecked()
+        await error.getByRole('button', { name: 'Close toast' }).click()
+        await expect(error).toBeHidden()
+
+        await grid.press('Space')
+        await expect(error).toHaveText('Failed to save layout.')
+        await expect(table).toBeChecked()
+        await expect(grid).toBeFocused()
+        await expect.poll(() => writes).toBe(1)
+
+        await listPage.unroute(preferenceURL)
+        const saved = listPage.waitForResponse(
+          (response) =>
+            response.url() === preferenceURL &&
+            response.request().method() === 'POST' &&
+            response.ok(),
+        )
+
+        await grid.press('Space')
+        await saved
+        await listPage.goto(postsUrl.list)
+        await expect(grid).toBeChecked()
+        await expect(listPage).toHaveURL(/[?&]limit=10(?:&|$)/)
+        await expect.poll(() => listPage.pageErrors()).toEqual([])
+      })
+    }
+
+    test('should let the user retry a failed layout preference', async ({ page: listPage }) => {
+      const preferenceURL = formatAdminURL({
+        apiRoute: '/api',
+        path: `/payload-preferences/collection-${postsCollectionSlug}`,
+        serverURL,
+      })
+      const grid = listPage.getByRole('radio', { name: 'Grid' })
+      const table = listPage.getByRole('radio', { name: 'Table' })
+
+      await listPage.goto(postsUrl.list)
+      await expect(table).toBeChecked()
+
+      await listPage.route(preferenceURL, (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ json: {}, status: 500 })
+          : route.continue(),
+      )
+
+      await grid.press('Space')
+      await expect(listPage.locator('.toast-error')).toHaveText('Failed to save layout.')
+      await expect(table).toBeChecked()
+      await expect(grid).toBeFocused()
+
+      await listPage.unroute(preferenceURL)
+      const saved = listPage.waitForResponse(
+        (response) =>
+          response.url() === preferenceURL &&
+          response.request().method() === 'POST' &&
+          response.ok(),
+      )
+
+      await grid.press('Space')
+      await saved
+      await listPage.reload()
+      await expect(grid).toBeChecked()
+      await expect(listPage.locator('.document-card')).toHaveCount(2)
+      await expect.poll(() => listPage.pageErrors()).toEqual([])
+    })
+
     test('should default upload collections to grid layout', async () => {
       await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
 

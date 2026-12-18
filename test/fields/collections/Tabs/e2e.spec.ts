@@ -217,6 +217,43 @@ describe('Tabs', () => {
     await expect(namedTab).toHaveAttribute('aria-selected', 'true')
   })
 
+  test('should keep the saved tab when the user switches back in the same batch', async ({
+    page: tabsPage,
+  }) => {
+    await tabsPage.clock.install()
+    await navigateToDoc(tabsPage, url)
+    const savedTab = tabsPage.getByRole('tab', { exact: true, name: 'Tab with Group' })
+    const otherTab = tabsPage.getByRole('tab', { exact: true, name: 'Tab with Name' })
+    const saved = tabsPage.waitForResponse(
+      (response) =>
+        response.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+        response.request().method() === 'POST' &&
+        response.ok(),
+    )
+
+    await savedTab.click()
+    const preferenceURL = (await saved).url()
+    const writes: string[] = []
+
+    tabsPage.on('request', (request) => {
+      if (request.method() === 'POST' && request.url() === preferenceURL) {
+        writes.push(request.url())
+      }
+    })
+
+    await tabsPage.clock.pauseAt((await tabsPage.evaluate(() => Date.now())) + 1000)
+    await otherTab.press('Enter')
+    await expect(otherTab).toHaveAttribute('aria-selected', 'true')
+    await savedTab.press('Enter')
+    await expect(savedTab).toHaveAttribute('aria-selected', 'true')
+    await tabsPage.clock.runFor(10)
+    await expect.poll(() => writes).toHaveLength(0)
+    await tabsPage.clock.resume()
+
+    await tabsPage.reload()
+    await expect(savedTab).toHaveAttribute('aria-selected', 'true')
+  })
+
   test('should keep the saved tab when a requested tab is hidden', async () => {
     await navigateToDoc(page, url)
     const savedTab = page.getByRole('tab', { exact: true, name: 'Tab with Group' })

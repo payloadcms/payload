@@ -1,5 +1,5 @@
 'use client'
-import type { CollapsibleFieldClientProps, DocumentPreferences } from 'payload'
+import type { CollapsibleFieldClientProps } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import React, { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
@@ -36,8 +36,8 @@ const CollapsibleFieldComponent: React.FC<CollapsibleFieldClientProps> = (props)
   } = props
 
   const { i18n } = useTranslation()
-  const { getPreference, setPreference } = usePreferences()
-  const { preferencesKey } = useDocumentInfo()
+  const { setPreference } = usePreferences()
+  const { getDocPreferences, preferencesKey } = useDocumentInfo()
   const [collapsedOnMount, setCollapsedOnMount] = useState<boolean>()
   const fieldPreferencesKey = `collapsible-${path?.replace(/\./g, '__')}`
   const [errorCount, setErrorCount] = useState(0)
@@ -49,41 +49,22 @@ const CollapsibleFieldComponent: React.FC<CollapsibleFieldClientProps> = (props)
     })
 
   const onToggle = useCallback(
-    async (newCollapsedState: boolean): Promise<void> => {
-      const existingPreferences: DocumentPreferences = await getPreference(preferencesKey)
-
+    (newCollapsedState: boolean): void => {
       if (preferencesKey) {
-        void setPreference(preferencesKey, {
-          ...existingPreferences,
-          ...(path
-            ? {
-                fields: {
-                  ...(existingPreferences?.fields || {}),
-                  [path]: {
-                    ...existingPreferences?.fields?.[path],
-                    collapsed: newCollapsedState,
-                  },
-                },
-              }
-            : {
-                fields: {
-                  ...(existingPreferences?.fields || {}),
-                  [fieldPreferencesKey]: {
-                    ...existingPreferences?.fields?.[fieldPreferencesKey],
-                    collapsed: newCollapsedState,
-                  },
-                },
-              }),
-        })
+        void setPreference(
+          preferencesKey,
+          { fields: { [path || fieldPreferencesKey]: { collapsed: newCollapsedState } } },
+          true,
+        ).catch(() => undefined)
       }
     },
-    [preferencesKey, fieldPreferencesKey, getPreference, setPreference, path],
+    [preferencesKey, fieldPreferencesKey, setPreference, path],
   )
 
   useEffect(() => {
     const fetchInitialState = async () => {
       if (preferencesKey) {
-        const preferences = await getPreference(preferencesKey)
+        const preferences = await getDocPreferences()
         const specificPreference = path
           ? preferences?.fields?.[path]?.collapsed
           : preferences?.fields?.[fieldPreferencesKey]?.collapsed
@@ -99,7 +80,7 @@ const CollapsibleFieldComponent: React.FC<CollapsibleFieldClientProps> = (props)
     }
 
     void fetchInitialState()
-  }, [getPreference, preferencesKey, fieldPreferencesKey, initCollapsed, path])
+  }, [getDocPreferences, preferencesKey, fieldPreferencesKey, initCollapsed, path])
 
   const styles = useMemo(() => mergeFieldStyles(field), [field])
 

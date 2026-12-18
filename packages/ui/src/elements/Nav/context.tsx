@@ -67,7 +67,7 @@ export const NavProvider: React.FC<{
       setNavOpenState(value)
 
       if (persist) {
-        void setPreference(PREFERENCE_KEYS.NAV, { open: value }, true)
+        void setPreference(PREFERENCE_KEYS.NAV, { open: value }, true).catch(() => undefined)
       }
     },
     [setPreference],
@@ -83,7 +83,7 @@ export const NavProvider: React.FC<{
         setNavOpen(preferredState)
       }
 
-      void setNavFromPreferences()
+      void setNavFromPreferences().catch(() => undefined)
     }
   }, [largeBreak, getPreference, setNavOpen])
 

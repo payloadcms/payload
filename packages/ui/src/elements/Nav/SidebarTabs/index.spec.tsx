@@ -9,7 +9,7 @@ import '../../../css/theme.css'
 
 const { serverFunction, setPreference } = vi.hoisted(() => ({
   serverFunction: vi.fn(),
-  setPreference: vi.fn(),
+  setPreference: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../../../providers/Preferences/index.js', () => ({
