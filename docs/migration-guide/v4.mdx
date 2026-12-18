@@ -2485,6 +2485,26 @@ The `disableListColumn`, `disableListFilter`, and `disableGroupBy` properties un
 
 Run `npx @payloadcms/codemod --transform migrate-disabled-fields` to migrate automatically.
 
+### Field admin disable options have been consolidated ([#16504](https://github.com/payloadcms/payload/pull/16504))
+
+The field-level `disableListColumn`, `disableListFilter`, `disableGroupBy`, and `disableBulkEdit` properties under `admin` have been replaced with a single `admin.disabled` property. It accepts `true` to disable the field on every Admin Panel surface, or an object with `field`, `column`, `filter`, `groupBy`, and `bulkEdit` keys for per-area control.
+
+```diff
+  {
+    name: 'internalRef',
+    type: 'text',
+    admin: {
+-     disableListColumn: true,
+-     disableListFilter: true,
+-     disableGroupBy: true,
+-     disableBulkEdit: true,
++     disabled: { column: true, filter: true, groupBy: true, bulkEdit: true },
+    },
+  }
+```
+
+Run `npx @payloadcms/codemod --transform migrate-disabled-fields` to migrate automatically.
+
 ### MongoDB queries no longer use facet aggregation ([#16612](https://github.com/payloadcms/payload/pull/16612))
 
 The `useFacet` option in `mongooseAdapter` config has been removed. Payload no longer uses `$facet` aggregation, so the option has no effect.
