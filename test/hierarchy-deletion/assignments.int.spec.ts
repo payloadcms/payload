@@ -28,6 +28,247 @@ async function previewRequest({ payload }: { payload: Payload }) {
 }
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  for (const hiddenCount of [0, 72, 96, 97]) {
+    test(`propagates permanent deletion past ${hiddenCount} unreadable descendants`, async ({
+      payload,
+    }) => {
+      const req = await previewRequest({ payload })
+      const root = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+      const folder = await payload.create({
+        collection: foldersSlug,
+        data: { title: 'Folder', [folderFieldName]: root.id },
+      })
+      const page = await payload.create({
+        collection: localizedPagesSlug,
+        data: { title: 'Page', [folderFieldName]: folder.id },
+      })
+      const child = await payload.create({
+        collection: localizedPagesSlug,
+        data: { title: 'Child', parent: page.id },
+      })
+      for (let index = 0; index < hiddenCount; index++) {
+        await payload.create({
+          collection: foldersSlug,
+          data: { title: 'Hidden', [folderFieldName]: folder.id },
+        })
+      }
+
+      // Model a hierarchy without Trash using the existing single-value assignment.
+      const folders = payload.collections[foldersSlug].config
+      const {
+        trash,
+        access: { read },
+      } = folders
+      const pages = { [localizedPagesSlug]: { ids: [page.id] } }
+      const roots = { [foldersSlug]: { ids: [root.id] } }
+      try {
+        folders.trash = false
+        folders.access.read = () => ({ id: { in: [root.id, folder.id] } })
+        for (const selections of [
+          { ...pages, ...roots },
+          { ...roots, ...pages },
+        ]) {
+          const items = await getHierarchyDeletionPreview({
+            bulk: true,
+            permanentlyDelete: false,
+            req,
+            selections,
+          })
+          const rows = items.flatMap((item) => [
+            item,
+            ...item.children,
+            ...item.children.flatMap((child) => child.children),
+          ])
+          const matches = rows.filter(
+            (item) => item.collectionSlug === localizedPagesSlug && item.id === page.id,
+          )
+          expect(matches).toMatchObject([
+            { action: 'delete', children: [{ id: child.id, action: 'delete' }] },
+          ])
+        }
+        const trashed = await payload.update({
+          collection: localizedPagesSlug,
+          where: { id: { equals: page.id } },
+          data: { deletedAt: new Date().toISOString() },
+          req,
+        })
+        expect(trashed.errors).toEqual([])
+        expect(trashed.docs).toMatchObject([{ id: page.id, deletedAt: expect.any(String) }])
+        const deleted = await payload.delete({
+          collection: foldersSlug,
+          where: { id: { equals: root.id } },
+          req,
+        })
+        expect(deleted.errors).toEqual([])
+        expect(deleted.docs.map(({ id }) => id)).toEqual([root.id])
+        expect((await payload.find({ collection: localizedPagesSlug, trash: true })).docs).toEqual(
+          [],
+        )
+      } finally {
+        folders.trash = trash
+        folders.access.read = read
+      }
+    })
+  }
+
+  test('reconciles only readable assignments beyond a full branch', async ({ payload }) => {
+    const req = await previewRequest({ payload })
+    const folder = await payload.create({ collection: foldersSlug, data: { title: 'Root' } })
+    for (let index = 0; index < 26; index++) {
+      await payload.create({
+        collection: foldersSlug,
+        data: { title: 'Child', [folderFieldName]: folder.id },
+      })
+    }
+    const page = await payload.create({
+      collection: localizedPagesSlug,
+      data: { title: 'Page', [folderFieldName]: folder.id },
+    })
+    const folders = payload.collections[foldersSlug].config
+    const field = payload.collections[localizedPagesSlug].config.flattenedFields.find(
+      ({ name }) => name === folderFieldName,
+    )
+    if (field?.type !== 'relationship') {
+      throw new Error('Missing folder field')
+    }
+    const { trash } = folders
+    const { access } = field
+    const preview = () =>
+      getHierarchyDeletionPreview({
+        bulk: true,
+        permanentlyDelete: false,
+        req,
+        selections: {
+          [localizedPagesSlug]: { ids: [page.id] },
+          [foldersSlug]: { ids: [folder.id] },
+        },
+      })
+    try {
+      folders.trash = false
+      field.access = { read: () => false }
+      expect(await preview()).toMatchObject([
+        { id: page.id, action: 'trash' },
+        { id: folder.id, action: 'delete', hasMoreChildren: true },
+      ])
+      field.access = access
+      const items = await preview()
+      expect(items).toMatchObject([
+        { id: page.id, action: 'delete' },
+        { id: folder.id, action: 'delete', hasMoreChildren: true },
+      ])
+      expect(items[1]?.children).toHaveLength(25)
+    } finally {
+      folders.trash = trash
+      field.access = access
+    }
+  })
+
+  test('discovers a stored-only Trash root by ID but not in bulk', async ({ payload }) => {
+    const req = await previewRequest({ payload })
+    const root = await payload.create({
+      collection: pagesSlug,
+      data: { title: 'Root', _status: 'published' },
+    })
+    const child = await payload.create({
+      collection: pagesSlug,
+      data: { title: 'Child', parent: root.id },
+    })
+    await payload.db.deleteVersions({
+      collection: pagesSlug,
+      where: { parent: { equals: root.id } },
+    })
+    const args = { permanentlyDelete: false, req, selections: { [pagesSlug]: { ids: [root.id] } } }
+    expect(await getHierarchyDeletionPreview({ ...args, bulk: true })).toEqual([])
+    expect(await getHierarchyDeletionPreview(args)).toMatchObject([
+      { id: root.id, children: [{ id: child.id }] },
+    ])
+    const result = await payload.update({
+      collection: pagesSlug,
+      id: root.id,
+      data: { deletedAt: new Date().toISOString() },
+      req,
+    })
+    expect(result.deletedAt).toBeTruthy()
+    expect(
+      (await payload.findByID({ collection: pagesSlug, id: child.id, trash: true })).deletedAt,
+    ).toBeTruthy()
+  })
+
+  test('accepts identical alias predicates only after validating both paths', async ({
+    payload,
+  }) => {
+    const req = await previewRequest({ payload })
+    const page = await payload.create({ collection: pagesSlug, data: { title: 'News' } })
+    const preview = (where: Where) =>
+      getHierarchyDeletionPreview({
+        bulk: true,
+        permanentlyDelete: true,
+        req,
+        selections: { [pagesSlug]: { all: true } },
+        where,
+      })
+    const title = { equals: 'News' }
+    const titleAlias = { equals: 'News' }
+    for (const where of [
+      { title, titleAlias },
+      { titleAlias, title },
+    ]) {
+      expect(await preview(where)).toMatchObject([{ id: page.id }])
+    }
+    await expect(preview({ title, titleAlias: { equals: 'Other' } })).rejects.toBeInstanceOf(
+      QueryError,
+    )
+    req.context.denyTitleRead = true
+    await expect(preview({ title, titleAlias })).rejects.toBeInstanceOf(QueryError)
+    req.context.denyTitleRead = false
+    const deleted = await payload.delete({
+      collection: pagesSlug,
+      req,
+      where: { title, titleAlias },
+    })
+    expect(deleted.errors).toEqual([])
+    expect(deleted.docs.map(({ id }) => id)).toEqual([page.id])
+    expect((await payload.find({ collection: pagesSlug, trash: true })).docs).toEqual([])
+  })
+
+  for (const aliasFirst of [true, false]) {
+    test(`accepts identical dotted predicates with the ${aliasFirst ? 'alias' : 'target'} first`, async ({
+      payload,
+    }) => {
+      const req = await previewRequest({ payload })
+      const parent = await payload.create({ collection: pagesSlug, data: { title: 'News' } })
+      const child = await payload.create({
+        collection: pagesSlug,
+        data: { parent: parent.id, title: 'Child' },
+      })
+      const preview = (where: Where) =>
+        getHierarchyDeletionPreview({
+          bulk: true,
+          permanentlyDelete: true,
+          req,
+          selections: { [pagesSlug]: { all: true } },
+          where,
+        })
+      const alias = { 'parent.titleAlias': { equals: 'News' } }
+      const target = { 'parent.title': { equals: 'News' } }
+      const where = aliasFirst ? { ...alias, ...target } : { ...target, ...alias }
+      expect(await preview(where)).toMatchObject([{ id: child.id }])
+      await expect(
+        preview({ ...where, 'parent.title': { equals: 'Other' } }),
+      ).rejects.toBeInstanceOf(QueryError)
+      req.context.denyTitleRead = true
+      await expect(preview(where)).rejects.toBeInstanceOf(QueryError)
+      req.context.denyTitleRead = false
+
+      const deleted = await payload.delete({ collection: pagesSlug, req, where })
+      expect(deleted.errors).toEqual([])
+      expect(deleted.docs.map(({ id }) => id)).toEqual([child.id])
+      expect((await payload.find({ collection: pagesSlug, trash: true })).docs).toMatchObject([
+        { id: parent.id },
+      ])
+    })
+  }
+
   test('places a selected assignment once in either selection order', async ({ payload }) => {
     const req = await previewRequest({ payload })
     const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
@@ -142,6 +383,21 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
         expect(mode.items[0]?.children).toMatchObject([{ id: page.id, title: 'Título en español' }])
       }
       expect(req.locale).toBe('es')
+      const collection = payload.collections[localizedPagesSlug].config
+      const read = collection.access.read
+      try {
+        collection.access.read = ({ req }) => req.locale === 'en'
+        req.locale = 'en'
+        const preview = await getHierarchyDeletionPreview({
+          permanentlyDelete: true,
+          req,
+          selections,
+        })
+        expect(preview[0]?.children).toMatchObject([{ id: page.id, title: 'English title' }])
+        expect(req.locale).toBe('en')
+      } finally {
+        collection.access.read = read
+      }
     } finally {
       assignment.fieldName = originalField
     }
@@ -530,6 +786,8 @@ test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () =>
       })
     try {
       expect((await preview())[0]?.children).toMatchObject([{ id: page.id, title: 'Draft' }])
+      collection.access.read = () => ({ _status: { equals: 'published' } })
+      expect((await preview())[0]?.children).toMatchObject([{ id: page.id, title: 'Page' }])
       collection.access.read = () => ({ _status: { equals: 'draft' } })
       expect((await preview())[0]?.children).toEqual([])
     } finally {

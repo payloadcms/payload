@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type { SanitizedCollectionConfig, TypeWithID } from '../collections/config/types.js'
 import type { JsonObject, PayloadRequest, Where } from '../types/index.js'
 import type { HierarchyDeletionCandidate } from './mergeHierarchyDeletionCandidates.js'
@@ -156,6 +158,44 @@ function getFilterKeys(value: unknown): string[] {
   return Object.entries(value).flatMap(([key, nested]) => [key, ...getFilterKeys(nested)])
 }
 
+// Only collapse identical siblings. The original paths are still validated below.
+function removeDuplicateAliasPredicates({
+  collection,
+  payload,
+  where,
+}: {
+  collection: SanitizedCollectionConfig
+  payload: PayloadRequest['payload']
+  where: Where
+}) {
+  const entries = Object.entries(where)
+  for (const [key, predicate] of entries) {
+    if (Array.isArray(predicate)) {
+      if (['and', 'or'].includes(key.toLowerCase())) {
+        for (const clause of predicate) {
+          removeDuplicateAliasPredicates({ collection, payload, where: clause })
+        }
+      }
+      continue
+    }
+    if (entries.length < 2) {
+      continue
+    }
+    // Resolve the path in isolation so sanitization cannot overwrite a sibling predicate.
+    const path: Where = { [key]: {} }
+    sanitizeWhereQuery({ fields: collection.flattenedFields, payload, where: path })
+    const [target] = Object.keys(path)
+    if (
+      target &&
+      target !== key &&
+      Object.hasOwn(where, target) &&
+      isDeepStrictEqual(predicate, where[target])
+    ) {
+      delete where[key]
+    }
+  }
+}
+
 const MAX_ALIAS_DEPTH = 32
 
 // Resolve one alias layer at a time. Discard intermediate validation rewrites
@@ -179,6 +219,8 @@ async function authorizePreviewFilters({
     }
     seen.add(key)
     const expanded = cloneWhere(current)
+    removeDuplicateAliasPredicates({ collection, payload: req.payload, where: expanded })
+    const uniqueKeys = getFilterKeys(expanded)
     sanitizeWhereQuery({
       fields: collection.flattenedFields,
       payload: req.payload,
@@ -192,10 +234,13 @@ async function authorizePreviewFilters({
     })
     const expandedKeys = getFilterKeys(expanded)
     // A self-reference or colliding alias can erase a constraint during expansion.
-    if (expandedKeys.length !== keys.length) {
+    if (expandedKeys.length !== uniqueKeys.length) {
       break
     }
-    if (expandedKeys.every((path, index) => path === keys[index])) {
+    if (
+      expandedKeys.length === keys.length &&
+      expandedKeys.every((path, index) => path === keys[index])
+    ) {
       return current
     }
     keys = expandedKeys
@@ -222,7 +267,7 @@ export async function getPreviewRootWhere({
   trashData?: { deletedAt: string }
   viewType?: 'trash'
   where: Where
-}): Promise<Where> {
+}) {
   const userWhere = mergeListSearchAndWhere({
     collectionConfig: collection,
     search: search ?? '',
@@ -262,16 +307,18 @@ export async function getPreviewRootWhere({
     payload: req.payload,
     where: rootWhere,
   })
-  return rootWhere
+  return { byID, rootWhere }
 }
 
 export async function findPreviewRoots({
+  byID,
   collection,
   deletionMode,
   limit,
   req,
   where,
 }: {
+  byID: boolean
   collection: SanitizedCollectionConfig
   deletionMode: 'delete' | 'trash'
   limit: number
@@ -290,15 +337,19 @@ export async function findPreviewRoots({
     sort: 'id',
     where,
   }
-  const roots =
-    deletionMode === 'trash' && hasDraftsEnabled(collection)
-      ? await req.payload.db.queryDrafts<PreviewDocument>({
-          ...query,
-          select: getQueryDraftsSelect({ select: query.select }),
-          sort: getQueryDraftsSort({ collectionConfig: collection, sort: query.sort }),
-          where: appendVersionToQueryKey(where),
-        })
-      : await req.payload.db.find<PreviewDocument>(query)
+  const useDrafts = deletionMode === 'trash' && hasDraftsEnabled(collection)
+  let roots = useDrafts
+    ? await req.payload.db.queryDrafts<PreviewDocument>({
+        ...query,
+        select: getQueryDraftsSelect({ select: query.select }),
+        sort: getQueryDraftsSort({ collectionConfig: collection, sort: query.sort }),
+        where: appendVersionToQueryKey(where),
+      })
+    : await req.payload.db.find<PreviewDocument>(query)
+  // Bulk updates select only versions. A by-ID update can load an unversioned row.
+  if (byID && useDrafts && !roots.docs.length) {
+    roots = await req.payload.db.find<PreviewDocument>(query)
+  }
   const documents = mergeHierarchyDeletionCandidates({ documents: roots.docs })
   return { documents }
 }
