@@ -20,7 +20,32 @@ export const CustomViews2: CollectionConfig = {
   slug: customViews2CollectionSlug,
   admin: {
     meta: {
+      alternates: {
+        canonical: './',
+        languages: { es: '/es/custom-views' },
+      },
+      applicationName: 'Custom Views App',
+      icons: { apple: '/custom-apple-touch-icon.png', icon: '/custom-views-favicon.png' },
+      manifest: '/custom-views.webmanifest',
+      openGraph: {
+        images: [
+          { height: '630', url: '/custom-views-og.png', width: '1200' },
+          { url: '/custom-views-og-secondary.png' },
+        ],
+        locale: 'en_US',
+        type: 'website',
+        url: './',
+      },
+      other: { 'custom-views-meta': 'custom other meta' },
+      robots: { follow: true, googleBot: { follow: false, index: false }, index: false },
       title: customCollectionMetaTitle,
+      twitter: {
+        card: 'summary',
+        creator: '@payloadcms',
+        images: [{ alt: 'Custom views preview', url: '/custom-views-x.png' }],
+        site: '@payloadcms_site',
+        title: { absolute: 'Custom Views on X' },
+      },
     },
     components: {
       views: {

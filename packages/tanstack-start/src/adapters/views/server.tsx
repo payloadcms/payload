@@ -4,12 +4,13 @@ import type { ImportMap, SanitizedConfig } from 'payload'
 import { getViewportContent } from '@payloadcms/ui/shared'
 import { renderServerComponent } from '@tanstack/react-start/rsc'
 import { getRequest } from '@tanstack/react-start/server'
+import { formatAdminURL } from 'payload/shared'
 
-import type { AdminPageMetadata } from '../metadata.js'
+import type { AdminPageHead } from '../metadata.js'
 
 import { getRequestI18n } from '../../utilities/getRequestI18n.server.js'
 import { initAdminContext } from '../../utilities/initAdminContext.server.js'
-import { toAdminPageMetadata } from '../metadata.js'
+import { toAdminPageHead } from '../metadata.js'
 import { createPageRenderServerAdapter } from '../server.js'
 
 export type LoadAdminPageArgs = {
@@ -47,7 +48,7 @@ export type LoadAdminPageResult =
   | { _notFound: true; routeKey?: string; rscPayload?: RSCPayload }
   | { _redirect: string }
   | {
-      metadata: AdminPageMetadata
+      head: AdminPageHead
       /**
        * Stable identity for this rendered route (the splat, i.e. the path
        * after `/admin/`). The client keys the rendered subtree by this so the
@@ -214,9 +215,9 @@ export async function loadAdminPage({
       return await renderNotFound()
     }
 
-    // Resolve metadata through the same shared generator Next.js uses. Only
-    // plain strings cross the wire (the full `MetaConfig` carries a `URL`
-    // `metadataBase` and icons that seroval cannot serialize).
+    // Resolve metadata through the same shared generator Next.js uses, then
+    // send only the head tags (the full `MetaConfig` carries a `URL`
+    // `metadataBase` that seroval cannot serialize).
     const i18n = await getRequestI18n({ config })
     const meta = await generatePageMetadata({
       adminViews: defaultAdminViews as Parameters<typeof generatePageMetadata>[0]['adminViews'],
@@ -226,10 +227,13 @@ export async function loadAdminPage({
     })
 
     return {
-      metadata: {
-        ...toAdminPageMetadata(meta),
+      head: toAdminPageHead(meta, {
+        pathname: formatAdminURL({
+          adminRoute: config.routes.admin,
+          path: splatSegments.length ? `/${splatSegments.join('/')}` : '',
+        }),
         viewport: getViewportContent(userAgent),
-      },
+      }),
       routeKey: splat ?? '',
       rscPayload,
     }

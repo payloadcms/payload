@@ -20,6 +20,7 @@ export { formatDate } from '../../utilities/formatDocTitle/formatDateTitle.js'
 export { formatDocTitle } from '../../utilities/formatDocTitle/index.js'
 export { generateFieldID } from '../../utilities/generateFieldID.js'
 export { getGlobalData } from '../../utilities/getGlobalData.js'
+export { getMetaTitleText } from '../../utilities/getMetaTitleText.js'
 export { getNavGroups } from '../../utilities/getNavGroups.js'
 export { getVisibleEntities } from '../../utilities/getVisibleEntities.js'
 export {

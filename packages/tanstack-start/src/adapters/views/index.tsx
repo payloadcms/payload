@@ -79,7 +79,7 @@ const adminRouteOptions = ({
   resolveSplat: (params: any) => string
 }) => ({
   component: AdminPage,
-  head: ({ loaderData }: { loaderData?: any }) => getAdminMeta(loaderData?.metadata),
+  head: ({ loaderData }: { loaderData?: any }) => getAdminMeta(loaderData?.head),
   // Both admin routes must use the same boundary type so index ↔ splat
   // navigation preserves the existing admin subtree.
   notFoundComponent: AdminNotFound,

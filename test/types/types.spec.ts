@@ -1,6 +1,7 @@
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
 import type { useAuth } from '@payloadcms/ui'
 import type { fieldSchemasToFormState } from '@payloadcms/ui/forms/fieldSchemasToFormState'
+import type { Metadata } from 'next'
 import type {
   Access,
   ArrayField,
@@ -47,6 +48,7 @@ import type {
   Operation,
   PaginatedDocs,
   PayloadClientComponentProps,
+  PayloadMetadata,
   PayloadRequest,
   PayloadServerComponentProps,
   PayloadTypesShape,
@@ -1105,6 +1107,14 @@ describe('Types testing', () => {
         Component: string
         path: `/${string}`
       }>()
+    })
+  })
+
+  describe('admin meta', () => {
+    // `PayloadMetadata` is a generated copy of Next's `Metadata`. If this fails after upgrading
+    // `next`, run `pnpm --filter payload generate:metadata-types`.
+    test('matches the Next.js Metadata type', () => {
+      expect<PayloadMetadata>().type.toBe<Metadata>()
     })
   })
 

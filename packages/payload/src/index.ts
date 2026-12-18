@@ -144,6 +144,17 @@ import {
 } from './globals/operations/local/validate.js'
 export type * from './admin/adapters/index.js'
 export type { FieldState } from './admin/forms/Form.js'
+export type {
+  MetadataAlternateURLs,
+  MetadataIcon,
+  MetadataIconDescriptor,
+  MetadataIcons,
+  MetadataOpenGraph,
+  MetadataRobots,
+  MetadataTemplateString,
+  MetadataTwitter,
+  PayloadMetadata,
+} from './admin/metadata.js'
 export type * from './admin/types.js'
 export { EntityType } from './admin/views/dashboard.js'
 import type { SupportedLanguages } from '@payloadcms/translations'
