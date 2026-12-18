@@ -11,6 +11,42 @@ import {
 } from './shared.js'
 
 test.suite('Hierarchy assignments on deletion', { config: './config.ts' }, () => {
+  for (const bulk of [false, true]) {
+    test(`should delete overlapping assigned hierarchies once during ${bulk ? 'bulk' : 'single'} folder deletion`, async ({
+      payload,
+    }) => {
+      const folder = await payload.create({ collection: foldersSlug, data: { title: 'Folder' } })
+      const parent = await payload.create({
+        collection: localizedPagesSlug,
+        data: { [folderFieldName]: folder.id, title: 'Parent page' },
+      })
+      const child = await payload.create({
+        collection: localizedPagesSlug,
+        data: { [folderFieldName]: folder.id, parent: parent.id, title: 'Child page' },
+      })
+      await payload.create({
+        collection: localizedPagesSlug,
+        data: { [folderFieldName]: folder.id, parent: child.id, title: 'Grandchild page' },
+      })
+
+      const collection = payload.collections[localizedPagesSlug].config
+      const defaultSort = collection.defaultSort
+      collection.defaultSort = 'id'
+      try {
+        await (bulk
+          ? payload.delete({ collection: foldersSlug, where: { id: { equals: folder.id } } })
+          : payload.delete({ collection: foldersSlug, id: folder.id }))
+
+        expect(
+          (await payload.find({ collection: localizedPagesSlug, trash: true, limit: 0 })).docs,
+        ).toHaveLength(0)
+        expect((await payload.find({ collection: foldersSlug, trash: true })).docs).toHaveLength(0)
+      } finally {
+        collection.defaultSort = defaultSort
+      }
+    })
+  }
+
   for (const collection of [foldersSlug, tagsSlug]) {
     for (const operation of ['delete', 'trash'] as const) {
       const action = operation === 'delete' ? 'deleting' : 'trashing'

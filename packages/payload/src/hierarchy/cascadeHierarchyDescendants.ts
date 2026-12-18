@@ -19,7 +19,8 @@ type DeletionAction =
   | { action: 'delete'; deletedAt?: never }
   | { action: 'trash'; deletedAt: string }
 
-type Args = { overrideAccess?: boolean } & DeletionAction & FindHierarchyChildrenArgs
+type Args = { overrideAccess?: boolean; overrideLock?: boolean } & DeletionAction &
+  FindHierarchyChildrenArgs
 
 type HierarchyChild = { id: number | string; needsTrash: boolean }
 
@@ -67,6 +68,7 @@ export async function cascadeHierarchyDescendants({
   collection,
   deletedAt,
   overrideAccess,
+  overrideLock,
   parentFieldName,
   req,
 }: Args): Promise<void> {
@@ -113,6 +115,7 @@ export async function cascadeHierarchyDescendants({
             collection: collection.slug,
             data: { deletedAt },
             overrideAccess,
+            overrideLock,
             req: childReq,
             trash: true,
             user: req.user,
@@ -125,6 +128,7 @@ export async function cascadeHierarchyDescendants({
             collection,
             deletedAt,
             overrideAccess,
+            overrideLock,
             parentFieldName,
             req: childReq,
           })
@@ -138,6 +142,7 @@ export async function cascadeHierarchyDescendants({
           id: child.id,
           collection: collection.slug,
           overrideAccess,
+          overrideLock,
           req: childReq,
           trash: true,
           user: req.user,

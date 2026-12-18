@@ -19,18 +19,32 @@ type Args = {
 
 export const hierarchyCollectionBeforeChange =
   ({ parentFieldName }: Args): CollectionBeforeChangeHook =>
-  async ({ collection, data, draft, operation, originalDoc, overrideAccess, req }) => {
-    const cascadePath = req.context._payloadHierarchyCascadePath
-    const isCascadeUpdate = Array.isArray(cascadePath) && cascadePath.length > 0
+  async ({
+    collection,
+    data,
+    draft,
+    operation,
+    originalDoc,
+    overrideAccess,
+    overrideLock,
+    req,
+  }) => {
+    const isTrashAttempt = Boolean(
+      collection.trash && operation === 'update' && !draft && data.deletedAt,
+    )
+    let shouldCascadeTrash = isTrashAttempt && !originalDoc?.deletedAt
 
-    const shouldCascadeTrash =
-      collection.trash &&
-      operation === 'update' &&
-      !draft &&
-      data.deletedAt &&
-      // Cascade updates may receive an already-trashed draft
-      // even when the stored document is still live.
-      (!originalDoc?.deletedAt || isCascadeUpdate)
+    if (isTrashAttempt && originalDoc?.deletedAt && hasDraftsEnabled(collection)) {
+      // A trashed latest draft does not mean the stored document is already trashed.
+      const storedDoc = await req.payload.db.findOne<JsonObject & TypeWithID>({
+        collection: collection.slug,
+        joins: false,
+        req,
+        select: { deletedAt: true },
+        where: { id: { equals: originalDoc.id } },
+      })
+      shouldCascadeTrash = Boolean(storedDoc && !storedDoc.deletedAt)
+    }
 
     if (shouldCascadeTrash) {
       await cascadeHierarchyDescendants({
@@ -39,6 +53,7 @@ export const hierarchyCollectionBeforeChange =
         collection,
         deletedAt: data.deletedAt,
         overrideAccess,
+        overrideLock,
         parentFieldName,
         req,
       })
@@ -47,6 +62,7 @@ export const hierarchyCollectionBeforeChange =
         collection,
         deletedAt: data.deletedAt,
         overrideAccess,
+        overrideLock,
         req,
       })
     }
