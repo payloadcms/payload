@@ -56,6 +56,7 @@ import {
   findDocumentLocks,
   init,
   insert,
+  updateJobStatsScheduledRun,
 } from '@payloadcms/drizzle/postgres'
 import { pgEnum, pgSchema, pgTable } from 'drizzle-orm/pg-core'
 import { createDatabaseAdapter, defaultBeginTransaction, findMigrationDir } from 'payload'
@@ -229,6 +230,7 @@ export function postgresAdapter(args: Args): DatabaseAdapterObj<PostgresAdapter>
       rollbackTransaction,
       updateGlobal,
       updateGlobalVersion,
+      updateJobStatsScheduledRun,
       updateMany,
       updateOne,
       updateVersion,

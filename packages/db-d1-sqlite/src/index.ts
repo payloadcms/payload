@@ -51,6 +51,7 @@ import {
   deleteWhere,
   init,
   insert,
+  updateJobStatsScheduledRun,
 } from '@payloadcms/drizzle/sqlite'
 import { like, notLike } from 'drizzle-orm'
 import { createDatabaseAdapter, defaultBeginTransaction, findMigrationDir } from 'payload'
@@ -210,6 +211,7 @@ export function sqliteD1Adapter(args: Args): DatabaseAdapterObj<SQLiteD1Adapter>
       rollbackTransaction,
       updateGlobal,
       updateGlobalVersion,
+      updateJobStatsScheduledRun,
       updateOne,
       updateVersion,
       upsert,

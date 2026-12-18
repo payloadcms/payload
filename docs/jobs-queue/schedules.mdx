@@ -251,7 +251,7 @@ Here's how the scheduling process operates in detail:
    - You can provide your own `beforeSchedule` hook to customize this behavior. For example, you might want to allow multiple overlapping Jobs or dynamically set the Job input data.
 3. **Enqueue Job**: Payload queues up a new job. This job will have `waitUntil` set to the next scheduled time based on the cron expression.
 4. **AfterSchedule hook**:
-   - The default afterSchedule hook updates the `payload-jobs-stats` global metadata with the last scheduled time for the Job.
+   - The default afterSchedule hook updates the `payload-jobs-stats` global metadata with the last scheduled time for the Job. On the built-in MongoDB, PostgreSQL, Vercel Postgres, SQLite, and D1 adapters, this update is applied atomically to the targeted queue/task entry so concurrent queues or workers do not overwrite each other. Custom database adapters can implement the optional `updateJobStatsScheduledRun` adapter method for the same multi-process guarantee; otherwise, Payload falls back to per-instance serialized read-merge-write.
    - You can provide your own afterSchedule hook to it for custom logging, metrics, or other post-scheduling actions.
 
 ## Customizing concurrency and input
