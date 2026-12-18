@@ -35,6 +35,7 @@ type CreateArgs = {
   joinQuery?: never
   operation: 'create'
   select?: SelectType
+  updateOnlyWhere?: never
   upsertTarget?: never
   where?: never
 } & BaseArgs
@@ -45,6 +46,8 @@ type UpdateArgs = {
   joinQuery?: JoinQuery
   operation: 'update'
   select?: SelectType
+  /** A filtered version update must never insert a missing version. */
+  updateOnlyWhere?: SQL
   upsertTarget?: GenericColumn
   where?: SQL<unknown>
 } & BaseArgs
