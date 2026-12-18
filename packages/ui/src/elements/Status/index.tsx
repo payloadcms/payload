@@ -1,10 +1,10 @@
 'use client'
 import { useModal } from '@faceless-ui/modal'
 import { formatAdminURL } from 'payload/shared'
-import React, { useCallback } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
-import { useForm } from '../../forms/Form/context.js'
+import { useForm, useFormBackgroundProcessing } from '../../forms/Form/context.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 import { useLocale } from '../../providers/Locale/index.js'
@@ -38,7 +38,12 @@ export const Status: React.FC = () => {
     },
   } = useConfig()
 
-  const { reset: resetForm } = useForm()
+  const { reset: resetForm, setModified } = useForm()
+  const backgroundProcessing = useFormBackgroundProcessing()
+  const backgroundProcessingRef = useRef(backgroundProcessing)
+  useEffect(() => {
+    backgroundProcessingRef.current = backgroundProcessing
+  }, [backgroundProcessing])
   const { code: locale } = useLocale()
   const { i18n, t } = useTranslation()
 
@@ -61,6 +66,13 @@ export const Status: React.FC = () => {
     : statusToRender
 
   const performAction = useCallback(async () => {
+    // An autosave that started before this revert can still land after the revert
+    // request and overwrite the published document with the old draft.
+    setModified(false)
+    while (backgroundProcessingRef.current) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+
     let url
     let method
 
@@ -140,6 +152,7 @@ export const Status: React.FC = () => {
     incrementVersionCount,
     locale,
     resetForm,
+    setModified,
     setUnpublishedVersionCount,
     setMostRecentVersionIsAutosaved,
     t,
