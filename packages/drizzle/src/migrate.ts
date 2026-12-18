@@ -85,7 +85,7 @@ export const migrate: DrizzleAdapter['migrate'] = async function migrate(
       continue
     }
 
-    await runMigrationFile(payload, migration, newBatch)
+    await runMigrationFile({ batch: newBatch, migration, payload })
     migrated.push(migration.name)
   }
 
@@ -96,7 +96,15 @@ export const migrate: DrizzleAdapter['migrate'] = async function migrate(
   } satisfies MigrationResult
 }
 
-async function runMigrationFile(payload: Payload, migration: Migration, batch: number) {
+export async function runMigrationFile({
+  batch,
+  migration,
+  payload,
+}: {
+  batch: number
+  migration: Migration
+  payload: Payload
+}) {
   const start = Date.now()
   const req = await createPayloadRequest({ payload })
 
