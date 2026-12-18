@@ -1113,6 +1113,43 @@ test.suite(
       })
     })
 
+    test('should preserve table grants on a v3 table', async ({ payload }) => {
+      await withV3Database({
+        payload,
+        run: async ({ adapter, query, table, upgrade }) => {
+          if (adapter.name !== 'postgres') {
+            return
+          }
+
+          const rows = table({ name: 'row_id_storage_items' })
+          const readGrants = async () =>
+            query({
+              statement: sql`
+                SELECT
+                  acl.grantee = 0 AS is_public,
+                  CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantee) END AS grantee,
+                  acl.privilege_type,
+                  acl.is_grantable
+                FROM pg_class relation
+                JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+                CROSS JOIN LATERAL aclexplode(relation.relacl) acl
+                WHERE namespace.nspname = ${adapter.schemaName || 'public'}
+                  AND relation.relname = 'row_id_storage_items'
+                ORDER BY is_public, grantee, privilege_type
+              `,
+            })
+
+          await query({ statement: sql`GRANT SELECT ON TABLE ${rows} TO PUBLIC` })
+          const before = await readGrants()
+          expect(before.length).toBeGreaterThan(0)
+
+          await upgrade()
+
+          expect(await readGrants()).toEqual(before)
+        },
+      })
+    })
+
     test('should preserve the v3 schema and data when conversion fails after table replacement', async ({
       payload,
     }) => {
