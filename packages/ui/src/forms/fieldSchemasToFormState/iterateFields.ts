@@ -50,6 +50,7 @@ type Args = {
    * Whether the field schema should be included in the state. @default false
    */
   includeSchema?: boolean
+  isBulkEdit?: boolean
   mockRSCs?: BuildFormStateArgs['mockRSCs']
   /**
    * Whether to omit parent fields in the state. @default false
@@ -101,6 +102,7 @@ export const iterateFields = async ({
   fullData,
   globalSlug,
   includeSchema = false,
+  isBulkEdit: isBulkEditArg,
   mockRSCs,
   omitParents = false,
   operation,
@@ -121,6 +123,7 @@ export const iterateFields = async ({
   skipValidation = false,
   state = {},
 }: Args): Promise<void> => {
+  const isBulkEdit = isBulkEditArg ?? Boolean(select)
   const promises = []
 
   fields.forEach((field, fieldIndex) => {
@@ -191,6 +194,7 @@ export const iterateFields = async ({
         globalSlug,
         includeSchema,
         indexPath,
+        isBulkEdit,
         mockRSCs,
         omitParents,
         operation,

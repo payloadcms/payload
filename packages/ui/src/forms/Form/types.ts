@@ -359,6 +359,7 @@ export type Context = {
   }) => void
   replaceState: (state: FormState) => void
   reset: Reset
+  select?: SelectType
   /**
    * If the form has started processing in the background (e.g.
    * if autosave is running), this will be true.

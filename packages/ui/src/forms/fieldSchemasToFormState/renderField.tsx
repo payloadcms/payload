@@ -34,6 +34,7 @@ export const renderField: RenderFieldMethod = ({
   forceCreateClientField,
   formState,
   indexPath,
+  isBulkEdit,
   lastRenderedPath,
   mockRSCs,
   operation,
@@ -216,7 +217,7 @@ export const renderField: RenderFieldMethod = ({
 
   if (
     fieldIsHiddenOrDisabled(clientField) ||
-    isFieldDisabled(clientField, select ? 'bulkEdit' : 'field')
+    isFieldDisabled(clientField, (isBulkEdit ?? Boolean(select)) ? 'bulkEdit' : 'field')
   ) {
     return
   }

@@ -71,6 +71,7 @@ export type AddFieldStatePromiseArgs = {
    */
   includeSchema?: boolean
   indexPath: string
+  isBulkEdit?: boolean
   mockRSCs?: BuildFormStateArgs['mockRSCs']
   /**
    * Whether to omit parent fields in the state. @default false
@@ -128,6 +129,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
     globalSlug,
     includeSchema = false,
     indexPath,
+    isBulkEdit = false,
     mockRSCs,
     omitParents = false,
     operation,
@@ -208,7 +210,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
   if (
     fieldAffectsData(field) &&
     !fieldIsHiddenOrDisabled(field) &&
-    !isFieldDisabled(field, select ? 'bulkEdit' : 'field') &&
+    !isFieldDisabled(field, isBulkEdit ? 'bulkEdit' : 'field') &&
     field.type !== 'tab'
   ) {
     fieldPermissions =
@@ -351,6 +353,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                 forceFullValue,
                 fullData,
                 includeSchema,
+                isBulkEdit,
                 mockRSCs,
                 omitParents,
                 operation,
@@ -590,6 +593,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                   forceFullValue,
                   fullData,
                   includeSchema,
+                  isBulkEdit,
                   mockRSCs,
                   omitParents,
                   operation,
@@ -700,6 +704,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           forceFullValue,
           fullData,
           includeSchema,
+          isBulkEdit,
           mockRSCs,
           omitParents,
           operation,
@@ -883,6 +888,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
       forceFullValue,
       fullData,
       includeSchema,
+      isBulkEdit,
       omitParents,
       operation,
       parentIndexPath: indexPath,
@@ -966,6 +972,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
       forceFullValue,
       fullData,
       includeSchema,
+      isBulkEdit,
       mockRSCs,
       omitParents,
       operation,
@@ -1007,6 +1014,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
       forceFullValue,
       fullData,
       includeSchema,
+      isBulkEdit,
       omitParents,
       operation,
       parentIndexPath: indexPath,
@@ -1036,7 +1044,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
   if (
     renderFieldFn &&
     !fieldIsHiddenOrDisabled(field) &&
-    !isFieldDisabled(field, select ? 'bulkEdit' : 'field')
+    !isFieldDisabled(field, isBulkEdit ? 'bulkEdit' : 'field')
   ) {
     const fieldConfig = fieldSchemaMap.get(schemaPath)
 
@@ -1068,6 +1076,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
       fieldState: state[path],
       formState: state,
       indexPath,
+      isBulkEdit,
       lastRenderedPath,
       mockRSCs,
       operation,

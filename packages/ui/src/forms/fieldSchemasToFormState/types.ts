@@ -28,6 +28,7 @@ export type RenderFieldArgs = {
   formState: FormState
   id?: number | string
   indexPath: string
+  isBulkEdit?: boolean
   lastRenderedPath: string
   mockRSCs?: boolean
   operation: FieldOperation

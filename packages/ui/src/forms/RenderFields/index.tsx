@@ -14,6 +14,7 @@ import type { RenderFieldsProps } from './types.js'
 
 import { RenderIfInViewport } from '../../elements/RenderIfInViewport/index.js'
 import { useOperation } from '../../providers/Operation/index.js'
+import { useForm } from '../Form/context.js'
 import { FieldPathContext } from './context.js'
 import { RenderField } from './RenderField.js'
 import './index.css'
@@ -35,6 +36,7 @@ export const RenderFields: React.FC<RenderFieldsProps> = (props) => {
   } = props
 
   const operation = useOperation()
+  const { select } = useForm()
 
   if (fields && fields.length > 0) {
     return (
@@ -45,7 +47,11 @@ export const RenderFields: React.FC<RenderFieldsProps> = (props) => {
         {fields.map((field, i) => {
           // For sidebar fields in the main fields array, `field` will be `null`, and visa versa
           // This is to keep the order of the fields consistent and maintain the correct index paths for the main fields (i)
-          if (!field || fieldIsHiddenOrDisabled(field) || isFieldDisabled(field, 'field')) {
+          if (
+            !field ||
+            fieldIsHiddenOrDisabled(field) ||
+            isFieldDisabled(field, select ? 'bulkEdit' : 'field')
+          ) {
             return null
           }
 
