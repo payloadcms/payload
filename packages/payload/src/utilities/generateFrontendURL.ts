@@ -1,7 +1,7 @@
 import type { DataFromCollectionSlug } from '../collections/config/types.js'
 import type { DataFromGlobalSlug } from '../globals/config/types.js'
 import type { CollectionSlug, GlobalSlug, Payload } from '../index.js'
-import type { PayloadRequest } from '../types/index.js'
+import type { PayloadRequest, WithFrontendURL } from '../types/index.js'
 
 import { APIError } from '../errors/index.js'
 import { createPayloadRequest } from './createPayloadRequest.js'
@@ -50,7 +50,9 @@ export type GenerateFrontendURLOptions<
 export async function generateFrontendURL<
   TSlug extends CollectionSlug,
   TGlobalSlug extends GlobalSlug,
->(options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>): Promise<null | string> {
+>(
+  options: GenerateFrontendURLOptions<TSlug, TGlobalSlug>,
+): Promise<WithFrontendURL['frontendURL']> {
   const { collection: collectionSlug, doc, global: globalSlug } = options
   const payload = options.payload ?? (options.req as PayloadRequest).payload
 
@@ -58,7 +60,7 @@ export async function generateFrontendURL<
     generate: (
       req: PayloadRequest,
     ) => null | Promise<null | string | undefined> | string | undefined,
-  ): Promise<null | string> => {
+  ): Promise<WithFrontendURL['frontendURL']> => {
     const req = await createPayloadRequest({
       fallbackLocale: options.req?.fallbackLocale,
       payload,

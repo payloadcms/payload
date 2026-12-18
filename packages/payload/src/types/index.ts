@@ -294,6 +294,14 @@ export type WithGenerateFrontendURL<TGenerateFrontendURL> = {
   generateFrontendURL?: TGenerateFrontendURL
 }
 
+export type WithFrontendURL = {
+  /**
+   * The URL returned by the `generateFrontendURL` of the collection or global, or `null` if there is none.
+   * @see https://payloadcms.com/docs/configuration/collections#frontend-url
+   */
+  frontendURL: null | string
+}
+
 export type ApplyDisableErrors<T, DisableErrors = false> = false extends DisableErrors
   ? T
   : null | T
