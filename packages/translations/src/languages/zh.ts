@@ -571,6 +571,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     moveToTrash: '移至回收站',
     noParent: '无父项',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk: '即使项目支持回收站，也可能随父项一起被永久删除。',
     removeFrom: '从 {{label}} 中移除',
     searchLabel: '搜索 {{label}}',
     searchResults: '找到 {{count}} 项',

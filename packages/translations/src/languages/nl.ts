@@ -606,6 +606,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Naar prullenbak verplaatsen',
     noParent: 'Geen Ouder',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Ook items die de prullenbak ondersteunen, kunnen samen met het bovenliggende item permanent worden verwijderd.',
     removeFrom: 'Verwijderen uit {{label}}',
     searchLabel: 'Zoek {{label}}',
     searchResults: '{{count}} gevonden',

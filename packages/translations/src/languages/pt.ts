@@ -601,6 +601,8 @@ export const ptTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Mover para a lixeira',
     noParent: 'Sem Parentesco',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Os itens que suportam a lixeira também podem ser excluídos permanentemente junto com o item pai.',
     removeFrom: 'Remover de {{label}}',
     searchLabel: 'Pesquisar {{label}}',
     searchResults: 'Encontrados: {{count}}',

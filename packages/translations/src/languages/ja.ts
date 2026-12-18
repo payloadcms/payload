@@ -596,6 +596,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     moveToTrash: 'ゴミ箱に移動',
     noParent: '親なし',
     noResults: '「{{query}}」に一致する結果がありません',
+    permanentDeletionRisk:
+      'ゴミ箱に対応している項目も、親項目と一緒に完全に削除される場合があります。',
     removeFrom: '{{label}} から削除',
     searchLabel: '{{label}}を検索する',
     searchResults: '{{count}}件見つかりました',

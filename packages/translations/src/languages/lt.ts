@@ -601,6 +601,8 @@ export const ltTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Perkelti į šiukšlinę',
     noParent: 'Be tėvų',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Šiukšlinę palaikantys elementai gali būti visam laikui ištrinti kartu su pirminiu elementu.',
     removeFrom: 'Pašalinti iš {{label}}',
     searchLabel: 'Ieškoti {{label}}',
     searchResults: 'Rasta: {{count}}',

@@ -215,6 +215,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'hierarchy:moveToRoot',
   'hierarchy:noParent',
   'hierarchy:noResults',
+  'hierarchy:permanentDeletionRisk',
   'hierarchy:removeFrom',
   'hierarchy:searchLabel',
   'hierarchy:searchResults',

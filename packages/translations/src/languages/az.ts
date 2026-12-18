@@ -602,6 +602,8 @@ export const azTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Zibil qutusuna köçür',
     noParent: 'Heç bir Valideyn',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Səbəti dəstəkləyən elementlər də üst elementlə birlikdə həmişəlik silinə bilər.',
     removeFrom: '{{label}}-dan silin',
     searchLabel: 'Axtar {{label}}',
     searchResults: '{{count}} tapıldı',

@@ -597,6 +597,8 @@ export const plTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Przenieś do kosza',
     noParent: 'Brak rodzica',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Elementy obsługujące kosz mogą zostać trwale usunięte wraz z elementem nadrzędnym.',
     removeFrom: 'Usuń z {{label}}',
     searchLabel: 'Szukaj {{label}}',
     searchResults: 'Znaleziono: {{count}}',

@@ -584,6 +584,7 @@ export const arTranslations: DefaultTranslationsObject = {
     moveToTrash: 'نقل إلى سلة المهملات',
     noParent: 'لا والدين',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk: 'قد تُحذف العناصر التي تدعم سلة المهملات نهائيًا مع العنصر الأب.',
     removeFrom: 'إزالة من {{label}}',
     searchLabel: 'البحث {{label}}',
     searchResults: 'تم العثور على {{count}}',

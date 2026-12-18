@@ -576,6 +576,7 @@ export const thTranslations: DefaultTranslationsObject = {
     moveToTrash: 'ย้ายไปถังขยะ',
     noParent: 'ไม่มีผู้ปกครอง',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk: 'รายการที่รองรับถังขยะอาจถูกลบอย่างถาวรพร้อมกับรายการหลักได้เช่นกัน',
     removeFrom: 'ลบออกจาก {{label}}',
     searchLabel: 'ค้นหา {{label}}',
     searchResults: 'พบ {{count}} รายการ',

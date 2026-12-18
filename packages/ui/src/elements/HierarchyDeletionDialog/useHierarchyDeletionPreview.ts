@@ -9,6 +9,7 @@ import type {
 
 import { useEffect, useState } from 'react'
 
+import { useLocale } from '../../providers/Locale/index.js'
 import { useServerFunctions } from '../../providers/ServerFunctions/index.js'
 import { shouldPermanentlyDelete } from '../../utilities/shouldPermanentlyDelete.js'
 import { useModal } from '../Modal/index.js'
@@ -39,9 +40,11 @@ export function useHierarchyDeletionPreview({
   viewType,
 }: HierarchyDeletionPreviewArgs) {
   const { serverFunction } = useServerFunctions()
+  const localeCode = useLocale()?.code
   const { modalState } = useModal()
   const openedOn = modalState[modalSlug]?.openedOn
   const [preview, setPreview] = useState<{
+    localeCode?: string
     modes: HierarchyDeletionPreviewModes
     openedOn?: number
     requestKey: string
@@ -70,7 +73,9 @@ export function useHierarchyDeletionPreview({
   const previewMode = permanentlyDelete ? 'permanent' : 'trash'
   const previewRequestKey = JSON.stringify(requestsByMode)
   const selectedPreview =
-    preview?.requestKey === previewRequestKey && (!isOpen || preview.openedOn === openedOn)
+    preview?.requestKey === previewRequestKey &&
+    preview.localeCode === localeCode &&
+    (!isOpen || preview.openedOn === openedOn)
       ? preview.modes[previewMode]
       : undefined
   const isPermanentDeletion = requestsByMode[previewMode].permanentlyDelete
@@ -94,6 +99,7 @@ export function useHierarchyDeletionPreview({
       const updatePreview = () => {
         if (!cancelled) {
           setPreview({
+            localeCode,
             modes,
             openedOn,
             requestKey: previewRequestKey,
@@ -144,7 +150,7 @@ export function useHierarchyDeletionPreview({
       cancelled = true
       window.clearTimeout(showPreviewTimeout)
     }
-  }, [isOpen, openedOn, previewRequestKey, serverFunction])
+  }, [isOpen, localeCode, openedOn, previewRequestKey, serverFunction])
 
   return {
     canSkipTrash:

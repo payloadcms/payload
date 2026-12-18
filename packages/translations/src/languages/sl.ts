@@ -595,6 +595,8 @@ export const slTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Premakni v koš',
     noParent: 'Brez nadrejenega',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Tudi elementi, ki podpirajo koš, se lahko trajno izbrišejo skupaj z nadrejenim elementom.',
     removeFrom: 'Odstrani iz {{label}}',
     searchLabel: 'Iskanje {{label}}',
     searchResults: 'Najdeno: {{count}}',

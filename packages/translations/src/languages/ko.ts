@@ -593,6 +593,7 @@ export const koTranslations: DefaultTranslationsObject = {
     moveToTrash: '휴지통으로 이동',
     noParent: '부모 없음',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk: '휴지통을 지원하는 항목도 상위 항목과 함께 영구 삭제될 수 있습니다.',
     removeFrom: '{{label}}에서 제거',
     searchLabel: '{{label}} 검색',
     searchResults: '{{count}}개 찾음',

@@ -585,6 +585,7 @@ export const myTranslations: DefaultTranslationsObject = {
     moveToTrash: 'အမှိုက်ပုံးသို့ ရွှေ့ရန်',
     noParent: 'မိဘ မရှိပါ',
     noResults: '"{{query}}" အတွက် ရလဒ်မရှိပါ',
+    permanentDeletionRisk: 'အမှိုက်ပုံးကို အသုံးပြုနိုင်သော အရာများလည်း မိခင်အရာနှင့်အတူ အပြီးအပိုင် ဖျက်ခံရနိုင်သည်။',
     removeFrom: '{{label}} ကို ဖယ်ရှားပါ',
     searchLabel: '{{label}} ရှာဖွေပါ',
     searchResults: '{{count}} ခု တွေ့ရှိသည်',

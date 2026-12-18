@@ -603,6 +603,8 @@ export const roTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Mută în coșul de gunoi',
     noParent: 'Fără părinte',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Elementele care acceptă coșul de gunoi pot fi șterse definitiv împreună cu elementul părinte.',
     removeFrom: 'Elimină din {{label}}',
     searchLabel: 'Caută {{label}}',
     searchResults: 'Rezultate găsite: {{count}}',

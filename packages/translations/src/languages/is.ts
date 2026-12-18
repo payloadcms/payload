@@ -594,6 +594,8 @@ export const isTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Færa í ruslið',
     noParent: 'Engin foreldri',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Atriðum sem styðja ruslið gæti verið eytt varanlega ásamt yfiratriðinu.',
     removeFrom: 'Fjarlægja úr {{label}}',
     searchLabel: 'Leita {{label}}',
     searchResults: 'Fann {{count}}',

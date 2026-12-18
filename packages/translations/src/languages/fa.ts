@@ -589,6 +589,8 @@ export const faTranslations: DefaultTranslationsObject = {
     moveToTrash: 'انتقال به سطل زباله',
     noParent: 'بدون والد',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'مواردی که از سطل زباله پشتیبانی می‌کنند نیز ممکن است همراه با مورد والد برای همیشه حذف شوند.',
     removeFrom: 'حذف از {{label}}',
     searchLabel: 'جستجو {{label}}',
     searchResults: '{{count}} مورد یافت شد',

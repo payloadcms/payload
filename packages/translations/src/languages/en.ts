@@ -596,6 +596,7 @@ export const enTranslations = {
     moveToTrash: 'Move to trash',
     noParent: 'No Parent',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk: 'Items that support Trash may be permanently deleted with their parent.',
     removeFrom: 'Remove from {{label}}',
     searchLabel: 'Search {{label}}',
     searchResults: 'Found {{count}}',

@@ -607,6 +607,8 @@ export const esTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Mover a la papelera',
     noParent: 'Sin Padre',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Los elementos que admiten la papelera también pueden eliminarse permanentemente junto con su elemento superior.',
     removeFrom: 'Eliminar de {{label}}',
     searchLabel: 'Buscar {{label}}',
     searchResults: 'Se encontraron {{count}}',

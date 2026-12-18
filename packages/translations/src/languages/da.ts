@@ -596,6 +596,8 @@ export const daTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Flyt til papirkurven',
     noParent: 'Ingen Forælder',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Elementer, der understøtter papirkurven, kan blive slettet permanent sammen med det overordnede element.',
     removeFrom: 'Fjern fra {{label}}',
     searchLabel: 'Søg {{label}}',
     searchResults: 'Fandt {{count}}',

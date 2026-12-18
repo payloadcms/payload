@@ -595,6 +595,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Pārvietot uz atkritni',
     noParent: 'Nav vecāku',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Arī vienumi, kas atbalsta atkritni, var tikt neatgriezeniski dzēsti kopā ar vecākvienumu.',
     removeFrom: 'Noņemt no {{label}}',
     searchLabel: 'Meklēt {{label}}',
     searchResults: 'Atrasts: {{count}}',

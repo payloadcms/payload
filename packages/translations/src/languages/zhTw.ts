@@ -569,6 +569,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     moveToTrash: '移至垃圾桶',
     noParent: '無父項',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk: '即使項目支援資源回收筒，也可能隨父項目一起被永久刪除。',
     removeFrom: '從 {{label}} 移除',
     searchLabel: '搜尋 {{label}}',
     searchResults: '找到 {{count}} 項',

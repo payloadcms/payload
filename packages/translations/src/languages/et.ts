@@ -592,6 +592,8 @@ export const etTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Teisalda prügikasti',
     noParent: 'Ei Vanem',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Prügikasti toetavad üksused võidakse koos ülemaüksusega jäädavalt kustutada.',
     removeFrom: 'Eemalda {{label}}-st',
     searchLabel: 'Otsi {{label}}',
     searchResults: 'Leitud: {{count}}',

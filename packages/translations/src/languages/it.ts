@@ -606,6 +606,8 @@ export const itTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Sposta nel cestino',
     noParent: 'Nessun Genitore',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Anche gli elementi che supportano il cestino possono essere eliminati definitivamente insieme all’elemento padre.',
     removeFrom: 'Rimuovi da {{label}}',
     searchLabel: 'Cerca {{label}}',
     searchResults: 'Trovati: {{count}}',

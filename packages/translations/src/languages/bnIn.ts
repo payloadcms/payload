@@ -597,6 +597,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     moveToTrash: 'ট্র্যাশে সরান',
     noParent: 'কোন মাতা-পিতা নেই',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk: 'ট্র্যাশ সমর্থন করে এমন আইটেমও মূল আইটেমের সঙ্গে স্থায়ীভাবে মুছে যেতে পারে।',
     removeFrom: '{{label}} থেকে সরান',
     searchLabel: '{{label}} অনুসন্ধান করুন',
     searchResults: '{{count}}টি পাওয়া গেছে',

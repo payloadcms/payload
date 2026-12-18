@@ -593,6 +593,8 @@ export const skTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Presunúť do koša',
     noParent: 'Žiadny rodič',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Položky podporujúce kôš môžu byť natrvalo odstránené spolu s nadradenou položkou.',
     removeFrom: 'Odstrániť z {{label}}',
     searchLabel: 'Vyhľadávanie {{label}}',
     searchResults: 'Nájdené: {{count}}',

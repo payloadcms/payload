@@ -597,6 +597,8 @@ export const viTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Chuyển vào thùng rác',
     noParent: 'Không có bố mẹ',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Các mục hỗ trợ thùng rác cũng có thể bị xóa vĩnh viễn cùng với mục cha.',
     removeFrom: 'Xóa khỏi {{label}}',
     searchLabel: 'Tìm kiếm {{label}}',
     searchResults: 'Tìm thấy {{count}}',

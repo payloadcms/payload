@@ -598,6 +598,8 @@ export const svTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Flytta till papperskorgen',
     noParent: 'Ingen förälder',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Objekt som stöder papperskorgen kan tas bort permanent tillsammans med det överordnade objektet.',
     removeFrom: 'Ta bort från {{label}}',
     searchLabel: 'Sök {{label}}',
     searchResults: 'Hittade {{count}}',

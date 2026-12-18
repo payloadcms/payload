@@ -596,6 +596,8 @@ export const hrTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Premjesti u smeće',
     noParent: 'Bez nadređenog',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Stavke koje podržavaju koš mogu se trajno izbrisati zajedno s nadređenom stavkom.',
     removeFrom: 'Ukloni iz {{label}}',
     searchLabel: 'Pretraži {{label}}',
     searchResults: 'Pronađeno: {{count}}',

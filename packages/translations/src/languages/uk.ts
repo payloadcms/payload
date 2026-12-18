@@ -593,6 +593,8 @@ export const ukTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Перемістити до кошика',
     noParent: 'Без батьківського елемента',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Елементи, які підтримують кошик, можуть бути видалені назавжди разом із батьківським елементом.',
     removeFrom: 'Видалити з {{label}}',
     searchLabel: 'Пошук {{label}}',
     searchResults: 'Знайдено: {{count}}',

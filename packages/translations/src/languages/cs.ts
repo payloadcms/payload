@@ -593,6 +593,8 @@ export const csTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Přesunout do koše',
     noParent: 'Bez nadřazeného',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Položky podporující koš mohou být trvale odstraněny spolu s nadřazenou položkou.',
     removeFrom: 'Odebrat z {{label}}',
     searchLabel: 'Hledat {{label}}',
     searchResults: 'Nalezeno: {{count}}',

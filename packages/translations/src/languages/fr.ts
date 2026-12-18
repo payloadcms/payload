@@ -612,6 +612,8 @@ export const frTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Déplacer vers la corbeille',
     noParent: 'Aucun parent',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Les éléments qui prennent en charge la corbeille peuvent être supprimés définitivement avec leur élément parent.',
     removeFrom: 'Retirer de {{label}}',
     searchLabel: 'Recherche {{label}}',
     searchResults: '{{count}} trouvés',

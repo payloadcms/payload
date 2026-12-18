@@ -595,6 +595,8 @@ export const rsTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Премести у корпу',
     noParent: 'Без родитеља',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Ставке које подржавају корпу могу бити трајно избрисане заједно са надређеном ставком.',
     removeFrom: 'Ukloniti iz {{label}}',
     searchLabel: 'Pretraga {{label}}',
     searchResults: 'Пронађено: {{count}}',

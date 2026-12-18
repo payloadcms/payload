@@ -589,6 +589,8 @@ export const taTranslations: DefaultTranslationsObject = {
     moveToTrash: 'குப்பைக்கு நகர்த்து',
     noParent: 'பெற்றோர் இல்லை',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'குப்பைத்தொட்டியை ஆதரிக்கும் உருப்படிகளும் அவற்றின் தாய் உருப்படியுடன் நிரந்தரமாக நீக்கப்படலாம்.',
     removeFrom: '{{label}} இந்த தொகுப்பிலிருந்து நீக்கவும்',
     searchLabel: '{{label}} ஐ தேடு',
     searchResults: '{{count}} கிடைத்தன',

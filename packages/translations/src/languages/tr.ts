@@ -603,6 +603,8 @@ export const trTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Çöp kutusuna taşı',
     noParent: 'Üst Yok',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Çöp kutusunu destekleyen öğeler de üst öğeleriyle birlikte kalıcı olarak silinebilir.',
     removeFrom: '{{label}} öğesinden kaldır',
     searchLabel: '{{label}} Ara',
     searchResults: '{{count}} bulundu',

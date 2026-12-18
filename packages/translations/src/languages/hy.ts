@@ -601,6 +601,8 @@ export const hyTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Տեղափոխել աղբարկղ',
     noParent: 'Ոչ ծնող',
     noResults: '«{{query}}»-ի համար արդյունքներ չկան',
+    permanentDeletionRisk:
+      'Աղբարկղն աջակցող տարրերը նույնպես կարող են ընդմիշտ ջնջվել ծնող տարրի հետ միասին։',
     removeFrom: 'Հեռացնել {{label}}-ից',
     searchLabel: 'Որոնել {{label}}',
     searchResults: 'Գտնվել է {{count}}',

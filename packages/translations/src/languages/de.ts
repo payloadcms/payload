@@ -614,6 +614,8 @@ export const deTranslations: DefaultTranslationsObject = {
     moveToTrash: 'In den Papierkorb verschieben',
     noParent: 'Kein Elternteil',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Auch Elemente mit Papierkorbfunktion können zusammen mit dem übergeordneten Element dauerhaft gelöscht werden.',
     removeFrom: 'Aus {{label}} entfernen',
     searchLabel: 'Suche {{label}}',
     searchResults: '{{count}} gefunden',

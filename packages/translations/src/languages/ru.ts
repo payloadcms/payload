@@ -603,6 +603,8 @@ export const ruTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Переместить в корзину',
     noParent: 'Нет родителя',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Элементы, поддерживающие корзину, могут быть удалены навсегда вместе с родительским элементом.',
     removeFrom: 'Удалить из {{label}}',
     searchLabel: 'Поиск {{label}}',
     searchResults: 'Найдено: {{count}}',

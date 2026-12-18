@@ -601,6 +601,8 @@ export const idTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Pindahkan ke sampah',
     noParent: 'Tanpa Orang Tua',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Item yang mendukung Sampah juga dapat dihapus secara permanen bersama item induknya.',
     removeFrom: 'Hapus dari {{label}}',
     searchLabel: 'Cari {{label}}',
     searchResults: 'Ditemukan {{count}}',

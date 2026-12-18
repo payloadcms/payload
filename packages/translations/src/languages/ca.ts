@@ -602,6 +602,8 @@ export const caTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Mou a la paperera',
     noParent: 'Sense Pare',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Els elements que admeten la paperera es poden suprimir definitivament juntament amb l’element pare.',
     removeFrom: 'Elimina de {{label}}',
     searchLabel: 'Cerca {{label}}',
     searchResults: 'S’han trobat {{count}}',

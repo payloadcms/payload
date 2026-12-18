@@ -597,6 +597,8 @@ export const bgTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Преместване в кошчето',
     noParent: 'Без родител',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'Елементите, които поддържат кошчето, може да бъдат изтрити завинаги заедно с родителския елемент.',
     removeFrom: 'Премахване от {{label}}',
     searchLabel: 'Търсене {{label}}',
     searchResults: 'Намерени: {{count}}',

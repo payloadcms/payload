@@ -18,31 +18,52 @@ import './index.css'
 
 const baseClass = 'hierarchy-deletion-warning'
 
-function canAffectUntrashableDocuments({
+// Use configuration alone so the warning never reveals an unreadable document or link.
+function getDeletionRisks({
   allCollections,
   collections,
 }: {
   allCollections: ClientCollectionConfig[]
   collections: ClientCollectionConfig[]
-}): boolean {
-  const visited = new Set<string>()
-  const visit = (collection: ClientCollectionConfig): boolean => {
+}) {
+  const trashPaths = new Set<string>()
+  const permanentPaths = new Set<string>()
+  const atRiskCollections = new Set<string>()
+
+  function visit({
+    collection,
+    parentDeleted = false,
+  }: {
+    collection: ClientCollectionConfig
+    parentDeleted?: boolean
+  }) {
+    const deletesPermanently = parentDeleted || !collection.trash
+    // A collection may be both selected for Trash and reached by a permanent cascade.
+    const visited = deletesPermanently ? permanentPaths : trashPaths
     if (visited.has(collection.slug)) {
-      return false
+      return
     }
     visited.add(collection.slug)
-    if (!collection.trash) {
-      return true
+    if (deletesPermanently && collection.trash) {
+      atRiskCollections.add(collection.slug)
     }
     if (!collection.hierarchy) {
-      return false
+      return
     }
-    return Object.entries(collection.hierarchy.relatedCollections).some(([slug, { hasMany }]) => {
+    for (const [slug, { hasMany }] of Object.entries(collection.hierarchy.relatedCollections)) {
+      if (hasMany) {
+        continue
+      }
       const related = allCollections.find((candidate) => candidate.slug === slug)
-      return !hasMany && Boolean(related && visit(related))
-    })
+      if (related) {
+        visit({ collection: related, parentDeleted: deletesPermanently })
+      }
+    }
   }
-  return collections.some(visit)
+  for (const collection of collections) {
+    visit({ collection })
+  }
+  return { atRiskCollections, showDeletionNotice: permanentPaths.size > 0 }
 }
 
 export function HierarchyDeletionWarning({
@@ -69,7 +90,12 @@ export function HierarchyDeletionWarning({
     ids: Set<string>
     openedOn?: number
   }>(() => ({ ids: new Set() }))
-  const showDeletionNotice = canAffectUntrashableDocuments({ allCollections, collections })
+  const { atRiskCollections, showDeletionNotice } = getDeletionRisks({
+    allCollections,
+    collections,
+  })
+  const deletionRisk =
+    !isPermanentDeletion && atRiskCollections.size > 0 ? t('hierarchy:permanentDeletionRisk') : null
 
   const renderItems = ({
     depth = 0,
@@ -84,7 +110,11 @@ export function HierarchyDeletionWarning({
         ? getTranslation(collection.labels.singular, i18n)
         : item.collectionSlug
       const actionLabel =
-        item.action === 'delete' ? t('general:permanentlyDelete') : t('general:trash')
+        item.action === 'delete'
+          ? t('general:permanentlyDelete')
+          : deletionRisk && atRiskCollections.has(item.collectionSlug)
+            ? deletionRisk
+            : t('general:trash')
       const docKey = `${item.collectionSlug}-${item.id}`
       const isExpandable = item.children.length > 0 || item.hasMoreChildren
       const isToggled = toggledBranches.openedOn === openedOn && toggledBranches.ids.has(docKey)
@@ -237,7 +267,10 @@ export function HierarchyDeletionWarning({
           <span aria-hidden="true" className={`${baseClass}__warning-icon`}>
             <WarningIcon size={16} />
           </span>
-          <span>{t('hierarchy:untrashableDocuments')}</span>
+          <span>
+            {t('hierarchy:untrashableDocuments')}
+            {deletionRisk && ` ${deletionRisk}`}
+          </span>
         </p>
       )}
     </div>

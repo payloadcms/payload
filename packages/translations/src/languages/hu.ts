@@ -605,6 +605,8 @@ export const huTranslations: DefaultTranslationsObject = {
     moveToTrash: 'Áthelyezés a kukába',
     noParent: 'Nincs Szülő',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'A lomtárat támogató elemek is véglegesen törlődhetnek a szülőelemmel együtt.',
     removeFrom: 'Eltávolítás innen: {{label}}',
     searchLabel: 'Keresés {{label}}',
     searchResults: 'Találatok száma: {{count}}',

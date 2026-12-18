@@ -580,6 +580,8 @@ export const heTranslations: DefaultTranslationsObject = {
     moveToTrash: 'העברה לאשפה',
     noParent: 'אין הורה',
     noResults: 'No results for "{{query}}"',
+    permanentDeletionRisk:
+      'גם פריטים שתומכים בסל המיחזור עשויים להימחק לצמיתות יחד עם פריט האב שלהם.',
     removeFrom: 'הסר מ-{{label}}',
     searchLabel: 'חפש {{label}}',
     searchResults: 'נמצאו {{count}}',
