@@ -134,8 +134,8 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
     test.for([
       { field: 'coordinates', value: [10, 20] },
       { field: 'coordinates', value: { latitude: 20, longitude: 10 } },
-      { field: 'nullableCoordinates', value: [10, 20] },
-      { field: 'nullableCoordinates', value: { latitude: 20, longitude: 10 } },
+      { field: 'nullableCoordinates', value: [180, -90] },
+      { field: 'nullableCoordinates', value: { latitude: -90, longitude: 180 } },
       { field: 'location', value: { coords: [10, 20] } },
       { field: 'location', value: { coords: { latitude: 20, longitude: 10 } } },
     ])('should accept $value for $field', async ({ field, value }, { payload }) => {
@@ -165,6 +165,10 @@ test.suite('validate Local API', { config: './config.ts' }, () => {
       { field: 'coordinates', value: { latitude: 20, longitude: 'invalid' } },
       { field: 'coordinates', value: [10, 'invalid'] },
       { field: 'nullableCoordinates', value: [10] },
+      { field: 'nullableCoordinates', value: [10, 91] },
+      { field: 'nullableCoordinates', value: { latitude: 91, longitude: 10 } },
+      { field: 'coordinates', value: { latitude: 20, longitude: -181 } },
+      { field: 'location', value: { coords: { latitude: 91, longitude: 10 } } },
       { field: 'location', value: { coords: [10, 'invalid'] } },
       { field: 'exclusive', value: 42 },
       { field: 'settings', value: { count: 'invalid' } },

@@ -60,7 +60,10 @@ export const getInputSchemaFields = (): Field[] => {
   }
   const coordinateTuple = {
     type: 'array',
-    items: [{ type: 'number' }, { type: 'number' }],
+    items: [
+      { type: 'number', maximum: 180, minimum: -180 },
+      { type: 'number', maximum: 90, minimum: -90 },
+    ],
     maxItems: 2,
     minItems: 2,
   } satisfies NonNullable<JSONField['jsonSchema']>['schema']

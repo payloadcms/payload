@@ -148,16 +148,29 @@ const pointFieldsToObjects = ({
     return schema
   }
 
-  if (isField && isPointTuple({ schema })) {
-    const isNullable = Array.isArray(schema.type) && schema.type.includes('null')
+  const { type, items } = schema
+
+  if (
+    isField &&
+    (type === 'array' || (Array.isArray(type) && type.includes('array'))) &&
+    Array.isArray(items) &&
+    items.length === 2 &&
+    items[0]?.type === 'number' &&
+    items[1]?.type === 'number'
+  ) {
+    const [longitude, latitude] = items
+    const isNullable = Array.isArray(type) && type.includes('null')
 
     const point: JsonSchemaType = {
       type: isNullable ? ['object', 'null'] : 'object',
       description: schema.description || 'Geographic coordinates (longitude, latitude)',
-      properties: {
-        latitude: { type: 'number', description: 'Latitude coordinate' },
-        longitude: { type: 'number', description: 'Longitude coordinate' },
-      },
+      properties:
+        schemaPurpose === 'validation'
+          ? { latitude, longitude }
+          : {
+              latitude: { type: 'number', description: 'Latitude coordinate' },
+              longitude: { type: 'number', description: 'Longitude coordinate' },
+            },
       required: ['longitude', 'latitude'],
     }
 
@@ -195,22 +208,16 @@ const pointFieldsToObjects = ({
     )
   }
 
-  if (schema.items && !Array.isArray(schema.items)) {
+  if (items && !Array.isArray(items)) {
     transformed.items = pointFieldsToObjects({
       isInAnyOf,
-      schema: schema.items,
+      schema: items,
       schemaPurpose,
     })
   }
 
   return transformed
 }
-
-const isPointTuple = ({ schema }: { schema: JsonSchemaType }): boolean =>
-  (schema.type === 'array' || (Array.isArray(schema.type) && schema.type.includes('array'))) &&
-  Array.isArray(schema.items) &&
-  schema.items.length === 2 &&
-  schema.items.every((item) => item && typeof item === 'object' && item.type === 'number')
 
 /**
  * **LLM ergonomics.** Removes optional properties marked `deprecated`, so the model never has to
