@@ -109,7 +109,7 @@ export function DeleteMany({
 
   const [deletePermanently, setDeletePermanently] = React.useState(false)
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`
-  const descriptionID = `${confirmManyDeleteDrawerSlug}-description`
+  const descriptionID = React.useId()
 
   const handleDelete = React.useCallback(async () => {
     const deletingOneCollection = Object.keys(selections).length === 1
