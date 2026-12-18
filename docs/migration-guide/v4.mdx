@@ -2563,7 +2563,15 @@ npx @payloadcms/codemod --transform remove-seo-generate-url
 
 Its notes list every file to finish by hand, including files that import the `GenerateURL` type or pass the options through a spread.
 
-The `hasGenerateFn` option of `PreviewField` no longer does anything, so you can remove it.
+The `hasGenerateFn` option of `PreviewField` has been removed, since the preview shows the URL whenever the collection or global has `generateFrontendURL`:
+
+```diff
+  PreviewField({
+-   hasGenerateFn: true,
+    titlePath: 'meta.title',
+    descriptionPath: 'meta.description',
+  })
+```
 
 ### API keys created before v3.46.0 must be regenerated ([#16628](https://github.com/payloadcms/payload/pull/16628))
 

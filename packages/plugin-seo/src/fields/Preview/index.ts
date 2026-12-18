@@ -7,11 +7,6 @@ interface FieldFunctionProps {
    * @default 'meta.description'
    */
   descriptionPath?: string
-  /**
-   * @deprecated No longer needed. The preview shows the `frontendURL` of the document whenever its
-   * collection or global has `generateFrontendURL`.
-   */
-  hasGenerateFn?: boolean
   overrides?: Partial<UIField>
   /**
    * Path to the title field to use for the preview
