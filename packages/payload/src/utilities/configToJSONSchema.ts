@@ -677,6 +677,18 @@ export function fieldsToJSONSchema({
               $ref: `#/$defs/${jsonValueDefinitionKey}`,
             }
 
+            // The `_transforms` schema splits its open object into an `allOf`
+            // intersection so the generated type compiles. Read as JSON Schema
+            // that split rejects the transformer-owned keys it means to allow,
+            // so discovery/validation schemas get the open object back.
+            if (
+              schemaPurpose &&
+              field.name === '_transforms' &&
+              field.interfaceName === 'UploadTransforms'
+            ) {
+              fieldSchema = mergeOpenObjectSplits(fieldSchema)
+            }
+
             if (field.interfaceName && field.jsonSchema?.schema) {
               fieldSchema = {
                 $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
@@ -1168,7 +1180,7 @@ export function entityToStandaloneJSONSchema({
 
   // JSON fields `$ref` the shared definition, which lives on the root config schema, so add it here.
   if (schemaHasRef([schema, ...definitions.values()], `#/$defs/${jsonValueDefinitionKey}`)) {
-    definitions.set(jsonValueDefinitionKey, jsonValueSchema)
+    definitions.set(jsonValueDefinitionKey, createJsonValueSchema())
   }
 
   return {
@@ -1702,10 +1714,10 @@ export function registerBlockInterface(
 
 /**
  * The `$defs` key of the shared `JsonValue` definition. `payload.`-prefixed
- * keys are reserved for Payload's own definitions: an `interfaceName` becomes
- * a TypeScript type name, so it cannot contain a `.`, which means a user
- * `interfaceName` can never claim this key. It is listed last in the root
- * `$defs` so no spread can replace it either.
+ * keys are reserved for Payload's own definitions. It is listed last in the
+ * root `$defs` so no spread can replace it, and `configToJSONSchema` rejects
+ * a user definition that claims it (a job task's `interfaceName` is merged
+ * after, so listing order alone would not hold there).
  */
 const jsonValueDefinitionKey = 'payload.JsonValue'
 
@@ -1721,16 +1733,73 @@ const jsonValueDefinitionKey = 'payload.JsonValue'
  * `{ [k: string]: unknown } | unknown[] | ...` and any server function
  * returning such a document failed `tsc` (fixes #19783).
  */
-const jsonValueSchema: JSONSchema4 = {
-  anyOf: [
-    { type: 'string' },
-    { type: 'number' },
-    { type: 'boolean' },
-    { type: 'null' },
-    { type: 'array', items: { $ref: `#/$defs/${jsonValueDefinitionKey}` } },
-    { type: 'object', additionalProperties: { $ref: `#/$defs/${jsonValueDefinitionKey}` } },
-  ],
-  title: 'JsonValue',
+function createJsonValueSchema(title = 'JsonValue'): JSONSchema4 {
+  // A fresh copy per generated schema: callers and `typescript.schema`
+  // callbacks mutate the schema they are handed, and that must not leak
+  // into the next root or standalone generation.
+  return {
+    anyOf: [
+      { type: 'string' },
+      { type: 'number' },
+      { type: 'boolean' },
+      { type: 'null' },
+      { type: 'array', items: { $ref: `#/$defs/${jsonValueDefinitionKey}` } },
+      { type: 'object', additionalProperties: { $ref: `#/$defs/${jsonValueDefinitionKey}` } },
+    ],
+    title,
+  }
+}
+
+/**
+ * Undo the `allOf` split used to make an open object compile as TypeScript:
+ * `[{ properties, additionalProperties: false }, { additionalProperties: X }]`
+ * becomes the single open object it stands for. Applied recursively, so
+ * nested declared objects reopen too.
+ */
+function mergeOpenObjectSplits(schema: JSONSchema4): JSONSchema4 {
+  if (!schema || typeof schema !== 'object') {
+    return schema
+  }
+
+  const next: JSONSchema4 = { ...schema }
+
+  for (const key of ['anyOf', 'oneOf', 'allOf'] as const) {
+    if (Array.isArray(next[key])) {
+      next[key] = next[key].map((branch) => mergeOpenObjectSplits(branch))
+    }
+  }
+  for (const key of ['properties', 'patternProperties'] as const) {
+    if (next[key]) {
+      next[key] = Object.fromEntries(
+        Object.entries(next[key]).map(([name, value]) => [
+          name,
+          typeof value === 'object' ? mergeOpenObjectSplits(value) : value,
+        ]),
+      )
+    }
+  }
+  if (next.items && typeof next.items === 'object' && !Array.isArray(next.items)) {
+    next.items = mergeOpenObjectSplits(next.items)
+  }
+  if (next.additionalProperties && typeof next.additionalProperties === 'object') {
+    next.additionalProperties = mergeOpenObjectSplits(next.additionalProperties)
+  }
+
+  if (Array.isArray(next.allOf) && next.allOf.length === 2) {
+    const [closed, open] = next.allOf as [JSONSchema4, JSONSchema4]
+    const isOpenBranch =
+      open.type === 'object' &&
+      open.additionalProperties !== undefined &&
+      open.additionalProperties !== false &&
+      Object.keys(open).every((key) => key === 'type' || key === 'additionalProperties')
+
+    if (closed.additionalProperties === false && closed.properties && isOpenBranch) {
+      const { allOf: _allOf, ...rest } = next
+      return { ...rest, ...closed, additionalProperties: open.additionalProperties }
+    }
+  }
+
+  return next
 }
 
 /**
@@ -1904,6 +1973,40 @@ export function configToJSONSchema(
     }
   }
 
+  // No user definition may claim the shared JsonValue key: group/block
+  // interface names land in `interfaceNameDefinitions`, task/workflow names
+  // in the jobs definitions (merged after the root schema, so they would
+  // replace it), and entity/widget keys are spread into the same `$defs`.
+  const definitionKeys = [
+    ...Object.keys(entityDefinitions),
+    ...Object.keys(widgetSchemas.definitions),
+    ...interfaceNameDefinitions.keys(),
+    ...Object.keys(authOperationDefinitions),
+    ...(jobsSchemas.definitions?.keys() ?? []),
+  ]
+  if (definitionKeys.includes(jsonValueDefinitionKey)) {
+    throw new InvalidConfiguration(
+      `interfaceName "${jsonValueDefinitionKey}" is reserved for Payload's shared JsonValue definition. Give the field, block, task or workflow a different interfaceName.`,
+    )
+  }
+
+  // Types written as raw TypeScript are appended verbatim, so the compiler
+  // cannot de-duplicate them against a generated title the way it does for
+  // two schemas. If an editor already declares `JsonValue`, the shared
+  // definition takes another title instead of declaring it twice.
+  const rawTypeNames = new Set(
+    [...typeStringDefinitions].flatMap((source) =>
+      [...source.matchAll(/^export (?:interface|type) ([\w$]+)/gm)].map(([, name]) => name),
+    ),
+  )
+  let jsonValueTitle = 'JsonValue'
+  if (rawTypeNames.has(jsonValueTitle)) {
+    jsonValueTitle = 'PayloadJsonValue'
+    for (let suffix = 1; rawTypeNames.has(jsonValueTitle); suffix++) {
+      jsonValueTitle = `PayloadJsonValue${suffix}`
+    }
+  }
+
   // Definitions merged next to the named interfaces would replace them, and types written as raw
   // TypeScript would be declared twice.
   const generatedNames = new Set([
@@ -1914,9 +2017,7 @@ export function configToJSONSchema(
     ...Object.keys(authOperationDefinitions),
     ...(jobsSchemas.definitions?.keys() ?? []),
     ...(selectInterfaceNames.get(interfaceNameDefinitions) ?? []),
-    ...[...typeStringDefinitions].flatMap((source) =>
-      [...source.matchAll(/^export (?:interface|type) ([\w$]+)/gm)].map(([, name]) => name),
-    ),
+    ...rawTypeNames,
   ])
   for (const name of explicitNames ?? []) {
     if (generatedNames.has(name)) {
@@ -1936,7 +2037,7 @@ export function configToJSONSchema(
       // The shared `JsonValue` definition lives under its reserved key (see
       // `jsonValueDefinitionKey`), listed last so a user `interfaceName` can
       // never replace it — and it can never replace a user definition.
-      [jsonValueDefinitionKey]: jsonValueSchema,
+      [jsonValueDefinitionKey]: createJsonValueSchema(jsonValueTitle),
     },
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     additionalProperties: false,

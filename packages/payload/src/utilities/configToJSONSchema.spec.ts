@@ -1700,4 +1700,141 @@ describe('configToJSONSchema', () => {
       type: ['string', 'null'],
     })
   })
+
+  it('should not redeclare JsonValue when raw TypeScript already declares it', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'metadata', type: 'json' },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export type JsonValue = { editor: true }')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+
+    const { jsonSchema: schema, typeStringDefinitions } = configToJSONSchema(
+      sanitizeConfig(config),
+      'text',
+    )
+    const compiled = await compile(schema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    // The editor's raw declaration is appended verbatim, so the shared
+    // definition must take a different title or the file declares JsonValue twice.
+    expect([...typeStringDefinitions]).toContain('export type JsonValue = { editor: true }')
+    expect(schema.$defs?.['payload.JsonValue']?.title).not.toBe('JsonValue')
+    expect(compiled).not.toMatch(/export (?:interface|type) JsonValue\b/)
+    expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
+  })
+
+  it('should give each generated schema its own copy of the JsonValue definition', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'posts', fields: [{ name: 'metadata', type: 'json' }] }],
+    }
+    const sanitizedConfig = sanitizeConfig(config)
+    const entity = sanitizedConfig.collections.find((collection) => collection.slug === 'posts')!
+
+    const first = configToJSONSchema(sanitizedConfig, 'text').jsonSchema
+    first.$defs!['payload.JsonValue']!.anyOf!.push({ type: 'object' })
+
+    const standalone = entityToStandaloneJSONSchema({
+      config: sanitizedConfig,
+      defaultIDType: 'text',
+      entity,
+    })
+    expect(standalone.$defs?.['payload.JsonValue']?.anyOf).toHaveLength(6)
+
+    standalone.$defs!['payload.JsonValue']!.anyOf!.push({ type: 'object' })
+    const second = configToJSONSchema(sanitizedConfig, 'text').jsonSchema
+    expect(second.$defs?.['payload.JsonValue']?.anyOf).toHaveLength(6)
+  })
+
+  it('throws when a definition claims the reserved payload.JsonValue key', () => {
+    // @ts-expect-error partial config
+    const groupConfig: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'metadata', type: 'json' },
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'payload.JsonValue',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+    }
+    expect(() => configToJSONSchema(sanitizeConfig(groupConfig), 'text')).toThrow(
+      'payload.JsonValue',
+    )
+
+    // @ts-expect-error partial config
+    const taskConfig: Config = {
+      collections: [{ slug: 'posts', fields: [{ name: 'metadata', type: 'json' }] }],
+      jobs: {
+        tasks: [
+          {
+            slug: 'sendEmail',
+            handler: () => ({ output: {} }),
+            inputSchema: [],
+            interfaceName: 'payload.JsonValue',
+          },
+        ],
+      },
+    }
+    expect(() => configToJSONSchema(sanitizeConfig(taskConfig), 'text')).toThrow(
+      'payload.JsonValue',
+    )
+  })
+
+  it('should keep _transforms open to custom keys in the standalone input schema', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'media', fields: [], upload: true }],
+    }
+    const sanitizedConfig = sanitizeConfig(config)
+    const entity = sanitizedConfig.collections.find((collection) => collection.slug === 'media')!
+
+    const schema = entityToStandaloneJSONSchema({
+      config: sanitizedConfig,
+      defaultIDType: 'text',
+      entity,
+      schemaPurpose: 'validation',
+      variant: 'input',
+    })
+
+    // The allOf split exists for the generated TypeScript type. As JSON Schema
+    // it would reject transformer-owned keys the upload subsystem permits, so
+    // the input schema gets the open object instead.
+    const transforms = schema.$defs?.UploadTransformsInput as JSONSchema4
+    const objectBranch = (transforms.anyOf as JSONSchema4[])[0]!
+    expect(objectBranch.allOf).toBeUndefined()
+    expect(objectBranch.additionalProperties).toStrictEqual({
+      $ref: '#/$defs/payload.JsonValue',
+    })
+    expect(objectBranch.properties?.clip).toBeDefined()
+  })
 })
