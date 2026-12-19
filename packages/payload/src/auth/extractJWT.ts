@@ -113,7 +113,8 @@ const extractionMethods: Record<string, ExtractionMethod> = {
     const jwtFromHeader = headers.get('Authorization')
 
     if (jwtFromHeader?.startsWith('JWT ')) {
-      return jwtFromHeader.replace('JWT ', '')
+      const token = jwtFromHeader.slice(4).trim()
+      return token || null
     }
 
     return null
