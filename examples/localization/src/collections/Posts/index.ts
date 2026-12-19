@@ -29,6 +29,8 @@ import { slugField } from '@/fields/slug'
 
 export const Posts: CollectionConfig = {
   slug: 'posts',
+  generateFrontendURL: ({ doc, req }) =>
+    doc.slug ? `/${req.locale}/posts/${encodeURIComponent(doc.slug)}` : null,
   access: {
     create: authenticated,
     delete: authenticated,
@@ -141,9 +143,6 @@ export const Posts: CollectionConfig = {
 
             MetaDescriptionField({}),
             PreviewField({
-              // if the `generateUrl` function is configured
-              hasGenerateFn: true,
-
               // field paths to match the target field for data
               titlePath: 'meta.title',
               descriptionPath: 'meta.description',

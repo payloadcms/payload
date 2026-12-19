@@ -22,6 +22,8 @@ import {
 } from '@payloadcms/plugin-seo/fields'
 export const Pages: CollectionConfig = {
   slug: 'pages',
+  generateFrontendURL: ({ doc, req }) =>
+    doc.slug ? `/${req.locale}/${encodeURIComponent(doc.slug)}` : null,
   access: {
     create: authenticated,
     delete: authenticated,
@@ -96,9 +98,6 @@ export const Pages: CollectionConfig = {
 
             MetaDescriptionField({}),
             PreviewField({
-              // if the `generateUrl` function is configured
-              hasGenerateFn: true,
-
               // field paths to match the target field for data
               titlePath: 'meta.title',
               descriptionPath: 'meta.description',

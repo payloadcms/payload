@@ -34,6 +34,7 @@ const DocumentInfo: React.FC<
     collectionSlug,
     currentEditor: currentEditorFromProps,
     docPermissions: docPermissionsFromProps,
+    frontendURL: frontendURLFromProps,
     globalSlug,
     hasPublishedDoc: hasPublishedDocFromProps,
     hasPublishPermission: hasPublishPermissionFromProps,
@@ -107,6 +108,7 @@ const DocumentInfo: React.FC<
   )
   const [lastUpdateTime, setLastUpdateTime] = useControllableState<number>(lastUpdateTimeFromProps)
   const [isStale, setIsStale] = useState(false)
+  const [frontendURL, setFrontendURL] = useControllableState(frontendURLFromProps ?? null)
 
   const [data, setData] = useControllableState(initialData)
 
@@ -376,6 +378,7 @@ const DocumentInfo: React.FC<
     docPermissions,
     documentIsLocked,
     documentLockState,
+    frontendURL,
     getDocPermissions,
     getDocPreferences,
     hasPublishedDoc,
@@ -394,6 +397,7 @@ const DocumentInfo: React.FC<
     setData,
     setDocFieldPreferences,
     setDocumentIsLocked,
+    setFrontendURL,
     setHasPublishedDoc,
     setHasScheduledPublish,
     setIsStale,
