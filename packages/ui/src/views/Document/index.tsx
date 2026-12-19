@@ -11,7 +11,8 @@ import type {
 } from 'payload'
 
 import { isolateObjectProperty, logError } from 'payload'
-import { formatAdminURL, hasAutosaveEnabled, hasDraftsEnabled } from 'payload/shared'
+import { formatAdminURL, hasAutosaveEnabled, hasDraftsEnabled, MAIN_BRANCH } from 'payload/shared'
+import * as qs from 'qs-esm'
 import React from 'react'
 
 import { DocumentHeader } from '../../elements/DocumentHeader/index.js'
@@ -131,7 +132,10 @@ export const renderDocument = async ({
     if (collectionSlug) {
       const redirectURL = formatAdminURL({
         adminRoute,
-        path: `/collections/${collectionSlug}?notFound=${encodeURIComponent(idFromArgs)}`,
+        path: `/collections/${collectionSlug}${qs.stringify(
+          { branch: req.branch !== MAIN_BRANCH ? req.branch : undefined, notFound: idFromArgs },
+          { addQueryPrefix: true },
+        )}`,
       })
       req.server.redirect(redirectURL)
     } else {
@@ -228,6 +232,7 @@ export const renderDocument = async ({
   ] = await Promise.all([
     getVersions({
       id: idFromArgs,
+      branch: req?.branch,
       collectionConfig,
       doc,
       docPermissions,
@@ -297,6 +302,13 @@ export const renderDocument = async ({
 
   if (locale?.code) {
     formattedParams.append('locale', locale.code)
+  }
+
+  // The API view shows this URL as the request it made, so it has to name the
+  // branch the rest of the view is scoped to — otherwise it displays, and fetches,
+  // main's copy of the document being edited.
+  if (req.branch && req.branch !== MAIN_BRANCH) {
+    formattedParams.append('branch', req.branch)
   }
 
   const apiQueryParams = `?${formattedParams.toString()}`
@@ -376,7 +388,10 @@ export const renderDocument = async ({
       if (!drawerSlug && redirectAfterCreate !== false) {
         const redirectURL = formatAdminURL({
           adminRoute,
-          path: `/collections/${collectionSlug}/${doc.id}`,
+          path: `/collections/${collectionSlug}/${doc.id}${qs.stringify(
+            { branch: req.branch !== MAIN_BRANCH ? req.branch : undefined, locale: locale?.code },
+            { addQueryPrefix: true },
+          )}`,
         })
 
         req.server.redirect(redirectURL)
@@ -453,7 +468,7 @@ export const renderDocument = async ({
         isEditing={isEditing}
         isLocked={isLocked}
         isTrashed={isTrashedDoc}
-        key={locale?.code}
+        key={`${locale?.code}-${req.branch}`}
         lastUpdateTime={lastUpdateTime}
         mostRecentVersionIsAutosaved={mostRecentVersionIsAutosaved}
         redirectAfterCreate={redirectAfterCreate}
@@ -501,7 +516,9 @@ export const renderDocument = async ({
   }
 }
 
-export async function DocumentView(props: AdminViewServerProps) {
+export async function DocumentView(
+  props: { overrideEntityVisibility?: boolean } & AdminViewServerProps,
+) {
   try {
     const { Document: RenderedDocument } = await renderDocument(props)
     return RenderedDocument

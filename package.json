@@ -8,6 +8,7 @@
   ],
   "type": "module",
   "scripts": {
+    "benchmark:content-branching": "cross-env BRANCHING_MERGE_BENCHMARK=true NODE_OPTIONS=\"--no-deprecation --no-experimental-strip-types\" NODE_NO_WARNINGS=1 DISABLE_LOGGING=true vitest run --project int --no-cache test/branching/merge-benchmark.int.spec.ts",
     "bf": "pnpm run build:force",
     "build": "pnpm run build:core",
     "build:admin-bar": "turbo build --filter \"@payloadcms/admin-bar\"",
@@ -217,6 +218,7 @@
     "sharp": "0.35.5",
     "shelljs": "0.8.5",
     "slash": "3.0.0",
+    "srvx": "0.11.22",
     "stylelint": "^16.12.0",
     "swc-plugin-transform-remove-imports": "8.3.0",
     "tempy": "1.0.1",
