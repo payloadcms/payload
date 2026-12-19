@@ -1,65 +1,98 @@
+import type { Where } from '../../../types/index.js'
 import type { AfterScheduleFn } from '../../config/types/index.js'
 
-import { type JobStats, jobStatsGlobalSlug } from '../../config/global.js'
+import { jobStatsCollectionSlug, type JobStatsRow } from '../../config/statsCollection.js'
 import { getCurrentDate } from '../../utilities/getCurrentDate.js'
 
-type JobStatsScheduledRuns = NonNullable<
-  NonNullable<NonNullable<JobStats['stats']>['scheduledRuns']>['queues']
->[string]
+export const defaultAfterSchedule: AfterScheduleFn = async ({ queueable, req }) => {
+  const kind: 'tasks' | 'workflows' | null = queueable.taskConfig
+    ? 'tasks'
+    : queueable.workflowConfig
+      ? 'workflows'
+      : null
+  const slug = queueable.taskConfig?.slug ?? queueable.workflowConfig?.slug
 
-export const defaultAfterSchedule: AfterScheduleFn = async ({ jobStats, queueable, req }) => {
-  const existingQueuesConfig =
-    jobStats?.stats?.scheduledRuns?.queues?.[queueable.scheduleConfig.queue] || {}
-
-  const queueConfig: JobStatsScheduledRuns = {
-    ...existingQueuesConfig,
-  }
-  if (queueable.taskConfig) {
-    ;(queueConfig.tasks ??= {})[queueable.taskConfig.slug] = {
-      lastScheduledRun: getCurrentDate().toISOString(),
-    }
-  } else if (queueable.workflowConfig) {
-    ;(queueConfig.workflows ??= {})[queueable.workflowConfig.slug] = {
-      lastScheduledRun: getCurrentDate().toISOString(),
-    }
+  if (!kind || !slug) {
+    return
   }
 
-  // Add to payload-jobs-stats global regardless of the status
-  if (jobStats) {
-    await req.payload.db.updateGlobal({
-      slug: jobStatsGlobalSlug,
+  const queue = queueable.scheduleConfig.queue
+  const lastScheduledRun = getCurrentDate().toISOString()
+
+  if (req.payload.db.updateJobStatsScheduledRun) {
+    await req.payload.db.updateJobStatsScheduledRun({
+      slug,
+      kind,
+      lastScheduledRun,
+      queue,
+      req,
+    })
+    return
+  }
+
+  const where: Where = {
+    and: [{ queue: { equals: queue } }, { kind: { equals: kind } }, { slug: { equals: slug } }],
+  }
+
+  const updateExisting = async (existing: JobStatsRow) => {
+    const existingRun =
+      existing.lastScheduledRun instanceof Date
+        ? existing.lastScheduledRun.toISOString()
+        : existing.lastScheduledRun
+    if (existingRun && existingRun >= lastScheduledRun) {
+      return
+    }
+    await req.payload.db.updateOne({
+      ...(existing.id != null ? { id: existing.id } : { where }),
+      collection: jobStatsCollectionSlug,
       data: {
-        ...(jobStats || {}),
-        stats: {
-          ...(jobStats?.stats || {}),
-          scheduledRuns: {
-            ...(jobStats?.stats?.scheduledRuns || {}),
-            queues: {
-              ...(jobStats?.stats?.scheduledRuns?.queues || {}),
-              [queueable.scheduleConfig.queue]: queueConfig,
-            },
-          },
-        },
-        updatedAt: getCurrentDate().toISOString(),
-      } as JobStats,
+        lastScheduledRun,
+        updatedAt: lastScheduledRun,
+      },
       req,
       returning: false,
     })
-  } else {
-    await req.payload.db.createGlobal({
-      slug: jobStatsGlobalSlug,
+  }
+
+  const found = await req.payload.db.find({
+    collection: jobStatsCollectionSlug,
+    limit: 1,
+    pagination: false,
+    req,
+    where,
+  })
+
+  if (found.docs[0]) {
+    await updateExisting(found.docs[0] as JobStatsRow)
+    return
+  }
+
+  try {
+    await req.payload.db.create({
+      collection: jobStatsCollectionSlug,
       data: {
-        createdAt: getCurrentDate().toISOString(),
-        stats: {
-          scheduledRuns: {
-            queues: {
-              [queueable.scheduleConfig.queue]: queueConfig,
-            },
-          },
-        },
-      } as JobStats,
+        slug,
+        createdAt: lastScheduledRun,
+        kind,
+        lastScheduledRun,
+        queue,
+        updatedAt: lastScheduledRun,
+      },
       req,
       returning: false,
     })
+  } catch (error) {
+    // Another worker may have inserted the same (queue, kind, slug) row concurrently.
+    const retryFound = await req.payload.db.find({
+      collection: jobStatsCollectionSlug,
+      limit: 1,
+      pagination: false,
+      req,
+      where,
+    })
+    if (!retryFound.docs[0]) {
+      throw error
+    }
+    await updateExisting(retryFound.docs[0] as JobStatsRow)
   }
 }
