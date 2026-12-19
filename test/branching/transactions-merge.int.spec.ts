@@ -1928,57 +1928,62 @@ test.suite(
         }
       })
 
-      test('should leave a caller-owned transaction open when merge fails', async () => {
-        branchName = 'caller-owned-merge'
+      test.options(
+        'should leave a caller-owned transaction open when merge fails',
+        { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+        async () => {
+          branchName = 'caller-owned-merge'
 
-        await createBranchRecord({ name: branchName })
-        const mainDoc = await payload.create({
-          collection: postsSlug,
-          data: { title: 'Caller-owned original' },
-          user,
-        })
+          await createBranchRecord({ name: branchName })
+          const mainDoc = await payload.create({
+            collection: postsSlug,
+            data: { title: 'Caller-owned original' },
+            user,
+          })
 
-        await payload.update({
-          id: mainDoc.id,
-          branch: branchName,
-          collection: postsSlug,
-          data: { title: 'Caller-owned edited' },
-          user,
-        })
+          await payload.update({
+            id: mainDoc.id,
+            branch: branchName,
+            collection: postsSlug,
+            data: { title: 'Caller-owned edited' },
+            user,
+          })
 
-        const req = await createPayloadRequest({ branch: false, payload, user })
-        req.transactionID = 'caller-owned-merge-transaction'
-        const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
+          const req = await createPayloadRequest({ branch: false, payload, user })
+          expect(await initTransaction(req)).toBe(true)
+          const transactionID = req.transactionID
+          const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
 
-        hookSpy.beforeChange = ({
-          data,
-          operation,
-        }: {
-          data: Record<string, unknown>
-          operation: string
-        }) => {
-          if (operation === 'validate') {
-            return
+          hookSpy.beforeChange = ({
+            data,
+            operation,
+          }: {
+            data: Record<string, unknown>
+            operation: string
+          }) => {
+            if (operation === 'validate') {
+              return
+            }
+
+            if (data.title === 'Caller-owned edited') {
+              throw new Error('Simulated caller-owned merge failure')
+            }
           }
 
-          if (data.title === 'Caller-owned edited') {
-            throw new Error('Simulated caller-owned merge failure')
+          try {
+            await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
+              'Simulated caller-owned merge failure',
+            )
+
+            expect(rollbackTransactionSpy).not.toHaveBeenCalled()
+            expect(req.transactionID).toBe(transactionID)
+          } finally {
+            hookSpy.beforeChange = undefined
+            rollbackTransactionSpy.mockRestore()
+            await killTransaction(req)
           }
-        }
-
-        try {
-          await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
-            'Simulated caller-owned merge failure',
-          )
-
-          expect(rollbackTransactionSpy).not.toHaveBeenCalled()
-          expect(req.transactionID).toBe('caller-owned-merge-transaction')
-        } finally {
-          hookSpy.beforeChange = undefined
-          rollbackTransactionSpy.mockRestore()
-          delete req.transactionID
-        }
-      })
+        },
+      )
 
       test.options(
         'should finalise a successful merge only after its caller-owned transaction commits',
@@ -2250,93 +2255,103 @@ test.suite(
         },
       )
 
-      test('should leave a caller-owned transaction open when a global merge fails', async () => {
-        branchName = 'caller-owned-global-merge'
+      test.options(
+        'should leave a caller-owned transaction open when a global merge fails',
+        { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+        async () => {
+          branchName = 'caller-owned-global-merge'
 
-        await createBranchRecord({ name: branchName })
-        await payload.updateGlobal({
-          slug: headerGlobalSlug,
-          data: { navLabel: 'Caller-owned global original' },
-          user,
-        })
-        await payload.updateGlobal({
-          slug: headerGlobalSlug,
-          branch: branchName,
-          data: { navLabel: 'Caller-owned global edited' },
-          user,
-        })
-
-        const req = await createPayloadRequest({ branch: false, payload, user })
-        req.transactionID = 'caller-owned-global-merge-transaction'
-        const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
-
-        hookSpy.headerBeforeOperation = () => {
-          throw new Error('Simulated caller-owned global merge failure')
-        }
-
-        try {
-          await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
-            'Simulated caller-owned global merge failure',
-          )
-
-          expect(rollbackTransactionSpy).not.toHaveBeenCalled()
-          expect(req.transactionID).toBe('caller-owned-global-merge-transaction')
-        } finally {
-          hookSpy.headerBeforeOperation = undefined
-          rollbackTransactionSpy.mockRestore()
-          delete req.transactionID
-
-          await payload.db.deleteBranchGlobal?.({
-            branch: branchName,
-            globalSlug: headerGlobalSlug,
-            req: await createPayloadRequest({ branch: false, payload }),
+          await createBranchRecord({ name: branchName })
+          await payload.updateGlobal({
+            slug: headerGlobalSlug,
+            data: { navLabel: 'Caller-owned global original' },
+            user,
           })
           await payload.updateGlobal({
             slug: headerGlobalSlug,
-            data: { navLabel: 'main label' },
+            branch: branchName,
+            data: { navLabel: 'Caller-owned global edited' },
             user,
           })
-        }
-      })
 
-      test('should leave a caller-owned transaction open when a delete merge fails', async () => {
-        branchName = 'caller-owned-delete-merge'
+          const req = await createPayloadRequest({ branch: false, payload, user })
+          expect(await initTransaction(req)).toBe(true)
+          const transactionID = req.transactionID
+          const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
 
-        await createBranchRecord({ name: branchName })
-        const mainDoc = await payload.create({
-          collection: postsSlug,
-          data: { title: 'Caller-owned delete original' },
-          user,
-        })
-
-        await payload.delete({ id: mainDoc.id, branch: branchName, collection: postsSlug, user })
-
-        const req = await createPayloadRequest({ branch: false, payload, user })
-        req.transactionID = 'caller-owned-delete-merge-transaction'
-        const originalDeleteOne = payload.db.deleteOne.bind(payload.db)
-
-        deleteOneSpy = vi.spyOn(payload.db, 'deleteOne').mockImplementation(async (args: any) => {
-          if (args?.collection === postsSlug && args?.where?.id?.equals === mainDoc.id) {
-            throw new Error('Simulated caller-owned delete merge failure')
+          hookSpy.headerBeforeOperation = () => {
+            throw new Error('Simulated caller-owned global merge failure')
           }
 
-          return originalDeleteOne(args)
-        })
+          try {
+            await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
+              'Simulated caller-owned global merge failure',
+            )
 
-        const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
+            expect(rollbackTransactionSpy).not.toHaveBeenCalled()
+            expect(req.transactionID).toBe(transactionID)
+          } finally {
+            hookSpy.headerBeforeOperation = undefined
+            rollbackTransactionSpy.mockRestore()
+            await killTransaction(req)
 
-        try {
-          await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
-            'Simulated caller-owned delete merge failure',
-          )
+            await payload.db.deleteBranchGlobal?.({
+              branch: branchName,
+              globalSlug: headerGlobalSlug,
+              req: await createPayloadRequest({ branch: false, payload }),
+            })
+            await payload.updateGlobal({
+              slug: headerGlobalSlug,
+              data: { navLabel: 'main label' },
+              user,
+            })
+          }
+        },
+      )
 
-          expect(rollbackTransactionSpy).not.toHaveBeenCalled()
-          expect(req.transactionID).toBe('caller-owned-delete-merge-transaction')
-        } finally {
-          rollbackTransactionSpy.mockRestore()
-          delete req.transactionID
-        }
-      })
+      test.options(
+        'should leave a caller-owned transaction open when a delete merge fails',
+        { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+        async () => {
+          branchName = 'caller-owned-delete-merge'
+
+          await createBranchRecord({ name: branchName })
+          const mainDoc = await payload.create({
+            collection: postsSlug,
+            data: { title: 'Caller-owned delete original' },
+            user,
+          })
+
+          await payload.delete({ id: mainDoc.id, branch: branchName, collection: postsSlug, user })
+
+          const req = await createPayloadRequest({ branch: false, payload, user })
+          expect(await initTransaction(req)).toBe(true)
+          const transactionID = req.transactionID
+          const originalDeleteOne = payload.db.deleteOne.bind(payload.db)
+
+          deleteOneSpy = vi.spyOn(payload.db, 'deleteOne').mockImplementation(async (args: any) => {
+            if (args?.collection === postsSlug && args?.where?.id?.equals === mainDoc.id) {
+              throw new Error('Simulated caller-owned delete merge failure')
+            }
+
+            return originalDeleteOne(args)
+          })
+
+          const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
+
+          try {
+            await expect(payload.branches.merge({ branch: branchName, req })).rejects.toThrow(
+              'Simulated caller-owned delete merge failure',
+            )
+
+            expect(rollbackTransactionSpy).not.toHaveBeenCalled()
+            expect(req.transactionID).toBe(transactionID)
+          } finally {
+            rollbackTransactionSpy.mockRestore()
+            await killTransaction(req)
+          }
+        },
+      )
     })
   },
 )

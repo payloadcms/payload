@@ -1042,7 +1042,7 @@ test.describe('Branching', () => {
       await expect(modal.getByRole('heading', { name: 'Merge blocked', exact: true })).toBeVisible()
       await expect(errors).toContainText('Please correct invalid fields.')
       await expect(errors.getByRole('listitem')).toHaveText(
-        `Unique Doc / #${doc.id} / slug: Value must be unique`,
+        `Unique Doc / #${doc.id} / en / data.slug: Value must be unique`,
       )
       await expect(page.getByText('No changes on this branch yet.', { exact: true })).toHaveCount(0)
       await expect(modal.getByRole('progressbar')).toHaveCount(0)
@@ -1926,8 +1926,12 @@ test.describe('Branching', () => {
       const diff = row.locator('.changed-docs__diff')
 
       await expect(diff.locator('.field-diff-label', { hasText: 'Nav Label' })).toBeVisible()
-      await expect(diff).toContainText('main label')
-      await expect(diff).toContainText('branch label')
+      await expect(diff.getByRole('group', { name: 'Comparing against' })).toHaveText(
+        'Deleted text: main. End deleted text. label',
+      )
+      await expect(diff.getByRole('group', { name: 'Currently viewing' })).toHaveText(
+        'branch label',
+      )
     })
 
     test('should diff a merged global in the branch history', async () => {
@@ -1960,8 +1964,10 @@ test.describe('Branching', () => {
       const diff = row.locator('.merge-ledger__diff')
 
       await expect(diff.locator('.field-diff-label', { hasText: 'Hero Title' })).toBeVisible()
-      await expect(diff).toContainText('main hero')
-      await expect(diff).toContainText('branch hero')
+      await expect(diff.getByRole('group', { name: 'Comparing against' })).toHaveText(
+        'Deleted text: main. End deleted text. hero',
+      )
+      await expect(diff.getByRole('group', { name: 'Currently viewing' })).toHaveText('branch hero')
     })
   })
 

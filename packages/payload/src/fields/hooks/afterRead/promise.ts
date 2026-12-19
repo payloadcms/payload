@@ -847,7 +847,8 @@ export const promise = async ({
           value: siblingDoc[field.name],
         })
       }
-      if (triggerHooks && editor?.hooks?.afterRead?.length) {
+      // Duplication skips field hooks but still needs the editor to filter unreadable nodes.
+      if ((triggerHooks || triggerPopulation) && editor?.hooks?.afterRead?.length) {
         for (const hook of editor.hooks.afterRead) {
           if (shouldRunHookOnAllLocales) {
             const localesAndValues = Object.entries(siblingDoc[field.name])

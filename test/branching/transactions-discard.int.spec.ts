@@ -1,9 +1,10 @@
 import type { Payload, User } from 'payload'
 
-import { createPayloadRequest } from 'payload'
+import { createPayloadRequest, initTransaction, killTransaction } from 'payload'
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { hookSpy } from './hookSpy.js'
 import { loginBranchUser } from './loginBranchUser.js'
 import {
@@ -68,60 +69,65 @@ test.suite(
         }
       })
 
-      test('should leave a caller-owned transaction open when discard fails', async () => {
-        branchName = 'caller-owned-discard'
+      test.options(
+        'should leave a caller-owned transaction open when discard fails',
+        { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+        async () => {
+          branchName = 'caller-owned-discard'
 
-        await createBranchRecord({ name: branchName })
-        const mainDoc = await payload.create({
-          collection: postsSlug,
-          data: { title: 'Caller-owned original' },
-          user,
-        })
-
-        await payload.update({
-          id: mainDoc.id,
-          branch: branchName,
-          collection: postsSlug,
-          data: { title: 'Caller-owned edited' },
-          user,
-        })
-
-        const shadow = (
-          await payload.find({
-            branch: false,
+          await createBranchRecord({ name: branchName })
+          const mainDoc = await payload.create({
             collection: postsSlug,
-            overrideAccess: true,
-            pagination: false,
-            showHiddenFields: true,
-            where: { _branch: { equals: branchName } },
+            data: { title: 'Caller-owned original' },
+            user,
           })
-        ).docs[0]!
-        const req = await createPayloadRequest({ branch: false, payload, user })
-        req.transactionID = 'caller-owned-discard-transaction'
-        const originalDeleteOne = payload.db.deleteOne.bind(payload.db)
 
-        deleteOneSpy = vi.spyOn(payload.db, 'deleteOne').mockImplementation(async (args: any) => {
-          if (args?.where?.id?.equals === shadow.id) {
-            throw new Error('Simulated caller-owned discard failure')
+          await payload.update({
+            id: mainDoc.id,
+            branch: branchName,
+            collection: postsSlug,
+            data: { title: 'Caller-owned edited' },
+            user,
+          })
+
+          const shadow = (
+            await payload.find({
+              branch: false,
+              collection: postsSlug,
+              overrideAccess: true,
+              pagination: false,
+              showHiddenFields: true,
+              where: { _branch: { equals: branchName } },
+            })
+          ).docs[0]!
+          const req = await createPayloadRequest({ branch: false, payload, user })
+          expect(await initTransaction(req)).toBe(true)
+          const transactionID = req.transactionID
+          const originalDeleteOne = payload.db.deleteOne.bind(payload.db)
+
+          deleteOneSpy = vi.spyOn(payload.db, 'deleteOne').mockImplementation(async (args: any) => {
+            if (args?.where?.id?.equals === shadow.id) {
+              throw new Error('Simulated caller-owned discard failure')
+            }
+
+            return originalDeleteOne(args)
+          })
+
+          const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
+
+          try {
+            await expect(payload.branches.discard({ branch: branchName, req })).rejects.toThrow(
+              'Simulated caller-owned discard failure',
+            )
+
+            expect(rollbackTransactionSpy).not.toHaveBeenCalled()
+            expect(req.transactionID).toBe(transactionID)
+          } finally {
+            rollbackTransactionSpy.mockRestore()
+            await killTransaction(req)
           }
-
-          return originalDeleteOne(args)
-        })
-
-        const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
-
-        try {
-          await expect(payload.branches.discard({ branch: branchName, req })).rejects.toThrow(
-            'Simulated caller-owned discard failure',
-          )
-
-          expect(rollbackTransactionSpy).not.toHaveBeenCalled()
-          expect(req.transactionID).toBe('caller-owned-discard-transaction')
-        } finally {
-          rollbackTransactionSpy.mockRestore()
-          delete req.transactionID
-        }
-      })
+        },
+      )
     })
   },
 )

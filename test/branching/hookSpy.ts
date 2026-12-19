@@ -25,7 +25,7 @@ export const hookSpy: {
   mainMergeLocalizedCollectionDependencyTargetID?: number | string
   mainMergeLocalizedGlobalDependencyTargetID?: number | string
   pageBeforeChange?: () => void
-  pageBeforeOperation?: (args: { req: PayloadRequest }) => Promise<void> | void
+  pageBeforeOperation?: (args: { operation: string; req: PayloadRequest }) => Promise<void> | void
   pageUpdateAccess?: () => void
   postAfterDelete?: (args: any) => Promise<void> | void
   postBeforeOperation?: (args: {

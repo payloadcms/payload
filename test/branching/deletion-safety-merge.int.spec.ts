@@ -1,10 +1,11 @@
 import type { Payload } from 'payload'
 
 import fs from 'fs'
-import { createPayloadRequest } from 'payload'
+import { createPayloadRequest, initTransaction, killTransaction } from 'payload'
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import {
   deletionSafetyMediaDirectory,
   deletionSafetyMediaSlug,
@@ -218,51 +219,52 @@ test.suite('Branch deletion safety', { config: './deletion-safety.config.ts' }, 
     expect(mainVersionsAfterMerge.docs.length).toBeGreaterThan(0)
   })
 
-  test('should leave a caller-owned transaction open when a merge delete hook fails', async ({
-    payload,
-  }) => {
-    const branch = await createBranch({ name: 'Caller-owned upload delete', payload })
-    const fileData = Buffer.from('caller-owned upload bytes')
-    const upload = await payload.create({
-      collection: deletionSafetyMediaSlug,
-      data: { alt: 'caller-owned upload' },
-      file: {
-        name: 'caller-owned-upload.txt',
-        data: fileData,
-        mimetype: 'text/plain',
-        size: fileData.length,
-      },
-      overrideAccess: true,
-    })
+  test.options(
+    'should leave a caller-owned transaction open when a merge delete hook fails',
+    { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+    async ({ payload }) => {
+      const branch = await createBranch({ name: 'Caller-owned upload delete', payload })
+      const fileData = Buffer.from('caller-owned upload bytes')
+      const upload = await payload.create({
+        collection: deletionSafetyMediaSlug,
+        data: { alt: 'caller-owned upload' },
+        file: {
+          name: 'caller-owned-upload.txt',
+          data: fileData,
+          mimetype: 'text/plain',
+          size: fileData.length,
+        },
+        overrideAccess: true,
+      })
 
-    await payload.delete({
-      id: upload.id,
-      branch: branch.name,
-      collection: deletionSafetyMediaSlug,
-      overrideAccess: true,
-    })
+      await payload.delete({
+        id: upload.id,
+        branch: branch.name,
+        collection: deletionSafetyMediaSlug,
+        overrideAccess: true,
+      })
 
-    const req = await createPayloadRequest({ branch: false, payload })
-    req.transactionID = 'caller-owned-transaction'
-    const rollbackTransactionSpy = vi
-      .spyOn(payload.db, 'rollbackTransaction')
-      .mockResolvedValue(undefined)
+      const req = await createPayloadRequest({ branch: false, payload })
+      expect(await initTransaction(req)).toBe(true)
+      const transactionID = req.transactionID
+      const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
 
-    deletionSafetySpy.rejectUploadBeforeDelete = true
+      deletionSafetySpy.rejectUploadBeforeDelete = true
 
-    try {
-      await expect(
-        payload.branches.merge({ branch: branch.name, overrideAccess: true, req }),
-      ).rejects.toThrow('Rejected upload deletion')
+      try {
+        await expect(
+          payload.branches.merge({ branch: branch.name, overrideAccess: true, req }),
+        ).rejects.toThrow('Rejected upload deletion')
 
-      expect(rollbackTransactionSpy).not.toHaveBeenCalled()
-      expect(req.transactionID).toBeTruthy()
-    } finally {
-      deletionSafetySpy.rejectUploadBeforeDelete = false
-      rollbackTransactionSpy.mockRestore()
-      delete req.transactionID
-    }
-  })
+        expect(rollbackTransactionSpy).not.toHaveBeenCalled()
+        expect(req.transactionID).toBe(transactionID)
+      } finally {
+        deletionSafetySpy.rejectUploadBeforeDelete = false
+        rollbackTransactionSpy.mockRestore()
+        await killTransaction(req)
+      }
+    },
+  )
 
   test('should restore pruned branch versions after a non-transactional create merge is rejected', async ({
     payload,

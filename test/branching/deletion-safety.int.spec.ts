@@ -1712,60 +1712,61 @@ test.suite('Branch deletion safety', { config: './deletion-safety.config.ts' }, 
     },
   )
 
-  test('should leave a caller-owned transaction open when an individual bulk delete fails', async ({
-    payload,
-  }) => {
-    const branch = await createBranch({ name: 'Caller-owned bulk delete', payload })
-    const fileData = Buffer.from('caller-owned bulk upload bytes')
-    const upload = await payload.create({
-      branch: branch.name,
-      collection: deletionSafetyMediaSlug,
-      data: { alt: 'caller-owned bulk upload' },
-      file: {
-        name: 'caller-owned-bulk-upload.txt',
-        data: fileData,
-        mimetype: 'text/plain',
-        size: fileData.length,
-      },
-      overrideAccess: true,
-    })
-    const req = await createPayloadRequest({ branch: branch.name, payload })
-    req.transactionID = 'caller-owned-transaction'
-    const originalDeleteOne = payload.db.deleteOne.bind(payload.db)
-    const deleteOneSpy = vi.spyOn(payload.db, 'deleteOne').mockImplementation(async (args) => {
-      const id = (args.where as { id?: { equals?: unknown } }).id?.equals
+  test.options(
+    'should leave a caller-owned transaction open when an individual bulk delete fails',
+    { db: (adapter) => databaseAdapterSupportsTransactions({ adapter }) },
+    async ({ payload }) => {
+      const branch = await createBranch({ name: 'Caller-owned bulk delete', payload })
+      const fileData = Buffer.from('caller-owned bulk upload bytes')
+      const upload = await payload.create({
+        branch: branch.name,
+        collection: deletionSafetyMediaSlug,
+        data: { alt: 'caller-owned bulk upload' },
+        file: {
+          name: 'caller-owned-bulk-upload.txt',
+          data: fileData,
+          mimetype: 'text/plain',
+          size: fileData.length,
+        },
+        overrideAccess: true,
+      })
+      const req = await createPayloadRequest({ branch: branch.name, payload })
+      expect(await initTransaction(req)).toBe(true)
+      const transactionID = req.transactionID
+      const originalDeleteOne = payload.db.deleteOne.bind(payload.db)
+      const deleteOneSpy = vi.spyOn(payload.db, 'deleteOne').mockImplementation(async (args) => {
+        const id = (args.where as { id?: { equals?: unknown } }).id?.equals
 
-      if (args.collection === deletionSafetyMediaSlug && String(id) === String(upload.id)) {
-        throw new Error('Rejected individual bulk deletion')
+        if (args.collection === deletionSafetyMediaSlug && String(id) === String(upload.id)) {
+          throw new Error('Rejected individual bulk deletion')
+        }
+
+        return originalDeleteOne(args)
+      })
+      const rollbackTransactionSpy = vi.spyOn(payload.db, 'rollbackTransaction')
+      const originalBulkOperationsSingleTransaction = payload.db.bulkOperationsSingleTransaction
+      payload.db.bulkOperationsSingleTransaction = true
+
+      try {
+        await expect(
+          payload.delete({
+            branch: branch.name,
+            collection: deletionSafetyMediaSlug,
+            overrideAccess: true,
+            req,
+            where: { id: { equals: upload.id } },
+          }),
+        ).rejects.toThrow('Rejected individual bulk deletion')
+        expect(rollbackTransactionSpy).not.toHaveBeenCalled()
+        expect(req.transactionID).toBe(transactionID)
+      } finally {
+        payload.db.bulkOperationsSingleTransaction = originalBulkOperationsSingleTransaction
+        deleteOneSpy.mockRestore()
+        rollbackTransactionSpy.mockRestore()
+        await killTransaction(req)
       }
-
-      return originalDeleteOne(args)
-    })
-    const rollbackTransactionSpy = vi
-      .spyOn(payload.db, 'rollbackTransaction')
-      .mockResolvedValue(undefined)
-    const originalBulkOperationsSingleTransaction = payload.db.bulkOperationsSingleTransaction
-    payload.db.bulkOperationsSingleTransaction = true
-
-    try {
-      await expect(
-        payload.delete({
-          branch: branch.name,
-          collection: deletionSafetyMediaSlug,
-          overrideAccess: true,
-          req,
-          where: { id: { equals: upload.id } },
-        }),
-      ).rejects.toThrow('Rejected individual bulk deletion')
-      expect(rollbackTransactionSpy).not.toHaveBeenCalled()
-      expect(req.transactionID).toBe('caller-owned-transaction')
-    } finally {
-      payload.db.bulkOperationsSingleTransaction = originalBulkOperationsSingleTransaction
-      deleteOneSpy.mockRestore()
-      rollbackTransactionSpy.mockRestore()
-      delete req.transactionID
-    }
-  })
+    },
+  )
 
   test('should keep the current file when a non-transactional upload update fails validation', async ({
     payload,
@@ -2290,10 +2291,14 @@ test.suite('Branch deletion safety', { config: './deletion-safety.config.ts' }, 
       expect(secondAfterUpdate.filename).toBe(secondUpload.filename)
       expect(firstAfterUpdate.mimeType).toBe(firstUpload.mimeType)
       expect(secondAfterUpdate.mimeType).toBe(secondUpload.mimeType)
-      expect(deletionSafetySpy.uploadUpdateRequestFiles).toEqual([
-        { id: firstUpload.id, name: firstUpload.filename },
-        { id: secondUpload.id, name: secondUpload.filename },
-      ])
+      expect(firstAfterUpdate).toMatchObject({ focalX: 25, focalY: 25 })
+      expect(secondAfterUpdate).toMatchObject({ focalX: 25, focalY: 25 })
+      expect(
+        fs.readFileSync(path.resolve(deletionSafetyMediaDirectory, firstAfterUpdate.filename)),
+      ).toEqual(firstImageData)
+      expect(
+        fs.readFileSync(path.resolve(deletionSafetyMediaDirectory, secondAfterUpdate.filename)),
+      ).toEqual(secondImageData)
     } finally {
       payload.db.bulkOperationsSingleTransaction = originalBulkOperationsSingleTransaction
     }

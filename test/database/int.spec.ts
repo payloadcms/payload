@@ -3462,7 +3462,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
           expect(secondResult.id).toStrictEqual(second.id)
         })
 
-        test('should rollback operations on failure', async ({ payload }) => {
+        test('should let the caller roll back after a nested create throws in afterChange', async ({ payload }) => {
           const req = {
             payload,
             user,
@@ -3470,33 +3470,31 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
 
           await initTransaction(req)
 
+          const transactionID = req.transactionID
           const first = await payload.create({
             collection,
-            data: {
-              title,
-            },
+            data: { title },
             overrideAccess: true,
             req,
           })
 
           try {
-            await payload.create({
-              collection,
-              data: {
-                throwAfterChange: true,
-                title,
-              },
-              overrideAccess: true,
-              req,
-            })
-          } catch (error: unknown) {
-            // catch error and carry on
+            await expect(
+              payload.create({
+                collection,
+                data: { throwAfterChange: true, title },
+                overrideAccess: true,
+                req,
+              }),
+            ).rejects.toThrow('throw after change')
+
+            expect(req.transactionID).toBeTruthy()
+            expect(req.transactionID).toBe(transactionID)
+          } finally {
+            await killTransaction(req)
           }
 
           expect(req.transactionID).toBeFalsy()
-
-          // this should not do anything but is needed to be certain about the next assertion
-          await commitTransaction(req)
 
           await expect(() =>
             payload.findByID({

@@ -516,7 +516,11 @@ test.suite('Branching write-path security', { config: './config.ts' }, () => {
       let beforeOperationCalls = 0
       const operationOrder: string[] = []
 
-      hookSpy.pageBeforeOperation = async ({ req }) => {
+      hookSpy.pageBeforeOperation = async ({ operation, req }) => {
+        if (operation !== 'restoreVersion') {
+          return
+        }
+
         expect(req.user?.id).toBe(user.id)
         beforeOperationCalls += 1
 

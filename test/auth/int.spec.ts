@@ -1898,13 +1898,13 @@ test.suite('Auth', { config: './config.ts', resetBetweenTests: false }, () => {
       const originalAfterChange = collectionHooks.afterChange
       const beforeChange = vitest.fn()
       const afterChange = vitest.fn()
-      let expectedOuterTransactionID: number | string = 'outer-transaction'
+      let expectedOuterTransactionID: number | string | undefined
       let shouldDisableEmail = false
       const runWithOuterTransaction = async <T>(
-        fn: (outerReq: { transactionID: number | string }) => Promise<T>,
+        fn: (outerReq: { transactionID?: number | string }) => Promise<T>,
       ): Promise<T> => {
         const startedTransactionID = await payload.db.beginTransaction?.()
-        expectedOuterTransactionID = startedTransactionID ?? 'outer-transaction'
+        expectedOuterTransactionID = startedTransactionID ?? undefined
         const outerReq = { transactionID: expectedOuterTransactionID }
         try {
           const result = await fn(outerReq)

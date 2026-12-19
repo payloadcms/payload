@@ -257,11 +257,6 @@ export default buildConfigWithDefaults({
           beforeValidate: [
             async ({ data, operation, originalDoc, req }) => {
               if (operation === 'update' && originalDoc?.id !== undefined) {
-                deletionSafetySpy.uploadUpdateRequestFiles.push({
-                  id: originalDoc.id,
-                  name: req.file?.name,
-                })
-
                 if (deletionSafetySpy.reassignUploadLockDuringValidation) {
                   const reassignLock = deletionSafetySpy.reassignUploadLockDuringValidation
 

@@ -47,7 +47,6 @@ export const deletionSafetySpy = {
   uploadBeforeDeleteCount: 0,
   uploadHookWriteID: undefined as number | string | undefined,
   uploadHookWriteTargetID: undefined as number | string | undefined,
-  uploadUpdateRequestFiles: [] as Array<{ id: number | string; name: string | undefined }>,
 }
 
 export const resetDeletionSafetySpy = (): void => {
@@ -87,5 +86,4 @@ export const resetDeletionSafetySpy = (): void => {
   deletionSafetySpy.uploadBeforeDeleteCount = 0
   deletionSafetySpy.uploadHookWriteID = undefined
   deletionSafetySpy.uploadHookWriteTargetID = undefined
-  deletionSafetySpy.uploadUpdateRequestFiles = []
 }
