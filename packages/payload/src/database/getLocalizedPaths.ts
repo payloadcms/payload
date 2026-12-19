@@ -229,6 +229,7 @@ export function getLocalizedPaths({
                   globalSlug,
                   incomingPath: nestedPathToQuery,
                   locale,
+                  overrideAccess,
                   parentIsLocalized: false,
                   payload,
                   showHiddenFields,

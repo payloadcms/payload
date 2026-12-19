@@ -25,6 +25,47 @@ import { isObjectID } from '../utilities/isObjectID.js'
 import { operatorMap } from './operatorMap.js'
 import { sanitizeQueryValue } from './sanitizeQueryValue.js'
 
+/**
+ * Relationship values keep the related collection's ID type. ObjectIds are always accepted.
+ * Text and number IDs are accepted only when that collection is configured to use them.
+ */
+const isStoredRelationshipID = ({
+  field,
+  payload,
+  value,
+}: {
+  field: FlattenedField
+  payload: Payload
+  value: unknown
+}): boolean => {
+  if (isObjectID(value)) {
+    return true
+  }
+
+  if ((field.type !== 'relationship' && field.type !== 'upload') || value == null) {
+    return false
+  }
+
+  const targets = Array.isArray(field.relationTo) ? field.relationTo : [field.relationTo]
+
+  return targets.some((target) => {
+    const customIDType = payload.collections[target]?.customIDType
+
+    if (customIDType === 'text') {
+      return typeof value === 'string' && value.length > 0
+    }
+
+    if (customIDType === 'number') {
+      // `.lean()` skips Mongoose casting. BSON int64 values inside the safe
+      // integer range are returned as JavaScript numbers even when the schema
+      // stores BigInt, so both representations are valid stored IDs.
+      return typeof value === 'bigint' || (typeof value === 'number' && Number.isFinite(value))
+    }
+
+    return false
+  })
+}
+
 type SearchParam = {
   path?: string
   rawQuery?: unknown
@@ -192,11 +233,16 @@ export async function buildSearchParam({
 
     const { operator: formattedOperator, rawQuery, val: formattedValue } = sanitizedQueryValue
 
+    // A direct field can return its terminal raw query, including `exists`.
+    // Nested paths must continue: `exists` on the relationship field returns only
+    // `rawQuery` and no operator, which would drop the related-field predicate.
     if (rawQuery && paths.length === 1) {
       return { value: rawQuery }
     }
 
-    if (!formattedOperator) {
+    const relationshipOperator = formattedOperator ?? (paths.length > 1 ? operator : undefined)
+
+    if (!relationshipOperator) {
       return undefined
     }
 
@@ -235,7 +281,7 @@ export async function buildSearchParam({
             payload,
             where: {
               [subPath]: {
-                [formattedOperator]: val,
+                [relationshipOperator]: val,
               },
             },
           })
@@ -245,9 +291,10 @@ export async function buildSearchParam({
           }
 
           let joinPath: null | string = null
+          let relationshipField: ReturnType<typeof getFieldByPath> = null
 
           if (parentField.type === 'join') {
-            const relationshipField = getFieldByPath({
+            relationshipField = getFieldByPath({
               fields: collectionConfig.flattenedFields,
               path: parentField.on,
             })
@@ -290,13 +337,29 @@ export async function buildSearchParam({
                 }
               }
 
+              if (!relationshipField) {
+                return
+              }
+
               if (Array.isArray(ref)) {
                 for (const item of ref) {
-                  if (isObjectID(item)) {
+                  if (
+                    isStoredRelationshipID({
+                      field: relationshipField.field,
+                      payload,
+                      value: item,
+                    })
+                  ) {
                     $in.push(item)
                   }
                 }
-              } else if (isObjectID(ref)) {
+              } else if (
+                isStoredRelationshipID({
+                  field: relationshipField.field,
+                  payload,
+                  value: ref,
+                })
+              ) {
                 $in.push(ref)
               }
             } else {
