@@ -46,6 +46,40 @@ describe('getExportFieldFunctions registration', () => {
 
     expect(result['topLevelData']).toBeDefined()
   })
+
+  it('should keep the built-in json serializer when includeCustom is false', () => {
+    const customHook = vi.fn(({ value }: { value: unknown }) => value)
+    const fields: FlattenedField[] = [
+      {
+        name: 'metadata',
+        type: 'json',
+        custom: {
+          'plugin-import-export': {
+            hooks: {
+              beforeExport: customHook,
+            },
+          },
+        },
+      } as unknown as FlattenedField,
+    ]
+
+    const withCustom = getExportFieldFunctions({ fields })
+    const withoutCustom = getExportFieldFunctions({ fields, includeCustom: false })
+
+    expect(withCustom['metadata']?.fn).toBe(customHook)
+
+    const serialized = withoutCustom['metadata']?.fn({
+      columnName: 'metadata',
+      data: {},
+      format: 'csv',
+      siblingData: {},
+      siblingDoc: {},
+      value: { note: 'x' },
+    })
+
+    expect(serialized).toBe(JSON.stringify({ note: 'x' }))
+    expect(customHook).not.toHaveBeenCalled()
+  })
 })
 
 describe('hasMany polymorphic CSV columns', () => {

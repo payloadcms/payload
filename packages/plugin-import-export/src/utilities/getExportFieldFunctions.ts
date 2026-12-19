@@ -7,15 +7,25 @@ import { getPolymorphicRelId, isPolymorphicRelValue } from './polymorphicRel.js'
 
 type Args = {
   fields: FlattenedField[]
+  /**
+   * When false, custom `beforeExport` hooks are skipped so built-in serializers
+   * still run (e.g. column discovery). Default true.
+   */
+  includeCustom?: boolean
 }
 
 /**
  * Builds a map from logical field path (e.g. `content_textBlock_body`) to
  * the export hook entry. Paths include block slugs but never array indices.
  */
-export const getExportFieldFunctions = ({ fields }: Args): Record<string, ExportFieldHookEntry> => {
+export const getExportFieldFunctions = ({
+  fields,
+  includeCustom = true,
+}: Args): Record<string, ExportFieldHookEntry> => {
   const result: Record<string, ExportFieldHookEntry> = {}
-  registerFieldHooks(fields, '', result, registerExportHandler)
+  registerFieldHooks(fields, '', result, (field, fullKey, hooks) => {
+    registerExportHandler(field, fullKey, hooks, includeCustom)
+  })
   return result
 }
 
@@ -23,10 +33,11 @@ const registerExportHandler = (
   field: FlattenedField,
   fullKey: string,
   result: Record<string, ExportFieldHookEntry>,
+  includeCustom = true,
 ): void => {
   const beforeExport = field.custom?.['plugin-import-export']?.hooks?.beforeExport
 
-  if (typeof beforeExport === 'function') {
+  if (includeCustom && typeof beforeExport === 'function') {
     result[fullKey] = { type: 'beforeExport', fn: beforeExport }
     return
   }

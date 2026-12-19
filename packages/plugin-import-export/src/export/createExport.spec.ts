@@ -142,3 +142,220 @@ describe('createExport', () => {
     expect(parseColumnNames(await response.text())).toEqual(["'-legacy"])
   })
 })
+
+describe('createExport streamed CSV columns', () => {
+  const flattenedFields = [
+    { name: 'id', type: 'text' },
+    { name: 'title', type: 'text' },
+    {
+      name: 'array',
+      type: 'array',
+      fields: [
+        { name: 'field1', type: 'text' },
+        { name: 'field2', type: 'text' },
+      ],
+    },
+  ]
+
+  const shortDoc = ({ id, title }: { id: string; title: string }) => ({
+    id,
+    title,
+    array: [{ id: `${id}-0`, field1: 'only', field2: 'one' }],
+  })
+
+  const longDoc = {
+    id: '3',
+    title: 'long',
+    array: [
+      { id: '3-0', field1: 'a', field2: '1' },
+      { id: '3-1', field1: 'b', field2: '2' },
+      { id: '3-2', field1: 'c', field2: '3' },
+    ],
+  }
+
+  const pages = [
+    {
+      docs: [shortDoc({ id: '1', title: 'short-1' }), shortDoc({ id: '2', title: 'short-2' })],
+      hasNextPage: true,
+    },
+    { docs: [longDoc], hasNextPage: false },
+  ]
+
+  function createReq({
+    before,
+    flattenedFields: fields = flattenedFields,
+    pages: pageResults = pages,
+  }: {
+    before?: (args: { data: Record<string, unknown>[] }) => Record<string, unknown>[]
+    flattenedFields?: typeof flattenedFields
+    pages?: Array<{ docs: Record<string, unknown>[]; hasNextPage: boolean }>
+  } = {}) {
+    const find = vi.fn(async ({ page }: { page?: number }) => {
+      return pageResults[(page ?? 1) - 1] ?? { docs: [], hasNextPage: false }
+    })
+
+    const totalDocs = pageResults.reduce((sum, page) => sum + page.docs.length, 0)
+    const collectionConfig = {
+      slug: 'pages',
+      flattenedFields: fields,
+      ...(before
+        ? {
+            custom: {
+              'plugin-import-export': {
+                exportHooks: { before },
+              },
+            },
+          }
+        : {}),
+    } as unknown as SanitizedCollectionConfig
+
+    const req = {
+      payload: {
+        collections: {
+          pages: { config: collectionConfig },
+        },
+        config: {
+          collections: [collectionConfig],
+        },
+        count: vi.fn(async () => ({ totalDocs })),
+        find,
+        logger: {
+          debug: vi.fn(),
+          error: vi.fn(),
+          info: vi.fn(),
+        },
+      },
+      user: { id: 'user-1', collection: 'users' },
+    } as unknown as PayloadRequest
+
+    return { find, req }
+  }
+
+  it('should include array columns from a later batch in a streamed CSV download', async () => {
+    const { find, req } = createReq()
+
+    const response = await createExport({
+      id: 'export-1',
+      name: 'pages',
+      batchSize: 2,
+      collectionSlug: 'pages',
+      download: true,
+      exportCollection: 'exports',
+      exportDoc: { name: 'pages' },
+      fields: ['id', 'title', 'array'],
+      format: 'csv',
+      req,
+    })
+
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(find).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }))
+
+    const csv = await response.text()
+    const rows = parse(csv, { bom: true, columns: true }) as Record<string, string>[]
+
+    expect(rows).toHaveLength(3)
+    expect(Object.keys(rows[0] ?? {})).toEqual(
+      expect.arrayContaining(['array_1_field1', 'array_2_field1', 'array_2_field2']),
+    )
+
+    const longRow = rows.find((row) => row.title === 'long')
+    expect(longRow?.array_0_field1).toBe('a')
+    expect(longRow?.array_1_field1).toBe('b')
+    expect(longRow?.array_2_field1).toBe('c')
+    expect(longRow?.array_2_field2).toBe('3')
+
+    const shortRow = rows.find((row) => row.title === 'short-1')
+    expect(shortRow?.array_0_field1).toBe('only')
+    expect(shortRow?.array_2_field1).toBe('')
+  })
+
+  it('should keep later-batch array columns when a before hook removes a first-batch column', async () => {
+    const before = vi.fn((args: { data: Record<string, unknown>[] }) =>
+      args.data.map((row) => {
+        const { array_0_field2: _removed, ...rest } = row
+        return rest
+      }),
+    )
+    const { req } = createReq({ before })
+
+    const response = await createExport({
+      id: 'export-1',
+      name: 'pages',
+      batchSize: 2,
+      collectionSlug: 'pages',
+      download: true,
+      exportCollection: 'exports',
+      exportDoc: { name: 'pages' },
+      fields: ['id', 'title', 'array'],
+      format: 'csv',
+      req,
+    })
+
+    const csv = await response.text()
+    const rows = parse(csv, { bom: true, columns: true }) as Record<string, string>[]
+    const header = Object.keys(rows[0] ?? {})
+
+    expect(before).toHaveBeenCalledTimes(2)
+    expect(header).not.toContain('array_0_field2')
+    expect(header).toContain('array_2_field1')
+    expect(rows.find((row) => row.title === 'long')?.array_2_field1).toBe('c')
+  })
+
+  it('should run field beforeExport hooks once per doc during streamed CSV export', async () => {
+    let counter = 0
+    const counterFields = [
+      { name: 'id', type: 'text' },
+      {
+        name: 'title',
+        type: 'text',
+        custom: {
+          'plugin-import-export': {
+            hooks: {
+              beforeExport: () => {
+                counter += 1
+                return String(counter)
+              },
+            },
+          },
+        },
+      },
+    ]
+    const counterPages = [
+      {
+        docs: [
+          { id: '1', title: 'a' },
+          { id: '2', title: 'b' },
+        ],
+        hasNextPage: true,
+      },
+      {
+        docs: [{ id: '3', title: 'c' }],
+        hasNextPage: false,
+      },
+    ]
+
+    const { req } = createReq({
+      flattenedFields: counterFields as typeof flattenedFields,
+      pages: counterPages,
+    })
+
+    const response = await createExport({
+      id: 'export-1',
+      name: 'pages',
+      batchSize: 2,
+      collectionSlug: 'pages',
+      download: true,
+      exportCollection: 'exports',
+      exportDoc: { name: 'pages' },
+      fields: ['id', 'title'],
+      format: 'csv',
+      req,
+    })
+
+    const csv = await response.text()
+    const rows = parse(csv, { bom: true, columns: true }) as Record<string, string>[]
+
+    expect(counter).toBe(3)
+    expect(rows.map((row) => row.title)).toEqual(['1', '2', '3'])
+  })
+})
