@@ -1,96 +1,124 @@
-import { describe, expect, it, vi } from 'vitest'
+import type { Payload, PayloadRequest, RequestContext } from 'payload'
+
+import { setImmediate } from 'node:timers/promises'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { StripePluginConfig } from '../types.js'
 
 import { deleteFromStripe } from '../hooks/deleteFromStripe.js'
-import { handleDeleted } from './handleDeleted.js'
+import { handleWebhooks } from './index.js'
+
+const customers = vi.hoisted(() => ({
+  del: vi.fn(),
+  retrieve: vi.fn().mockResolvedValue({}),
+}))
+
+vi.mock('stripe', () => ({
+  default: class Stripe {
+    customers = customers
+  },
+}))
+
+const pluginConfig: StripePluginConfig = {
+  stripeSecretKey: 'sk_test_example',
+  sync: ['customers', 'members'].map((collection) => ({
+    collection,
+    fields: [],
+    stripeResourceType: 'customers',
+    stripeResourceTypeSingular: 'customer',
+  })),
+}
+
+const createWebhook = (logs = true) => {
+  const payload = {
+    delete: vi.fn<(args: { context: RequestContext }) => Promise<void>>(),
+    findOne: async () => ({ id: 'document-1' }),
+    logger: { error: vi.fn(), info: vi.fn() },
+  }
+  const handle = () =>
+    handleWebhooks({
+      event: {
+        id: 'evt_1',
+        type: 'customer.deleted',
+        data: { object: { id: 'cus_1', object: 'customer' } },
+      },
+      // The webhook only needs the lookup, delete and logger methods from Payload.
+      payload: payload as unknown as Payload,
+      pluginConfig: { ...pluginConfig, logs },
+    } as Parameters<typeof handleWebhooks>[0])
+
+  return { handle, payload }
+}
 
 describe('Stripe deletion webhook', () => {
-  it('awaits the Payload deletion and skips the Stripe afterDelete hook', async () => {
-    let finishDelete: (() => void) | undefined
-    const deletion = new Promise<void>((resolve) => {
-      finishDelete = resolve
-    })
-    const deleteDocument = vi.fn(() => deletion)
-    const payload = {
-      delete: deleteDocument,
-      findOne: vi.fn(async () => ({ id: 'document-1' })),
-      logger: { error: vi.fn(), info: vi.fn() },
-    }
-    const webhookArgs = {
-      event: { data: { object: { id: 'customer-1', object: 'customer' } } },
-      payload,
-      pluginConfig: { logs: true },
-      resourceType: 'customer',
-      syncConfig: { collection: 'customers' },
-    } as Parameters<typeof handleDeleted>[0]
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.clearAllMocks()
+  })
 
-    let completed = false
-    const handling = handleDeleted(webhookArgs).then(() => {
-      completed = true
+  it('should wait for the deletion before reporting success', async () => {
+    const { handle, payload } = createWebhook()
+    const deleted = vi.fn()
+    payload.delete.mockImplementation(async () => {
+      await setImmediate()
+      deleted()
     })
-    await new Promise<void>((resolve) => setImmediate(resolve))
 
-    expect(completed).toBe(false)
-    expect(deleteDocument).toHaveBeenCalledWith({
-      collection: 'customers',
-      context: { skipStripeDelete: true },
-      id: 'document-1',
-      overrideAccess: true,
-    })
-    expect(payload.logger.info).not.toHaveBeenCalledWith(
+    await handle()
+
+    expect(deleted).toHaveBeenCalledOnce()
+    expect(payload.logger.info).toHaveBeenLastCalledWith(
       expect.stringContaining('Successfully deleted'),
     )
-
-    finishDelete!()
-    await handling
-    expect(payload.logger.info).toHaveBeenCalledWith(
-      expect.stringContaining('Successfully deleted'),
+    expect(deleted.mock.invocationCallOrder[0]).toBeLessThan(
+      payload.logger.info.mock.invocationCallOrder.at(-1)!,
     )
   })
 
-  it('logs a rejected deletion without leaving an unhandled promise', async () => {
-    const failure = new Error('database unavailable')
-    const payload = {
-      delete: vi.fn(() => Promise.reject(failure)),
-      findOne: vi.fn(async () => ({ id: 'document-1' })),
-      logger: { error: vi.fn(), info: vi.fn() },
-    }
+  it.each([true, false])('should report a rejected deletion with logs=%s', async (logs) => {
+    const { handle, payload } = createWebhook(logs)
+    payload.delete.mockRejectedValue(new Error('database unavailable'))
 
-    await handleDeleted({
-      event: { data: { object: { id: 'customer-1', object: 'customer' } } },
-      payload,
-      pluginConfig: { logs: true },
-      resourceType: 'customer',
-      syncConfig: { collection: 'customers' },
-    } as Parameters<typeof handleDeleted>[0])
+    await handle()
 
     expect(payload.logger.error).toHaveBeenCalledWith(
-      'Error deleting document: database unavailable',
+      expect.stringContaining("Stripe event 'evt_1': database unavailable"),
     )
     expect(payload.logger.info).not.toHaveBeenCalledWith(
       expect.stringContaining('Successfully deleted'),
     )
   })
 
-  it('does not delete from Stripe again for a Stripe-originated deletion', async () => {
-    const logger = { info: vi.fn() }
-    const args = {
-      collection: { slug: 'customers' },
-      doc: { id: 'document-1', stripeID: 'customer-1' },
-      pluginConfig: { logs: true },
-      req: { context: { skipStripeDelete: true }, payload: { logger } },
-    } as Parameters<typeof deleteFromStripe>[0]
+  it('should skip only the originating document when a hook reuses the request', async () => {
+    const { handle, payload } = createWebhook()
+    await handle()
 
-    await expect(deleteFromStripe(args)).resolves.toBeUndefined()
-    expect(logger.info).not.toHaveBeenCalled()
-
-    const ordinaryDelete = {
-      ...args,
-      req: { ...args.req, context: {} },
-    } as Parameters<typeof deleteFromStripe>[0]
-
-    await expect(deleteFromStripe(ordinaryDelete)).resolves.toBeUndefined()
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.stringContaining('has been deleted, deleting from Stripe'),
+    vi.stubEnv('NODE_ENV', 'development')
+    expect(payload.delete).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'customers', id: 'document-1' }),
     )
+    const context = payload.delete.mock.calls[0]![0].context
+    const req = { context } as PayloadRequest
+    const runHook = (slug: string, id: string, stripeID: string) =>
+      deleteFromStripe({
+        id,
+        collection: { slug, fields: [] },
+        context: req.context,
+        doc: { id, stripeID },
+        pluginConfig,
+        req,
+      })
+
+    await runHook('customers', 'document-1', 'cus_1')
+    expect(customers.retrieve).not.toHaveBeenCalled()
+    expect(customers.del).not.toHaveBeenCalled()
+
+    await runHook('customers', 'document-2', 'cus_2')
+    await runHook('members', 'document-1', 'cus_3')
+    req.context = {}
+    await runHook('customers', 'document-1', 'cus_1')
+
+    expect(customers.retrieve.mock.calls).toEqual([['cus_2'], ['cus_3'], ['cus_1']])
+    expect(customers.del.mock.calls).toEqual(customers.retrieve.mock.calls)
   })
 })
