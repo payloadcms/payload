@@ -6,7 +6,12 @@ import { formatAdminURL } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { useCallback, useRef } from 'react'
 
-import { useForm, useFormModified } from '../../forms/Form/context.js'
+import {
+  useForm,
+  useFormBackgroundProcessing,
+  useFormModified,
+  useFormProcessing,
+} from '../../forms/Form/context.js'
 import { FormSubmit } from '../../forms/Submit/index.js'
 import { useHotkey } from '../../hooks/useHotkey.js'
 import { useConfig } from '../../providers/Config/index.js'
@@ -36,6 +41,8 @@ export function SaveDraftButton(props: SaveDraftButtonClientProps) {
   const editDepth = useEditDepth()
   const { t } = useTranslation()
   const { submit } = useForm()
+  const backgroundProcessing = useFormBackgroundProcessing()
+  const processing = useFormProcessing()
   const { uploadEdits } = useUploadEdits()
   const operation = useOperation()
 
@@ -101,12 +108,14 @@ export function SaveDraftButton(props: SaveDraftButtonClientProps) {
   ])
 
   useHotkey({ cmdCtrlKey: true, editDepth, keyCodes: ['s'] }, (e) => {
-    if (disabled) {
-      // absorb the event
-    }
-
     e.preventDefault()
     e.stopPropagation()
+
+    // Absorb the event while disabled, including while an autosave is in flight
+    if (disabled || processing || backgroundProcessing) {
+      return
+    }
+
     if (ref?.current) {
       ref.current.click()
     }
