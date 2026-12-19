@@ -43,6 +43,7 @@ import { generateFileData } from '../../uploads/generateFileData/index.js'
 import {
   getExternalUploadSource,
   getUploadDestination,
+  removeFileMetadataInput,
   sanitizeUploadData,
 } from '../../uploads/sanitizeUploadData.js'
 import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js'
@@ -108,6 +109,10 @@ export const createOperation = async <
 
   try {
     const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
+
+    if (args.collection.config.upload) {
+      args = { ...args, data: removeFileMetadataInput(args.data) }
+    }
 
     // Keep a remote URL only as an ephemeral file source, then strip all submitted generated
     // identity before untrusted create hooks run. The fetched file receives new server-owned

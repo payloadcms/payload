@@ -118,6 +118,22 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
     admin: { disabled: true, hidden: true, readOnly: true },
   }
 
+  // Facts read from the stored file by the configured metadata extractors. Only core writes it,
+  // through `writeFileMetadata`. The operations drop client input, also with `overrideAccess`.
+  // Shared across locales, like the other file fields.
+  const metadataField: Field = {
+    name: '_metadata',
+    type: 'json',
+    admin: { disabled: true },
+    interfaceName: 'FileMetadata',
+    jsonSchema: {
+      fileMatch: ['payload://upload-file-metadata'],
+      schema: { anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }] },
+      uri: 'payload://upload-file-metadata',
+    },
+    label: 'Metadata',
+  }
+
   const filename: Field = {
     name: 'filename',
     type: 'text',
@@ -184,6 +200,7 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
     width,
     height,
     storedField,
+    metadataField,
     {
       name: '_transforms',
       type: 'json',

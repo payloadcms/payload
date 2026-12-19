@@ -21,6 +21,13 @@ export type MySelectOptions = 'option-1' | 'option-2';
 export type MyRadioOptions = 'option-1' | 'option-2';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FileMetadata".
+ */
+export type FileMetadata = {
+  [k: string]: unknown;
+} | null;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "UploadTransforms".
  */
 export type UploadTransforms = {
@@ -701,6 +708,7 @@ export interface Media {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -751,6 +759,7 @@ export interface Gallery {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1030,6 +1039,7 @@ export interface MediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -1065,6 +1075,7 @@ export interface GallerySelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -1538,6 +1549,7 @@ export interface MediaInput {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1586,6 +1598,7 @@ export interface GalleryInput {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
