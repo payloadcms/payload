@@ -1,5 +1,6 @@
 import type { PayloadRequest } from '../types/index.js'
 
+import { assertBranchMergeValidationWriteAllowed } from '../branching/mergeWriteGuard.js'
 import { APIError } from '../errors/index.js'
 
 /**
@@ -8,6 +9,8 @@ import { APIError } from '../errors/index.js'
  * intentionally unaffected.
  */
 export function assertNoValidationWrite(req?: Partial<PayloadRequest>): void {
+  assertBranchMergeValidationWriteAllowed({ req })
+
   if (req?.operation === 'validate') {
     throw new APIError('Payload writes are not allowed during validation.')
   }

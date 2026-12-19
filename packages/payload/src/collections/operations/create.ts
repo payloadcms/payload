@@ -19,6 +19,10 @@ import { ensureUsernameOrEmail } from '../../auth/ensureUsernameOrEmail.js'
 import { executeAccess } from '../../auth/executeAccess.js'
 import { sendVerificationEmail } from '../../auth/sendVerificationEmail.js'
 import { registerLocalStrategy } from '../../auth/strategies/local/register.js'
+import {
+  assertBranchMergeValidationWriteAllowed,
+  runBranchMergeWriteGuard,
+} from '../../branching/mergeWriteGuard.js'
 import { getDuplicateDocumentData } from '../../duplicateDocument/index.js'
 import { APIError, ValidationError } from '../../errors/index.js'
 import { fillEmptyLocalizedSlugs } from '../../fields/baseFields/slug/fillEmptyLocalizedSlugs.js'
@@ -60,6 +64,7 @@ import { resolvePublishAllLocales } from '../../utilities/resolvePublishAllLocal
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeInternalFields } from '../../utilities/sanitizeInternalFields.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
+import { markTransactionWrite } from '../../utilities/transactionMutationTracker.js'
 import {
   buildAllLocalesPublicationHookDoc,
   canApplyAllLocalesStatusChange,
@@ -104,10 +109,15 @@ export const createOperation = async <
     beginFileOperationScope({ req: args.req })
   }
 
+  assertBranchMergeValidationWriteAllowed({ req: args.req })
   assertNoValidationWrite(args.req)
 
+  // Hoisted so the catch block can tell whether this operation owns the
+  // transaction: only the owner may roll it back (see killTransaction docs).
+  let shouldCommit = false
+
   try {
-    const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
+    shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
 
     // Keep a remote URL only as an ephemeral file source, then strip all submitted generated
     // identity before untrusted create hooks run. The fetched file receives new server-owned
@@ -516,6 +526,12 @@ export const createOperation = async <
     })
 
     const writeDocument = async () => {
+      await runBranchMergeWriteGuard({
+        collectionSlug: collectionConfig.slug,
+        data: dataWithLocales,
+        req,
+      })
+
       if (collectionConfig.auth && !collectionConfig.auth.disableLocalStrategy) {
         if (collectionConfig.auth.verify) {
           dataWithLocales._verified = Boolean(dataWithLocales._verified) || false
@@ -575,6 +591,7 @@ export const createOperation = async <
       }
       doc = await writeDocument()
     }
+    markTransactionWrite({ req })
 
     const verificationToken = doc._verificationToken
     let resultWithLocales: Document = sanitizeInternalFields(doc)
@@ -732,7 +749,9 @@ export const createOperation = async <
     }).catch((unlinkError) => {
       args.req.payload.logger.error({ err: unlinkError, msg: 'Failed to remove temp file' })
     })
-    await killTransaction(args.req)
+    if (shouldCommit) {
+      await killTransaction(args.req)
+    }
     if (hasFileOperationScope) {
       await abortFileOperationScope({ req: args.req })
     }

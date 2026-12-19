@@ -143,6 +143,7 @@ import {
 } from './globals/operations/local/validate.js'
 export type * from './admin/adapters/index.js'
 export type { FieldState } from './admin/forms/Form.js'
+export { getRequestBranch } from './admin/getRequestBranch.js'
 export type * from './admin/types.js'
 export { EntityType } from './admin/views/dashboard.js'
 import type { SupportedLanguages } from '@payloadcms/translations'
@@ -159,6 +160,7 @@ import { buildEncryptionKeyring, decrypt, encrypt, reencrypt } from './auth/cryp
 import { authLocal } from './auth/operations/local/auth.js'
 import { APIKeyAuthentication } from './auth/strategies/apiKey.js'
 import { JWTAuthentication } from './auth/strategies/jwt.js'
+import { getBranchesLocalAPI } from './branching/merge.js'
 import { checkPayloadDependencies } from './checkPayloadDependencies.js'
 import {
   generateImportMap,
@@ -520,6 +522,9 @@ export class BasePayload {
   authStrategies!: AuthStrategy[]
 
   blocks: Record<BlockSlug, FlattenedBlock> = {}
+
+  /** Content branching operations */
+  branches = getBranchesLocalAPI(this)
 
   collections: Record<CollectionSlug, Collection> = {}
 
@@ -1549,9 +1554,103 @@ export type {
   SanitizedPermissions,
   VerifyConfig,
 } from './auth/types.js'
+export { appendBranchFilter } from './branching/appendBranchFilter.js'
+export { assertBranchActionAccess } from './branching/assertBranchActionAccess.js'
+export { assertBranchReadable } from './branching/assertBranchReadable.js'
+export { assertBranchUpdateAccess } from './branching/assertBranchUpdateAccess.js'
+export {
+  applyBranchIDProjection,
+  projectBranchIDs,
+  rewriteBranchIDs,
+  rewriteBranchVersionParents,
+} from './branching/branchIDs.js'
+export {
+  isBranchProjectionActive,
+  withBranchGlobalSelect,
+  withBranchIDSelect,
+  withBranchVersionSelect,
+} from './branching/branchSelect.js'
+export type { DiscardedChange, DiscardOptions, DiscardResult } from './branching/discard.js'
+export { discardBranchChanges } from './branching/discard.js'
+export type {
+  EffectiveOperation,
+  EffectiveWrite,
+  ResolvedChange,
+} from './branching/effectiveOperations.js'
+export { operationsForChange, resolveEffectiveOperations } from './branching/effectiveOperations.js'
+export type { MergeFailure, MergeStreamEvent } from './branching/endpoints/merge.js'
+export {
+  branchGlobalNeedsBothRows,
+  pickBranchGlobal,
+  recordBranchGlobalChange,
+  resolveBranchGlobalQuery,
+  resolveBranchGlobalVersionQuery,
+  resolveBranchGlobalWrite,
+} from './branching/globals.js'
+export { getBranchesLocalAPI, mergeBranch } from './branching/merge.js'
+export type { MergeOptions, MergeResult } from './branching/merge.js'
+
+export type { BlockedChange } from './branching/preflight.js'
+export { runMergePreflight } from './branching/preflight.js'
+
+export {
+  isolateBranchState,
+  loadBranchDeletions,
+  loadBranchManifest,
+  resetBranchState,
+  resolveBranch,
+} from './branching/resolveBranch.js'
+export {
+  getBranchPredicateSync,
+  resolveBranchQuery,
+  resolveBranchReadState,
+} from './branching/resolveBranchQuery.js'
+export type { BranchReadState } from './branching/resolveBranchQuery.js'
+export { resolveBranchRowID } from './branching/resolveBranchRowID.js'
+export { resolveBranchDelete, willBranchAbsorbDelete } from './branching/tombstone.js'
+export type {
+  BranchingConfig,
+  BranchOperation,
+  BranchScope,
+  MergeableChange,
+  MergeApplicationOutcome,
+  MergeCleanupOutcome,
+  MergeEventChange,
+  MergeProgress,
+  MergeRecoveryOutcome,
+  MergeWarning,
+  SanitizedBranchingConfig,
+} from './branching/types.js'
+export {
+  branchChangesCollectionSlug,
+  branchDocIDField,
+  branchesCollectionSlug,
+  branchField,
+  branchOperations,
+  branchParentField,
+  MAIN_BRANCH,
+  mergeApplicationOutcomes,
+  mergeCleanupOutcomes,
+  mergeRecoveryOutcomes,
+} from './branching/types.js'
+export { defaultBranchMergeValidation } from './branching/validation.js'
+export type {
+  BranchMergeValidate,
+  BranchMergeValidationCandidate,
+  BranchMergeValidationError,
+  BranchMergeValidationResult,
+} from './branching/validation.js'
+export {
+  projectBranchVersionParent,
+  projectBranchVersionParents,
+  resolveBranchOwnVersions,
+  resolveBranchVersionHistoryQuery,
+  resolveBranchVersionParent,
+  resolveBranchVersionQuery,
+  resolveBranchVersionQuerySync,
+} from './branching/versions.js'
 export { generateImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 export type { ImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
-
 export { genImportMapIterateFields } from './cli/commands/generateImportMap/iterateFields.js'
 export { registerCLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
 export type { CLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
@@ -1651,6 +1750,7 @@ export { renameFileOperation } from './collections/operations/renameFile.js'
 export { restoreVersionOperation } from './collections/operations/restoreVersion.js'
 export { updateOperation } from './collections/operations/update.js'
 export { updateByIDOperation } from './collections/operations/updateByID.js'
+
 export { buildConfig } from './config/build.js'
 export {
   type ClientConfig,
@@ -1718,6 +1818,8 @@ export type {
   CreateVersionArgs,
   DatabaseAdapterResult as DatabaseAdapterObj,
   DBIdentifierName,
+  DeleteBranchGlobal,
+  DeleteBranchGlobalArgs,
   DeleteMany,
   DeleteManyArgs,
   DeleteOne,
@@ -1763,6 +1865,8 @@ export type {
   UpdateVersionArgs,
   Upsert,
   UpsertArgs,
+  UpsertBranchGlobalChange,
+  UpsertBranchGlobalChangeArgs,
 } from './database/types.js'
 export type { DynamicMigrationTemplate } from './database/types.js'
 
@@ -2108,7 +2212,6 @@ export type {
   WorkflowHandler,
   WorkflowSlug,
 } from './queues/config/types/workflowTypes.js'
-
 export { JobCancelledError } from './queues/errors/index.js'
 export { countRunnableOrActiveJobsForQueue } from './queues/operations/handleSchedules/countRunnableOrActiveJobsForQueue.js'
 export { importHandlerPath } from './queues/operations/runJobs/runJob/importHandlerPath.js'
@@ -2235,6 +2338,13 @@ export { sanitizeSelectParam } from './utilities/sanitizeSelectParam.js'
 export { sanitizeSortParams } from './utilities/sanitizeSortParams.js'
 export { getConfigInfoInputSchema } from './utilities/sharedInputSchemas.js'
 export { stripUnselectedFields } from './utilities/stripUnselectedFields.js'
+export {
+  beginDeferredCleanupScope,
+  beginDeferredCleanupScopeIfNeeded,
+  clearDeferredCleanupScope,
+  flushDeferredCleanupScope,
+  scheduleAfterTransactionCommit,
+} from './utilities/transactionCallbacks.js'
 export { transformPointDataToPayload } from './utilities/transformPointDataToPayload.js'
 export { traverseFields } from './utilities/traverseFields.js'
 export type { TraverseFieldsCallback } from './utilities/traverseFields.js'

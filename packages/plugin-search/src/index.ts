@@ -1,4 +1,4 @@
-import type { CollectionAfterChangeHook } from 'payload'
+import type { CollectionAfterChangeHook, CollectionSlug } from 'payload'
 
 import { definePlugin } from 'payload'
 
@@ -77,12 +77,20 @@ export const searchPlugin = definePlugin<SearchPluginConfig>({
         })
         .filter(Boolean)
 
+      const searchCollection = generateSearchCollection(pluginConfig)
+      const branching = config.branching === true ? {} : config.branching
+
       return {
         ...config,
-        collections: [
-          ...(collectionsWithSearchHooks || []),
-          generateSearchCollection(pluginConfig),
-        ],
+        branching: branching
+          ? {
+              ...branching,
+              exclude: [
+                ...new Set([searchCollection.slug as CollectionSlug, ...(branching.exclude ?? [])]),
+              ],
+            }
+          : branching,
+        collections: [...(collectionsWithSearchHooks || []), searchCollection],
       }
     }
 
