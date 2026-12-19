@@ -13,6 +13,7 @@ type Args = {
   payload: Payload
   req?: PayloadRequest
   slug: string
+  storageWhere?: Where
   where: Where
 }
 
@@ -22,6 +23,7 @@ export const getLatestGlobalVersion = async ({
   locale,
   payload,
   req,
+  storageWhere,
   where,
 }: Args): Promise<{
   global: Document
@@ -40,7 +42,9 @@ export const getLatestGlobalVersion = async ({
         locale: locale || req?.locale || undefined,
         pagination: false,
         req,
-        where: { latest: { equals: true } },
+        where: storageWhere
+          ? combineQueries({ latest: { equals: true } }, storageWhere)
+          : { latest: { equals: true } },
       })
     ).docs[0]
   }
@@ -49,7 +53,7 @@ export const getLatestGlobalVersion = async ({
     slug,
     locale,
     req,
-    where,
+    where: storageWhere ? combineQueries(where, storageWhere) : where,
   })
 
   const hasGlobalAccess = Boolean(global && Object.keys(global).length > 0)
@@ -59,6 +63,7 @@ export const getLatestGlobalVersion = async ({
         slug,
         locale,
         req,
+        where: storageWhere,
       })
     : global
   const globalExists = Boolean(existingGlobal && Object.keys(existingGlobal).length > 0)
@@ -72,10 +77,13 @@ export const getLatestGlobalVersion = async ({
         locale: locale || req?.locale || undefined,
         pagination: false,
         req,
-        where: combineQueries(appendGlobalVersionToQueryKey(where), {
-          id: { equals: latestVersion.id },
-          latest: { equals: true },
-        }),
+        where: combineQueries(
+          combineQueries(appendGlobalVersionToQueryKey(where), {
+            id: { equals: latestVersion.id },
+            latest: { equals: true },
+          }),
+          storageWhere ?? {},
+        ),
       })
     ).docs[0]
   }
