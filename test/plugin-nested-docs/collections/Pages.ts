@@ -24,14 +24,16 @@ export const Pages: CollectionConfig = {
   fields: [
     {
       name: 'title',
-      label: 'Title',
       type: 'text',
+      label: 'Title',
+      localized: true,
       required: true,
     },
     {
       name: 'slug',
-      label: 'Slug',
       type: 'text',
+      label: 'Slug',
+      localized: true,
       required: true,
     },
     {
