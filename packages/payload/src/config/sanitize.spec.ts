@@ -240,20 +240,16 @@ describe('sanitizeConfig', () => {
   })
 
   it('should keep top-level blocks when an already sanitized config is sanitized again', () => {
-    const config: Config = {
-      ...configDefaults,
-      blocks: [
-        {
-          slug: 'hero',
-          fields: [{ name: 'title', type: 'text' }],
-        },
-      ],
+    const block: NonNullable<Config['blocks']>[number] = {
+      slug: 'hero',
+      fields: [{ name: 'title', type: 'text' }],
     }
 
-    const firstPass = sanitizeConfig(config)
+    const firstPass = sanitizeConfig({ ...configDefaults, blocks: [block] })
     const fieldsAfterFirstPass = firstPass.blocks[0]!.fields.length
 
-    const secondPass = sanitizeConfig(config)
+    // Fresh config object, same block instance: the block must survive the second pass
+    const secondPass = sanitizeConfig({ ...configDefaults, blocks: [block] })
 
     expect(secondPass.blocks.map(({ slug }) => slug)).toEqual(['hero'])
     expect(secondPass.blocks[0]!.fields).toHaveLength(fieldsAfterFirstPass)
