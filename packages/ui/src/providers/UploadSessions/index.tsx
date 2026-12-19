@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid'
 import type { UploadSessionIntentData } from '../../utilities/uploadWithSession.js'
 
 import { useBeforeUnload } from '../../elements/LeaveWithoutSaving/usePreventLeave.js'
+import { ToastActionLink } from '../../elements/Toasts/ActionLink.js'
 import {
   cancelUploadSession,
   clearUploadSessionIntent,
@@ -25,7 +26,6 @@ import {
 } from '../../utilities/uploadWithSession.js'
 import { useAuth } from '../Auth/index.js'
 import { useConfig } from '../Config/index.js'
-import { useRouter } from '../RouterAdapter/index.js'
 import { useTranslation } from '../Translation/index.js'
 import { createProgressToast, getUploadPercent } from './browser.js'
 import { useAnswerOtherTabs } from './otherTabs.js'
@@ -121,7 +121,6 @@ const Context = React.createContext<null | UploadSessionsContext>(null)
 export const UploadSessionsProvider = ({ children }: { children: React.ReactNode }) => {
   const { config, getEntityConfig } = useConfig()
   const { user } = useAuth()
-  const router = useRouter()
   const { t } = useTranslation()
   const userID = user?.id
 
@@ -208,32 +207,38 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
       toastID?: string
     }) => {
       // Persistent so keyboard and screen-reader users can reach the action (WCAG 2.2.1).
+      const resultID = trackToast({ id: toastID ?? `upload-session-saved-${collectionSlug}-${id}` })
+
       toast.success(t('upload:uploadSavedInBackground'), {
-        id: trackToast({ id: toastID ?? `upload-session-saved-${collectionSlug}-${id}` }),
-        action: {
-          label: t('general:open'),
-          onClick: () => router.push(getDocumentURL({ id, collectionSlug })),
-        },
+        id: resultID,
+        action: (
+          <ToastActionLink href={getDocumentURL({ id, collectionSlug })} toastID={resultID}>
+            {t('general:open')}
+          </ToastActionLink>
+        ),
         closeButton: true,
         duration: Infinity,
       })
     },
-    [getDocumentURL, router, t, trackToast],
+    [getDocumentURL, t, trackToast],
   )
 
   const showReadyToFinish = useCallback(
     ({ session, toastID }: { session: ClientUploadSession; toastID?: string }) => {
+      const resultID = trackToast({ id: toastID ?? `upload-session-ready-${session.id}` })
+
       toast.info(t('upload:uploadReadyToFinishSaving', { filename: session.file.filename }), {
-        id: trackToast({ id: toastID ?? `upload-session-ready-${session.id}` }),
-        action: {
-          label: t('upload:finishSaving'),
-          onClick: () => router.push(getFinishSavingURL({ session })),
-        },
+        id: resultID,
+        action: (
+          <ToastActionLink href={getFinishSavingURL({ session })} toastID={resultID}>
+            {t('upload:finishSaving')}
+          </ToastActionLink>
+        ),
         closeButton: true,
         duration: Infinity,
       })
     },
-    [getFinishSavingURL, router, t, trackToast],
+    [getFinishSavingURL, t, trackToast],
   )
 
   /**
@@ -268,28 +273,22 @@ export const UploadSessionsProvider = ({ children }: { children: React.ReactNode
           toastID: progress?.id ?? toastID,
         })
       } catch (err) {
-        const resultID = progress?.id ?? toastID
+        const resultID = trackToast({
+          id: progress?.id ?? toastID ?? `upload-session-ready-${session.id}`,
+        })
 
         toast.error(getErrorMessage({ err }), {
-          id: trackToast({ id: resultID ?? `upload-session-ready-${session.id}` }),
-          action: {
-            label: t('upload:finishSaving'),
-            onClick: () => router.push(getFinishSavingURL({ session })),
-          },
+          id: resultID,
+          action: (
+            <ToastActionLink href={getFinishSavingURL({ session })} toastID={resultID}>
+              {t('upload:finishSaving')}
+            </ToastActionLink>
+          ),
           duration: Infinity,
         })
       }
     },
-    [
-      getErrorMessage,
-      getFinishSavingURL,
-      requestArgs,
-      router,
-      showReadyToFinish,
-      showSaved,
-      t,
-      trackToast,
-    ],
+    [getErrorMessage, getFinishSavingURL, requestArgs, showReadyToFinish, showSaved, t, trackToast],
   )
 
   const start = useCallback<UploadSessionsContext['start']>(
