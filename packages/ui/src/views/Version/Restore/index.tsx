@@ -108,7 +108,18 @@ export const Restore: React.FC<Props> = ({
       toast.success(json.message)
       return startRouteTransition(() => router.push(redirectURL))
     } else {
-      toast.error(t('version:problemRestoringVersion'))
+      try {
+        const json = await res.json()
+        if (typeof json?.errors?.[0]?.message === 'string' && json.errors[0].message.length > 0) {
+          toast.error(json.errors[0].message)
+        } else if (typeof json?.error === 'string' && json.error.length > 0) {
+          toast.error(json.error)
+        } else {
+          toast.error(t('version:problemRestoringVersion'))
+        }
+      } catch {
+        toast.error(t('version:problemRestoringVersion'))
+      }
     }
   }, [
     apiRoute,

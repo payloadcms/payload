@@ -1314,6 +1314,140 @@ describe('Versions', () => {
       ).toBeVisible()
     })
 
+    test('collections — should show public validation error message when restoring a version fails', async () => {
+      const doc = await payload.create({
+        collection: errorOnUnpublishSlug,
+        data: {
+          _status: 'published',
+          group: {
+            textInGroup: 'ok',
+          },
+          title: 'Blocked restore',
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        await payload.update({
+          id: doc.id,
+          collection: errorOnUnpublishSlug,
+          data: {
+            _status: 'published',
+            group: {
+              textInGroup: 'ok',
+            },
+            title: 'Current version',
+          },
+          overrideAccess: true,
+        })
+
+        const { docs: versions } = await payload.findVersions({
+          collection: errorOnUnpublishSlug,
+          where: {
+            parent: { equals: doc.id },
+          },
+          sort: 'createdAt',
+          overrideAccess: true,
+        })
+
+        const firstVersionID = versions[0]!.id
+        await page.goto(errorOnUnpublishURL.version(String(doc.id), String(firstVersionID)))
+        await expect(page.locator('.render-field-diffs').first()).toBeVisible()
+
+        await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
+        await page.locator('button:has-text("Confirm")').click()
+
+        await expect(
+          page.locator('.payload-toast-item:has-text("This is a reproduction validation error.")'),
+        ).toBeVisible()
+        await expect(
+          page.locator(
+            '.payload-toast-item:has-text("There was a problem restoring this version")',
+          ),
+        ).toHaveCount(0)
+      } finally {
+        await payload.delete({
+          id: doc.id,
+          collection: errorOnUnpublishSlug,
+          overrideAccess: true,
+        })
+      }
+    })
+
+    test('collections — should show fallback error message when restoring a version fails without a usable API error', async () => {
+      const doc = await payload.create({
+        collection: errorOnUnpublishSlug,
+        data: {
+          _status: 'published',
+          group: {
+            textInGroup: 'ok',
+          },
+          title: 'First version',
+        },
+        overrideAccess: true,
+      })
+
+      try {
+        await payload.update({
+          id: doc.id,
+          collection: errorOnUnpublishSlug,
+          data: {
+            _status: 'published',
+            group: {
+              textInGroup: 'ok',
+            },
+            title: 'Second version',
+          },
+          overrideAccess: true,
+        })
+
+        const { docs: versions } = await payload.findVersions({
+          collection: errorOnUnpublishSlug,
+          where: {
+            parent: { equals: doc.id },
+          },
+          sort: 'createdAt',
+          overrideAccess: true,
+        })
+
+        const firstVersionID = versions[0]!.id
+        await page.goto(errorOnUnpublishURL.version(String(doc.id), String(firstVersionID)))
+        await expect(page.locator('.render-field-diffs').first()).toBeVisible()
+
+        const routePattern = `**/api/${errorOnUnpublishSlug}/versions/${firstVersionID}*`
+        await page.route(routePattern, async (route) => {
+          if (route.request().method() === 'POST') {
+            await route.fulfill({
+              body: 'Internal Server Error',
+              contentType: 'text/plain',
+              status: 500,
+            })
+          } else {
+            await route.continue()
+          }
+        })
+
+        try {
+          await page.getByRole('button', { name: 'Restore as draft', exact: true }).click()
+          await page.locator('button:has-text("Confirm")').click()
+
+          await expect(
+            page.locator(
+              '.payload-toast-item:has-text("There was a problem restoring this version")',
+            ),
+          ).toBeVisible()
+        } finally {
+          await page.unroute(routePattern)
+        }
+      } finally {
+        await payload.delete({
+          id: doc.id,
+          collection: errorOnUnpublishSlug,
+          overrideAccess: true,
+        })
+      }
+    })
+
     test('collections — should render custom unpublish button', async () => {
       const publishedDoc = await payload.create({
         collection: draftWithCustomUnpublishSlug,
