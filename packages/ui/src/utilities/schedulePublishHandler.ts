@@ -7,7 +7,7 @@ import type {
 } from 'payload'
 
 import { Forbidden } from 'payload'
-import { hasScheduledPublishEnabled } from 'payload/shared'
+import { hasScheduledPublishEnabled, MAIN_BRANCH } from 'payload/shared'
 
 import type { UpcomingEvent } from '../elements/PublishButton/ScheduleDrawer/types.js'
 
@@ -97,6 +97,16 @@ export const schedulePublishHandler: ServerFunction<SchedulePublishHandlerArgs> 
       globalSlug: global,
       req,
     })
+  }
+
+  // Scheduled publish operates on main (§18): the job runs later, with no branch
+  // on its request, so a job queued from a branch would publish main's copy of the
+  // document at the appointed time. Refused rather than silently retargeted —
+  // the UI hides the affordance, so reaching this means bypassing it.
+  if (req.branch && req.branch !== MAIN_BRANCH) {
+    return {
+      error: 'Scheduled publish is not available on a branch. Switch to main to schedule.',
+    }
   }
 
   try {
