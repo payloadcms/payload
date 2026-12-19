@@ -6678,6 +6678,19 @@ test.suite('Fields', { config: './config.ts', resetBetweenTests: false }, () => 
       expect(doc.dateWithTimezoneWithDisabledColumns_tz).toEqual('America/New_York')
     })
 
+    test('should keep the timezone companion out of list controls', async ({ payload }) => {
+      const dateCollection = payload.collections[dateFieldsSlug]
+      const fields = dateCollection.config.flattenedFields
+
+      const defaultTzField = fields.find((f) => f.name === 'defaultWithTimezone_tz')
+      expect(defaultTzField?.admin?.disabled).toEqual({
+        bulkEdit: true,
+        column: true,
+        filter: true,
+        groupBy: true,
+      })
+    })
+
     test('should generate timezone field label from parent date field label', ({ payload }) => {
       const dateCollection = payload.collections[dateFieldsSlug]
       const fields = dateCollection.config.flattenedFields

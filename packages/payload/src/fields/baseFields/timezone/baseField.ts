@@ -8,6 +8,12 @@ export const baseTimezoneField: (
     name: name!,
     type: 'select',
     admin: {
+      disabled: {
+        bulkEdit: true,
+        column: true,
+        filter: true,
+        groupBy: true,
+      },
       hidden: true,
     },
     defaultValue,
