@@ -21,8 +21,15 @@
         },
         "id": {
           "name": "id",
-          "type": "text",
+          "type": "integer",
           "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "_uuid": {
+          "name": "_uuid",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
@@ -86,6 +93,11 @@
           "name": "users_sessions_parent_id_idx",
           "columns": ["_parent_id"],
           "isUnique": false
+        },
+        "users_sessions_parent_uuid_idx": {
+          "name": "users_sessions_parent_uuid_idx",
+          "columns": ["_parent_id", "_uuid"],
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -1484,6 +1496,6 @@
   "internal": {
     "indexes": {}
   },
-  "id": "67968fcb-524e-49bf-af21-f3f96ace8854",
+  "id": "1b3d6501-ad40-444f-b56a-3ad5ba54292c",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
