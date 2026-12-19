@@ -347,23 +347,33 @@ export const Form: React.FC<FormProps> = (props) => {
     setIsMounted(true)
   }, [])
 
+  const prevInitialStateRef = useRef(initialState)
+
   useEffect(() => {
-    if (initialState) {
-      // Restore after replacing the context, so the submit guard sees the restored disabled state immediately.
-      contextRef.current = {
-        ...initContextState,
-        disabled: contextRef.current.disabled,
-        submitted: contextRef.current.submitted,
-      }
-      resetSequenceRef.current += 1
-      resetQueue()
-      restoreRequestState()
-      dispatchFields({
-        type: 'REPLACE_STATE',
-        optimize: false,
-        state: initialState,
-      })
+    if (prevInitialStateRef.current === initialState) {
+      return
     }
+
+    prevInitialStateRef.current = initialState
+
+    if (!initialState) {
+      return
+    }
+
+    // Restore after replacing the context, so the submit guard sees the restored disabled state immediately.
+    contextRef.current = {
+      ...initContextState,
+      disabled: contextRef.current.disabled,
+      submitted: contextRef.current.submitted,
+    }
+    resetSequenceRef.current += 1
+    resetQueue()
+    restoreRequestState()
+    dispatchFields({
+      type: 'REPLACE_STATE',
+      optimize: false,
+      state: initialState,
+    })
   }, [initialState, dispatchFields, resetQueue, restoreRequestState])
 
   useThrottledEffect(
