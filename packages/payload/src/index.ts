@@ -1561,7 +1561,46 @@ export type {
   SanitizedPermissions,
   VerifyConfig,
 } from './auth/types.js'
+export { assertBranchActionAccess } from './branching/assertBranchActionAccess.js'
+export { assertBranchReadable } from './branching/assertBranchReadable.js'
+export { assertBranchUpdateAccess } from './branching/assertBranchUpdateAccess.js'
+export type { EffectiveOperation } from './branching/effectiveOperations.js'
+
+export type { MergeStreamEvent } from './branching/endpoints/merge.js'
+
+export type { MergeResult } from './branching/merge.js'
+
+export type { BlockedChange } from './branching/preflight.js'
+
 export { resetBranchState } from './branching/resolveBranch.js'
+export { resolveBranch } from './branching/resolveBranch.js'
+
+export type { BranchingConfig } from './branching/types.js'
+export type { MergeableChange } from './branching/types.js'
+export type { MergeWarning } from './branching/types.js'
+export { branchOperations } from './branching/types.js'
+export type { BranchOperation } from './branching/types.js'
+export type { MergeProgress } from './branching/types.js'
+export type { MergeApplicationOutcome } from './branching/types.js'
+export type { MergeCleanupOutcome } from './branching/types.js'
+export type { MergeEventChange } from './branching/types.js'
+export type { MergeRecoveryOutcome } from './branching/types.js'
+export type { SanitizedBranchingConfig } from './branching/types.js'
+export { branchChangesCollectionSlug } from './branching/types.js'
+export { branchDocIDField } from './branching/types.js'
+export { branchesCollectionSlug } from './branching/types.js'
+export { branchField } from './branching/types.js'
+export { branchParentField } from './branching/types.js'
+export { MAIN_BRANCH } from './branching/types.js'
+export { mergeApplicationOutcomes } from './branching/types.js'
+
+export { mergeCleanupOutcomes } from './branching/types.js'
+export { mergeRecoveryOutcomes } from './branching/types.js'
+export type { BranchMergeValidate } from './branching/validation.js'
+
+export type { BranchMergeValidationCandidate } from './branching/validation.js'
+export type { BranchMergeValidationError } from './branching/validation.js'
+export type { BranchMergeValidationResult } from './branching/validation.js'
 export { generateImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 export type { ImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 
