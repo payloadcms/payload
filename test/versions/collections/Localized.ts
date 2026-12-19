@@ -4,6 +4,14 @@ import { localizedCollectionSlug } from '../slugs.js'
 
 const LocalizedPosts: CollectionConfig = {
   slug: localizedCollectionSlug,
+  hooks: {
+    afterChange: [
+      ({ context, previousPublishedDoc }) => {
+        // Lets tests see the published state the hook was given.
+        context.previousPublishedText = previousPublishedDoc?.text ?? null
+      },
+    ],
+  },
   versions: {
     drafts: {},
   },

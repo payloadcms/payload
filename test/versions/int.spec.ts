@@ -36,6 +36,7 @@ import {
   draftCollectionSlug,
   draftGlobalSlug,
   draftUnlimitedGlobalSlug,
+  draftWithChangeHookCollectionSlug,
   draftWithUploadCloudStorageCollectionSlug,
   draftWithUploadCollectionSlug,
   errorOnUnpublishSlug,
@@ -1667,6 +1668,193 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           collectionSlugs: [draftCollectionSlug, autosaveCollectionSlug],
           payload,
         })
+      })
+
+      test('should give afterChange hooks the published document when a draft is pending', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftWithChangeHookCollectionSlug,
+          data: { _status: 'published', description: 'description', title: 'Published title' },
+          overrideAccess: true,
+        })
+
+        const draftContext: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          context: draftContext,
+          data: { title: 'Pending draft title' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(draftContext.previousPublishedTitle).toBe('Published title')
+
+        const publishContext: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          context: publishContext,
+          data: { _status: 'published', title: 'Newly published title' },
+          overrideAccess: true,
+        })
+
+        // `previousDoc` here is the pending draft; the published state before this publish is
+        // the first title.
+        expect(publishContext.previousPublishedTitle).toBe('Published title')
+
+        await payload.delete({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          overrideAccess: true,
+        })
+      })
+
+      test('should give afterChange hooks no published document when nothing was published', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftWithChangeHookCollectionSlug,
+          data: { description: 'description', title: 'Never published title' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const context: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          context,
+          data: { title: 'Still a draft' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(context.previousPublishedTitle).toBeNull()
+
+        await payload.delete({
+          id: doc.id,
+          collection: draftWithChangeHookCollectionSlug,
+          overrideAccess: true,
+        })
+      })
+
+      test('should give afterChange hooks the published document when all locales are updated', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: localizedCollectionSlug,
+          data: { _status: 'published', text: 'published text' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        const context: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          context,
+          data: { text: { en: 'pending draft text' } },
+          draft: true,
+          locale: 'all',
+          overrideAccess: true,
+        })
+
+        expect(context.previousPublishedText).toEqual({ en: 'published text' })
+      })
+
+      test('should give afterChange hooks the published content of a locale with a pending draft when all locales are updated', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: localizedCollectionSlug,
+          data: { _status: 'published', text: 'published english' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          data: { _status: 'published', text: 'published spanish' },
+          locale: 'es',
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          data: { text: 'pending spanish' },
+          draft: true,
+          locale: 'es',
+          overrideAccess: true,
+        })
+
+        const context: Record<string, unknown> = {}
+
+        await payload.update({
+          id: doc.id,
+          collection: localizedCollectionSlug,
+          context,
+          data: { description: { en: 'changed' } },
+          draft: true,
+          locale: 'all',
+          overrideAccess: true,
+        })
+
+        expect(context.previousPublishedText).toMatchObject({
+          en: 'published english',
+          es: 'published spanish',
+        })
+      })
+
+      test('should not give global afterChange hooks draft text that a published locale shows through its fallback locale', async ({
+        payload,
+      }) => {
+        await cleanupGlobal({ globalSlug: localizedGlobalSlug, payload })
+
+        await payload.updateGlobal({
+          slug: localizedGlobalSlug,
+          data: { _status: 'published', content: 'spanish content' },
+          locale: 'es',
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: localizedGlobalSlug,
+          data: { _status: 'published', title: 'published english' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        await payload.updateGlobal({
+          slug: localizedGlobalSlug,
+          data: { title: 'pending english' },
+          draft: true,
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        const context: Record<string, unknown> = {}
+
+        await payload.updateGlobal({
+          slug: localizedGlobalSlug,
+          context,
+          data: { content: 'changed spanish content' },
+          draft: true,
+          fallbackLocale: 'en',
+          locale: 'es',
+          overrideAccess: true,
+        })
+
+        expect(context.previousPublishedTitle).toBe('published english')
+
+        await cleanupGlobal({ globalSlug: localizedGlobalSlug, payload })
       })
 
       test('should allow a draft to be patched', async ({ payload }) => {
@@ -4536,6 +4724,32 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
 
         expect(Number(updatedUpdatedAt)).toBeGreaterThan(Number(createdUpdatedAt))
       })
+    })
+
+    test('should give afterChange hooks no published global on its first save', async ({
+      payload,
+    }) => {
+      const firstContext: Record<string, unknown> = {}
+
+      await payload.updateGlobal({
+        slug: versionsDisabledGlobalSlug,
+        context: firstContext,
+        data: { title: 'first title' },
+        overrideAccess: true,
+      })
+
+      expect(firstContext.previousPublishedTitle).toBeUndefined()
+
+      const secondContext: Record<string, unknown> = {}
+
+      await payload.updateGlobal({
+        slug: versionsDisabledGlobalSlug,
+        context: secondContext,
+        data: { title: 'second title' },
+        overrideAccess: true,
+      })
+
+      expect(secondContext.previousPublishedTitle).toBe('first title')
     })
 
     test.describe('Restore', () => {

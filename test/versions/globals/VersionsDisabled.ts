@@ -7,6 +7,15 @@ export const VersionsDisabledGlobal: GlobalConfig = {
   access: {
     readVersions: () => true,
   },
+  hooks: {
+    afterChange: [
+      ({ context, previousPublishedDoc }) => {
+        // Lets tests see the published state the hook was given.
+        context.previousPublishedTitle =
+          previousPublishedDoc === undefined ? undefined : (previousPublishedDoc.title ?? null)
+      },
+    ],
+  },
   fields: [
     {
       name: 'title',
