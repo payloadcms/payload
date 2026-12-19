@@ -61,6 +61,11 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
 
   const [searchInput, setSearchInput] = useState(query?.search || '')
 
+  // The URL only reflects the last committed navigation, so remember the query
+  // we last requested. Two refinements in one pass then cannot drop the second
+  // change as a no-op against a stale URL.
+  const requestedQueryRef = useRef<ListQuery>(query)
+
   const refineListData = useCallback(
     async (incomingQuery: ListQuery, modified?: boolean) => {
       setModified(modified ?? true)
@@ -83,8 +88,9 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
         if (
           shouldUpdateListQueryURL({
             currentSearch: window.location.search,
-            query,
+            query: requestedQueryRef.current,
             search,
+            updatedQuery: incomingQuery,
           })
         ) {
           pendingUpdate = startRouteTransition(() => router.replace(search, { scroll: false }))
@@ -94,6 +100,7 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
       }
 
       setQuery(newQuery)
+      requestedQueryRef.current = newQuery
       await pendingUpdate
     },
     [
@@ -169,6 +176,7 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
 
     if (window.location.search !== search) {
       setQuery(newQuery)
+      requestedQueryRef.current = newQuery
       // Important: do not use router.replace here to avoid re-rendering.
       // Go through the adapter's replaceState so routers that observe history
       // mutations (e.g. TanStack) don't re-run their loader and double-load the

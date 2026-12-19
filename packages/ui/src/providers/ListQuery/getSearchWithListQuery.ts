@@ -59,14 +59,16 @@ export const shouldUpdateListQueryURL = ({
   currentSearch,
   query,
   search,
+  updatedQuery,
 }: {
   currentSearch: string
   query: ListQuery
   search: string
+  updatedQuery?: ListQuery
 }): boolean => {
   if (currentSearch !== search) {
     return true
   }
 
-  return getSearchWithListQuery({ currentSearch, query }) !== search
+  return getSearchWithListQuery({ currentSearch, query, updatedQuery }) !== search
 }
