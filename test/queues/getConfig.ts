@@ -6,16 +6,20 @@ import path from 'path'
 
 import { devUser } from '../credentials.js'
 import { seed } from './seed.js'
+import { CreateMediaWithContextTask } from './tasks/CreateMediaWithContextTask.js'
 import { CreateSimpleRetries0Task } from './tasks/CreateSimpleRetries0Task.js'
 import { CreateSimpleRetriesUndefinedTask } from './tasks/CreateSimpleRetriesUndefinedTask.js'
 import { CreateSimpleTask } from './tasks/CreateSimpleTask.js'
 import { CreateSimpleWithDuplicateMessageTask } from './tasks/CreateSimpleWithDuplicateMessageTask.js'
 import { DoNothingTask } from './tasks/DoNothingTask.js'
 import { ExternalTask } from './tasks/ExternalTask.js'
+import { ReadLinkedItemAsUserTask } from './tasks/ReadLinkedItemAsUserTask.js'
 import { SelfCancelTask } from './tasks/SelfCancelTask.js'
 import { ThrowErrorTask } from './tasks/ThrowErrorTask.js'
 import { UpdatePostStep2Task } from './tasks/UpdatePostStep2Task.js'
 import { UpdatePostTask } from './tasks/UpdatePostTask.js'
+import { waitAtParallelJobBarrier } from './utilities.js'
+import { createMediaWithContextJSONWorkflow } from './workflows/createMediaWithContextJSON.js'
 import { exclusiveConcurrencyWorkflow } from './workflows/exclusiveConcurrency.js'
 import { externalWorkflow } from './workflows/externalWorkflow.js'
 import { failsImmediatelyWorkflow } from './workflows/failsImmediately.js'
@@ -114,6 +118,107 @@ export const getConfig: () => Partial<Config> = () => ({
       ],
       versions: false,
     },
+    {
+      slug: 'media',
+      fields: [
+        {
+          name: 'owner',
+          type: 'text',
+          required: true,
+        },
+        {
+          name: 'observedContextOwner',
+          type: 'text',
+        },
+        {
+          name: 'observedCallerTag',
+          type: 'text',
+        },
+        {
+          name: 'observedExistingQuery',
+          type: 'text',
+        },
+        {
+          name: 'observedQueryDepth',
+          type: 'number',
+        },
+      ],
+      hooks: {
+        beforeChange: [
+          ({ data, req }) => {
+            return {
+              ...data,
+              observedCallerTag:
+                typeof req.context?.callerTag === 'string' ? req.context.callerTag : undefined,
+              observedContextOwner:
+                typeof req.context?.owner === 'string' ? req.context.owner : undefined,
+              observedExistingQuery:
+                typeof req.query?.existingParam === 'string' ? req.query.existingParam : undefined,
+              observedQueryDepth:
+                typeof req.query?.depth === 'number' ? req.query.depth : undefined,
+            }
+          },
+        ],
+        beforeOperation: [
+          async ({ operation }) => {
+            if (operation === 'create') {
+              await waitAtParallelJobBarrier()
+            }
+          },
+        ],
+      },
+      upload: {
+        staticDir: path.resolve(dirname, 'media'),
+      },
+    },
+    {
+      slug: 'restricted-notes',
+      access: {
+        read: ({ req }) => {
+          if (req.user?.email === devUser.email) {
+            return true
+          }
+          if (req.user?.email) {
+            return {
+              ownerEmail: {
+                equals: req.user.email,
+              },
+            }
+          }
+          return false
+        },
+      },
+      fields: [
+        {
+          name: 'ownerEmail',
+          type: 'text',
+          required: true,
+        },
+        {
+          name: 'secretText',
+          type: 'text',
+          required: true,
+        },
+      ],
+    },
+    {
+      slug: 'linked-items',
+      access: {
+        read: () => true,
+      },
+      fields: [
+        {
+          name: 'title',
+          type: 'text',
+          required: true,
+        },
+        {
+          name: 'note',
+          type: 'relationship',
+          relationTo: 'restricted-notes',
+        },
+      ],
+    },
   ],
   editor: lexicalEditor(),
   jobs: {
@@ -143,6 +248,7 @@ export const getConfig: () => Partial<Config> = () => ({
     },
     shouldAutoRun: () => true,
     tasks: [
+      CreateMediaWithContextTask,
       UpdatePostTask,
       UpdatePostStep2Task,
       CreateSimpleTask,
@@ -150,11 +256,13 @@ export const getConfig: () => Partial<Config> = () => ({
       CreateSimpleRetries0Task,
       CreateSimpleWithDuplicateMessageTask,
       ExternalTask,
+      ReadLinkedItemAsUserTask,
       ThrowErrorTask,
       DoNothingTask,
       SelfCancelTask,
     ],
     workflows: [
+      createMediaWithContextJSONWorkflow,
       selfCancelWorkflow,
       updatePostWorkflow,
       updatePostJSONWorkflow,
