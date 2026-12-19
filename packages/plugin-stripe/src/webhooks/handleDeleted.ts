@@ -57,41 +57,31 @@ export const handleDeleted: HandleDeleted = async (args) => {
             `- Nothing to delete, no existing document found with Stripe ID: '${stripeID}'.`,
           )
         }
+        return
       }
 
-      if (foundDoc) {
-        if (logs) {
-          payload.logger.info(`- Deleting Payload document with ID: '${foundDoc.id}'...`)
-        }
+      if (logs) {
+        payload.logger.info(`- Deleting Payload document with ID: '${foundDoc.id}'...`)
+      }
 
-        try {
-          await payload.delete({
-            id: foundDoc.id,
-            collection: collectionSlug,
-            context: {
-              stripeDeletedCollection: collectionSlug,
-              stripeDeletedDocumentID: foundDoc.id,
-            },
-          })
+      await payload.delete({
+        id: foundDoc.id,
+        collection: collectionSlug,
+        context: {
+          stripeDeletedCollection: collectionSlug,
+          stripeDeletedDocumentID: foundDoc.id,
+        },
+      })
 
-          if (logs) {
-            payload.logger.info(
-              `- ✅ Successfully deleted Payload document with ID: '${foundDoc.id}'.`,
-            )
-          }
-        } catch (error: unknown) {
-          const msg = error instanceof Error ? error.message : String(error)
-          // Stripe has already been acknowledged, so keep the event ID even when sync logs are off.
-          payload.logger.error(
-            `Error deleting '${collectionSlug}' document '${foundDoc.id}' for Stripe event '${event.id}': ${msg}`,
-          )
-        }
+      if (logs) {
+        payload.logger.info(`- ✅ Successfully deleted Payload document with ID: '${foundDoc.id}'.`)
       }
     } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : error
-      if (logs) {
-        payload.logger.error(`Error deleting document: ${msg}`)
-      }
+      const msg = error instanceof Error ? error.message : String(error)
+      // Stripe is acknowledged immediately, so report failures even when sync logs are off.
+      payload.logger.error(
+        `Error processing deletion in '${collectionSlug}' with Stripe ID '${stripeID}' for Stripe event '${event.id}': ${msg}`,
+      )
     }
   }
 }
