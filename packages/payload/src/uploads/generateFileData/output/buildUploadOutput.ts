@@ -10,9 +10,12 @@ import type { UploadTransformerOutput } from '../runUploadTransformers.js'
 import type { UploadStorage } from '../utils/getUploadStorage.js'
 import type { VariantResult } from '../variantResult.js'
 
+import { resolveBranch } from '../../../branching/resolveBranch.js'
+import { MAIN_BRANCH } from '../../../branching/types.js'
 import { formatAdminURL } from '../../../utilities/formatAdminURL.js'
 import { isNumber } from '../../../utilities/isNumber.js'
 import { canResizeImage } from '../../canResizeImage.js'
+import { getBranchUploadFilename } from '../../getBranchUploadFilename.js'
 import { getFileExtension, getSanitizedUploadFilename } from '../../getFileTypeIdentity.js'
 import { getImageSize } from '../../getImageSize.js'
 import { getSafeFileName, getUnplannedSafeFileName } from '../../getSafeFilename.js'
@@ -139,25 +142,43 @@ export async function buildUploadOutput({
     fileData.height = main.dimensions.height
   }
 
-  const filename = reusedOriginal
-    ? reusedOriginal.filename
-    : !shouldOverwriteExistingFiles ||
-        !disableLocalStorage ||
-        (shouldStageCloudFiles && retainedOriginal)
+  const branch = resolveBranch({ req })
+  const shouldIsolateBranchFile = branch !== MAIN_BRANCH && !providerOriginal
+  const reusedCurrent =
+    !reusedOriginal && !transformedMainFile && retainedOriginal && currentFileData?.filename
+      ? currentFileData
+      : undefined
+  const desiredFilename = shouldIsolateBranchFile
+    ? getBranchUploadFilename({ branch, filename: main.filename })
+    : main.filename
+  const filename =
+    reusedOriginal?.filename ??
+    reusedCurrent?.filename ??
+    (shouldIsolateBranchFile ||
+    !shouldOverwriteExistingFiles ||
+    !disableLocalStorage ||
+    (shouldStageCloudFiles && retainedOriginal)
       ? await getSafeFileName({
           collectionSlug: collection.slug,
-          desiredFilename: main.filename,
+          desiredFilename,
           excludeDocumentID: ownDocumentID,
           prefix,
           req,
           staticPath: staticDir!,
         })
-      : main.filename
+      : desiredFilename)
 
   fileData.filename = filename
 
   if (reusedOriginal) {
     fileData.url = reusedOriginal.url
+  } else if (reusedCurrent) {
+    fileData.filesize = reusedCurrent.filesize
+    fileData.height = reusedCurrent.height
+    fileData.mimeType = reusedCurrent.mimeType
+    fileData.url = reusedCurrent.url
+    fileData.width = reusedCurrent.width
+    req.file = { ...file, name: filename }
   }
 
   const hasGeneratedProviderRepresentations = Boolean(
@@ -222,7 +243,7 @@ export async function buildUploadOutput({
       role: { type: 'default' },
     })
     await syncRequestFile({ buffer: main.transformedBuffer, file, req })
-  } else if (!reusedOriginal && !isProviderObjectMain) {
+  } else if (!reusedOriginal && !reusedCurrent && !isProviderObjectMain) {
     const untransformedMainFile = await getUntransformedMainFileToSave({
       collection,
       file,
