@@ -209,6 +209,7 @@ export function PublishButton({
     const params = qs.stringify(
       {
         depth: 0,
+        'fallback-locale': 'null',
         locale: localeCode,
         uploadEdits: uploadEdits || undefined,
         ...(localizeStatusEnabled && { publishAllLocales: true }),
@@ -266,6 +267,7 @@ export function PublishButton({
       const params = qs.stringify(
         {
           depth: 0,
+          'fallback-locale': 'null',
           locale,
           uploadEdits: uploadEdits || undefined,
         },
