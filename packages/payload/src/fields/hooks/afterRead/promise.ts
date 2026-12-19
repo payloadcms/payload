@@ -280,6 +280,39 @@ export const promise = async ({
     typeof siblingDoc[field.name] === 'object'
 
   if (fieldAffectsDataResult) {
+    // Execute access control before hooks and population, so fields the user cannot read
+    // neither run their afterRead hooks nor get populated
+    if (triggerAccessControl && field.access && field.access.read) {
+      const canReadField = overrideAccess
+        ? true
+        : await field.access.read(
+            collection
+              ? {
+                  id: doc.id as number | string,
+                  blockData,
+                  collection,
+                  data: doc,
+                  doc,
+                  req,
+                  siblingData: siblingDoc,
+                }
+              : {
+                  id: doc.id as number | string,
+                  blockData,
+                  data: doc,
+                  doc,
+                  global: global!,
+                  req,
+                  siblingData: siblingDoc,
+                },
+          )
+
+      if (!canReadField) {
+        delete siblingDoc[field.name!]
+        return
+      }
+    }
+
     // Execute hooks
     if (triggerHooks && 'hooks' in field && field.hooks?.afterRead) {
       for (const hook of field.hooks.afterRead) {
@@ -370,44 +403,10 @@ export const promise = async ({
       )
     }
 
-    // Execute access control
-    let allowDefaultValue = true
-    if (triggerAccessControl && field.access && field.access.read) {
-      const canReadField = overrideAccess
-        ? true
-        : await field.access.read(
-            collection
-              ? {
-                  id: doc.id as number | string,
-                  blockData,
-                  collection,
-                  data: doc,
-                  doc,
-                  req,
-                  siblingData: siblingDoc,
-                }
-              : {
-                  id: doc.id as number | string,
-                  blockData,
-                  data: doc,
-                  doc,
-                  global: global!,
-                  req,
-                  siblingData: siblingDoc,
-                },
-          )
-
-      if (!canReadField) {
-        allowDefaultValue = false
-        delete siblingDoc[field.name!]
-      }
-    }
-
     // Set defaultValue on the field for globals being returned without being first created
     // or collection documents created prior to having a default.
     if (
       !removedFieldValue &&
-      allowDefaultValue &&
       typeof siblingDoc[field.name!] === 'undefined' &&
       typeof field.defaultValue !== 'undefined'
     ) {
