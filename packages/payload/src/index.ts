@@ -14,6 +14,7 @@ import type { Result as ForgotPasswordResult } from './auth/operations/forgotPas
 import type { LoginResult } from './auth/operations/login.js'
 import type { Result as ResetPasswordResult } from './auth/operations/resetPassword.js'
 import type { AuthStrategy, UserSession } from './auth/types.js'
+import type { DiscardOptions } from './branching/discard.js'
 import type {
   BulkOperationResult,
   Collection,
@@ -37,6 +38,7 @@ import {
   verifyEmailLocal,
   type Options as VerifyEmailOptions,
 } from './auth/operations/local/verifyEmail.js'
+import { discardBranchChanges } from './branching/discard.js'
 export {
   getRegisteredDevReloadStrategy,
   registerDevReloadStrategy,
@@ -522,6 +524,8 @@ export class BasePayload {
   authStrategies!: AuthStrategy[]
 
   blocks: Record<BlockSlug, FlattenedBlock> = {}
+
+  branches = { discard: (options: DiscardOptions) => discardBranchChanges(this, options) }
 
   collections: Record<CollectionSlug, Collection> = {}
 
@@ -1578,30 +1582,34 @@ export { withBranchIDSelect } from './branching/branchSelect.js'
 export { withBranchGlobalSelect } from './branching/branchSelect.js'
 export { withBranchVersionSelect } from './branching/branchSelect.js'
 export { isBranchProjectionActive } from './branching/branchSelect.js'
+export type { DiscardedChange } from './branching/discard.js'
+export type { DiscardOptions } from './branching/discard.js'
+export type { DiscardResult } from './branching/discard.js'
+export { discardBranchChanges } from './branching/discard.js'
 export type { EffectiveOperation } from './branching/effectiveOperations.js'
 export type { MergeStreamEvent } from './branching/endpoints/merge.js'
-export { recordBranchGlobalChange } from './branching/globals.js'
 export { resolveBranchGlobalQuery } from './branching/globals.js'
 export { branchGlobalNeedsBothRows } from './branching/globals.js'
 export { pickBranchGlobal } from './branching/globals.js'
 export { resolveBranchGlobalVersionQuery } from './branching/globals.js'
 export { resolveBranchGlobalWrite } from './branching/globals.js'
+export { recordBranchGlobalChange } from './branching/globals.js'
 export type { MergeResult } from './branching/merge.js'
 export type { BlockedChange } from './branching/preflight.js'
 export { resolveBranch } from './branching/resolveBranch.js'
+
+export { isolateBranchState } from './branching/resolveBranch.js'
 export { loadBranchDeletions } from './branching/resolveBranch.js'
 export { loadBranchManifest } from './branching/resolveBranch.js'
-export { isolateBranchState } from './branching/resolveBranch.js'
+
 export { resetBranchState } from './branching/resolveBranch.js'
 export { resolveBranchReadState } from './branching/resolveBranchQuery.js'
 export { resolveBranchQuery } from './branching/resolveBranchQuery.js'
-
 export { getBranchPredicateSync } from './branching/resolveBranchQuery.js'
 export type { BranchReadState } from './branching/resolveBranchQuery.js'
 export { resolveBranchRowID } from './branching/resolveBranchRowID.js'
-
-export { willBranchAbsorbDelete } from './branching/tombstone.js'
 export { resolveBranchDelete } from './branching/tombstone.js'
+export { willBranchAbsorbDelete } from './branching/tombstone.js'
 export { MAIN_BRANCH } from './branching/types.js'
 export { branchField } from './branching/types.js'
 export { branchChangesCollectionSlug } from './branching/types.js'
@@ -1619,26 +1627,31 @@ export type { SanitizedBranchingConfig } from './branching/types.js'
 export { branchDocIDField } from './branching/types.js'
 export { branchesCollectionSlug } from './branching/types.js'
 export { branchParentField } from './branching/types.js'
+
 export { mergeApplicationOutcomes } from './branching/types.js'
 export { mergeCleanupOutcomes } from './branching/types.js'
+
 export { mergeRecoveryOutcomes } from './branching/types.js'
 export { defaultBranchMergeValidation } from './branching/validation.js'
 export type { BranchMergeValidate } from './branching/validation.js'
 export type { BranchMergeValidationCandidate } from './branching/validation.js'
 export type { BranchMergeValidationError } from './branching/validation.js'
+
 export type { BranchMergeValidationResult } from './branching/validation.js'
 
 export { resolveBranchVersionHistoryQuery } from './branching/versions.js'
 export { resolveBranchVersionParent } from './branching/versions.js'
 
 export { projectBranchVersionParents } from './branching/versions.js'
+
 export { resolveBranchVersionQuery } from './branching/versions.js'
 export { projectBranchVersionParent } from './branching/versions.js'
-export { resolveBranchOwnVersions } from './branching/versions.js'
+
 export { resolveBranchVersionQuerySync } from './branching/versions.js'
+export { resolveBranchOwnVersions } from './branching/versions.js'
+
 export { generateImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
 export type { ImportMap } from './cli/commands/generateImportMap/generateImportMap.js'
-
 export { genImportMapIterateFields } from './cli/commands/generateImportMap/iterateFields.js'
 export { registerCLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
 export type { CLIExitCodeHandler } from './cli/runtime/exitCodeHandlers.js'
@@ -1752,6 +1765,7 @@ export { addDefaultsToConfig } from './config/defaults.js'
 
 export { definePlugin } from './config/definePlugin.js'
 export { type OrderableEndpointBody } from './config/orderable/index.js'
+
 export { sanitizeConfig } from './config/sanitize.js'
 
 export type * from './config/types.js'
