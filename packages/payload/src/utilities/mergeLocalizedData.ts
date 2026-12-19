@@ -130,8 +130,17 @@ export function mergeLocalizedData({
               result[field.name] = null
             } else if (Array.isArray(newValue)) {
               // Non-localized array - still process children for any localized fields
-              result[field.name] = newValue.map((newItem: JsonObject, index: number) => {
-                const existingItem = existingValue?.[index] || {}
+              result[field.name] = newValue.map((newItem: JsonObject) => {
+                const existingItem =
+                  Array.isArray(existingValue) && newItem.id
+                    ? ((existingValue.find(
+                        (item) =>
+                          item &&
+                          typeof item === 'object' &&
+                          !Array.isArray(item) &&
+                          item.id === newItem.id,
+                      ) as JsonObject | undefined) ?? {})
+                    : {}
 
                 return mergeLocalizedData({
                   configBlockReferences,
@@ -173,7 +182,7 @@ export function mergeLocalizedData({
               result[field.name] = null
             } else if (Array.isArray(newValue)) {
               // Non-localized blocks - still process children for any localized fields
-              result[field.name] = newValue.map((newBlockData: JsonObject, index: number) => {
+              result[field.name] = newValue.map((newBlockData: JsonObject) => {
                 const blockOrSlug = field.blocks.find((b) => {
                   const slug = typeof b === 'string' ? b : b.slug
                   return slug === newBlockData.blockType
@@ -185,8 +194,15 @@ export function mergeLocalizedData({
 
                 if (block) {
                   const blockData =
-                    Array.isArray(existingValue) && existingValue[index]
-                      ? (existingValue[index] as JsonObject)
+                    Array.isArray(existingValue) && newBlockData.id
+                      ? ((existingValue.find(
+                          (item) =>
+                            item &&
+                            typeof item === 'object' &&
+                            !Array.isArray(item) &&
+                            item.id === newBlockData.id &&
+                            item.blockType === newBlockData.blockType,
+                        ) as JsonObject | undefined) ?? {})
                       : {}
 
                   const merged = mergeLocalizedData({
