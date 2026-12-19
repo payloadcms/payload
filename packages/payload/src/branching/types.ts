@@ -1,5 +1,6 @@
+import type { SingleRelationshipField } from '../fields/config/types.js'
 import type { CollectionSlug, GlobalSlug } from '../index.js'
-import type { PayloadRequest } from '../types/index.js'
+import type { MaybePromise, PayloadRequest } from '../types/index.js'
 import type { Access } from './../config/types.js'
 import type { BranchMergeValidate } from './validation.js'
 
@@ -116,6 +117,23 @@ export type MergeWarning = {
   reason: 'main-moved'
 }
 
+/**
+ * Assign each branch to one owner, such as a site or workspace. The same
+ * single relationship must be present on each participating collection.
+ */
+export type BranchScope = {
+  /** Collection slugs that participate in scoped branches. */
+  collections: CollectionSlug[]
+  /** The relationship Payload adds to the branch record. */
+  field: Pick<SingleRelationshipField, 'label' | 'name' | 'relationTo' | 'type'>
+  /** Return all authorized IDs, [] for none, or null for unrestricted access. */
+  getAccessibleScopes: (args: { req: PayloadRequest }) => MaybePromise<(number | string)[] | null>
+  /** Optional selection for this request. A selection can only narrow access. */
+  getCurrentScope?: (args: { req: PayloadRequest }) => MaybePromise<null | number | string>
+  /** Shared content reads from main. Allow writes directly to main only with explicit opt-in. */
+  sharedContent?: 'main' | 'readOnly'
+}
+
 export type BranchingConfig = {
   /**
    * Access control for branch lifecycle operations. Document-level access is
@@ -161,6 +179,8 @@ export type BranchingConfig = {
       warnings: MergeWarning[]
     }) => Promise<void> | void
   }
+  /** Constrain each branch to a single owner. */
+  scope?: BranchScope
   /**
    * Replaces the default best-effort pre-merge content validation policy. The default runs
    * native validation hooks with operation `validate`. Localized publication status is checked

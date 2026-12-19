@@ -1,10 +1,10 @@
-import type { PayloadRequest } from 'payload'
+import type { PayloadRequest, ViewTypes } from 'payload'
 
 import { resolveBranch } from 'payload'
 import { branchesCollectionSlug, MAIN_BRANCH } from 'payload/shared'
 import React from 'react'
 
-import type { BranchOption } from './index.js'
+import type { BranchContext, BranchOption } from './index.js'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { BranchProvider } from '../../exports/client/index.js'
@@ -18,10 +18,16 @@ import { BranchProvider } from '../../exports/client/index.js'
  */
 export const RenderBranchProvider = async ({
   children,
+  collectionSlug,
+  globalSlug,
   req,
+  viewType,
 }: {
   children: React.ReactNode
+  collectionSlug?: string
+  globalSlug?: string
   req?: PayloadRequest
+  viewType?: ViewTypes
 }) => {
   const payload = req?.payload
 
@@ -29,6 +35,50 @@ export const RenderBranchProvider = async ({
     return children
   }
 
+  const { branchableCollections, branchableGlobals, scope } = payload.config.branching
+  const selected = await scope?.getCurrentScope?.({ req })
+  const accessible = selected == null ? await scope?.getAccessibleScopes({ req }) : undefined
+  const scopeID = selected ?? (accessible?.length === 1 ? accessible[0] : undefined)
+  const branchScope =
+    scope && scopeID != null ? { id: scopeID, fieldName: scope.field.name } : undefined
+  const activeBranch = resolveBranch({ req })
+  const needsScope = Boolean(scope && !branchScope && activeBranch === MAIN_BRANCH)
+  const editingSharedContent = Boolean(
+    scope &&
+    (viewType === 'document' || viewType === 'version') &&
+    ((collectionSlug &&
+      collectionSlug !== branchesCollectionSlug &&
+      !branchableCollections.has(collectionSlug)) ||
+      (globalSlug && !branchableGlobals.has(globalSlug))),
+  )
+  const branches = needsScope ? [] : await getBranchOptions({ branchScope, req })
+
+  return (
+    <BranchProvider
+      activeBranch={activeBranch}
+      branches={branches}
+      origin={
+        req.url
+          ? new URL(req.url, payload.config.serverURL || 'http://payload.local').origin
+          : undefined
+      }
+      scope={branchScope}
+      selectorDisabled={needsScope || editingSharedContent}
+    >
+      {children}
+    </BranchProvider>
+  )
+}
+
+async function getBranchOptions({
+  branchScope,
+  req,
+}: {
+  branchScope: BranchContext['scope']
+  req: PayloadRequest
+}): Promise<BranchOption[]> {
+  const { payload } = req
+  const { scope } = payload.config.branching
   let branches: BranchOption[] = []
   // Which branches have a merge queued, so the switcher can say so. One small query
   // rather than one per branch — the switcher renders on every admin page.
@@ -51,7 +101,10 @@ export const RenderBranchProvider = async ({
       // `open` the moment it has a change again. Filtering it out here was what
       // made "keep the branch open" a dead end: the branch survived, but there was
       // no way back onto it to use it.
-      where: { status: { not_equals: 'closed' } },
+      where: {
+        status: { not_equals: 'closed' },
+        ...(branchScope ? { [branchScope.fieldName]: { equals: branchScope.id } } : {}),
+      },
     })
 
     branches = docs.reduce<BranchOption[]>((acc, doc) => {
@@ -82,7 +135,7 @@ export const RenderBranchProvider = async ({
         where: {
           and: [
             { taskSlug: { equals: 'scheduleMerge' } },
-            // eslint-disable-next-line react/purity -- This async server component queries schedules relative to the current request.
+            ...(scope ? [{ 'input.branchID': { in: branches.map(({ id }) => String(id)) } }] : []),
             { waitUntil: { greater_than: new Date() } },
           ],
         },
@@ -104,22 +157,5 @@ export const RenderBranchProvider = async ({
     // branch that produced the rendered content or discard already loaded choices.
   }
 
-  // Already resolved from the URL during request initialization,
-  // so this is a read of what every query on this request actually used —
-  // not a second source of truth that could disagree with the data on screen.
-  const activeBranch = resolveBranch({ req })
-
-  return (
-    <BranchProvider
-      activeBranch={activeBranch}
-      branches={branches}
-      origin={
-        req.url
-          ? new URL(req.url, payload.config.serverURL || 'http://payload.local').origin
-          : undefined
-      }
-    >
-      {children}
-    </BranchProvider>
-  )
+  return branches
 }

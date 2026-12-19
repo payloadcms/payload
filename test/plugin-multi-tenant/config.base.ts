@@ -29,6 +29,8 @@ import {
 } from './shared.js'
 
 export const baseConfig: Partial<Config> = {
+  branching: true,
+  globals: [{ slug: 'site-header', fields: [{ name: 'title', type: 'text' }] }],
   collections: [
     Tenants,
     Users,
