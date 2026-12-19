@@ -56,6 +56,14 @@ describe('buildSearchParam', () => {
     })
 
     expect(numbers).toEqual([7])
+
+    const leanNumbers = await queryJoinParents({
+      customIDType: 'number',
+      parents: [7, 8n, Number.NaN, '7'],
+      useBigIntForNumberIDs: true,
+    })
+
+    expect(leanNumbers).toEqual([7, 8n])
   })
 
   it('matches nested exists through an array relationship with $in', async () => {
@@ -102,9 +110,11 @@ describe('buildSearchParam', () => {
 const queryJoinParents = async ({
   customIDType,
   parents,
+  useBigIntForNumberIDs = false,
 }: {
   customIDType: 'number' | 'text'
   parents: unknown[]
+  useBigIntForNumberIDs?: boolean
 }) => {
   const result = await buildSearchParam({
     collectionSlug: 'books',
@@ -114,23 +124,26 @@ const queryJoinParents = async ({
     incomingPath: 'chapters.title',
     operator: 'exists',
     parentIsLocalized: false,
-    payload: payloadWithModels({
-      books: { customIDType, fields: [] },
-      chapters: {
-        fields: [
-          { name: 'title', type: 'text' },
-          { name: 'book', type: 'relationship', relationTo: 'books' },
-        ] as FlattenedField[],
-        model: {
-          buildQuery: async ({ where }: { where: unknown }) => where,
-          find: () => ({
-            lean: () => ({
-              select: async () => parents.map((book) => ({ _id: 'chapter', book })),
+    payload: payloadWithModels(
+      {
+        books: { customIDType, fields: [] },
+        chapters: {
+          fields: [
+            { name: 'title', type: 'text' },
+            { name: 'book', type: 'relationship', relationTo: 'books' },
+          ] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            find: () => ({
+              lean: () => ({
+                select: async () => parents.map((book) => ({ _id: 'chapter', book })),
+              }),
             }),
-          }),
+          },
         },
       },
-    }),
+      { useBigIntForNumberIDs },
+    ),
     val: true,
   })
 
@@ -149,6 +162,7 @@ const payloadWithModels = (
       }
     }
   >,
+  { useBigIntForNumberIDs = false }: { useBigIntForNumberIDs?: boolean } = {},
 ): Payload => {
   const payload = {
     blocks: {},
@@ -157,7 +171,7 @@ const payloadWithModels = (
     db: {
       collections: {},
       payload: undefined as unknown as Payload,
-      useBigIntForNumberIDs: false,
+      useBigIntForNumberIDs,
     },
   } as Payload
 

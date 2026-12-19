@@ -56,9 +56,10 @@ const isStoredRelationshipID = ({
     }
 
     if (customIDType === 'number') {
-      return payload.db.useBigIntForNumberIDs
-        ? typeof value === 'bigint'
-        : typeof value === 'number' && Number.isFinite(value)
+      // `.lean()` skips Mongoose casting. BSON int64 values inside the safe
+      // integer range are returned as JavaScript numbers even when the schema
+      // stores BigInt, so both representations are valid stored IDs.
+      return typeof value === 'bigint' || (typeof value === 'number' && Number.isFinite(value))
     }
 
     return false
