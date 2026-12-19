@@ -17,6 +17,7 @@ import {
 } from './sharpOwnership.js'
 import { createTransformFile } from './transformFile.js'
 import { createTransformVariant } from './transformVariant.js'
+import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
 
 const DEFAULT_MIME_TYPES = [
   'image/jpeg',
@@ -62,6 +63,7 @@ function resolveSharpDynamicOptions(
 export function sharpTransformer(options: SharpTransformerOptions = {}): UploadTransformer {
   const dynamicOptions = resolveSharpDynamicOptions(options.dynamic)
   const dynamicDefaults = resolveSharpDynamicDefaults(dynamicOptions || undefined)
+  const maxInputPixels = options.maxInputPixels ?? DEFAULT_MAX_INPUT_PIXELS
   const sharpDependency = options.sharp ?? bundledSharp
   const collections = options.collections ?? {}
   // Before `init`, the instance acts as the only one.
@@ -103,7 +105,12 @@ export function sharpTransformer(options: SharpTransformerOptions = {}): UploadT
 
       return result.isRouted
     },
-    handleRequest: createHandleRequest({ dynamicDefaults, sharpDependency }),
+    handleRequest: createHandleRequest({
+      collections,
+      dynamicDefaults,
+      maxInputPixels,
+      sharpDependency,
+    }),
     init: (config) => {
       assertDynamicCollectionsExist({ config, dynamicOptions })
       assertCollectionsOwnedOnce({ collections, config, transformer })
@@ -112,8 +119,8 @@ export function sharpTransformer(options: SharpTransformerOptions = {}): UploadT
       return initSharpCollections({ collections, config, transformerSlug: transformer.slug })
     },
     mimeTypes: DEFAULT_MIME_TYPES,
-    transformFile: createTransformFile({ collections, sharpDependency }),
-    transformVariant: createTransformVariant({ collections, sharpDependency }),
+    transformFile: createTransformFile({ collections, maxInputPixels, sharpDependency }),
+    transformVariant: createTransformVariant({ collections, maxInputPixels, sharpDependency }),
   }
 
   return markSharpInstance({ collections, transformer })
