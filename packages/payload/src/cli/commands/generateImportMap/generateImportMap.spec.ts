@@ -222,7 +222,7 @@ describe('addPayloadComponentToImportMap', () => {
 })
 
 describe('generateImportMap', () => {
-  it('should register the hierarchy icon when the sidebar tab is disabled', async () => {
+  it('should register collection icons for hierarchy presets and custom hierarchies', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'payload-import-map-'))
     const importMapFile = join(directory, 'importMap.js')
 
@@ -230,6 +230,14 @@ describe('generateImportMap', () => {
       const config = await buildConfig({
         admin: { importMap: { baseDir: directory, importMapFile } },
         collections: [
+          { slug: 'folders', fields: [], folders: true },
+          { slug: 'tags', fields: [], tags: true },
+          {
+            slug: 'notes',
+            admin: { components: { Icon: '@payloadcms/ui#ClipboardIcon' } },
+            fields: [],
+            hierarchy: true,
+          },
           {
             slug: 'topics',
             fields: [],
@@ -249,7 +257,13 @@ describe('generateImportMap', () => {
 
       const importMapSource = await readFile(importMapFile, 'utf8')
 
+      expect(importMapSource).toContain('"@payloadcms/ui#FolderIcon"')
+      expect(importMapSource).toContain('"@payloadcms/ui#TagIcon"')
       expect(importMapSource).toContain('"@payloadcms/ui#DiagramIcon"')
+      expect(importMapSource).toContain('"@payloadcms/ui#ClipboardIcon"')
+      expect(config.collections.find(({ slug }) => slug === 'notes')?.admin.components?.Icon).toBe(
+        '@payloadcms/ui#ClipboardIcon',
+      )
     } finally {
       await rm(directory, { force: true, recursive: true })
     }

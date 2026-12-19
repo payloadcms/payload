@@ -117,33 +117,9 @@ export function renderCell({
     }
   }
 
-  // Check if this is a hierarchy relationship field and pre-render the icon
-  let hierarchyIcon: React.ReactNode = undefined
-  if (clientField.type === 'relationship' && 'relationTo' in clientField) {
-    const relationTo = clientField.relationTo
-    if (typeof relationTo === 'string') {
-      const relatedCollectionConfig = payload.collections[relationTo]?.config
-      const hierarchyConfig = relatedCollectionConfig?.hierarchy
-      if (hierarchyConfig && typeof hierarchyConfig === 'object') {
-        const iconComponent = hierarchyConfig.admin?.components?.Icon
-        if (iconComponent) {
-          hierarchyIcon = RenderServerComponent({
-            Component: iconComponent,
-            importMap: payload.importMap,
-            key: `hierarchy-icon-${relationTo}`,
-          })
-        }
-      }
-    }
-  }
-
   const cellClientProps: DefaultCellComponentProps = {
     ...baseCellClientProps,
     cellData,
-    customCellProps: {
-      ...baseCellClientProps.customCellProps,
-      ...(hierarchyIcon ? { hierarchyIcon } : {}),
-    },
     field: enrichedClientField,
     link: shouldLink,
     linkURL: customLinkURL,

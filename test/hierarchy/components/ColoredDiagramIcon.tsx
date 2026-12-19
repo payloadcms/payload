@@ -1,12 +1,11 @@
-'use client'
+import type { CollectionIconProps } from 'payload'
 
 import { DiagramIcon } from '@payloadcms/ui'
 import React from 'react'
 
 type ColoredDiagramIconProps = {
   color?: string
-  sizeVariant?: 'default' | 'small'
-}
+} & Partial<CollectionIconProps>
 
 export const ColoredDiagramIcon: React.FC<ColoredDiagramIconProps> = ({
   color = '#888888',

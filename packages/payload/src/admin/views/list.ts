@@ -105,10 +105,6 @@ export type ListViewClientProps = {
    */
   hierarchyData?: HierarchyViewData
   /**
-   * Resolved full-size icon component for hierarchy collections (used in drawer subheader)
-   */
-  HierarchyIcon?: React.ReactNode
-  /**
    * @deprecated
    */
   listPreferences?: CollectionPreferences

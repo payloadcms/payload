@@ -103,9 +103,7 @@ export async function migrateSqliteLocalizeStatus(args: LocalizeStatusArgs): Pro
 
     for (const locale of locales) {
       const inserted: any[] = await db.all(
-        sql.raw(
-          `INSERT INTO "${localesTable}" (_locale, _parent_id, version__status) SELECT '${locale}', id, version__status FROM "${versionsTable}" RETURNING id`,
-        ),
+        sql`INSERT INTO ${sql.identifier(localesTable)} (_locale, _parent_id, version__status) SELECT ${locale}, id, version__status FROM ${sql.identifier(versionsTable)} RETURNING id`,
       )
       payload.logger.info({
         msg: `Inserted ${inserted.length} rows for locale: ${locale}`,
@@ -154,9 +152,7 @@ export async function migrateSqliteLocalizeStatus(args: LocalizeStatusArgs): Pro
     for (const [versionId, localeMap] of versionLocaleStatus.entries()) {
       for (const [locale, status] of localeMap.entries()) {
         await db.run(
-          sql.raw(
-            `UPDATE "${localesTable}" SET version__status = '${status}' WHERE _parent_id = ${versionId} AND _locale = '${locale}'`,
-          ),
+          sql`UPDATE ${sql.identifier(localesTable)} SET version__status = ${status} WHERE _parent_id = ${versionId} AND _locale = ${locale}`,
         )
         updateCount++
       }
@@ -218,12 +214,12 @@ export async function dropColumn({
   tableName: string
 }): Promise<void> {
   const indexes = await db.all(
-    sql.raw(`SELECT name, sql FROM sqlite_master WHERE type='index' AND tbl_name='${tableName}'`),
+    sql`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ${tableName}`,
   )
 
   for (const index of indexes as Array<{ name: string; sql: null | string }>) {
     if (typeof index.sql === 'string' && index.sql.includes(columnName)) {
-      await db.run(sql.raw(`DROP INDEX IF EXISTS "${index.name}"`))
+      await db.run(sql`DROP INDEX IF EXISTS ${sql.identifier(index.name)}`)
     }
   }
 
@@ -240,9 +236,7 @@ export async function columnExists({
   tableName: string
 }): Promise<boolean> {
   const result = await db.all(
-    sql.raw(
-      `SELECT COUNT(*) as count FROM pragma_table_info('${tableName}') WHERE name = '${columnName}'`,
-    ),
+    sql`SELECT COUNT(*) as count FROM pragma_table_info(${tableName}) WHERE name = ${columnName}`,
   )
   return Number(result[0]?.count ?? 0) > 0
 }
@@ -255,9 +249,7 @@ export async function tableExists({
   tableName: string
 }): Promise<boolean> {
   const result = await db.all(
-    sql.raw(
-      `SELECT COUNT(*) as count FROM sqlite_master WHERE type='table' AND name='${tableName}'`,
-    ),
+    sql`SELECT COUNT(*) as count FROM sqlite_master WHERE type = 'table' AND name = ${tableName}`,
   )
   return Number(result[0]?.count ?? 0) > 0
 }

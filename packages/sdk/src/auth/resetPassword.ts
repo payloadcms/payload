@@ -3,6 +3,8 @@ import type { AuthCollectionSlug, PayloadTypesShape } from 'payload'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromAuthSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type ResetPasswordOptions<
   T extends PayloadTypesShape,
   TSlug extends AuthCollectionSlug<T>,
@@ -34,7 +36,7 @@ export async function resetPassword<
     init,
     json: options.data,
     method: 'POST',
-    path: `/${options.collection}/reset-password`,
+    path: `/${encodePathSegment({ segment: options.collection })}/reset-password`,
   })
 
   return response.json()

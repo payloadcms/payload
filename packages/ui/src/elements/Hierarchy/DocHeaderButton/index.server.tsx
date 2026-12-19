@@ -4,8 +4,6 @@ import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { HierarchyButtonClient } from '../../../exports/client/index.js'
-import { FolderIcon } from '../../../icons/Folder/index.js'
-import { RenderServerComponent } from '../../RenderServerComponent/index.js'
 
 export type HierarchyButtonServerProps = {
   fieldName: string
@@ -18,34 +16,12 @@ export const HierarchyButton: React.FC<HierarchyButtonServerProps> = ({
   fieldName,
   hasMany,
   hierarchyCollectionSlug,
-  payload,
 }) => {
-  const hierarchyCollectionConfig = payload.config.collections.find(
-    (c) => c.slug === hierarchyCollectionSlug,
-  )
-  const hierarchyConfig =
-    hierarchyCollectionConfig?.hierarchy && typeof hierarchyCollectionConfig.hierarchy === 'object'
-      ? hierarchyCollectionConfig.hierarchy
-      : undefined
-  const IconComponent = hierarchyConfig?.admin.components.Icon
-
-  const icon =
-    !IconComponent || IconComponent === '@payloadcms/ui#FolderIcon' ? (
-      <FolderIcon size={16} />
-    ) : (
-      RenderServerComponent({
-        Component: IconComponent,
-        importMap: payload.importMap,
-        key: `hierarchy-icon-${hierarchyCollectionSlug}`,
-      })
-    )
-
   return (
     <HierarchyButtonClient
       fieldName={fieldName}
       hasMany={hasMany}
       hierarchyCollectionSlug={hierarchyCollectionSlug}
-      Icon={icon}
     />
   )
 }

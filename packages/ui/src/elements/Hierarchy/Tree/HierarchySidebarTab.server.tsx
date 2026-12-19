@@ -7,8 +7,6 @@ import React from 'react'
 
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports dir for proper client boundary
 import { HierarchySidebarTab } from '../../../exports/client/index.js'
-import { TagIcon } from '../../../icons/Tag/index.js'
-import { RenderServerComponent } from '../../RenderServerComponent/index.js'
 
 export type HierarchySidebarTabServerProps = {
   hierarchyCollectionSlug: string
@@ -37,24 +35,12 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
   let collectionSpecificOptions: { label: string; value: string }[] = []
   let baseFilter: null | Where = null
 
-  // Get collection config and render icon (outside try block - doesn't need async)
+  // Get collection config (outside try block - doesn't need async)
   const collectionConfig = payload.collections[hierarchyCollectionSlug]?.config
   const hierarchyConfig =
     collectionConfig?.hierarchy && typeof collectionConfig.hierarchy === 'object'
       ? collectionConfig.hierarchy
       : undefined
-
-  const IconComponent = hierarchyConfig?.admin?.components?.Icon
-  const icon = IconComponent ? (
-    RenderServerComponent({
-      clientProps: { size: 16, sizeVariant: 'small' },
-      Component: IconComponent,
-      importMap: payload.importMap,
-      key: `hierarchy-sidebar-icon-${hierarchyCollectionSlug}`,
-    })
-  ) : (
-    <TagIcon size={16} />
-  )
 
   try {
     // Get parentFieldName from config first (needed for URL parsing)
@@ -192,7 +178,6 @@ export const HierarchySidebarTabServer: React.FC<HierarchySidebarTabServerProps>
       baseFilter={baseFilter}
       collectionSpecificOptions={collectionSpecificOptions}
       hierarchyCollectionSlug={hierarchyCollectionSlug}
-      icon={icon}
       initialData={initialData}
       initialExpandedNodes={initialExpandedNodes}
       initialSelectedFilters={initialSelectedFilters}

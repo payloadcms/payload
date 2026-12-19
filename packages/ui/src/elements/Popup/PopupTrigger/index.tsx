@@ -68,7 +68,8 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
       event.preventDefault()
       return
     }
-    setActive(!active, false)
+    // Assistive technology can activate a button with a click and no keyboard event.
+    setActive(!active, event.detail === 0)
   }
 
   const handleKeyDown: React.KeyboardEventHandler = (e) => {

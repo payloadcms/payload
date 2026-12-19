@@ -11,7 +11,12 @@ export const Media: CollectionConfig = {
       name: 'testAdminThumbnail',
       type: 'text',
     },
-    createFolderField({ relationTo: folderSlug }),
+    createFolderField({
+      admin: {
+        condition: (data) => data?.testAdminThumbnail !== 'Hide Folder',
+      },
+      relationTo: folderSlug,
+    }),
   ],
   upload: {
     adminThumbnail: ({ doc }) => {

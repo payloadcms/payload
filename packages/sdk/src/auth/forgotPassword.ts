@@ -2,6 +2,8 @@ import type { AuthCollectionSlug, PayloadTypesShape } from 'payload'
 
 import type { PayloadSDK } from '../index.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type ForgotPasswordOptions<
   T extends PayloadTypesShape,
   TSlug extends AuthCollectionSlug<T>,
@@ -26,7 +28,7 @@ export async function forgotPassword<
     init,
     json: options.data,
     method: 'POST',
-    path: `/${options.collection}/forgot-password`,
+    path: `/${encodePathSegment({ segment: options.collection })}/forgot-password`,
   })
 
   return response.json()

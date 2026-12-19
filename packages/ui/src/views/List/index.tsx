@@ -368,8 +368,6 @@ export const renderListView = async (
   }
 
   // Resolve hierarchy data for the hierarchy list view.
-  let HierarchyIcon: React.ReactNode | undefined
-
   if (isHierarchyCollection && isHierarchyView) {
     // Extract typeFilter from searchParams (comma-separated list of collection slugs)
     const typeFilterParam = searchParams?.typeFilter
@@ -391,16 +389,6 @@ export const renderListView = async (
     })
 
     data = hierarchyData.childrenData
-
-    // Resolve hierarchy icon from collection config
-    const hierarchyConfig =
-      typeof collectionConfig.hierarchy === 'object' ? collectionConfig.hierarchy : undefined
-
-    HierarchyIcon = RenderServerComponent({
-      Component: hierarchyConfig?.admin?.components?.Icon,
-      importMap: payload.importMap,
-      key: `hierarchy-icon-${collectionSlug}`,
-    })
   }
 
   const renderedFilters = renderFilters(collectionConfig.fields, req.payload.importMap)
@@ -451,7 +439,6 @@ export const renderListView = async (
       documentURLs,
       groupedData,
       hierarchyData,
-      HierarchyIcon,
       queryPreset,
       queryPresetPermissions,
       renderedFilters,
