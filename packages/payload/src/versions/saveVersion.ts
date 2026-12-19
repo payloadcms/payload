@@ -87,6 +87,7 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
       result = await updateLatestVersion({
         id,
         collection,
+        draft,
         global,
         now,
         payload,

@@ -7,6 +7,7 @@ import {
 import fs from 'fs'
 import path from 'path'
 import {
+  APIError,
   createPayloadRequest,
   Forbidden,
   getFileByPath,
@@ -2778,6 +2779,200 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           collectionSlugs: [autosaveCollectionSlug],
           payload,
         })
+      })
+
+      test.describe('refused autosaves', () => {
+        const refusal = { message: 'Stale copy', status: 409 }
+
+        /** Creates a draft with an autosave version, so the next autosave updates that version in place. */
+        const createAutosavedDoc = async (payload: Payload) => {
+          const { id } = await payload.create({
+            collection: autosaveCollectionSlug,
+            data: { _status: 'draft', description: 'description', title: 'original' },
+            draft: true,
+            overrideAccess: true,
+          })
+
+          onTestFinished(async () => {
+            vi.restoreAllMocks()
+            await cleanupDocuments({ collectionSlugs: [autosaveCollectionSlug], payload })
+          })
+
+          const autosave = (title: string) =>
+            payload.update({
+              id,
+              autosave: true,
+              collection: autosaveCollectionSlug,
+              data: { title },
+              // On MongoDB, the transactions of nested autosaves would conflict with each other
+              disableTransaction: true,
+              draft: true,
+              overrideAccess: true,
+            })
+
+          await autosave('first autosave')
+
+          const getVersionTitles = async () => {
+            const { docs } = await payload.findVersions({
+              collection: autosaveCollectionSlug,
+              overrideAccess: true,
+              sort: 'createdAt',
+              where: { parent: { equals: id } },
+            })
+
+            return docs.map(({ version }) => version.title)
+          }
+
+          return { id, autosave, getVersionTitles }
+        }
+
+        test('should reject the autosave when updateVersion refuses it with an APIError', async ({
+          payload,
+        }) => {
+          const { autosave, getVersionTitles } = await createAutosavedDoc(payload)
+          const titlesBefore = await getVersionTitles()
+
+          vi.spyOn(payload.db, 'updateVersion').mockRejectedValueOnce(
+            new APIError(refusal.message, refusal.status),
+          )
+
+          await expect(autosave('refused autosave')).rejects.toMatchObject(refusal)
+          expect(await getVersionTitles()).toStrictEqual(titlesBefore)
+        })
+
+        test('should reject the autosave when it is refused after another request saved', async ({
+          payload,
+        }) => {
+          const { autosave, getVersionTitles } = await createAutosavedDoc(payload)
+
+          vi.spyOn(payload.db, 'updateVersion').mockImplementationOnce(async () => {
+            // This nested autosave reaches the real updateVersion and commits a newer version
+            await autosave('autosave of another request')
+            throw new APIError(refusal.message, refusal.status)
+          })
+
+          await expect(autosave('refused autosave')).rejects.toMatchObject(refusal)
+          expect(await getVersionTitles()).toContain('autosave of another request')
+          expect(await getVersionTitles()).not.toContain('refused autosave')
+        })
+
+        test('should reject the global autosave when updateGlobalVersion refuses it with an APIError', async ({
+          payload,
+          restClient,
+        }) => {
+          onTestFinished(() => {
+            vi.restoreAllMocks()
+          })
+
+          // The Local API has no autosave option for globals
+          const autosave = (title: string) =>
+            restClient.POST(`/globals/${autoSaveGlobalSlug}?autosave=true&draft=true`, {
+              body: JSON.stringify({ title }),
+            })
+
+          expect((await autosave('first autosave')).status).toBe(200)
+
+          const { totalDocs: versionsBefore } = await payload.countGlobalVersions({
+            global: autoSaveGlobalSlug,
+            overrideAccess: true,
+          })
+
+          vi.spyOn(payload.db, 'updateGlobalVersion').mockRejectedValueOnce(
+            new APIError(refusal.message, refusal.status),
+          )
+
+          const response = await autosave('refused autosave')
+
+          expect(response.status).toBe(refusal.status)
+          expect((await response.json()).errors[0].message).toBe(refusal.message)
+
+          const { totalDocs: versionsAfter } = await payload.countGlobalVersions({
+            global: autoSaveGlobalSlug,
+            overrideAccess: true,
+          })
+
+          expect(versionsAfter).toBe(versionsBefore)
+        })
+
+        test('should still save when updateVersion loses a race with a unique constraint violation', async ({
+          payload,
+        }) => {
+          const { autosave, getVersionTitles } = await createAutosavedDoc(payload)
+
+          // The error the SQL adapters throw when concurrent autosaves insert the same locale row
+          vi.spyOn(payload.db, 'updateVersion').mockRejectedValueOnce(
+            new ValidationError({
+              collection: autosaveCollectionSlug,
+              errors: [{ message: 'Value must be unique', path: '_parent_id' }],
+            }),
+          )
+
+          const result = await autosave('second autosave')
+
+          expect(result.title).toBe('second autosave')
+          expect(await getVersionTitles()).toContain('second autosave')
+        })
+
+        // These updates write the document before its version, so failing here would leave the two out of sync
+        for (const { name, args, expectedStatus } of [
+          { name: 'an unpublish', args: { unpublishAllLocales: true }, expectedStatus: 'draft' },
+          {
+            name: 'an unpublish sent as an autosave',
+            args: { autosave: true, unpublishAllLocales: true },
+            expectedStatus: 'draft',
+          },
+          {
+            name: 'an autosave that publishes',
+            args: { autosave: true, data: { _status: 'published' as const } },
+            expectedStatus: 'published',
+          },
+        ]) {
+          test(`should keep the document and its versions in sync when updateVersion refuses ${name}`, async ({
+            payload,
+          }) => {
+            const { id, autosave } = await createAutosavedDoc(payload)
+
+            if (expectedStatus === 'draft') {
+              await payload.update({
+                id,
+                collection: autosaveCollectionSlug,
+                data: { _status: 'published' },
+                overrideAccess: true,
+              })
+              await autosave('autosave over the published document')
+            }
+
+            const spy = vi
+              .spyOn(payload.db, 'updateVersion')
+              .mockRejectedValueOnce(new APIError(refusal.message, refusal.status))
+
+            await payload.update({
+              id,
+              collection: autosaveCollectionSlug,
+              data: {},
+              overrideAccess: true,
+              ...args,
+            })
+
+            expect(spy).toHaveBeenCalled()
+
+            const doc = await payload.findByID({
+              id,
+              collection: autosaveCollectionSlug,
+              overrideAccess: true,
+            })
+            const { docs: latestVersions } = await payload.findVersions({
+              collection: autosaveCollectionSlug,
+              overrideAccess: true,
+              where: { and: [{ parent: { equals: id } }, { latest: { equals: true } }] },
+            })
+
+            expect(doc._status).toBe(expectedStatus)
+            expect(latestVersions.map(({ version }) => version._status)).toStrictEqual([
+              expectedStatus,
+            ])
+          })
+        }
       })
     })
   })
