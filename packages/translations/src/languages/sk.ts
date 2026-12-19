@@ -521,6 +521,7 @@ export const skTranslations: DefaultTranslationsObject = {
     settings: 'Nastavenia',
     showAllLabel: 'Zobraziť všetky {{label}}',
     showHelpTooltips: 'Zobrazovať tipy a rady',
+    showingCurrentOfTotal: 'Zobrazené {{current}} z {{total}}',
     shownInTable: 'Zobrazené v tabuľke',
     showSidebar: 'Zobraziť bočný panel',
     skipToContent: 'Prejsť na obsah',

@@ -514,6 +514,7 @@ export const myTranslations: DefaultTranslationsObject = {
     settings: 'ဆက်တင်များ',
     showAllLabel: '{{label}} အားလုံး ပြပါ',
     showHelpTooltips: 'လမ်းညွှန် အကြံပြုချက်များကို ပြရန်',
+    showingCurrentOfTotal: '{{total}} ခုအနက် {{current}} ခုကို ပြသနေသည်',
     shownInTable: 'ဇယားတွင် ပြသထားသည်။',
     showSidebar: 'ဘေးဘက်လမ်းညွှန်ပြရန်',
     skipToContent: 'အကြောင်းအရာသို့ ကျော်သွားရန်',

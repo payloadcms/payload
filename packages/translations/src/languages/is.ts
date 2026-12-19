@@ -521,6 +521,7 @@ export const isTranslations: DefaultTranslationsObject = {
     settings: 'Stillingar',
     showAllLabel: 'Sýna allar {{label}}',
     showHelpTooltips: 'Sýna leiðbeiningar',
+    showingCurrentOfTotal: 'Sýni {{current}} af {{total}}',
     shownInTable: 'Sýnt í töflu',
     showSidebar: 'Sýna hliðarstiku',
     skipToContent: 'Fara beint í efni',

@@ -531,6 +531,7 @@ export const roTranslations: DefaultTranslationsObject = {
     settings: 'Setări',
     showAllLabel: 'Afișează toate {{eticheta}}',
     showHelpTooltips: 'Afișează sfaturi de utilizare',
+    showingCurrentOfTotal: 'Se afișează {{current}} din {{total}}',
     shownInTable: 'Afișat în tabel',
     showSidebar: 'Afișați bara laterală',
     skipToContent: 'Sari la conținut',

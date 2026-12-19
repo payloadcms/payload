@@ -523,6 +523,7 @@ export const rsTranslations: DefaultTranslationsObject = {
     settings: 'Podešavanja',
     showAllLabel: 'Прикажи све {{label}}',
     showHelpTooltips: 'Прикажи савете за коришћење',
+    showingCurrentOfTotal: 'Приказано {{current}} од {{total}}',
     shownInTable: 'Prikazano u tabeli',
     showSidebar: 'Prikaži bočnu traku',
     skipToContent: 'Пређи на садржај',

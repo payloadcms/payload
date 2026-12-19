@@ -537,6 +537,7 @@ export const deTranslations: DefaultTranslationsObject = {
     settings: 'Einstellungen',
     showAllLabel: 'Alle {{label}} anzeigen',
     showHelpTooltips: 'Anleitungstipps anzeigen',
+    showingCurrentOfTotal: '{{current}} von {{total}} angezeigt',
     shownInTable: 'In Tabelle angezeigt',
     showSidebar: 'Seitenleiste anzeigen',
     skipToContent: 'Zum Inhalt springen',

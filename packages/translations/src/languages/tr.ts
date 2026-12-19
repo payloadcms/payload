@@ -530,6 +530,7 @@ export const trTranslations: DefaultTranslationsObject = {
     settings: 'Ayarlar',
     showAllLabel: 'Tüm {{label}} göster',
     showHelpTooltips: 'Kullanım ipuçlarını göster',
+    showingCurrentOfTotal: '{{total}} sonuçtan {{current}} tanesi gösteriliyor',
     shownInTable: 'Tablo olarak gösterildi',
     showSidebar: 'Kenar çubuğunu göster',
     skipToContent: 'İçeriğe geç',
