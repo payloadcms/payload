@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execSync } from 'node:child_process'
 import os from 'node:os'
 
 import { getDependencies } from '../../index.js'
@@ -77,7 +77,11 @@ Operating System:
 
 const getBinaryVersion = (binaryName: string): string => {
   try {
-    return execFileSync(binaryName, ['--version']).toString().trim()
+    // npm, pnpm and yarn are .cmd files on Windows, which only run in a shell
+    return execSync(`${binaryName} --version`, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
   } catch {
     return 'N/A'
   }
