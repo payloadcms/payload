@@ -56,6 +56,105 @@ describe('buildSearchParam', () => {
     })
 
     expect(numbers).toEqual([7])
+
+    const leanNumbers = await queryJoinParents({
+      customIDType: 'number',
+      parents: [7, 8n, Number.NaN, '7'],
+      useBigIntForNumberIDs: true,
+    })
+
+    expect(leanNumbers).toEqual([7, 8n])
+  })
+
+  it('resolves a reversed multi-hop join query from the field that owns each edge', async () => {
+    const chapterQueries: unknown[] = []
+    const result = await buildSearchParam({
+      collectionSlug: 'books',
+      fields: [
+        { name: 'chapters', type: 'join', collection: 'chapters', on: 'book' },
+      ] as FlattenedField[],
+      incomingPath: 'chapters.author.name',
+      operator: 'exists',
+      parentIsLocalized: false,
+      payload: payloadWithModels({
+        authors: {
+          fields: [{ name: 'name', type: 'text' }] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            find: () => ({
+              lean: () => ({
+                select: async () => [{ _id: 'author-1' }],
+              }),
+            }),
+          },
+        },
+        books: { fields: [] },
+        chapters: {
+          fields: [
+            { name: 'author', type: 'relationship', relationTo: 'authors' },
+            { name: 'book', type: 'relationship', relationTo: 'books' },
+            { name: 'title', type: 'text' },
+          ] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            distinct: async (path: string, query: unknown) => {
+              chapterQueries.push({ path, query })
+              return ['book-1']
+            },
+            find: () => [],
+          },
+        },
+      }),
+      val: true,
+    })
+
+    expect(chapterQueries).toEqual([{ path: 'book', query: { author: { $in: ['author-1'] } } }])
+    expect(result).toMatchObject({ path: '_id', value: { $in: ['book-1'] } })
+  })
+
+  it('resolves an intermediate join through its backing relationship', async () => {
+    const authorQueries: unknown[] = []
+    const result = await buildSearchParam({
+      collectionSlug: 'articles',
+      fields: [{ name: 'author', type: 'relationship', relationTo: 'authors' }] as FlattenedField[],
+      incomingPath: 'author.chapters.title',
+      operator: 'exists',
+      parentIsLocalized: false,
+      payload: payloadWithModels({
+        articles: { fields: [] },
+        authors: {
+          customIDType: 'text',
+          fields: [
+            { name: 'chapters', type: 'join', collection: 'chapters', on: 'author' },
+          ] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            find: (query: unknown) => {
+              authorQueries.push(query)
+              return [{ _id: 'author-1' }]
+            },
+          },
+        },
+        chapters: {
+          fields: [
+            { name: 'author', type: 'relationship', relationTo: 'authors' },
+            { name: 'title', type: 'text' },
+          ] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            find: () => ({
+              lean: () => ({
+                select: async () => [{ _id: 'chapter-1', author: 'author-1' }],
+              }),
+            }),
+          },
+        },
+      }),
+      val: true,
+    })
+
+    expect(authorQueries).toEqual([{ _id: { $in: ['author-1'] } }])
+    expect(result).toMatchObject({ value: { $in: ['author-1'] } })
   })
 
   it('matches nested exists through an array relationship with $in', async () => {
@@ -102,9 +201,11 @@ describe('buildSearchParam', () => {
 const queryJoinParents = async ({
   customIDType,
   parents,
+  useBigIntForNumberIDs = false,
 }: {
   customIDType: 'number' | 'text'
   parents: unknown[]
+  useBigIntForNumberIDs?: boolean
 }) => {
   const result = await buildSearchParam({
     collectionSlug: 'books',
@@ -114,23 +215,26 @@ const queryJoinParents = async ({
     incomingPath: 'chapters.title',
     operator: 'exists',
     parentIsLocalized: false,
-    payload: payloadWithModels({
-      books: { customIDType, fields: [] },
-      chapters: {
-        fields: [
-          { name: 'title', type: 'text' },
-          { name: 'book', type: 'relationship', relationTo: 'books' },
-        ] as FlattenedField[],
-        model: {
-          buildQuery: async ({ where }: { where: unknown }) => where,
-          find: () => ({
-            lean: () => ({
-              select: async () => parents.map((book) => ({ _id: 'chapter', book })),
+    payload: payloadWithModels(
+      {
+        books: { customIDType, fields: [] },
+        chapters: {
+          fields: [
+            { name: 'title', type: 'text' },
+            { name: 'book', type: 'relationship', relationTo: 'books' },
+          ] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            find: () => ({
+              lean: () => ({
+                select: async () => parents.map((book) => ({ _id: 'chapter', book })),
+              }),
             }),
-          }),
+          },
         },
       },
-    }),
+      { useBigIntForNumberIDs },
+    ),
     val: true,
   })
 
@@ -145,10 +249,12 @@ const payloadWithModels = (
       fields: FlattenedField[]
       model?: {
         buildQuery: (args: { where: unknown }) => Promise<unknown>
+        distinct?: (path: string, query: unknown) => Promise<unknown[]>
         find: (...args: unknown[]) => unknown
       }
     }
   >,
+  { useBigIntForNumberIDs = false }: { useBigIntForNumberIDs?: boolean } = {},
 ): Payload => {
   const payload = {
     blocks: {},
@@ -157,7 +263,7 @@ const payloadWithModels = (
     db: {
       collections: {},
       payload: undefined as unknown as Payload,
-      useBigIntForNumberIDs: false,
+      useBigIntForNumberIDs,
     },
   } as Payload
 
