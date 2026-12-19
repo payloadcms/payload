@@ -220,6 +220,10 @@ In Next.js 15, add `--turbo` to your dev script to significantly speed up your l
 
 On TanStack Start there is no equivalent flag — it builds with [Vite](https://vite.dev), which already uses fast, esbuild-based dev transforms by default.
 
+### Admin fonts in Next.js
+
+During development, the published Next.js adapter loads Inter and Roboto Mono from local Fontsource packages. This lets the first admin page compile without waiting for Google Fonts. Production builds still use `next/font/google`.
+
 ### Externalize server packages during development
 
 Both Next.js and TanStack Start support the `devBundleServerPackages` option in `withPayload`. It defaults to `false`, allowing Node.js to load installed server-only packages directly instead of passing them through the framework's development transforms.

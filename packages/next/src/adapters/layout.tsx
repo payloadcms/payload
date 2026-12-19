@@ -1,6 +1,6 @@
+// eslint-disable-next-line payload/no-imports-from-self -- Resolve the development font entry through package conditions.
+import { fonts } from '@payloadcms/next/internal/fonts'
 import { RootLayout as UIRootLayout } from '@payloadcms/ui/layouts'
-// @ts-expect-error - TS6 NodeNext rejects deep imports into `next` (no `exports` field), but Next.js compiler requires this exact specifier
-import { Inter, Roboto_Mono } from 'next/font/google'
 import React from 'react'
 
 import { initAdminContext } from '../utilities/initAdminContext.js'
@@ -10,16 +10,6 @@ import { NextRouterAdapter } from './router.js'
 // treats `@payloadcms/ui` as external; any CSS import inside that package is invisible
 // to it, so the import must be reachable from within `packages/next/src/`.
 import '@payloadcms/ui/css/app.css'
-
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-family-sans',
-})
-
-const robotoMono = Roboto_Mono({
-  subsets: ['latin'],
-  variable: '--font-family-mono',
-})
 
 const nextDependencyChecks = {
   dependencyVersions: {
@@ -41,10 +31,7 @@ export const RootLayout = (props: Props) => (
   <UIRootLayout
     {...props}
     additionalDependencyChecks={nextDependencyChecks}
-    fonts={[
-      { className: inter.className, variable: inter.variable },
-      { className: robotoMono.className, variable: robotoMono.variable },
-    ]}
+    fonts={fonts}
     initAdminContext={initAdminContext}
     RouterAdapter={NextRouterAdapter}
   />
