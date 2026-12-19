@@ -1207,6 +1207,7 @@ export function entityToJSONSchema(
   retitleJsonValueDefinition(interfaceNameDefinitions, [
     title,
     ...(explicitInterfaceNames.get(interfaceNameDefinitions) ?? []),
+    ...rawTypeNamesFrom(typeStringDefinitions),
     ...[...interfaceNameDefinitions.keys()].filter((key) => key !== jsonValueDefinitionKey),
     ...schemaTitlesFrom([
       jsonSchema,
@@ -1912,7 +1913,7 @@ function rawTypeNamesFrom(typeStringDefinitions: Set<string>): Set<string> {
     [...typeStringDefinitions].flatMap((source) =>
       [
         ...source.matchAll(
-          /^\s*(?:export\s+)?(?:declare\s+)?(?:interface|type|enum|(?:abstract\s+)?class)\s+([\w$]+)/gm,
+          /^[ \t]*(?:export[ \t]+)?(?:default[ \t]+)?(?:declare[ \t]+)?(?:const[ \t]+)?(?:abstract[ \t]+)?(?:interface|type|enum|class)[ \t]+([\w$]+)/gm,
         ),
       ].flatMap(([, name]) => (name ? [name] : [])),
     ),
@@ -1920,11 +1921,34 @@ function rawTypeNamesFrom(typeStringDefinitions: Set<string>): Set<string> {
 }
 
 /**
+ * The name `json-schema-to-typescript` generates for a schema title: it
+ * strips accents, replaces characters that cannot appear in an identifier
+ * with word breaks, and PascalCases the result (`json-value` compiles to
+ * `JsonValue`). Mirrors its `toSafeString` so reserved titles match the
+ * generated names.
+ */
+function compilerNameForTitle(title: string): string {
+  const name = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/(^\s*[^a-z_$])|([^\w$])/gi, ' ')
+    .replace(/^_[a-z]/g, (match) => match.toUpperCase())
+    .replace(/_[a-z]/g, (match) => match.slice(1).toUpperCase())
+    .replace(/([\d$]+[a-z])/gi, (match) => match.toUpperCase())
+    .replace(/\s+([a-z])/gi, (match) => match.trim().toUpperCase())
+    .replace(/\s/g, '')
+  return name ? name[0]!.toUpperCase() + name.slice(1) : name
+}
+
+/**
  * Titles carried by schemas nested inside `node` — a json field's own schema
  * or an editor-returned schema can title itself `JsonValue` without an
  * `interfaceName`, and the compiler names the generated type after that
- * title. Data-bearing keywords are skipped: a `title` inside a default or
- * example value is data, not a schema title.
+ * title, so both the title and its compiler-normalized form are reserved.
+ * Data-bearing keywords are skipped at schema nodes: a `title` inside a
+ * default or example value is data, not a schema title. Entries inside
+ * schema maps (`properties`, `$defs`, ...) are schemas whatever they are
+ * named, so a property called `enum` still contributes its title.
  */
 function schemaTitlesFrom(
   node: unknown,
@@ -1943,6 +1967,19 @@ function schemaTitlesFrom(
     for (const [key, value] of Object.entries(node)) {
       if (key === 'title' && typeof value === 'string') {
         titles.add(value)
+        titles.add(compilerNameForTitle(value))
+      } else if (
+        key === 'properties' ||
+        key === 'patternProperties' ||
+        key === '$defs' ||
+        key === 'definitions' ||
+        key === 'dependentSchemas'
+      ) {
+        if (value && typeof value === 'object') {
+          for (const entrySchema of Object.values(value)) {
+            schemaTitlesFrom(entrySchema, titles, seen)
+          }
+        }
       } else if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') {
         schemaTitlesFrom(value, titles, seen)
       }

@@ -1990,6 +1990,8 @@ describe('configToJSONSchema', () => {
     'enum JsonValue { Editor }',
     'class JsonValue {}',
     'export abstract class JsonValue {}',
+    'export const enum JsonValue { Editor }',
+    'export default interface JsonValue { editor: true }',
   ])(
     'should not redeclare JsonValue when raw TypeScript declares it as %s',
     async (rawDeclaration) => {
@@ -2130,6 +2132,162 @@ describe('configToJSONSchema', () => {
     expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
     expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
     expect(compiled).toMatch(/customJson\?: JsonValue;/)
+    expect(compiled).not.toMatch(/JsonValue1/)
+  })
+
+  it('should retitle JsonValue away from raw names in entityToJSONSchema', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'metadata', type: 'json' },
+            {
+              name: 'customJson',
+              type: 'group',
+              interfaceName: 'PayloadJsonValue',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export type JsonValue = { editor: true }')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+    const sanitizedConfig = sanitizeConfig(config)
+    const definitions = new Map<string, JSONSchema4>()
+    const typeStringDefinitions = new Set<string>()
+    entityToJSONSchema(
+      sanitizedConfig,
+      sanitizedConfig.collections[0]!,
+      definitions,
+      'text',
+      typeStringDefinitions,
+    )
+
+    // Direct consumers append the raw declaration themselves, so the shared
+    // definition must avoid both it and the group's PayloadJsonValue.
+    expect([...typeStringDefinitions]).toContain('export type JsonValue = { editor: true }')
+    expect(definitions.get('payload.JsonValue')?.title).toBe('PayloadJsonValue1')
+  })
+
+  it('should reserve the compiler-normalized form of an inline schema title', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'metadata', type: 'json' },
+            {
+              name: 'customJson',
+              type: 'json',
+              jsonSchema: {
+                fileMatch: ['custom.json'],
+                schema: { title: 'json-value', type: 'object' },
+                uri: 'custom.json',
+              },
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export type JsonValue1 = { editor: true }')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+
+    const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const compiled = await compile(schema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    // The compiler names `json-value` as JsonValue, so the shared definition
+    // must not take that name either. The configured title stays as written.
+    expect(((schema.$defs?.posts as JSONSchema4).properties!.customJson as JSONSchema4).title).toBe(
+      'json-value',
+    )
+    expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
+    expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
+    expect(compiled).toMatch(/customJson\?: JsonValue;/)
+    expect(compiled).not.toMatch(/JsonValue1/)
+  })
+
+  it('should collect titles from keyword-named entries inside schema maps', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'metadata', type: 'json' },
+            {
+              name: 'customJson',
+              type: 'json',
+              jsonSchema: {
+                fileMatch: ['custom.json'],
+                schema: {
+                  type: 'object',
+                  properties: {
+                    enum: { title: 'JsonValue', type: 'object' },
+                  },
+                },
+                uri: 'custom.json',
+              },
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export type JsonValue1 = { editor: true }')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+
+    const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const compiled = await compile(schema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    // `enum` here is a property name, not the keyword, so its title counts.
+    expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
+    expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
     expect(compiled).not.toMatch(/JsonValue1/)
   })
 
