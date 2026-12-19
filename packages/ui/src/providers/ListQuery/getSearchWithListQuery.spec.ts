@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getSearchWithListQuery } from './getSearchWithListQuery.js'
+import { getSearchWithListQuery, shouldUpdateListQueryURL } from './getSearchWithListQuery.js'
 
 describe('getSearchWithListQuery', () => {
   it('should preserve route parameters while replacing list-owned parameters', () => {
@@ -57,5 +57,45 @@ describe('getSearchWithListQuery', () => {
     expect(search).toBe(
       '?view=all&columns=%5B%22title%22%2C%22updatedAt%22%5D&queryByGroup=%7B%22organization%22%3A%7B%22page%22%3A2%7D%7D',
     )
+  })
+})
+
+describe('shouldUpdateListQueryURL', () => {
+  const currentSearch = '?limit=10&sort=title'
+  const search = getSearchWithListQuery({
+    currentSearch,
+    query: { limit: 10, sort: 'title' },
+  })
+
+  it('should update when the target differs from the URL', () => {
+    expect(
+      shouldUpdateListQueryURL({
+        currentSearch,
+        query: { limit: 10, sort: 'title' },
+        search: '?limit=10&sort=-title',
+      }),
+    ).toBe(true)
+  })
+
+  it('should not update when the URL and the query already match the target', () => {
+    expect(
+      shouldUpdateListQueryURL({
+        currentSearch,
+        query: { limit: 10, sort: 'title' },
+        search,
+      }),
+    ).toBe(false)
+  })
+
+  it('should update when the URL matches the target but an earlier navigation is still pending', () => {
+    // The URL has not caught up with the previous request yet, so a change back
+    // to the URL's current value still has to be sent.
+    expect(
+      shouldUpdateListQueryURL({
+        currentSearch,
+        query: { limit: 10, sort: '-title' },
+        search,
+      }),
+    ).toBe(true)
   })
 })

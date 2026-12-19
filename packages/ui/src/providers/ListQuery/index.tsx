@@ -14,7 +14,7 @@ import { useRouteTransition } from '../../providers/RouteTransition/index.js'
 import { parseSearchParams } from '../../utilities/parseSearchParams.js'
 import { useRouter, useSearchParams } from '../RouterAdapter/index.js'
 import { ListQueryContext, ListQueryModifiedContext } from './context.js'
-import { getSearchWithListQuery } from './getSearchWithListQuery.js'
+import { getSearchWithListQuery, shouldUpdateListQueryURL } from './getSearchWithListQuery.js'
 import { mergeQuery } from './mergeQuery.js'
 import { sanitizeQuery } from './sanitizeQuery.js'
 
@@ -61,6 +61,11 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
 
   const [searchInput, setSearchInput] = useState(query?.search || '')
 
+  // The URL only reflects the last committed navigation, so remember the query
+  // we last requested. Two refinements in one pass then cannot drop the second
+  // change as a no-op against a stale URL.
+  const requestedQueryRef = useRef<ListQuery>(query)
+
   const refineListData = useCallback(
     async (incomingQuery: ListQuery, modified?: boolean) => {
       setModified(modified ?? true)
@@ -80,7 +85,14 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
           query: newQuery,
           updatedQuery: incomingQuery,
         })
-        if (window.location.search !== search) {
+        if (
+          shouldUpdateListQueryURL({
+            currentSearch: window.location.search,
+            query: requestedQueryRef.current,
+            search,
+            updatedQuery: incomingQuery,
+          })
+        ) {
           pendingUpdate = startRouteTransition(() => router.replace(search, { scroll: false }))
         }
       } else if (typeof onQueryChange === 'function') {
@@ -88,6 +100,7 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
       }
 
       setQuery(newQuery)
+      requestedQueryRef.current = newQuery
       await pendingUpdate
     },
     [
@@ -163,6 +176,7 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
 
     if (window.location.search !== search) {
       setQuery(newQuery)
+      requestedQueryRef.current = newQuery
       // Important: do not use router.replace here to avoid re-rendering.
       // Go through the adapter's replaceState so routers that observe history
       // mutations (e.g. TanStack) don't re-run their loader and double-load the
