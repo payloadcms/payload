@@ -75,6 +75,45 @@ describe('combineWhereConstraints', () => {
     })
   })
 
+  it('should preserve field constraints mixed with `and`/`or` keys', async () => {
+    // field key alongside `and`, combined as `and`
+    expect(
+      combineWhereConstraints(
+        [{ tenant: { equals: 'tenant-a' }, and: [{ status: { equals: 'published' } }] }],
+        'and',
+      ),
+    ).toEqual({
+      and: [{ status: { equals: 'published' } }, { tenant: { equals: 'tenant-a' } }],
+    })
+
+    // field key alongside `or`, combined as `or`
+    expect(
+      combineWhereConstraints(
+        [{ tenant: { equals: 'tenant-a' }, or: [{ status: { equals: 'published' } }] }],
+        'or',
+      ),
+    ).toEqual({
+      or: [{ status: { equals: 'published' } }, { tenant: { equals: 'tenant-a' } }],
+    })
+
+    // mixed constraint combined with a plain constraint keeps everything
+    expect(
+      combineWhereConstraints(
+        [
+          { tenant: { equals: 'tenant-a' }, and: [{ status: { equals: 'published' } }] },
+          { title: { contains: 'hello' } },
+        ],
+        'and',
+      ),
+    ).toEqual({
+      and: [
+        { status: { equals: 'published' } },
+        { tenant: { equals: 'tenant-a' } },
+        { title: { contains: 'hello' } },
+      ],
+    })
+  })
+
   it('should return an empty object when no constraints are provided', async () => {
     expect(combineWhereConstraints([], 'and')).toEqual({})
     expect(combineWhereConstraints([], 'or')).toEqual({})
