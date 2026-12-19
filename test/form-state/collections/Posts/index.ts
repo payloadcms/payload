@@ -164,6 +164,19 @@ export const PostsCollection: CollectionConfig = {
       options: ['allowed', 'excluded'],
     },
     {
+      name: 'validatePathArray',
+      type: 'array',
+      fields: [
+        {
+          name: 'validatePathText',
+          type: 'text',
+          // Echoes the `path` it receives so tests can compare onChange and submit validation
+          validate: (value, { path }) =>
+            value === 'echo path' ? `Received path: ${JSON.stringify(path)}` : true,
+        },
+      ],
+    },
+    {
       name: 'sortedBlocks',
       type: 'blocks',
       blocks: ['one', 'two', 'three'].map<Block>((slug) => ({
