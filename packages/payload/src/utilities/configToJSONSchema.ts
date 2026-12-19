@@ -1208,6 +1208,12 @@ export function entityToJSONSchema(
     title,
     ...(explicitInterfaceNames.get(interfaceNameDefinitions) ?? []),
     ...[...interfaceNameDefinitions.keys()].filter((key) => key !== jsonValueDefinitionKey),
+    ...schemaTitlesFrom([
+      jsonSchema,
+      [...interfaceNameDefinitions.entries()]
+        .filter(([key]) => key !== jsonValueDefinitionKey)
+        .map(([, definition]) => definition),
+    ]),
   ])
 
   return jsonSchema
@@ -1283,6 +1289,12 @@ export function entityToStandaloneJSONSchema({
     ...(explicitInterfaceNames.get(definitions) ?? []),
     ...[...definitions.keys()].filter((key) => key !== jsonValueDefinitionKey),
     ...(schema.title ? [schema.title] : []),
+    ...schemaTitlesFrom([
+      schema,
+      [...definitions.entries()]
+        .filter(([key]) => key !== jsonValueDefinitionKey)
+        .map(([, definition]) => definition),
+    ]),
   ])
 
   return {
@@ -1890,18 +1902,53 @@ function registerJsonValueDefinition(
 }
 
 /**
- * Names declared by raw TypeScript appended to `payload-types.ts`. Indented
- * declarations and `export declare` forms declare the same top-level names as
- * the plain form, so the scanner has to recognise them too.
+ * Names declared by raw TypeScript appended to `payload-types.ts`. Indented,
+ * unexported, `declare`, `enum` and `class` declarations declare the same
+ * top-level names as the plain exported form, so the scanner has to
+ * recognise them too.
  */
 function rawTypeNamesFrom(typeStringDefinitions: Set<string>): Set<string> {
   return new Set(
     [...typeStringDefinitions].flatMap((source) =>
-      [...source.matchAll(/^\s*export\s+(?:declare\s+)?(?:interface|type)\s+([\w$]+)/gm)].flatMap(
-        ([, name]) => (name ? [name] : []),
-      ),
+      [
+        ...source.matchAll(
+          /^\s*(?:export\s+)?(?:declare\s+)?(?:interface|type|enum|(?:abstract\s+)?class)\s+([\w$]+)/gm,
+        ),
+      ].flatMap(([, name]) => (name ? [name] : [])),
     ),
   )
+}
+
+/**
+ * Titles carried by schemas nested inside `node` — a json field's own schema
+ * or an editor-returned schema can title itself `JsonValue` without an
+ * `interfaceName`, and the compiler names the generated type after that
+ * title. Data-bearing keywords are skipped: a `title` inside a default or
+ * example value is data, not a schema title.
+ */
+function schemaTitlesFrom(
+  node: unknown,
+  titles: Set<string> = new Set(),
+  seen: WeakSet<object> = new WeakSet(),
+): Set<string> {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      schemaTitlesFrom(child, titles, seen)
+    }
+  } else if (node && typeof node === 'object') {
+    if (seen.has(node)) {
+      return titles
+    }
+    seen.add(node)
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'title' && typeof value === 'string') {
+        titles.add(value)
+      } else if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') {
+        schemaTitlesFrom(value, titles, seen)
+      }
+    }
+  }
+  return titles
 }
 
 /** The shared definition's title, avoiding every name already taken. */
@@ -2153,6 +2200,18 @@ export function configToJSONSchema(
       ),
       ...(jobsSchemas.definitions?.keys() ?? []),
       ...(selectInterfaceNames.get(interfaceNameDefinitions) ?? []),
+      // Inline titles too: a json field's own schema or an editor-returned
+      // schema titled `JsonValue` would otherwise push the shared
+      // definition to `JsonValue1`, duplicating a raw declaration of it.
+      ...schemaTitlesFrom([
+        entityDefinitions,
+        widgetSchemas.definitions,
+        [...interfaceNameDefinitions.entries()]
+          .filter(([key]) => key !== jsonValueDefinitionKey)
+          .map(([, definition]) => definition),
+        authOperationDefinitions,
+        [...(jobsSchemas.definitions?.values() ?? [])],
+      ]),
     ]),
   )
 

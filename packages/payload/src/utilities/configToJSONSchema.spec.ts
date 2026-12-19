@@ -1985,6 +1985,11 @@ describe('configToJSONSchema', () => {
   it.each([
     '  export type JsonValue = { editor: true }',
     'export declare interface JsonValue { editor: true }',
+    'type JsonValue = { editor: true }',
+    'declare type JsonValue = { editor: true }',
+    'enum JsonValue { Editor }',
+    'class JsonValue {}',
+    'export abstract class JsonValue {}',
   ])(
     'should not redeclare JsonValue when raw TypeScript declares it as %s',
     async (rawDeclaration) => {
@@ -2070,6 +2075,58 @@ describe('configToJSONSchema', () => {
     // The group owns JsonValue and the raw declaration owns JsonValue1, so the
     // shared definition must not take either name (the compiler would rename
     // it to JsonValue1 and duplicate the raw declaration).
+    expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
+    expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
+    expect(compiled).toMatch(/customJson\?: JsonValue;/)
+    expect(compiled).not.toMatch(/JsonValue1/)
+  })
+
+  it('should not collide with a raw JsonValue1 when an inline schema owns JsonValue', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'metadata', type: 'json' },
+            {
+              name: 'customJson',
+              type: 'json',
+              jsonSchema: {
+                fileMatch: ['custom.json'],
+                schema: { title: 'JsonValue', type: 'object' },
+                uri: 'custom.json',
+              },
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export type JsonValue1 = { editor: true }')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+
+    const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const compiled = await compile(schema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    // The inline schema owns JsonValue and the raw declaration owns
+    // JsonValue1, so the shared definition must not take either name (the
+    // compiler would rename it to JsonValue1 and duplicate the raw one).
     expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
     expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
     expect(compiled).toMatch(/customJson\?: JsonValue;/)
