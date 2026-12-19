@@ -37,7 +37,7 @@ export const RenderTitle: React.FC<RenderTitleProps> = (props) => {
 
   const title = titleFromProps || titleFromContext || fallback
 
-  const idAsTitle = title === id
+  const idAsTitle = id != null && title != null && String(title) === String(id)
 
   const showPlaceholder = !titleFromProps && isPlaceholder
 
@@ -69,7 +69,7 @@ export const RenderTitle: React.FC<RenderTitleProps> = (props) => {
     >
       {isInitializing ? (
         EmptySpace
-      ) : idAsTitle ? (
+      ) : idAsTitle && id != null ? (
         <IDLabel className={`${baseClass}__id`} id={id} />
       ) : docPath ? (
         <Link className={`${baseClass}__link`} href={docPath}>
