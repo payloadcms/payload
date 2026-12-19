@@ -13,7 +13,8 @@ type Args = {
   payload: Payload
   req?: PayloadRequest
   slug: string
-  where: Where
+  storageWhere?: Where
+  where?: Where
 }
 
 export const getLatestGlobalVersion = async ({
@@ -22,6 +23,7 @@ export const getLatestGlobalVersion = async ({
   locale,
   payload,
   req,
+  storageWhere,
   where,
 }: Args): Promise<{
   global: Document
@@ -40,7 +42,9 @@ export const getLatestGlobalVersion = async ({
         locale: locale || req?.locale || undefined,
         pagination: false,
         req,
-        where: { latest: { equals: true } },
+        where: storageWhere
+          ? combineQueries({ latest: { equals: true } }, storageWhere)
+          : { latest: { equals: true } },
       })
     ).docs[0]
   }
@@ -49,22 +53,24 @@ export const getLatestGlobalVersion = async ({
     slug,
     locale,
     req,
-    where,
+    where: storageWhere ? combineQueries(where ?? {}, storageWhere) : where,
   })
 
   const hasGlobalAccess = Boolean(global && Object.keys(global).length > 0)
 
-  const existingGlobal = hasWhereAccessResult(where)
-    ? await payload.db.findGlobal({
-        slug,
-        locale,
-        req,
-      })
-    : global
+  const existingGlobal =
+    where && hasWhereAccessResult(where)
+      ? await payload.db.findGlobal({
+          slug,
+          locale,
+          req,
+          where: storageWhere,
+        })
+      : global
   const globalExists = Boolean(existingGlobal && Object.keys(existingGlobal).length > 0)
   const latestVersionExists = Boolean(latestVersion)
 
-  if (latestVersion && hasWhereAccessResult(where)) {
+  if (latestVersion && where && hasWhereAccessResult(where)) {
     latestVersion = (
       await payload.db.findGlobalVersions({
         global: slug,
@@ -72,10 +78,13 @@ export const getLatestGlobalVersion = async ({
         locale: locale || req?.locale || undefined,
         pagination: false,
         req,
-        where: combineQueries(appendGlobalVersionToQueryKey(where), {
-          id: { equals: latestVersion.id },
-          latest: { equals: true },
-        }),
+        where: combineQueries(
+          combineQueries(appendGlobalVersionToQueryKey(where), {
+            id: { equals: latestVersion.id },
+            latest: { equals: true },
+          }),
+          storageWhere ?? {},
+        ),
       })
     ).docs[0]
   }

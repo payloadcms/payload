@@ -3,7 +3,8 @@ import type { ReactSelectOption } from '@payloadcms/ui'
 import type { ViewTypes } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
-import { ConfirmationModal, SelectInput, useModal, useTranslation } from '@payloadcms/ui'
+import { ConfirmationModal, SelectInput, useBranch, useModal, useTranslation } from '@payloadcms/ui'
+import { MAIN_BRANCH } from 'payload/shared'
 import React from 'react'
 
 import type {
@@ -30,6 +31,7 @@ export const TenantSelectorClient = ({
 }) => {
   const { entityType, hasAccessToAllTenants, modified, options, selectedTenantID, setTenant } =
     useTenantSelection()
+  const { activeBranch, setBranch } = useBranch()
   const { closeModal, openModal } = useModal()
   const { i18n, t } = useTranslation<
     PluginMultiTenantTranslations,
@@ -41,13 +43,16 @@ export const TenantSelectorClient = ({
 
   const switchTenant = React.useCallback(
     (option: ReactSelectOption | ReactSelectOption[] | undefined) => {
-      if (option && 'value' in option) {
-        setTenant({ id: option.value as string, refresh: true })
-      } else {
-        setTenant({ id: undefined, refresh: true })
+      const onBranch = activeBranch !== MAIN_BRANCH
+      setTenant({
+        id: option && 'value' in option ? (option.value as string) : undefined,
+        refresh: !onBranch,
+      })
+      if (onBranch) {
+        setBranch(MAIN_BRANCH)
       }
     },
-    [setTenant],
+    [activeBranch, setBranch, setTenant],
   )
 
   const onChange = React.useCallback(

@@ -3563,7 +3563,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
             overrideAccess: true,
           })
 
-                    expect(result.id).toStrictEqual(created.id)
+          expect(result.id).toStrictEqual(created.id)
 
           await payload.delete({
             id: created.id,

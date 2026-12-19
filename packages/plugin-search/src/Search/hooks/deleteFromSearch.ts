@@ -1,8 +1,14 @@
+import { isBranchProjectionActive } from 'payload'
+
 import type { DeleteFromSearch } from '../../types.js'
 
 export const deleteFromSearch: DeleteFromSearch =
   (pluginConfig) =>
   async ({ id, collection, req: { payload }, req }) => {
+    if (isBranchProjectionActive({ collectionSlug: collection.slug, req })) {
+      return
+    }
+
     const searchSlug = pluginConfig?.searchOverrides?.slug || 'search'
 
     try {

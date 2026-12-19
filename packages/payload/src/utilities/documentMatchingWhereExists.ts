@@ -6,9 +6,9 @@ import { isolateObjectProperty } from './isolateObjectProperty.js'
 export type DocumentMatchingWhereExistsArgs = {
   collection: string
   /**
-   * When true, matches documents in either their latest draft version or their persisted non-draft
-   * state. A versioned collection keeps draft data in `_versions`, while the main collection may
-   * still hold an earlier published value that a draft-only query would miss.
+   * When true, also matches documents whose value only exists in a draft version. A versioned
+   * collection keeps draft data in `_versions`, which the main-collection query — and the unique
+   * index — would miss.
    */
   draftsEnabled?: boolean
   /** Exclude this document, so a document does not conflict with itself on update. */
@@ -32,16 +32,18 @@ export const documentMatchingWhereExists = async ({
   shouldUseTransaction = false,
   where,
 }: DocumentMatchingWhereExistsArgs): Promise<boolean> => {
-  const queryReq = isolateObjectProperty(req, ['query', 'transactionID'])
-  queryReq.query = { ...req.query }
-
-  if (!shouldUseTransaction) {
-    delete queryReq.transactionID
-  }
-
   const includeTrashed = Boolean(req.payload.collections[collection]?.config.trash)
 
-  const findMatches = async (draft: boolean): Promise<boolean> => {
+  // Drafts can replace a field's value while the stored row still reserves the old value
+  // in a unique index. Check both representations before treating a value as available.
+  for (const draft of draftsEnabled ? [false, true] : [false]) {
+    const queryReq = isolateObjectProperty(req, ['query', 'transactionID'])
+
+    queryReq.query = { ...req.query }
+    if (!shouldUseTransaction) {
+      delete queryReq.transactionID
+    }
+
     const { docs } = await req.payload.find({
       collection,
       depth: 0,
@@ -56,12 +58,10 @@ export const documentMatchingWhereExists = async ({
       where,
     })
 
-    return docs.some((doc) => doc.id !== id)
+    if (docs.some((doc) => doc.id !== id)) {
+      return true
+    }
   }
 
-  if (draftsEnabled && (await findMatches(true))) {
-    return true
-  }
-
-  return findMatches(false)
+  return false
 }

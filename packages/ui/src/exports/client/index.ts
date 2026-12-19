@@ -613,3 +613,24 @@ export { LivePreviewWindow } from '../../elements/LivePreview/Window/index.js'
 
 export { DocumentRoot } from '../../layouts/Root/DocumentRoot.js'
 export type { DocumentRootProps, RootLayoutFont } from '../../layouts/Root/DocumentRoot.js'
+export { BranchSelector } from '../../elements/BranchSelector/index.js'
+export { BranchStatusCell } from '../../elements/Table/DefaultCell/fields/BranchStatus/index.js'
+export { ChangeSummary, type SummarizableChange } from '../../elements/ChangeSummary/index.js'
+export {
+  MergeBranchStoreProvider,
+  type MergeTarget,
+  useMergeBranch,
+} from '../../elements/MergeBranch/context.js'
+export { BranchProvider, useBranch, useShowBranchSelector } from '../../providers/Branch/index.js'
+export type { BranchContext, BranchOption } from '../../providers/Branch/index.js'
+export { BranchChangesPill } from '../../elements/DocumentHeader/Tabs/tabs/BranchChangesPill/index.js'
+export { type BranchChange, ChangedDocuments } from '../../views/Branch/ChangedDocuments/index.js'
+export { BranchChanges } from '../../views/Branch/BranchChanges/index.js'
+export { DiscardChangesButton } from '../../views/Branch/DiscardChangesButton/index.js'
+export { type MergeEvent, MergeLedger } from '../../views/Branch/MergeLedger/index.js'
+export { type ScheduledMerge, ScheduledMerges } from '../../views/Branch/ScheduledMerges/index.js'
+export { BranchManageView } from '../../views/Branch/Manage/index.js'
+export { MergeChangesButton } from '../../views/Branch/MergeChangesButton/index.js'
+export { MergeBranchModal } from '../../elements/MergeBranch/index.js'
+export { MergeBranchProvider } from '../../elements/MergeBranch/provider.js'
+export { BranchCell as VersionsBranchCell } from '../../views/Versions/cells/Branch/index.js'
