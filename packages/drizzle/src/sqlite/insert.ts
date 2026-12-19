@@ -8,7 +8,7 @@ export const insert: Insert = async function (
   // Here 'this' is not a parameter. See:
   // https://www.typescriptlang.org/docs/handbook/2/classes.html#this-parameters
   this: BaseSQLiteAdapter,
-  { db, onConflictDoUpdate, returningInOrder, tableName, values },
+  { db, onConflictDoNothing, onConflictDoUpdate, returningInOrder, tableName, values },
 ): Promise<Record<string, unknown>[]> {
   const table: SQLiteTable = this.tables[tableName]
 
@@ -18,6 +18,9 @@ export const insert: Insert = async function (
 
   const insertRows = (rows: typeof values) => {
     const query = db.insert(table).values(rows)
+    if (onConflictDoNothing) {
+      return query.onConflictDoNothing(onConflictDoNothing).returning()
+    }
     return onConflictDoUpdate
       ? query.onConflictDoUpdate(onConflictDoUpdate).returning()
       : query.returning()
