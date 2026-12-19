@@ -127,10 +127,12 @@ describe('Stripe deletion webhook', () => {
 
     await runHook('customers', 'document-2', 'cus_2')
     await runHook('members', 'document-1', 'cus_3')
+    // A replacement can reuse a custom document ID but have a different Stripe customer.
+    await runHook('customers', 'document-1', 'cus_4')
     req.context = {}
     await runHook('customers', 'document-1', 'cus_1')
 
-    expect(customers.retrieve.mock.calls).toEqual([['cus_2'], ['cus_3'], ['cus_1']])
+    expect(customers.retrieve.mock.calls).toEqual([['cus_2'], ['cus_3'], ['cus_4'], ['cus_1']])
     expect(customers.del.mock.calls).toEqual(customers.retrieve.mock.calls)
   })
 })
