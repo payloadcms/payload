@@ -31,6 +31,7 @@ import { removeDefaultLocalePublishOption } from './transforms/remove-default-lo
 import { removeGroupByTrue } from './transforms/remove-group-by-true/index.js'
 import { removeLexicalInternalDocToHref } from './transforms/remove-lexical-internal-doc-to-href/index.js'
 import { removeLocalizeStatusConfig } from './transforms/remove-localize-status-config/index.js'
+import { removeNestedDocsGenerateURL } from './transforms/remove-nested-docs-generate-url/index.js'
 import { removePublishSpecificLocale } from './transforms/remove-publish-specific-locale/index.js'
 import { removeSEOGenerateURL } from './transforms/remove-seo-generate-url/index.js'
 import { removeSEOHasGenerateFn } from './transforms/remove-seo-has-generate-fn/index.js'
@@ -80,6 +81,7 @@ export const transforms: Transform[] = [
   removeSEOGenerateURL,
   removeSEOHasGenerateFn,
   migratePreviewURLArgs,
+  removeNestedDocsGenerateURL,
   renameTypescriptSchemaToJsonSchema,
   renameExperimentalTableFeature,
 ]

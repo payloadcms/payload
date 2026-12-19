@@ -85,10 +85,10 @@ export const resaveChildren =
               collection,
               data: child,
               generateLabel: pluginConfig.generateLabel,
-              generateURL: pluginConfig.generateURL,
               overrideAccess: overrideBreadcrumbAccess,
               parentFieldName: pluginConfig.parentFieldSlug,
               req,
+              slugFieldName: pluginConfig.slugFieldSlug,
             }),
             depth: 0,
             draft: isDraft,
@@ -109,6 +109,8 @@ export const resaveChildren =
             400,
           )
         }
+
+        throw err
       }
     }
 
