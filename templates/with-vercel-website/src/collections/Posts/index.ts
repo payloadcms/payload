@@ -49,6 +49,7 @@ export const Posts: CollectionConfig = {
       description: true,
     },
   },
+  generateFrontendURL: ({ doc }) => (doc.slug ? `/posts/${encodeURIComponent(doc.slug)}` : null),
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {

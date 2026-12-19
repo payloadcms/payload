@@ -28,6 +28,7 @@ import { migrateStorageAdaptersToConfig } from './transforms/migrate-storage-ada
 import { migrateVersionsDefault } from './transforms/migrate-versions-default/index.js'
 import { removeDefaultLocalePublishOption } from './transforms/remove-default-locale-publish-option/index.js'
 import { removeGroupByTrue } from './transforms/remove-group-by-true/index.js'
+import { removeLexicalInternalDocToHref } from './transforms/remove-lexical-internal-doc-to-href/index.js'
 import { removeLocalizeStatusConfig } from './transforms/remove-localize-status-config/index.js'
 import { removePublishSpecificLocale } from './transforms/remove-publish-specific-locale/index.js'
 import { removeStorageAlwaysInsertFields } from './transforms/remove-storage-always-insert-fields/index.js'
@@ -72,6 +73,7 @@ export const transforms: Transform[] = [
   removeVersionsTrue,
   removePublishSpecificLocale,
   removeStorageAlwaysInsertFields,
+  removeLexicalInternalDocToHref,
   renameTypescriptSchemaToJsonSchema,
   renameExperimentalTableFeature,
 ]
