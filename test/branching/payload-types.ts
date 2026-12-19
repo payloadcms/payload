@@ -73,6 +73,7 @@ export interface Config {
     tags: Tag;
     'organized-docs': OrganizedDoc;
     'slug-drafts': SlugDraft;
+    redirects: Redirect;
     posts: Post;
     pages: Page;
     categories: Category;
@@ -110,6 +111,7 @@ export interface Config {
     tags: TagsSelect<false> | TagsSelect<true>;
     'organized-docs': OrganizedDocsSelect<false> | OrganizedDocsSelect<true>;
     'slug-drafts': SlugDraftsSelect<false> | SlugDraftsSelect<true>;
+    redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
@@ -162,6 +164,7 @@ export interface Config {
   user: User;
   jobs: {
     tasks: {
+      readPosts: TaskReadPosts;
       scheduleMerge: TaskScheduleMerge;
       inline: {
         input: unknown;
@@ -588,6 +591,27 @@ export interface PublicDoc {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects".
+ */
+export interface Redirect {
+  id: string;
+  from: string;
+  to: string;
+  _branch: string;
+  _branchDocID?: (string | null) | Redirect;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "max-versions-docs".
  */
 export interface MaxVersionsDoc {
@@ -806,7 +830,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'scheduleMerge';
+        taskSlug: 'inline' | 'readPosts' | 'scheduleMerge';
         taskID: string;
         input:
           | {
@@ -837,13 +861,13 @@ export interface PayloadJob {
           | boolean
           | null;
         parent?: {
-          taskSlug?: ('inline' | 'scheduleMerge') | null;
+          taskSlug?: ('inline' | 'readPosts' | 'scheduleMerge') | null;
           taskID?: string | null;
         };
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'scheduleMerge') | null;
+  taskSlug?: ('inline' | 'readPosts' | 'scheduleMerge') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processingUntil?: string | null;
@@ -904,6 +928,10 @@ export interface PayloadBranchChange {
     | ({
         relationTo: 'slug-drafts';
         value: string | SlugDraft;
+      } | null)
+    | ({
+        relationTo: 'redirects';
+        value: string | Redirect;
       } | null)
     | ({
         relationTo: 'posts';
@@ -1126,6 +1154,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'slug-drafts';
         value: string | SlugDraft;
+      } | null)
+    | ({
+        relationTo: 'redirects';
+        value: string | Redirect;
       } | null)
     | ({
         relationTo: 'posts';
@@ -1437,6 +1469,20 @@ export interface PublicDocsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects_select".
+ */
+export interface RedirectsSelect<T extends boolean = true> {
+  from?: T;
+  to?: T;
+  _branch?: T;
+  _branchDocID?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1919,6 +1965,7 @@ export interface CollectionQueryWidget {
       | 'tags'
       | 'organized-docs'
       | 'slug-drafts'
+      | 'redirects'
       | 'posts'
       | 'pages'
       | 'categories'
@@ -1962,6 +2009,7 @@ export interface ActivityWidget {
           | 'tags'
           | 'organized-docs'
           | 'slug-drafts'
+          | 'redirects'
           | 'posts'
           | 'pages'
           | 'categories'
@@ -1992,6 +2040,14 @@ export interface UploadDropzoneWidget {
     excludedCollections?: ('media' | 'versioned-media')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskReadPosts".
+ */
+export interface TaskReadPosts {
+  input?: unknown;
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
