@@ -273,8 +273,10 @@ export const buildFormState = async (
     state: formStateResult,
   }
 
+  let frontendURL: null | string | undefined
+
   if (returnFrontendURL) {
-    const frontendURL = await getFrontendURL({ collectionSlug, data, globalSlug, req })
+    frontendURL = await getFrontendURL({ collectionSlug, data, globalSlug, req })
 
     // Important: only set this when not null,
     // Otherwise it will travel through the network as `$undefined`
@@ -288,6 +290,7 @@ export const buildFormState = async (
       collectionSlug,
       config,
       data,
+      frontendURL,
       globalSlug,
       req,
     })
@@ -304,6 +307,7 @@ export const buildFormState = async (
       collectionSlug,
       config,
       data,
+      frontendURL,
       globalSlug,
       req,
     })

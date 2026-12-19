@@ -899,6 +899,29 @@ export const myPlugin = definePlugin<MyPluginOptions>({
 })
 ```
 
+### `locale` and `payload` removed from preview URL functions
+
+The `locale` argument of `admin.preview` and `admin.livePreview.url` has been removed. Use `req.locale` instead, which is a string. The deprecated `payload` argument of `admin.livePreview.url` has been removed too. Use `req.payload` instead:
+
+```diff
+  admin: {
+-   preview: (doc, { locale }) => `/${locale}/${doc.slug}`,
++   preview: (doc, { req }) => `/${req.locale}/${doc.slug}`,
+    livePreview: {
+-     url: ({ data, locale, payload }) => `/${locale.code}/${data.slug}`,
++     url: ({ data, req }) => `/${req.locale}/${data.slug}`,
+    },
+  },
+```
+
+The codemod migrates inline functions and lists the ones it can't, such as a function that reads `locale.label`:
+
+```sh
+npx @payloadcms/codemod --transform migrate-preview-url-args
+```
+
+Both functions also receive a new `frontendURL` argument with the URL returned by [`generateFrontendURL`](/docs/configuration/collections#frontend-url), so if the collection or global has it, you can build the preview URL from `frontendURL` instead.
+
 ### Admin routing is now framework-agnostic
 
 `@payloadcms/ui` no longer depends on `next` directly. Custom admin components (field components, custom views, plugins) that previously imported router hooks or the `Link` component from `next/*` must now import the framework-agnostic equivalents from `@payloadcms/ui`. Behavior is identical when running on Next.js — the `NextRouterAdapter` shipped by `@payloadcms/next` wires `next/navigation` hooks and `next/link` into the same context — but UI code can now also run on non-Next adapters such as TanStack Start without modification.
