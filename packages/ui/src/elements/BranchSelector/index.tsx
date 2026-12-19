@@ -24,14 +24,11 @@ import './index.css'
 const baseClass = 'branch-selector'
 
 /**
- * Switcher for the active content branch, sitting to the left of the breadcrumb
- * trail — everything after it is scoped to the branch it names.
- *
- * Renders nothing when branching is off, and nothing while `main` is the only
- * branch there is — until a branch exists there is nothing to switch to.
+ * Shows the active branch beside the breadcrumb, including on shared content
+ * where the selection is read-only.
  */
 export const BranchSelector: React.FC<{ className?: string }> = ({ className }) => {
-  const { activeBranch, branches, setBranch } = useBranch()
+  const { activeBranch, branches, selectorDisabled, setBranch } = useBranch()
   const showSelector = useShowBranchSelector()
   const { t } = useTranslation()
   const { openModal } = useModal()
@@ -111,6 +108,7 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
       <Combobox
         aria-label={t('branching:branches')}
         className={[baseClass, className].filter(Boolean).join(' ')}
+        disabled={selectorDisabled}
         entries={entries}
         // Pinned rather than listed, so both stay reachable no matter what the
         // search has filtered the list down to.
@@ -206,10 +204,11 @@ export const BranchSelector: React.FC<{ className?: string }> = ({ className }) 
             aria-label={`${t('branching:selectBranch')}: ${activeLabel}`}
             buttonStyle="secondary"
             className={`${baseClass}__trigger`}
-            extraButtonProps={{ onKeyDown }}
+            disabled={selectorDisabled}
             icon={<BranchIcon />}
             iconPosition="left"
             onClick={onClick}
+            onKeyDown={onKeyDown}
             selected={active}
             size="medium"
             {...ariaProps}

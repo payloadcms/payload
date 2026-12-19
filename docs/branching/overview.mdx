@@ -397,11 +397,81 @@ Content Branching supplies branch-aware content to these existing visual editing
 
 The Content Branching MVP does not support collections that define a custom `id` field. Branch copies need a separate physical ID, and Payload cannot generate one for every custom ID scheme.
 
-## Multi-tenant limitation
+## Branch scopes
 
-Content Branching and `@payloadcms/plugin-multi-tenant` are not supported together. Payload logs a warning when both are enabled. The warning does not add tenant isolation, and a custom field named `tenant` is not equivalent to the plugin.
+Applications and plugins can use `branching.scope` to make each branch belong to one site, workspace or other owner. Payload adds a required, immutable relationship to `payload-branches`. Use the same field name and target collection on each participating collection. Choose a name that doesn't conflict with a built-in branch field such as `name` or `status`.
 
-Do not enable both features in a production system that depends on tenant boundaries.
+For example, suppose each post has a single `site` relationship to `sites`, and users have a `sites` relationship with `hasMany: true`. A plugin can register a scope without depending on the Multi-Tenant Plugin.
+
+```ts
+import type { Plugin } from 'payload'
+
+export const siteBranches: Plugin = (config) => {
+  if (!config.branching) {
+    return config
+  }
+
+  const branching = config.branching === true ? {} : config.branching
+
+  return {
+    ...config,
+    branching: {
+      ...branching,
+      scope: {
+        collections: ['posts'],
+        field: { name: 'site', type: 'relationship', relationTo: 'sites' },
+        getAccessibleScopes: ({ req }) =>
+          (req.user?.sites ?? []).map((site) =>
+            typeof site === 'object' ? site.id : site,
+          ),
+        getCurrentScope: ({ req }) => req.headers.get('x-site'),
+        sharedContent: 'readOnly',
+      },
+    },
+  }
+}
+```
+
+- `getAccessibleScopes` returns the IDs the user may access. Return `[]` to deny all scopes or `null` to allow every scope. Branch and document access rules still apply. Scheduled merges recheck the scheduling user's access when the job runs and ignore the worker's selection.
+- `getCurrentScope` optionally selects one of those IDs for the current request. Both callbacks can be asynchronous. Use a selector your application controls and return `null` when nothing is selected. The Admin can infer a single available ID. In a custom Admin selector, call `const { setBranch } = useBranch()` from `@payloadcms/ui` during render. Call `setBranch('main')` when the selection changes.
+- `sharedContent` defaults to `'readOnly'`. Shared content includes native globals, excluded collections and collections without a matching single, stored, non-localized relationship. With `'main'`, writes to shared content immediately change main under normal access rules. Those writes cannot be discarded with the branch.
+- Supply one scope provider. Keep owner records available for the lifetime of their branches. For example, a plugin can reject deletion in the owner collection's `beforeDelete` hook while a branch references it.
+
+## Tenant-owned branches
+
+With the [Multi-Tenant Plugin](../plugins/multi-tenant) and `branching: true`, each branch belongs to one tenant. This integration is experimental. Test it on a fresh database. There is no automatic migration for existing branches, pending changes, scheduled jobs or merge history. An older plugin that triggers the unsupported combination warning does not enforce ownership.
+
+The Admin shows `main` with the branch selector disabled until you select a tenant or Payload can infer your only tenant. When you edit shared content, the selector keeps showing the active branch and is disabled. Return to a collection list or the dashboard to switch branches. Switching tenants returns you to `main`.
+
+The plugin supplies `branching.scope` automatically. The default ownership field is `tenant`. If you set `tenantField: { name: 'site' }`, use `site` on both your content and the branch record. The following Local API example uses that custom name.
+
+```ts
+const release = await payload.create({
+  collection: 'payload-branches',
+  data: { name: 'alpha-summer-menu', site: alpha.id },
+  overrideAccess: false,
+  user,
+})
+
+const menus = await payload.find({
+  branch: release.name,
+  collection: 'menus',
+  overrideAccess: false,
+  user,
+})
+```
+
+Branch names are globally unique and immutable. A duplicate name can reveal that the name is taken. The owner cannot change. The plugin's tenant membership and `userHasAccessToAllTenants` rules apply alongside your branch access functions. A tenant cookie can narrow the selection. It cannot grant access.
+
+| Content                                                                                                        | On a tenant branch                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plugin collections with a single tenant relationship, including `isGlobal` collections                         | Read and edit the owner's documents, including inherited documents from `main`. Even an administrator cannot add another tenant's changes.                                              |
+| Native globals, collections outside the plugin, excluded content and collections with a `hasMany` tenant field | Read the current value from `main` under normal read access. Switch to `main` to make changes. This applies to the entire `hasMany` collection even if one document has a single owner. |
+| Tenant and user records                                                                                        | Manage on `main`. Delete the tenant's branches, including closed branches, before deleting the tenant.                                                                                  |
+
+For example, preview a tenant's proposed menu alongside the shared site header. Editing the header on `main` changes what the preview shows immediately. Merging the menu leaves the header alone.
+
+The Admin supplies the branch ID when scheduling a merge. If you queue `scheduleMerge` directly, include `branchID: String(release.id)` alongside the branch name and scheduling user. The worker checks the branch ID and the user's current access when the job runs.
 
 ## Search plugin limitation
 
@@ -420,6 +490,6 @@ The current implementation does not include:
 - automatic repair of unknown, recovery-failed, or cleanup-failed outcomes
 - import/export migration to branch-aware batch processing
 - collections with custom IDs
-- multi-tenant plugin compatibility
+- releases spanning multiple tenants
 - branch-specific search results
 - a native Figma integration
