@@ -32,7 +32,7 @@ const pluginConfig: StripePluginConfig = {
 const createWebhook = (logs = true) => {
   const payload = {
     delete: vi.fn<(args: { context: RequestContext }) => Promise<void>>(),
-    findOne: async () => ({ id: 'document-1' }),
+    findOne: vi.fn().mockResolvedValue({ id: 'document-1' }),
     logger: { error: vi.fn(), info: vi.fn() },
   }
   const handle = () =>
@@ -72,6 +72,18 @@ describe('Stripe deletion webhook', () => {
     )
     expect(deleted.mock.invocationCallOrder[0]).toBeLessThan(
       payload.logger.info.mock.invocationCallOrder.at(-1)!,
+    )
+  })
+
+  it('should report a failed lookup even when sync logs are off', async () => {
+    const { handle, payload } = createWebhook(false)
+    payload.findOne.mockRejectedValue(new Error('lookup failed'))
+
+    await handle()
+
+    expect(payload.delete).not.toHaveBeenCalled()
+    expect(payload.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining("Stripe event 'evt_1': lookup failed"),
     )
   })
 
