@@ -444,6 +444,8 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
       const sanitizedBlock = block
 
       if (sanitizedBlock._sanitized === true) {
+        // Blocks reused across dev reloads are already sanitized, but must still be kept in the config
+        config.blocks.push(flattenBlock({ block: sanitizedBlock }))
         continue
       }
       sanitizedBlock._sanitized = true

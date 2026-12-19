@@ -238,4 +238,24 @@ describe('sanitizeConfig', () => {
       locales: [],
     })
   })
+
+  it('should keep top-level blocks when an already sanitized config is sanitized again', () => {
+    const config: Config = {
+      ...configDefaults,
+      blocks: [
+        {
+          slug: 'hero',
+          fields: [{ name: 'title', type: 'text' }],
+        },
+      ],
+    }
+
+    const firstPass = sanitizeConfig(config)
+    const fieldsAfterFirstPass = firstPass.blocks[0]!.fields.length
+
+    const secondPass = sanitizeConfig(config)
+
+    expect(secondPass.blocks.map(({ slug }) => slug)).toEqual(['hero'])
+    expect(secondPass.blocks[0]!.fields).toHaveLength(fieldsAfterFirstPass)
+  })
 })
