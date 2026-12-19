@@ -122,7 +122,21 @@ export function sqliteAdapter(args: Args): DatabaseAdapterObj<SQLiteAdapter> {
       statements: string[]
     }) => {
       return statements
-        .map((statement) => `${sqlExecute}${statement?.replaceAll('`', '\\`')}\`)`)
+        .flatMap((statement) => {
+          const execute = `${sqlExecute}${statement?.replaceAll('`', '\\`')}\`)`
+          if (!/^PRAGMA\s+foreign_keys\s*=\s*OFF(?:\s*;)?$/i.test(statement.trim())) {
+            return [execute]
+          }
+
+          // SQLite silently ignores this PRAGMA within a transaction. Dropping the
+          // original table with foreign keys still enabled can cascade into child tables.
+          return [
+            execute,
+            'if (String((await db.run(sql`PRAGMA foreign_keys;`)).rows[0]?.foreign_keys) !== "0") {',
+            '  throw new Error("SQLite could not disable foreign keys for this table rebuild. Run the migration with transactionOptions: false.")',
+            '}',
+          ]
+        })
         .join('\n')
     }
 
