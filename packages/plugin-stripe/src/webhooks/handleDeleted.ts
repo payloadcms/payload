@@ -62,15 +62,13 @@ export const handleDeleted: HandleDeleted = async (args) => {
         }
 
         try {
-          // eslint-disable-next-line @typescript-eslint/no-floating-promises
-          payload.delete({
+          await payload.delete({
             id: foundDoc.id,
             collection: collectionSlug,
+            context: { skipStripeDelete: true },
             overrideAccess: true,
           })
 
-          // NOTE: the `afterDelete` hook will trigger, which will attempt to delete the document from Stripe and safely error out
-          // There is no known way of preventing this from happening. In other hooks we use the `skipSync` field, but here the document is already deleted.
           if (logs) {
             payload.logger.info(
               `- ✅ Successfully deleted Payload document with ID: '${foundDoc.id}'.`,

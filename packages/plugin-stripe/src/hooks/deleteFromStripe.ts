@@ -19,6 +19,10 @@ export type CollectionAfterDeleteHookWithArgs = (
 export const deleteFromStripe: CollectionAfterDeleteHookWithArgs = async (args) => {
   const { collection, doc, pluginConfig, req } = args
 
+  if (req.context.skipStripeDelete) {
+    return
+  }
+
   const { logs, sync } = pluginConfig || {}
 
   const { payload } = req
