@@ -78,6 +78,9 @@ const PublicReadabilityAccess: FieldAccess = ({ req: { user }, siblingData }) =>
 }
 
 export const requestHeaders = new Headers({ authorization: 'Bearer testBearerToken' })
+
+/** Counts how often the `restrictedField` afterRead hook runs, to assert it is skipped without read access. */
+export const restrictedFieldAfterReadCalls = { count: 0 }
 let inheritedReadVersionsAllowedID: number | string | undefined
 let inheritedReadVersionsAllowedVersionID: number | string | undefined
 
@@ -221,6 +224,13 @@ export const getConfig: () => Partial<Config> = () => ({
           access: {
             read: () => false,
             update: () => false,
+          },
+          hooks: {
+            afterRead: [
+              () => {
+                restrictedFieldAfterReadCalls.count += 1
+              },
+            ],
           },
         },
         {

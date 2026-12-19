@@ -189,7 +189,7 @@ notifying them about changes in their membership benefits.
 ### afterRead
 
 The `afterRead` hook is invoked after a field value is read from the database. This is ideal for formatting or
-transforming the field data for output.
+transforming the field data for output. It does not run when the field's read access denies the current user.
 
 ```ts
 import type { Field } from 'payload'
