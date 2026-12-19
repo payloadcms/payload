@@ -5,7 +5,10 @@ import {
   type Operation,
   type PayloadRequest,
   type SanitizedConfig,
+  type WithFrontendURL,
 } from 'payload'
+
+import { getFrontendURL } from './getFrontendURL.js'
 
 /**
  * Multi-level check to determine whether live preview is enabled on a collection or global.
@@ -43,6 +46,7 @@ export const handlePreview = async ({
   collectionSlug,
   config,
   data,
+  frontendURL: frontendURLFromArgs,
   globalSlug,
   operation,
   req,
@@ -53,7 +57,7 @@ export const handlePreview = async ({
   globalSlug?: string
   operation?: Operation
   req: PayloadRequest
-}): Promise<{
+} & Partial<WithFrontendURL>): Promise<{
   isPreviewEnabled?: boolean
   previewURL?: string
 }> => {
@@ -78,7 +82,15 @@ export const handlePreview = async ({
 
   if (typeof generatePreviewURL === 'function' && operation !== 'create') {
     try {
-      const result = await generatePreviewURL(data, { locale: req.locale, req, token })
+      const frontendURL =
+        frontendURLFromArgs === undefined
+          ? await getFrontendURL({ collectionSlug, data, globalSlug, req })
+          : frontendURLFromArgs
+      const result = await generatePreviewURL(data, {
+        frontendURL,
+        req,
+        token,
+      })
 
       if (typeof result === 'string') {
         previewURL = result

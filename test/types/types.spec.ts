@@ -95,7 +95,7 @@ import {
 } from '@payloadcms/richtext-lexical'
 import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext'
 import { PayloadSDK } from '@payloadcms/sdk'
-import payload from 'payload'
+import payload, { generateFrontendURL } from 'payload'
 import { describe, expect, test } from 'tstyche'
 
 import type {
@@ -110,7 +110,7 @@ import type {
   SerializedListItemNode as GenLI,
   SerializedLinkNode as GenLink,
   SerializedListNode as GenList,
-  LexicalNodes_AC598A10 as GenNodeUnion,
+  LexicalNodes_A5EF17B3 as GenNodeUnion,
   SerializedParagraphNode as GenParagraph,
   SerializedQuoteNode as GenQuote,
   SerializedTabNode as GenTab,
@@ -971,21 +971,36 @@ describe('Types testing', () => {
 
   describe('generateFrontendURL', () => {
     test('should type doc from the collection slug', () => {
-      expect(payload.generateFrontendURL).type.toBeCallableWith({
+      expect(generateFrontendURL).type.toBeCallableWith({
         collection: 'posts',
         doc: { title: 'Title' },
+        payload,
       })
-      expect(payload.generateFrontendURL).type.not.toBeCallableWith({
+      expect(generateFrontendURL).type.not.toBeCallableWith({
         collection: 'posts',
         doc: { title: 1 },
+        payload,
       })
     })
 
     test('should type doc from the global slug', () => {
-      expect(payload.generateFrontendURL).type.toBeCallableWith({ doc: {}, global: 'menu' })
-      expect(payload.generateFrontendURL).type.not.toBeCallableWith({
+      expect(generateFrontendURL).type.toBeCallableWith({ doc: {}, global: 'menu', payload })
+      expect(generateFrontendURL).type.not.toBeCallableWith({
         doc: { text: 1 },
         global: 'menu',
+        payload,
+      })
+    })
+
+    test('should take either payload or a full req', () => {
+      const req = {} as PayloadRequest
+
+      expect(generateFrontendURL).type.toBeCallableWith({ collection: 'posts', doc: {}, req })
+      expect(generateFrontendURL).type.not.toBeCallableWith({ collection: 'posts', doc: {} })
+      expect(generateFrontendURL).type.not.toBeCallableWith({
+        collection: 'posts',
+        doc: {},
+        req: {} as Partial<PayloadRequest>,
       })
     })
 
