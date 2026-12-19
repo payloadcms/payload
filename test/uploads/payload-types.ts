@@ -206,6 +206,7 @@ export type LexicalNodes_281C11F8 =
   | SerializedUploadNode<'media-with-image-size-admin-props'>
   | SerializedUploadNode<'prefix-media'>
   | SerializedUploadNode<'file-access-media'>
+  | SerializedUploadNode<'upload-with-rows'>
   | SerializedUploadNode<'media-with-fields'>
   | SerializedQuoteNode<LexicalNodes_281C11F8>
   | SerializedListNode<LexicalNodes_281C11F8>
@@ -312,6 +313,7 @@ export interface Config {
     'media-with-image-size-admin-props': MediaWithImageSizeAdminProp;
     'prefix-media': PrefixMedia;
     'file-access-media': FileAccessMedia;
+    'upload-with-rows': UploadWithRow;
     'media-with-fields': MediaWithField;
     'payload-kv': PayloadKv;
     users: User;
@@ -389,6 +391,7 @@ export interface Config {
     'media-with-image-size-admin-props': MediaWithImageSizeAdminPropsSelect<false> | MediaWithImageSizeAdminPropsSelect<true>;
     'prefix-media': PrefixMediaSelect<false> | PrefixMediaSelect<true>;
     'file-access-media': FileAccessMediaSelect<false> | FileAccessMediaSelect<true>;
+    'upload-with-rows': UploadWithRowsSelect<false> | UploadWithRowsSelect<true>;
     'media-with-fields': MediaWithFieldsSelect<false> | MediaWithFieldsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -3736,6 +3739,52 @@ export interface FileAccessMedia {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "upload-with-rows".
+ */
+export interface UploadWithRow {
+  id: string;
+  title?: string | null;
+  notes?:
+    | {
+        text?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media-with-fields".
  */
 export interface MediaWithField {
@@ -4352,6 +4401,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'file-access-media';
         value: string | FileAccessMedia;
+      } | null)
+    | ({
+        relationTo: 'upload-with-rows';
+        value: string | UploadWithRow;
       } | null)
     | ({
         relationTo: 'media-with-fields';
@@ -7481,6 +7534,47 @@ export interface FileAccessMediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "upload-with-rows_select".
+ */
+export interface UploadWithRowsSelect<T extends boolean = true> {
+  title?: T;
+  notes?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media-with-fields_select".
  */
 export interface MediaWithFieldsSelect<T extends boolean = true> {
@@ -8036,6 +8130,7 @@ export interface CollectionQueryWidget {
       | 'media-with-image-size-admin-props'
       | 'prefix-media'
       | 'file-access-media'
+      | 'upload-with-rows'
       | 'media-with-fields'
       | 'users';
     where?:
@@ -8128,6 +8223,7 @@ export interface ActivityWidget {
           | 'media-with-image-size-admin-props'
           | 'prefix-media'
           | 'file-access-media'
+          | 'upload-with-rows'
           | 'media-with-fields'
           | 'users'
         )[]
@@ -8203,6 +8299,7 @@ export interface UploadDropzoneWidget {
           | 'media-with-image-size-admin-props'
           | 'prefix-media'
           | 'file-access-media'
+          | 'upload-with-rows'
           | 'media-with-fields'
         )[]
       | null;

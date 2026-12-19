@@ -239,6 +239,11 @@ export type ADD_ROW = {
 
 export type MERGE_SERVER_STATE = {
   acceptValues?: boolean
+  /**
+   * The field state when a save started. Server values replace only the paths not edited since,
+   * so edits made while the save ran stay as unsaved changes.
+   */
+  keepEditsSince?: FormState
   prevStateRef?: React.RefObject<FormState>
   serverState: FormState
   type: 'MERGE_SERVER_STATE'
