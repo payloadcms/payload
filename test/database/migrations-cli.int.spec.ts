@@ -2,6 +2,10 @@
  * Verifies that predefined migrations are correctly imported and created through the CLI.
  * This remains separate from the main database test file to limit connection-pool contention.
  */
+import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
+
+import { beginTransaction } from '@payloadcms/drizzle'
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -23,6 +27,93 @@ test.suite('migrations CLI', { config: './config.ts' }, () => {
   test.beforeEach(() => {
     removeFiles(migrationDir)
   })
+
+  test.options(
+    'should preserve SQLite child rows when a generated rebuild cannot disable foreign keys',
+    { db: (adapter) => adapter === 'sqlite' },
+    async ({ payload }) => {
+      const db = payload.db as SQLiteAdapter
+      const originalSchema = db.schema
+      const originalDir = db.migrationDir
+      const originalBeginTransaction = db.beginTransaction
+      const originalTransactionOptions = db.transactionOptions
+      const directory = fs.mkdtempSync(path.join(dirname, 'rebuild-migration-'))
+
+      const tables = (numericRating: boolean) => {
+        const versions = sqliteTable('migration_versions', {
+          id: integer('id').primaryKey(),
+          rating: numericRating ? integer('rating') : text('rating'),
+        })
+        const locales = sqliteTable('migration_version_locales', {
+          id: integer('id').primaryKey(),
+          title: text('title').notNull(),
+          versionID: integer('version_id')
+            .notNull()
+            .references(() => versions.id, { onDelete: 'cascade' }),
+        })
+        return { locales, versions }
+      }
+
+      try {
+        const { generateDrizzleJson, generateMigration } = await db.requireDrizzleKit()
+        const oldTables = tables(false)
+        const from = await generateDrizzleJson(originalSchema)
+        const before = await generateDrizzleJson({ ...originalSchema, ...oldTables })
+        for (const statement of await generateMigration(from, before)) {
+          await db.client.execute(statement)
+        }
+        await db.client.execute("INSERT INTO migration_versions VALUES (1, '7')")
+        await db.client.execute(
+          "INSERT INTO migration_version_locales (id, title, version_id) VALUES (42, 'draft', 1)",
+        )
+
+        db.migrationDir = directory
+        db.schema = { ...originalSchema, ...tables(true) }
+        fs.writeFileSync(
+          path.join(directory, '20260101_000000_baseline.json'),
+          JSON.stringify(before),
+        )
+        const migration = await db.createMigration({ migrationName: 'rebuild', payload })
+        expect(migration.created).toBe(true)
+
+        db.beginTransaction = beginTransaction
+        db.transactionOptions = { behavior: 'immediate' }
+        const rejected = await db
+          .migrate({ forceAcceptWarning: true })
+          .catch((error: unknown) => error)
+        const localizedVersions = () =>
+          db.client.execute('SELECT id, title, version_id FROM migration_version_locales')
+        expect((await localizedVersions()).rows).toEqual([
+          { id: 42, title: 'draft', version_id: 1 },
+        ])
+        expect(rejected).toEqual(
+          expect.objectContaining({ message: expect.stringContaining('transactionOptions') }),
+        )
+        expect((await db.client.execute('SELECT rating FROM migration_versions')).rows).toEqual([
+          { rating: '7' },
+        ])
+
+        db.beginTransaction = originalBeginTransaction
+        db.transactionOptions = originalTransactionOptions
+        const result = await db.migrate({ forceAcceptWarning: true })
+        expect(result.migrated).toHaveLength(1)
+        expect((await db.client.execute('SELECT rating FROM migration_versions')).rows).toEqual([
+          { rating: 7 },
+        ])
+        expect((await localizedVersions()).rows).toEqual([
+          { id: 42, title: 'draft', version_id: 1 },
+        ])
+        expect((await db.client.execute('PRAGMA foreign_keys')).rows[0]?.foreign_keys).toBe(1)
+        expect((await db.client.execute('PRAGMA foreign_key_check')).rows).toEqual([])
+      } finally {
+        db.beginTransaction = originalBeginTransaction
+        db.transactionOptions = originalTransactionOptions
+        db.schema = originalSchema
+        db.migrationDir = originalDir
+        removeFiles(directory)
+      }
+    },
+  )
 
   test('should create migration from external file path via CLI (plugin predefined migration)', async ({
     cli,
