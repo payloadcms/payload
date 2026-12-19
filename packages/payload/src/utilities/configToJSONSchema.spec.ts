@@ -8,6 +8,7 @@ import type { Block, BlocksField, JSONField, RichTextField } from '../fields/con
 import { sanitizeConfig } from '../config/sanitize.js'
 import {
   configToJSONSchema,
+  entityToJSONSchema,
   entityToStandaloneJSONSchema,
   fieldsToJSONSchema,
   registerBlockInterface,
@@ -1562,12 +1563,14 @@ describe('configToJSONSchema', () => {
     // @ts-expect-error partial config
     const config: Config = {
       collections: [
+        { slug: 'users', auth: true, fields: [] },
         { slug: 'posts', fields: [{ name: 'metadata', type: 'json' }] },
         { slug: 'media', fields: [], upload: true },
       ],
     }
 
-    const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const sanitizedConfig = sanitizeConfig(config)
+    const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
     const compiled = await compile(schema, 'Config', {
       bannerComment: '',
       style: { singleQuote: true },
@@ -1577,14 +1580,36 @@ describe('configToJSONSchema', () => {
 
     // The generated types must not type JSON fields as `unknown`: TanStack
     // Start's createServerFn serialisability check rejects it (fixes #19783).
-    // (Other interfaces still contain pre-existing `[k: string]: unknown`
-    // shapes, e.g. auth operations and session metadata — out of scope here,
-    // they are not document types a server function returns.)
+    // That includes the auth document: session metadata is an object-or-null
+    // of JSON values, and posts carry populated createdBy/updatedBy users.
     const postInterface = compiled.slice(compiled.indexOf('export interface Post {'))
+    const userInterface = compiled.slice(compiled.indexOf('export interface User {'))
     expect(compiled).toContain('JsonValue')
     expect(postInterface).toMatch(/metadata\?: JsonValue/)
     expect(compiled).toMatch(/encoding\?: \{\s*\[k: string\]: JsonValue;?\s*\}/)
     expect(postInterface.slice(0, postInterface.indexOf('\n}'))).not.toContain('unknown')
+    expect(postInterface).toMatch(/createdBy\?: \{[^}]*value: string \| User/)
+    expect(postInterface).toMatch(/updatedBy\?: \{[^}]*value: string \| User/)
+    expect(userInterface.slice(0, userInterface.indexOf('\n}'))).not.toContain('unknown')
+    expect(userInterface).toMatch(/metadata\?: \{\s*\[k: string\]: JsonValue;?\s*\} \| null/)
+
+    const sessions = (schema.$defs?.users as JSONSchema4).properties!.sessions as JSONSchema4
+    expect(sessions.items!.properties!.metadata).toStrictEqual({
+      type: ['object', 'null'],
+      additionalProperties: { $ref: '#/$defs/payload.JsonValue' },
+    })
+
+    // Type generation must not rewrite the field's own schema: runtime
+    // validation still checks session metadata against it as written.
+    const users = sanitizedConfig.collections.find((collection) => collection.slug === 'users')!
+    const sessionsField = users.flattenedFields.find((field) => field.name === 'sessions')!
+    const metadataField =
+      'flattenedFields' in sessionsField
+        ? sessionsField.flattenedFields.find((field) => field.name === 'metadata')
+        : undefined
+    expect(
+      metadataField && 'jsonSchema' in metadataField ? metadataField.jsonSchema?.schema : undefined,
+    ).toStrictEqual({ type: ['object', 'null'], additionalProperties: true })
   })
 
   it('should bundle JsonValue into the standalone schema for a json field', () => {
@@ -1630,9 +1655,11 @@ describe('configToJSONSchema', () => {
 
     // The shared JSON union lives under a reserved `$defs` key, so a group with
     // `interfaceName: 'JsonValue'` cannot replace it (and the shared definition
-    // cannot replace the user group).
+    // cannot replace the user group). The group keeps the name, so the shared
+    // definition takes the next title instead of relying on the compiler to
+    // rename one of them (a raw `JsonValue1` declaration would then collide).
     expect(schema?.$defs?.['payload.JsonValue']).toStrictEqual({
-      title: 'JsonValue',
+      title: 'PayloadJsonValue',
       anyOf: [
         { type: 'string' },
         { type: 'number' },
@@ -1660,10 +1687,9 @@ describe('configToJSONSchema', () => {
       cwd: process.cwd(),
     })
 
-    // Plain JSON fields keep the shared union type; the user group gets the
-    // compiler's de-duplicated name for its own shape.
-    expect(compiled).toMatch(/metadata\?: JsonValue;/)
-    expect(compiled).toMatch(/customJson\?: JsonValue1;/)
+    expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
+    expect(compiled).toMatch(/customJson\?: JsonValue;/)
+    expect(compiled).not.toMatch(/JsonValue1/)
   })
 
   it('should keep a user JsonValue interface in the standalone schema', () => {
@@ -1694,8 +1720,9 @@ describe('configToJSONSchema', () => {
       entity,
     })
 
-    // The shared definition must not overwrite the user group (and vice versa).
-    expect(schema.$defs?.['payload.JsonValue']).toBeDefined()
+    // The shared definition must not overwrite the user group (and vice versa),
+    // and it takes a different title so the two compile to distinct names.
+    expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
     expect((schema.$defs?.JsonValue as JSONSchema4).properties!.title).toStrictEqual({
       type: ['string', 'null'],
     })
@@ -1886,6 +1913,198 @@ describe('configToJSONSchema', () => {
       const transforms = schema.$defs?.UploadTransformsInput as JSONSchema4
       const objectBranch = (transforms.anyOf as JSONSchema4[])[0]!
       expect(objectBranch.properties?.custom).toStrictEqual(declared)
+    }
+  })
+
+  it('should keep a user _transforms schema that only shares the upload names', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: '_transforms',
+              type: 'json',
+              required: true,
+              interfaceName: 'UploadTransforms',
+              jsonSchema: {
+                fileMatch: ['app://transforms'],
+                schema: { type: 'string' },
+                uri: 'app://transforms',
+              },
+            },
+          ],
+        },
+      ],
+    }
+    const sanitizedConfig = sanitizeConfig(config)
+    const entity = sanitizedConfig.collections.find((collection) => collection.slug === 'posts')!
+
+    for (const schemaPurpose of ['discovery', 'validation'] as const) {
+      const schema = entityToStandaloneJSONSchema({
+        config: sanitizedConfig,
+        defaultIDType: 'text',
+        entity,
+        schemaPurpose,
+        variant: 'input',
+      })
+
+      // A non-upload field is not Payload's generated upload field, so its
+      // configured schema stands instead of the upload object-or-null schema.
+      expect(schema.$defs?.UploadTransformsInput).toStrictEqual({ type: 'string' })
+    }
+
+    // Same for an explicit override of the upload field's schema, however it
+    // reached the generator: only Payload's own generated schema is replaced.
+    const definitions = new Map<string, JSONSchema4>()
+    fieldsToJSONSchema({
+      collectionIDFieldTypes: {},
+      config: sanitizedConfig,
+      fields: [
+        {
+          name: '_transforms',
+          type: 'json',
+          required: true,
+          interfaceName: 'UploadTransforms',
+          jsonSchema: {
+            fileMatch: ['payload://upload-transforms'],
+            schema: { type: 'string' },
+            uri: 'payload://upload-transforms',
+          },
+        },
+      ],
+      interfaceNameDefinitions: definitions,
+      schemaPurpose: 'validation',
+      typeStringDefinitions: new Set(),
+      variant: 'input',
+    })
+    expect(definitions.get('UploadTransformsInput')).toStrictEqual({ type: 'string' })
+  })
+
+  it.each([
+    '  export type JsonValue = { editor: true }',
+    'export declare interface JsonValue { editor: true }',
+  ])(
+    'should not redeclare JsonValue when raw TypeScript declares it as %s',
+    async (rawDeclaration) => {
+      // @ts-expect-error partial config
+      const config: Config = {
+        collections: [
+          {
+            slug: 'posts',
+            fields: [
+              { name: 'metadata', type: 'json' },
+              {
+                name: 'content',
+                type: 'richText',
+                editor: () => ({
+                  CellComponent: '',
+                  FieldComponent: '',
+                  jsonSchema: ({ typeStringDefinitions }) => {
+                    typeStringDefinitions.add(rawDeclaration)
+                    return { type: 'object' }
+                  },
+                  validate: () => true,
+                }),
+              },
+            ],
+          },
+        ],
+      }
+
+      const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
+      const compiled = await compile(schema, 'Config', {
+        bannerComment: '',
+        style: { singleQuote: true },
+        unreachableDefinitions: true,
+        cwd: process.cwd(),
+      })
+
+      expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
+      expect(compiled).not.toMatch(/export (?:declare )?(?:interface|type) JsonValue\b/)
+      expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
+    },
+  )
+
+  it('should not collide with a raw JsonValue1 when a group owns JsonValue', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'metadata', type: 'json' },
+            {
+              name: 'customJson',
+              type: 'group',
+              interfaceName: 'JsonValue',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export type JsonValue1 = { editor: true }')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+
+    const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
+    const compiled = await compile(schema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    // The group owns JsonValue and the raw declaration owns JsonValue1, so the
+    // shared definition must not take either name (the compiler would rename
+    // it to JsonValue1 and duplicate the raw declaration).
+    expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
+    expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
+    expect(compiled).toMatch(/customJson\?: JsonValue;/)
+    expect(compiled).not.toMatch(/JsonValue1/)
+  })
+
+  it('should register JsonValue in the definitions map for fragment assembly', () => {
+    const fieldDefinitions = new Map<string, JSONSchema4>()
+    const { properties } = fieldsToJSONSchema({
+      collectionIDFieldTypes: {},
+      fields: [{ name: 'metadata', type: 'json' }],
+      interfaceNameDefinitions: fieldDefinitions,
+      typeStringDefinitions: new Set(),
+    })
+
+    expect(properties.metadata).toStrictEqual({ $ref: '#/$defs/payload.JsonValue' })
+    expect(fieldDefinitions.get('payload.JsonValue')?.title).toBe('JsonValue')
+
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'users', auth: true, fields: [] },
+        { slug: 'media', fields: [], upload: true },
+      ],
+    }
+    const sanitizedConfig = sanitizeConfig(config)
+
+    for (const slug of ['users', 'media']) {
+      const definitions = new Map<string, JSONSchema4>()
+      const entity = sanitizedConfig.collections.find((collection) => collection.slug === slug)!
+      entityToJSONSchema(sanitizedConfig, entity, definitions, 'text', new Set())
+
+      // Session metadata and _transforms reference the shared definition too,
+      // so assembling the entity with its definitions must resolve it.
+      expect(definitions.get('payload.JsonValue')?.title).toBe('JsonValue')
     }
   })
 })
