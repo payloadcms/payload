@@ -125,7 +125,7 @@ export function PublishManyDrawerContent(props: PublishManyDrawerContentProps) {
         try {
           const json = await res.json()
 
-          const deletedDocs = json?.docs.length || 0
+          const deletedDocs = json?.docs?.length || 0
           const successLabel = deletedDocs > 1 ? plural : singular
 
           if (res.status < 400 || deletedDocs > 0) {
@@ -136,7 +136,7 @@ export function PublishManyDrawerContent(props: PublishManyDrawerContentProps) {
               }),
             )
 
-            if (json?.errors.length > 0) {
+            if (json?.errors?.length > 0) {
               toast.error(json.message, {
                 description: json.errors.map((error) => error.message).join('\n'),
               })
@@ -161,7 +161,7 @@ export function PublishManyDrawerContent(props: PublishManyDrawerContentProps) {
             return null
           }
 
-          if (json.errors) {
+          if (json?.errors?.length > 0) {
             json.errors.forEach((error) => toast.error(error.message))
           } else {
             addDefaultError()
