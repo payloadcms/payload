@@ -70,6 +70,7 @@ export const handleDeleted: HandleDeleted = async (args) => {
         context: {
           stripeDeletedCollection: collectionSlug,
           stripeDeletedDocumentID: foundDoc.id,
+          stripeDeletedResourceID: stripeID,
         },
       })
 

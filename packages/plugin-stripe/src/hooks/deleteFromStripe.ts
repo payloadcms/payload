@@ -22,7 +22,8 @@ export const deleteFromStripe: CollectionAfterDeleteHookWithArgs = async (args) 
   // Other documents deleted by hooks can share the same request context.
   if (
     context.stripeDeletedCollection === collection.slug &&
-    context.stripeDeletedDocumentID === id
+    context.stripeDeletedDocumentID === id &&
+    context.stripeDeletedResourceID === doc.stripeID
   ) {
     return
   }
