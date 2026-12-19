@@ -38,6 +38,11 @@ export const Pages: CollectionConfig = {
     title: true,
     slug: true,
   },
+  generateFrontendURL: ({ doc }) => {
+    if (!doc.slug) return null
+
+    return doc.slug === 'home' ? '/' : `/${encodeURIComponent(doc.slug)}`
+  },
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
