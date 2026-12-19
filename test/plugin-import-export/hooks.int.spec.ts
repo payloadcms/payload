@@ -1,11 +1,12 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test"] }] -- Tests use the shared fixture wrapper. */
-import type { AuthenticatedUser, Payload, Where } from 'payload'
+import type { AuthenticatedUser, Payload } from 'payload'
 
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
+import type { JsonValue } from './payload-types.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
@@ -881,7 +882,7 @@ test.suite('@payloadcms/plugin-import-export — hooks', { config: './config.ts'
       exportCollection: typeof postsWithHooksExportSlug | typeof postsWithHooksJobsExportSlug
       payload: Payload
       targetCollection: typeof postsWithHooksJobsSlug | typeof postsWithHooksSlug
-      where: Where
+      where: JsonValue
     }) => {
       const doc = await payload.create({
         collection: exportCollection,

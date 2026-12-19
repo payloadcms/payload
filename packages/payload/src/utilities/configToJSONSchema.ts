@@ -13,6 +13,10 @@ import { InvalidConfiguration } from '../errors/InvalidConfiguration.js'
 import { MissingEditorProp } from '../errors/MissingEditorProp.js'
 import { fieldAffectsData, fieldIsVirtual } from '../fields/config/types.js'
 import { generateJobsJSONSchemas } from '../queues/config/generateJobsJSONSchemas.js'
+import {
+  getTransformStateObjectSchema,
+  getTransformStateSchema,
+} from '../uploads/transformState/transformStateSchema.js'
 import { flattenAllFields } from './flattenAllFields.js'
 import { formatNames, toWords } from './formatLabels.js'
 import { getCollectionIDFieldTypes } from './getCollectionIDFieldTypes.js'
@@ -444,6 +448,7 @@ export function fieldsToJSONSchema({
     const withTitle = (key: string): JSONSchema4 =>
       schema.title === undefined ? schema : { ...schema, title: key }
 
+    let registeredName: string
     if (variant === 'input') {
       const outputDef = interfaceNameDefinitions.get(name)
       if (outputDef && isSameShape(outputDef, withTitle(name))) {
@@ -452,12 +457,26 @@ export function fieldsToJSONSchema({
       const inputName = `${name}Input`
       claimInterfaceName(interfaceNameDefinitions, inputName, withTitle(inputName), name)
       markExplicitInterfaceName(interfaceNameDefinitions, inputName)
-      return inputName
+      registeredName = inputName
+    } else {
+      claimInterfaceName(interfaceNameDefinitions, name, withTitle(name), name)
+      markExplicitInterfaceName(interfaceNameDefinitions, name)
+      registeredName = name
     }
-    claimInterfaceName(interfaceNameDefinitions, name, withTitle(name), name)
-    markExplicitInterfaceName(interfaceNameDefinitions, name)
-    return name
+    retitleJsonValueDefinition(interfaceNameDefinitions, [
+      registeredName,
+      ...rawTypeNamesFrom(typeStringDefinitions),
+    ])
+    return registeredName
   }
+
+  // Names claimed before this call (by an earlier fragment sharing the map)
+  // may already own the shared definition's title.
+  retitleJsonValueDefinition(interfaceNameDefinitions, [
+    ...rawTypeNamesFrom(typeStringDefinitions),
+    ...(explicitInterfaceNames.get(interfaceNameDefinitions) ?? []),
+    ...[...interfaceNameDefinitions.keys()].filter((key) => key !== jsonValueDefinitionKey),
+  ])
 
   return {
     properties: Object.fromEntries(
@@ -669,12 +688,81 @@ export function fieldsToJSONSchema({
           }
 
           case 'json': {
-            fieldSchema = field.jsonSchema?.schema || {
-              ...baseFieldSchema,
-              type: ['object', 'array', 'string', 'number', 'boolean', 'null'],
+            const configuredSchema = field.jsonSchema?.schema
+
+            // Payload's own session metadata is an object-or-null of JSON
+            // values. Its configured schema says `additionalProperties: true`,
+            // which compiles to `[k: string]: unknown` and breaks the auth
+            // document's serialisability the same way a plain JSON field did
+            // (#19783), so type generation references `JsonValue` for the
+            // values instead. The field's own schema is left alone: runtime
+            // validation and discovery/validation schemas keep it as written.
+            // Only the exact built-in schema under its own uri is rewritten,
+            // so a user schema that shares the names is preserved.
+            const isSessionMetadata =
+              !schemaPurpose &&
+              field.jsonSchema?.uri === 'payload://session-metadata' &&
+              configuredSchema !== undefined &&
+              isSameShape(configuredSchema, {
+                type: ['object', 'null'],
+                additionalProperties: true,
+              })
+
+            // A plain JSON field is a JSON value. Reference the shared
+            // recursive `JsonValue` definition so the generated type is
+            // serialisable (fixes #19783) instead of `{ [k: string]: unknown }`.
+            fieldSchema = isSessionMetadata
+              ? {
+                  ...(configuredSchema.description
+                    ? { description: configuredSchema.description }
+                    : {}),
+                  type: ['object', 'null'],
+                  additionalProperties: { $ref: `#/$defs/${jsonValueDefinitionKey}` },
+                }
+              : configuredSchema || {
+                  ...baseFieldSchema,
+                  $ref: `#/$defs/${jsonValueDefinitionKey}`,
+                }
+
+            // The `_transforms` schema above is rewritten for type generation:
+            // its open object is split into an `allOf` intersection so the
+            // generated type compiles, and declared value schemas are made
+            // serialisable. Read as JSON Schema that split rejects the
+            // transformer-owned keys it means to allow, and undoing it cannot
+            // tell Payload's split from an intersection a transformer declared
+            // itself. Discovery/validation schemas get the original runtime
+            // schema instead, declared shapes included. Only Payload's
+            // generated field is substituted, identified by its uri and the
+            // exact schema Payload generated for it: a user field that merely
+            // shares the `_transforms`/`UploadTransforms` names, or an explicit
+            // override of the upload field's schema, keeps its own schema.
+            if (
+              schemaPurpose &&
+              field.jsonSchema?.uri === 'payload://upload-transforms' &&
+              configuredSchema !== undefined &&
+              isSameShape(
+                configuredSchema,
+                getTransformStateSchema({ transformers: config?.upload.transformers ?? [] }),
+              )
+            ) {
+              fieldSchema = {
+                anyOf: [
+                  getTransformStateObjectSchema({
+                    transformers: config?.upload.transformers ?? [],
+                  }),
+                  { type: 'null' },
+                ],
+              }
             }
 
-            if (field.interfaceName && field.jsonSchema?.schema) {
+            // Register the shared definition in the caller's map, so a schema
+            // assembled from this fragment and its definitions resolves the
+            // reference instead of dangling.
+            if (schemaHasRef(fieldSchema, `#/$defs/${jsonValueDefinitionKey}`)) {
+              registerJsonValueDefinition(interfaceNameDefinitions, typeStringDefinitions)
+            }
+
+            if (field.interfaceName && configuredSchema) {
               fieldSchema = {
                 $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
               }
@@ -849,6 +937,10 @@ export function fieldsToJSONSchema({
                   variant,
                 }),
               }
+              retitleJsonValueDefinition(
+                interfaceNameDefinitions,
+                rawTypeNamesFrom(typeStringDefinitions),
+              )
             } else {
               // Maintain backwards compatibility with existing rich text editors
               fieldSchema = {
@@ -1112,6 +1204,19 @@ export function entityToJSONSchema(
     jsonSchema.description = entityDescription
   }
 
+  retitleJsonValueDefinition(interfaceNameDefinitions, [
+    title,
+    ...(explicitInterfaceNames.get(interfaceNameDefinitions) ?? []),
+    ...rawTypeNamesFrom(typeStringDefinitions),
+    ...[...interfaceNameDefinitions.keys()].filter((key) => key !== jsonValueDefinitionKey),
+    ...schemaTitlesFrom([
+      jsonSchema,
+      [...interfaceNameDefinitions.entries()]
+        .filter(([key]) => key !== jsonValueDefinitionKey)
+        .map(([, definition]) => definition),
+    ]),
+  ])
+
   return jsonSchema
 }
 
@@ -1162,6 +1267,36 @@ export function entityToStandaloneJSONSchema({
   ) {
     definitions.set('supportedTimezones', timezonesToJSONSchema(supportedTimezones))
   }
+
+  // Same reservation as root generation: a user definition under the shared
+  // key would be overwritten by the shared definition. The definition the
+  // fields registered for themselves is that shared definition, not a claim.
+  const registeredJsonValue = definitions.get(jsonValueDefinitionKey)
+  if (registeredJsonValue && !isJsonValueDefinition(registeredJsonValue)) {
+    throw new InvalidConfiguration(
+      `interfaceName "${jsonValueDefinitionKey}" is reserved for Payload's shared JsonValue definition. Give the field, block, task or workflow a different interfaceName.`,
+    )
+  }
+
+  // JSON fields `$ref` the shared definition, so the standalone schema must carry it.
+  if (
+    !registeredJsonValue &&
+    schemaHasRef([schema, ...definitions.values()], `#/$defs/${jsonValueDefinitionKey}`)
+  ) {
+    definitions.set(jsonValueDefinitionKey, createJsonValueSchema())
+  }
+
+  retitleJsonValueDefinition(definitions, [
+    ...(explicitInterfaceNames.get(definitions) ?? []),
+    ...[...definitions.keys()].filter((key) => key !== jsonValueDefinitionKey),
+    ...(schema.title ? [schema.title] : []),
+    ...schemaTitlesFrom([
+      schema,
+      [...definitions.entries()]
+        .filter(([key]) => key !== jsonValueDefinitionKey)
+        .map(([, definition]) => definition),
+    ]),
+  ])
 
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -1614,6 +1749,7 @@ export function registerExplicitInterface({
     const inputName = `${interfaceName}Input`
     claimInterfaceName(interfaceNameDefinitions, inputName, getSchema(inputName), interfaceName)
     markExplicitInterfaceName(interfaceNameDefinitions, inputName)
+    retitleJsonValueDefinition(interfaceNameDefinitions, [inputName])
     return inputName
   }
   claimInterfaceName(
@@ -1623,6 +1759,7 @@ export function registerExplicitInterface({
     interfaceName,
   )
   markExplicitInterfaceName(interfaceNameDefinitions, interfaceName)
+  retitleJsonValueDefinition(interfaceNameDefinitions, [interfaceName])
   return interfaceName
 }
 
@@ -1654,6 +1791,7 @@ export function registerBlockInterface(
   }
 
   const baseName = variant === 'input' ? `${rawName}Input` : rawName
+  retitleJsonValueDefinition(interfaceNameDefinitions, [baseName])
   const existing = interfaceNameDefinitions.get(baseName)
 
   if (block.interfaceName) {
@@ -1690,6 +1828,196 @@ export function registerBlockInterface(
   const uniqueName = `${baseName}_${hash}`
   interfaceNameDefinitions.set(uniqueName, blockSchema)
   return uniqueName
+}
+
+/**
+ * The `$defs` key of the shared `JsonValue` definition. `payload.`-prefixed
+ * keys are reserved for Payload's own definitions. It is listed last in the
+ * root `$defs` so no spread can replace it, and root and standalone
+ * generation reject a user definition that claims it (a job task's
+ * `interfaceName` is merged after, so listing order alone would not hold).
+ */
+const jsonValueDefinitionKey = 'payload.JsonValue'
+
+/**
+ * A recursive JSON value. Generated `json` fields reference this shared
+ * definition (via `$ref: '#/$defs/payload.JsonValue'`) so the generated types use a
+ * serialisable `JsonValue` instead of `unknown`.
+ *
+ * `json-schema-to-typescript` compiles it to
+ * `string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue }`,
+ * which TanStack Start's `createServerFn` serialisability check accepts.
+ * Before this, a plain `json` field compiled to
+ * `{ [k: string]: unknown } | unknown[] | ...` and any server function
+ * returning such a document failed `tsc` (fixes #19783).
+ */
+function createJsonValueSchema(title = 'JsonValue'): JSONSchema4 {
+  // A fresh copy per generated schema: callers and `typescript.schema`
+  // callbacks mutate the schema they are handed, and that must not leak
+  // into the next root or standalone generation.
+  return {
+    anyOf: [
+      { type: 'string' },
+      { type: 'number' },
+      { type: 'boolean' },
+      { type: 'null' },
+      { type: 'array', items: { $ref: `#/$defs/${jsonValueDefinitionKey}` } },
+      { type: 'object', additionalProperties: { $ref: `#/$defs/${jsonValueDefinitionKey}` } },
+    ],
+    title,
+  }
+}
+
+/** Whether a definition under the shared key is the shared definition itself. */
+function isJsonValueDefinition(schema: JSONSchema4): boolean {
+  return isSameShape({ ...schema, title: 'JsonValue' }, createJsonValueSchema())
+}
+
+/**
+ * Registers the shared definition in a caller-supplied definitions map, so
+ * fragments from `fieldsToJSONSchema`/`entityToJSONSchema` assemble into a
+ * schema whose `payload.JsonValue` reference resolves. A different definition
+ * already under the reserved key is a user claim on it, which root and
+ * standalone generation reject; reject it here too rather than emit a
+ * reference to the wrong shape.
+ */
+function registerJsonValueDefinition(
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  typeStringDefinitions?: Set<string>,
+): void {
+  const existing = interfaceNameDefinitions.get(jsonValueDefinitionKey)
+  if (!existing) {
+    const title = chooseJsonValueTitle(
+      new Set([
+        ...(typeStringDefinitions ? rawTypeNamesFrom(typeStringDefinitions) : []),
+        ...(explicitInterfaceNames.get(interfaceNameDefinitions) ?? []),
+        ...[...interfaceNameDefinitions.keys()].filter((key) => key !== jsonValueDefinitionKey),
+      ]),
+    )
+    interfaceNameDefinitions.set(jsonValueDefinitionKey, createJsonValueSchema(title))
+  } else if (!isJsonValueDefinition(existing)) {
+    throw new InvalidConfiguration(
+      `interfaceName "${jsonValueDefinitionKey}" is reserved for Payload's shared JsonValue definition. Give the field, block, task or workflow a different interfaceName.`,
+    )
+  }
+}
+
+/**
+ * Names declared by raw TypeScript appended to `payload-types.ts`. Indented,
+ * unexported, `declare`, `enum` and `class` declarations declare the same
+ * top-level names as the plain exported form, so the scanner has to
+ * recognise them too.
+ */
+function rawTypeNamesFrom(typeStringDefinitions: Set<string>): Set<string> {
+  return new Set(
+    [...typeStringDefinitions].flatMap((source) =>
+      [
+        ...source.matchAll(
+          /^[ \t]*(?:export[ \t]+)?(?:default[ \t]+)?(?:declare[ \t]+)?(?:const[ \t]+)?(?:abstract[ \t]+)?(?:interface|type|enum|class)[ \t]+([\w$]+)/gm,
+        ),
+      ].flatMap(([, name]) => (name ? [name] : [])),
+    ),
+  )
+}
+
+/**
+ * The name `json-schema-to-typescript` generates for a schema title: it
+ * strips accents, replaces characters that cannot appear in an identifier
+ * with word breaks, and PascalCases the result (`json-value` compiles to
+ * `JsonValue`). Mirrors its `toSafeString` so reserved titles match the
+ * generated names.
+ */
+function compilerNameForTitle(title: string): string {
+  const name = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/(^\s*[^a-z_$])|([^\w$])/gi, ' ')
+    .replace(/^_[a-z]/g, (match) => match.toUpperCase())
+    .replace(/_[a-z]/g, (match) => match.slice(1).toUpperCase())
+    .replace(/([\d$]+[a-z])/gi, (match) => match.toUpperCase())
+    .replace(/\s+([a-z])/gi, (match) => match.trim().toUpperCase())
+    .replace(/\s/g, '')
+  return name ? name[0]!.toUpperCase() + name.slice(1) : name
+}
+
+/**
+ * Titles carried by schemas nested inside `node` — a json field's own schema
+ * or an editor-returned schema can title itself `JsonValue` without an
+ * `interfaceName`, and the compiler names the generated type after that
+ * title, so both the title and its compiler-normalized form are reserved.
+ * Data-bearing keywords are skipped at schema nodes: a `title` inside a
+ * default or example value is data, not a schema title. Entries inside
+ * schema maps (`properties`, `$defs`, ...) are schemas whatever they are
+ * named, so a property called `enum` still contributes its title.
+ */
+function schemaTitlesFrom(
+  node: unknown,
+  titles: Set<string> = new Set(),
+  seen: WeakSet<object> = new WeakSet(),
+): Set<string> {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      schemaTitlesFrom(child, titles, seen)
+    }
+  } else if (node && typeof node === 'object') {
+    if (seen.has(node)) {
+      return titles
+    }
+    seen.add(node)
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'title' && typeof value === 'string') {
+        titles.add(value)
+        titles.add(compilerNameForTitle(value))
+      } else if (
+        key === 'properties' ||
+        key === 'patternProperties' ||
+        key === '$defs' ||
+        key === 'definitions' ||
+        key === 'dependentSchemas'
+      ) {
+        if (value && typeof value === 'object') {
+          for (const entrySchema of Object.values(value)) {
+            schemaTitlesFrom(entrySchema, titles, seen)
+          }
+        }
+      } else if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') {
+        schemaTitlesFrom(value, titles, seen)
+      }
+    }
+  }
+  return titles
+}
+
+/** The shared definition's title, avoiding every name already taken. */
+function chooseJsonValueTitle(takenTitles: Set<string>): string {
+  if (!takenTitles.has('JsonValue')) {
+    return 'JsonValue'
+  }
+  let title = 'PayloadJsonValue'
+  for (let suffix = 1; takenTitles.has(title); suffix++) {
+    title = `PayloadJsonValue${suffix}`
+  }
+  return title
+}
+
+/**
+ * Moves the registered shared definition to a free title if its current one
+ * was claimed by an explicit `interfaceName`, another definition, or a raw
+ * declaration. Without this the compiler renames one of the two, and a raw
+ * declaration of that renamed name then duplicates it in the output.
+ */
+function retitleJsonValueDefinition(
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  takenTitles: Iterable<string>,
+): void {
+  const definition = interfaceNameDefinitions.get(jsonValueDefinitionKey)
+  if (!definition || !isJsonValueDefinition(definition)) {
+    return
+  }
+  const taken = new Set(takenTitles)
+  if (!definition.title || taken.has(definition.title)) {
+    definition.title = chooseJsonValueTitle(taken)
+  }
 }
 
 /**
@@ -1863,6 +2191,67 @@ export function configToJSONSchema(
     }
   }
 
+  // No user definition may claim the shared JsonValue key: group/block
+  // interface names land in `interfaceNameDefinitions`, task/workflow names
+  // in the jobs definitions (merged after the root schema, so they would
+  // replace it), and entity/widget keys are spread into the same `$defs`.
+  const definitionKeys = [
+    ...Object.keys(entityDefinitions),
+    ...Object.keys(widgetSchemas.definitions),
+    // The shared definition registers itself in this map; only a different
+    // definition under its key is a user claim on it.
+    ...[...interfaceNameDefinitions.entries()]
+      .filter(
+        ([key, definition]) => key !== jsonValueDefinitionKey || !isJsonValueDefinition(definition),
+      )
+      .map(([key]) => key),
+    ...Object.keys(authOperationDefinitions),
+    ...(jobsSchemas.definitions?.keys() ?? []),
+  ]
+  if (definitionKeys.includes(jsonValueDefinitionKey)) {
+    throw new InvalidConfiguration(
+      `interfaceName "${jsonValueDefinitionKey}" is reserved for Payload's shared JsonValue definition. Give the field, block, task or workflow a different interfaceName.`,
+    )
+  }
+
+  // Types written as raw TypeScript are appended verbatim, so the compiler
+  // cannot de-duplicate them against a generated title the way it does for
+  // two schemas. The shared title therefore avoids raw declarations and
+  // every generated or explicitly chosen name: if a group owns `JsonValue`,
+  // the compiler would otherwise rename the shared definition to
+  // `JsonValue1`, duplicating a raw declaration of that name.
+  const rawTypeNames = rawTypeNamesFrom(typeStringDefinitions)
+  const jsonValueTitle = chooseJsonValueTitle(
+    new Set([
+      'Config',
+      'supportedTimezones',
+      ...rawTypeNames,
+      ...(explicitNames ?? []),
+      ...[...interfaceNameDefinitions.keys()].filter((key) => key !== jsonValueDefinitionKey),
+      ...Object.values(entityDefinitions).flatMap((definition) =>
+        definition.title ? [definition.title] : [],
+      ),
+      ...Object.keys(widgetSchemas.definitions),
+      ...Object.values(authOperationDefinitions.auth).flatMap((definition) =>
+        definition.title ? [definition.title] : [],
+      ),
+      ...(jobsSchemas.definitions?.keys() ?? []),
+      ...(selectInterfaceNames.get(interfaceNameDefinitions) ?? []),
+      // Inline titles too: a json field's own schema or an editor-returned
+      // schema titled `JsonValue` would otherwise push the shared
+      // definition to `JsonValue1`, duplicating a raw declaration of it.
+      ...schemaTitlesFrom([
+        entityDefinitions,
+        widgetSchemas.definitions,
+        [...interfaceNameDefinitions.entries()]
+          .filter(([key]) => key !== jsonValueDefinitionKey)
+          .map(([, definition]) => definition),
+        authOperationDefinitions,
+        [...(jobsSchemas.definitions?.values() ?? [])],
+      ]),
+    ]),
+  )
+
   // Definitions merged next to the named interfaces would replace them, and types written as raw
   // TypeScript would be declared twice.
   const generatedNames = new Set([
@@ -1873,9 +2262,7 @@ export function configToJSONSchema(
     ...Object.keys(authOperationDefinitions),
     ...(jobsSchemas.definitions?.keys() ?? []),
     ...(selectInterfaceNames.get(interfaceNameDefinitions) ?? []),
-    ...[...typeStringDefinitions].flatMap((source) =>
-      [...source.matchAll(/^export (?:interface|type) ([\w$]+)/gm)].map(([, name]) => name),
-    ),
+    ...rawTypeNames,
   ])
   for (const name of explicitNames ?? []) {
     if (generatedNames.has(name)) {
@@ -1892,6 +2279,10 @@ export function configToJSONSchema(
       ...widgetSchemas.definitions,
       ...Object.fromEntries(interfaceNameDefinitions),
       ...authOperationDefinitions,
+      // The shared `JsonValue` definition lives under its reserved key (see
+      // `jsonValueDefinitionKey`), listed last so a user `interfaceName` can
+      // never replace it — and it can never replace a user definition.
+      [jsonValueDefinitionKey]: createJsonValueSchema(jsonValueTitle),
     },
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     additionalProperties: false,
