@@ -11,6 +11,7 @@ import {
   createUpdatedByField,
   sanitizeAuthorship,
 } from '../../fields/baseFields/authorship/index.js'
+import { addFrontendURLField } from '../../fields/baseFields/frontendURL.js'
 import { sanitizeFields } from '../../fields/config/sanitize.js'
 import { fieldAffectsData } from '../../fields/config/types.js'
 import { mergeBaseFields } from '../../fields/mergeBaseFields.js'
@@ -138,6 +139,10 @@ export const sanitizeGlobal = (
         global.fields.push(createUpdatedByField({ authCollections }))
       }
     }
+  }
+
+  if (global.generateFrontendURL) {
+    addFrontendURLField({ entityLabel: `Global "${global.slug}"`, fields: global.fields })
   }
 
   global.fields = sanitizeFields({

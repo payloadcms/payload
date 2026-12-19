@@ -528,99 +528,70 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         collection: richTextFieldsSlug,
         depth: 1,
         overrideAccess: true,
+        populate: { [textFieldsSlug]: { frontendURL: true, text: true } },
       })
 
       const frontendURL = `/${textFieldsSlug}/${createdTextDocID}`
       const linkNode = (richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
         .children[3] as SerializedLinkNode
 
-      expect(linkNode.fields.doc?.frontendURL).toBe(frontendURL)
+      expect(linkNode.fields.doc?.value).toMatchObject({ frontendURL })
       expect(convertLexicalToHTML({ data: richTextDoc.lexicalCustomFields })).toContain(
         `href="${frontendURL}"`,
       )
     })
 
-    test('should add the frontend URL to internal links in GraphQL', async ({ restClient }) => {
-      const { data } = await restClient
-        .GRAPHQL_POST({
-          body: JSON.stringify({
-            query: `query {
-              RichTextField(id: ${JSON.stringify(createdRichTextDocID)}) {
-                lexicalCustomFields(depth: 1)
-              }
-            }`,
-          }),
-        })
-        .then((res) => res.json())
-
-      const linkNode = data.RichTextField.lexicalCustomFields.root.children[1].children[3]
-
-      expect(linkNode.fields.doc.frontendURL).toBe(`/${textFieldsSlug}/${createdTextDocID}`)
-    })
-
-    test('should not save the frontend URL of internal links', async ({ payload }) => {
-      const richTextDoc = await payload.findByID({
-        id: createdRichTextDocID,
-        collection: richTextFieldsSlug,
-        depth: 0,
-        overrideAccess: true,
-      })
-      const linkNodeToSave = (
-        richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
-      ).children[3] as SerializedLinkNode
-
-      linkNodeToSave.fields.doc!.frontendURL = '/stale-path'
-
-      await payload.update({
-        id: createdRichTextDocID,
-        collection: richTextFieldsSlug,
-        data: { lexicalCustomFields: richTextDoc.lexicalCustomFields },
-        overrideAccess: true,
-      })
-
-      const savedDoc = await payload.findByID({
-        id: createdRichTextDocID,
-        collection: richTextFieldsSlug,
-        depth: 0,
-        overrideAccess: true,
-      })
-      const linkNode = (savedDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
-        .children[3] as SerializedLinkNode
-
-      expect(linkNode.fields.doc).not.toHaveProperty('frontendURL')
-    })
-
-    test('should not save the frontend URL of internal links when creating a document', async ({
+    test('should only add the frontend URL to internal links when it is populated', async ({
       payload,
     }) => {
-      const richTextDoc = await payload.findByID({
-        id: createdRichTextDocID,
-        collection: richTextFieldsSlug,
-        depth: 0,
-        overrideAccess: true,
+      const findLinkedDoc = async (select: Record<string, true>) => {
+        const richTextDoc = await payload.findByID({
+          id: createdRichTextDocID,
+          collection: richTextFieldsSlug,
+          depth: 1,
+          overrideAccess: true,
+          populate: { [textFieldsSlug]: select },
+        })
+        const linkNode = (
+          richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
+        ).children[3] as SerializedLinkNode
+
+        return linkNode.fields.doc?.value
+      }
+
+      expect(await findLinkedDoc({ text: true })).not.toHaveProperty('frontendURL')
+      expect(await findLinkedDoc({ frontendURL: true, text: true })).toMatchObject({
+        frontendURL: `/${textFieldsSlug}/${createdTextDocID}`,
       })
-      const linkNodeToSave = (
-        richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
-      ).children[3] as SerializedLinkNode
+    })
 
-      linkNodeToSave.fields.doc!.frontendURL = '/stale-path'
+    test('should add the frontend URL to internal links in GraphQL', async ({
+      payload,
+      restClient,
+    }) => {
+      const textCollection = payload.collections[textFieldsSlug].config
+      const { defaultPopulate } = textCollection
+      textCollection.defaultPopulate = { frontendURL: true, text: true }
 
-      const createdDoc = await payload.create({
-        collection: richTextFieldsSlug,
-        data: { lexicalCustomFields: richTextDoc.lexicalCustomFields, title: 'copy' },
-        overrideAccess: true,
-      })
+      try {
+        const { data } = await restClient
+          .GRAPHQL_POST({
+            body: JSON.stringify({
+              query: `query {
+                RichTextField(id: ${JSON.stringify(createdRichTextDocID)}) {
+                  lexicalCustomFields(depth: 1)
+                }
+              }`,
+            }),
+          })
+          .then((res) => res.json())
 
-      const savedDoc = await payload.findByID({
-        id: createdDoc.id,
-        collection: richTextFieldsSlug,
-        depth: 0,
-        overrideAccess: true,
-      })
-      const linkNode = (savedDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
-        .children[3] as SerializedLinkNode
+        const linkNode = data.RichTextField.lexicalCustomFields.root.children[1].children[3]
 
-      expect(linkNode.fields.doc).not.toHaveProperty('frontendURL')
+        expect(linkNode.fields.doc.value.frontendURL).toBe(`/${textFieldsSlug}/${createdTextDocID}`)
+      } finally {
+        textCollection.defaultPopulate = defaultPopulate
+      }
     })
 
     test('should populate relationship node', async ({ payload }) => {
@@ -1475,11 +1446,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       restClient,
     }) => {
       const textCollection = payload.collections[textFieldsSlug].config
-      const { generateFrontendURL } = textCollection
-      textCollection.generateFrontendURL = ({ doc, req }) => {
-        req.clone?.()
-        return `/${req.locale}/${textFieldsSlug}/${doc.id}`
-      }
+      const { defaultPopulate, generateFrontendURL } = textCollection
+      textCollection.defaultPopulate = { frontendURL: true, text: true }
+      textCollection.generateFrontendURL = ({ doc, req }) =>
+        `/${req.locale}/${textFieldsSlug}/${doc.id}`
 
       const editorStateWithLink = (text: string) => ({
         root: {
@@ -1536,7 +1506,7 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         })
         const frontendURL = (locale: string) =>
           (docWithAllLocales.lexicalBlocksLocalized as any)[locale].root.children[0].children[0]
-            .fields.doc.frontendURL
+            .fields.doc.value.frontendURL
 
         expect(frontendURL('en')).toBe(`/en/${textFieldsSlug}/${createdTextDocID}`)
         expect(frontendURL('es')).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
@@ -1547,9 +1517,11 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         const restDoc = await response.json()
 
         expect(
-          restDoc.lexicalBlocksLocalized.es.root.children[0].children[0].fields.doc.frontendURL,
+          restDoc.lexicalBlocksLocalized.es.root.children[0].children[0].fields.doc.value
+            .frontendURL,
         ).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
       } finally {
+        textCollection.defaultPopulate = defaultPopulate
         textCollection.generateFrontendURL = generateFrontendURL
         await payload.delete({
           id: doc.id,

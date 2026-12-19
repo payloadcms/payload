@@ -11,6 +11,7 @@ import type { TextMatchTransformer } from '@lexical/markdown'
 import { $createTextNode } from 'lexical'
 
 import { sanitizeUrl } from '../../lexical/utils/url.js'
+import { getLinkedDocFrontendURL } from './getLinkedDocFrontendURL.js'
 import { $createLinkNode, $isLinkNode, LinkNode } from './nodes/LinkNode.js'
 
 // - then longer tags match (e.g. ** or __ should go before * or _)
@@ -46,14 +47,14 @@ export const createPayloadLinkTransformer = (): TextMatchTransformer => ({
     let url: string
 
     if (fields.linkType === 'internal') {
-      const frontendURL = fields.doc?.frontendURL
+      const frontendURL = getLinkedDocFrontendURL(fields.doc)
 
       if (frontendURL !== undefined) {
         url = sanitizeUrl(frontendURL ?? '')
       } else {
         // eslint-disable-next-line no-console
         console.warn(
-          'Lexical → Markdown converter: found internal link without a frontend URL, so the link will have an empty href. Add generateFrontendURL to the linked collection and fetch the document with a depth of at least 1 (the default)',
+          'Lexical → Markdown converter: found internal link without a frontend URL, so the link will have an empty href. Add generateFrontendURL to the linked collection, add frontendURL to its defaultPopulate and fetch the document with a depth of at least 1 (the default)',
         )
         url = ''
       }
