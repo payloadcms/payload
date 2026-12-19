@@ -7,8 +7,7 @@ import type {
   Where,
 } from 'payload'
 
-import { APIError, isolateObjectProperty, ValidationError } from 'payload'
-import { hasLocalizeStatusEnabled } from 'payload/shared'
+import { APIError, isolateObjectProperty, updateByIDOperation, ValidationError } from 'payload'
 
 import type { NestedDocsPluginConfig } from '../types.js'
 
@@ -17,7 +16,6 @@ import {
   getMaintenanceRequest,
 } from '../utilities/breadcrumbAccess.js'
 import { getDocumentID } from '../utilities/getParents.js'
-import { populateBreadcrumbs } from '../utilities/populateBreadcrumbs.js'
 
 export const resaveChildren =
   (pluginConfig: NestedDocsPluginConfig): CollectionAfterChangeHook =>
@@ -41,62 +39,65 @@ export const resaveChildren =
     const { localization } = req.payload.config
     const parentID = getDocumentID({ value: doc[parentSlug] })
     const hasParentChanged = getDocumentID({ value: previousDoc?.[parentSlug] }) !== parentID
-    const shouldCheckTranslations =
+    const isSharedMove =
       localization &&
       operation === 'update' &&
       (hasParentChanged || previousDoc._status === 'draft') &&
       !collection.flattenedFields.find((field) => field.name === parentSlug)?.localized &&
       collection.flattenedFields.find((field) => field.name === breadcrumbSlug)?.localized
 
+    // Descendants can have translations that the moved document does not.
     const locales = [req.locale]
-    if (shouldCheckTranslations) {
-      // On publication previousDoc may already contain the draft's new parent.
-      // Only resave existing translations whose stored parent is out of date.
-      const translated: JsonObject | null = await req.payload.findByID({
-        id: doc.id,
-        collection: collection.slug,
-        depth: 0,
-        disableErrors: true,
-        draft: true,
-        fallbackLocale: false,
-        locale: 'all',
-        overrideAccess: overrideBreadcrumbAccess,
-        req: isolateObjectProperty(req, ['locale', 'fallbackLocale', 'context']),
-        select: { [breadcrumbSlug]: true },
-      })
-
+    if (isSharedMove) {
       for (const locale of localization.localeCodes) {
-        const trail = translated?.[breadcrumbSlug]?.[locale]
-        if (
-          locale !== req.locale &&
-          trail?.length &&
-          getDocumentID({ value: trail.at(-2)?.doc }) !== parentID
-        ) {
+        if (locale !== req.locale) {
           locales.push(locale as TypedLocale)
         }
       }
     }
 
-    const isSharedMove = shouldCheckTranslations && (hasParentChanged || locales.length > 1)
     const fallbackLocale = isSharedMove ? false : undefined
     const requests = locales.map((locale) => {
       if (!isSharedMove) {
         return req
       }
 
-      const localReq = isolateObjectProperty(req, ['locale', 'fallbackLocale', 'context'])
+      const localReq = isolateObjectProperty(req, ['locale', 'fallbackLocale', 'context', 'file'])
       localReq.context = { ...req.context, nestedDocsMove: collection.slug }
+      localReq.file = undefined
       localReq.locale = locale
       localReq.fallbackLocale = false
       return localReq
     })
 
-    const resave = async ({ requests, where }: { requests: PayloadRequest[]; where: Where }) => {
-      const published = []
-      const drafts = []
+    const needsRefresh = ({
+      child,
+      locale,
+    }: {
+      child: JsonObject
+      locale: PayloadRequest['locale']
+    }) => {
+      if (!isSharedMove) {
+        return true
+      }
 
-      // Read every locale before writing. A pending draft can have a different
-      // parent, so also look up drafts by the IDs of the published children.
+      const trail: JsonObject[] | undefined = child[breadcrumbSlug]
+      if (!trail?.length) {
+        return false
+      }
+
+      if (locale === req.locale) {
+        return true
+      }
+
+      // The draft may already have the new parent while the published path is stale.
+      const index = trail.findIndex((row) => getDocumentID({ value: row.doc }) === doc.id)
+      return index >= 0 && getDocumentID({ value: trail[index - 1]?.doc }) !== parentID
+    }
+
+    const resave = async ({ requests, where }: { requests: PayloadRequest[]; where: Where }) => {
+      const parents = new Set<number | string>()
+
       for (const req of requests) {
         const query = {
           collection: collection.slug,
@@ -112,14 +113,9 @@ export const resaveChildren =
           ...query,
           draft: false,
         })
-        for (const child of docs) {
-          if (child._status !== 'draft' && (!isSharedMove || child[breadcrumbSlug]?.length)) {
-            published.push({ child, req })
-          }
-        }
-
+        const latest = new Map<number | string, JsonObject>()
         if (collection.versions?.drafts) {
-          const { docs: latest }: PaginatedDocs<JsonObject> = await req.payload.find({
+          const result: PaginatedDocs<JsonObject> = await req.payload.find({
             ...query,
             draft: true,
             where:
@@ -127,71 +123,86 @@ export const resaveChildren =
                 ? { or: [where, { id: { in: docs.map(({ id }) => id) } }] }
                 : where,
           })
-          for (const child of latest) {
-            if (child._status === 'draft' && (!isSharedMove || child[breadcrumbSlug]?.length)) {
-              drafts.push({ child, req })
-            }
+          for (const child of result.docs) {
+            latest.set(child.id, child)
+          }
+        }
+
+        const refresh = async ({ child }: { child: JsonObject }) => {
+          // The beforeChange hook rebuilds breadcrumbs from the latest document.
+          // Replaying the search result here would overwrite intervening edits.
+          await req.payload.update({
+            id: child.id,
+            collection: collection.slug,
+            data: isSharedMove ? { _status: child._status } : child,
+            depth: 0,
+            draft: child._status !== 'published',
+            fallbackLocale,
+            req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
+          })
+        }
+
+        for (const child of docs) {
+          if (child._status === 'draft') {
+            continue
+          }
+          if (isSharedMove) {
+            parents.add(child.id)
+          }
+          if (!needsRefresh({ child, locale: req.locale })) {
+            continue
+          }
+          if (
+            isSharedMove &&
+            collection.versions?.drafts &&
+            latest.get(child.id)?._status !== 'published'
+          ) {
+            // Read and update only the live copy. A normal publish can replace a
+            // pending draft (even one the caller cannot read) and prune its version.
+            // Keep the hooks, but disable versioning for this operation alone.
+            await updateByIDOperation({
+              id: child.id,
+              collection: {
+                ...req.payload.collections[collection.slug],
+                config: { ...collection, versions: undefined },
+              },
+              data: { _status: 'published' },
+              depth: 0,
+              overrideAccess: true,
+              req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
+            })
+          } else {
+            await refresh({ child })
+          }
+        }
+
+        for (const child of latest.values()) {
+          if (child._status === 'draft' && needsRefresh({ child, locale: req.locale })) {
+            await refresh({ child })
           }
         }
       }
 
-      // With a shared status, a regular publish also writes pending translations.
-      // A single-locale publish creates a snapshot, so only use it for existing drafts.
-      const sharedDraftIDs =
-        isSharedMove && !hasLocalizeStatusEnabled(collection)
-          ? new Set(drafts.map(({ child }) => child.id))
-          : undefined
+      return [...parents]
+    }
 
-      // Published and draft copies can share a timestamp. Save pending drafts last.
-      try {
-        for (const { child, req } of [...published, ...drafts]) {
-          const isDraft = child._status !== 'published'
-
-          await req.payload.update({
-            id: child.id,
-            collection: collection.slug,
-            data: await populateBreadcrumbs({
-              breadcrumbsFieldName: breadcrumbSlug,
-              collection,
-              data: child,
-              generateLabel: pluginConfig.generateLabel,
-              generateURL: pluginConfig.generateURL,
-              overrideAccess: overrideBreadcrumbAccess,
-              parentFieldName: parentSlug,
-              req,
-            }),
-            depth: 0,
-            draft: isDraft,
-            fallbackLocale,
-            publishSpecificLocale:
-              !isDraft && sharedDraftIDs?.has(child.id) ? (req.locale ?? undefined) : undefined,
-            req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
-          })
-        }
-      } catch (err: unknown) {
-        req.payload.logger.error(
-          `Nested Docs plugin encountered an error while re-saving a child document.`,
-        )
-        req.payload.logger.error(err)
-
-        if (err instanceof ValidationError && err.data?.errors?.length) {
-          throw new APIError(
-            'Could not publish or save changes: One or more children are invalid.',
-            400,
-          )
-        }
+    try {
+      if (requests.length > 1) {
+        await resave({ requests: requests.slice(1), where: { id: { equals: doc.id } } })
       }
 
-      return isSharedMove ? [...new Set(published.map(({ child }) => child.id))] : []
+      // Walk readable parent links even when an intermediate translation is missing.
+      let parents = [doc.id]
+      do {
+        parents = await resave({ requests, where: { [parentSlug]: { in: parents } } })
+      } while (parents.length)
+    } catch (err: unknown) {
+      if (err instanceof ValidationError && err.data?.errors?.length) {
+        throw new APIError(
+          'Could not publish or save changes: One or more children are invalid.',
+          400,
+        )
+      }
+      throw err
     }
-
-    if (requests.length > 1) {
-      await resave({ requests: requests.slice(1), where: { id: { equals: doc.id } } })
-    }
-
-    // On a shared move, visit each level once instead of recursing per locale.
-    let parents = [doc.id]
-    do {
-      parents = await resave({ requests, where: { [parentSlug]: { in: parents } } })
-    } while (parents.length)
   }

@@ -467,6 +467,216 @@ describe('@payloadcms/plugin-nested-docs', () => {
       expect(missing.breadcrumbs?.length || 0).toBe(0)
     })
 
+    it('should refresh the published path when the draft already has the new parent', async () => {
+      const a = await createPage({ slug: 'a' })
+      const b = await createPage({ slug: 'b' })
+      const page = await createPage({ parent: a.id, slug: 'page' })
+      const query = {
+        id: page.id,
+        collection: 'pages',
+        depth: 0,
+        fallbackLocale: false,
+        locale: 'de',
+      } as const
+
+      await payload.update({
+        ...query,
+        data: { _status: 'draft', parent: b.id, title: 'Pending' },
+        draft: true,
+      })
+      await payload.update({
+        ...query,
+        data: { _status: 'published', parent: b.id },
+        locale: 'en',
+        publishSpecificLocale: 'en',
+      })
+
+      const live = await payload.findByID(query)
+      const draft = await payload.findByID({ ...query, draft: true })
+
+      expect(live).toMatchObject({ _status: 'published', parent: b.id, title: 'de-page' })
+      expect(live.breadcrumbs?.at(-1)?.url).toBe('/de-b/de-page')
+      expect(live.fullTitle).toBe('de-b > de-page')
+      expect(draft).toMatchObject({ _status: 'draft', parent: b.id, title: 'Pending' })
+      expect(draft.breadcrumbs?.at(-1)?.url).toBe('/de-b/de-page')
+    })
+
+    it('should follow shared parents across gaps in translation coverage', async () => {
+      const options = { collection: 'categories', depth: 0, fallbackLocale: false } as const
+      const root = await payload.create({ ...options, data: { name: 'root' } })
+      const page = await payload.create({
+        ...options,
+        data: { name: 'page', owner: root.id },
+        locale: 'en',
+      })
+      const middle = await payload.create({
+        ...options,
+        data: { name: 'middle', owner: page.id },
+        locale: 'es',
+      })
+      const leaf = await payload.create({
+        ...options,
+        data: { name: 'leaf', owner: middle.id },
+        locale: 'de',
+      })
+
+      createdCategoryIDs.push(root.id, page.id, middle.id, leaf.id)
+
+      await payload.update({ ...options, id: page.id, data: { owner: null }, locale: 'en' })
+
+      const missing = await payload.findByID({ ...options, id: page.id, locale: 'de' })
+      const translated = await payload.findByID({ ...options, id: leaf.id, locale: 'de' })
+
+      expect(missing.categorization?.length || 0).toBe(0)
+      expect(translated.categorization?.at(-1)?.url).toBe('/page/middle/leaf')
+    })
+
+    it.each(['published', 'draft'] as const)(
+      'should preserve a concurrent %s edit during a shared move',
+      async (status) => {
+        const a = await createPage({ slug: 'a' })
+        const page = await createPage({ parent: a.id, slug: 'page' })
+        const leaf = await createPage({ parent: page.id, slug: 'leaf' })
+        const query = { id: leaf.id, collection: 'pages', locale: 'de' } as const
+        const hooks = payload.collections.pages.config.hooks.beforeOperation
+        const isDraft = status === 'draft'
+
+        // Commit another editor's change after discovery but before the refresh loads the child.
+        let hasEdited = false
+
+        hooks.unshift(async ({ args, operation, req }) => {
+          if (
+            !hasEdited &&
+            operation === 'update' &&
+            'id' in args &&
+            args.id === leaf.id &&
+            req.locale === 'de'
+          ) {
+            hasEdited = true
+
+            await payload.update({
+              ...query,
+              data: { _status: status, title: 'New title' },
+              draft: isDraft,
+            })
+          }
+        })
+
+        try {
+          const move = payload.update({
+            id: page.id,
+            collection: 'pages',
+            data: { _status: 'published', parent: null },
+            disableTransaction: true,
+            locale: 'en',
+          })
+          const result = await move.catch((error: unknown) => error)
+
+          expect(result).toMatchObject(
+            isDraft ? { status: 409 } : { id: page.id, _status: 'published' },
+          )
+        } finally {
+          hooks.shift()
+        }
+
+        const editedCopy = await payload.findByID({ ...query, draft: isDraft })
+
+        expect(editedCopy).toMatchObject({ _status: status, title: 'New title' })
+        expect(editedCopy.breadcrumbs?.at(-1)).toMatchObject({
+          label: 'New title',
+          url: '/de-page/de-leaf',
+        })
+
+        const published = await payload.findByID(query)
+
+        expect(published.title).toBe(isDraft ? 'de-leaf' : 'New title')
+      },
+    )
+
+    it('should keep a pending translation separate when only the published copy is readable', async () => {
+      const a = await createPage({ slug: 'a' })
+      const page = await createPage({ parent: a.id, slug: 'page' })
+      const leaf = await createPage({ parent: page.id, slug: 'leaf' })
+      const query = { id: leaf.id, collection: 'pages', locale: 'en' } as const
+
+      await payload.update({ ...query, data: { _status: 'draft', title: 'Pending' }, draft: true })
+
+      const { access } = payload.collections.pages.config
+      const read = access.read
+
+      access.read = ({ req }) => ({
+        _status: { equals: 'published' },
+        ...(req.locale === 'en' ? { id: { not_equals: leaf.id } } : {}),
+      })
+
+      try {
+        await payload.update({
+          id: page.id,
+          collection: 'pages',
+          data: { _status: 'published', parent: null },
+          locale: 'en',
+          overrideAccess: false,
+          user,
+        })
+      } finally {
+        access.read = read
+      }
+
+      expect(await payload.findByID(query)).toMatchObject({ _status: 'published', title: 'leaf' })
+      expect(await payload.findByID({ ...query, draft: true })).toMatchObject({
+        _status: 'draft',
+        title: 'Pending',
+      })
+
+      const german = await payload.findByID({ ...query, fallbackLocale: false, locale: 'de' })
+
+      expect(german.breadcrumbs?.at(-1)?.url).toBe('/de-page/de-leaf')
+    })
+
+    it('should report a failed refresh and retain the pending edit with two versions', async () => {
+      const a = await createPage({ slug: 'a' })
+      const page = await createPage({ parent: a.id, slug: 'page' })
+      const leaf = await createPage({ parent: page.id, slug: 'leaf' })
+      const query = { id: leaf.id, collection: 'pages', locale: 'en' } as const
+
+      await payload.update({ ...query, data: { _status: 'draft', title: 'Pending' }, draft: true })
+
+      const { hooks, versions } = payload.collections.pages.config
+
+      if (!versions) {
+        throw new Error('Expected page versions')
+      }
+
+      const max = versions.maxPerDoc
+
+      versions.maxPerDoc = 2
+
+      hooks.beforeChange.unshift(({ data, originalDoc }) => {
+        if (data?._status === 'draft' && originalDoc?.id === leaf.id) {
+          throw new Error('Interrupted refresh')
+        }
+      })
+
+      try {
+        await expect(
+          payload.update({
+            ...query,
+            id: page.id,
+            data: { _status: 'published', parent: null },
+          }),
+        ).rejects.toThrow('Interrupted refresh')
+      } finally {
+        hooks.beforeChange.shift()
+        versions.maxPerDoc = max
+      }
+
+      expect(await payload.findByID(query)).toMatchObject({ _status: 'published', title: 'leaf' })
+      expect(await payload.findByID({ ...query, draft: true })).toMatchObject({
+        _status: 'draft',
+        title: 'Pending',
+      })
+    })
+
     it('should preserve published version of child when parent is saved and child has unpublished draft', async () => {
       // Step 1: Create parent page and publish it
       const parentDoc = await payload.create({
