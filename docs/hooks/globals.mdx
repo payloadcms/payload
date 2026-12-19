@@ -141,15 +141,16 @@ const beforeChangeHook: GlobalBeforeChangeHook<SiteSettings> = async ({
 
 The following arguments are provided to the `beforeChange` hook:
 
-| Option            | Description                                                                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`global`**      | The [Global](../configuration/globals) in which this Hook is running against.                                                                         |
-| **`context`**     | Custom context passed between hooks. [More details](./context).                                                                                       |
-| **`data`**        | The incoming data passed through the operation.                                                                                                       |
-| **`draft`**       | Whether the operation saves a draft version; `undefined` during on-demand validation.                                                                 |
-| **`operation`**   | The name of the operation that this hook is running within.                                                                                           |
-| **`originalDoc`** | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields.    |
-| **`req`**         | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
+| Option             | Description                                                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`global`**       | The [Global](../configuration/globals) in which this Hook is running against.                                                                         |
+| **`context`**      | Custom context passed between hooks. [More details](./context).                                                                                       |
+| **`data`**         | The incoming data passed through the operation.                                                                                                       |
+| **`draft`**        | Whether the operation saves a draft version; `undefined` during on-demand validation.                                                                 |
+| **`operation`**    | The name of the operation that this hook is running within.                                                                                           |
+| **`originalDoc`**  | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields.    |
+| **`overrideLock`** | Whether document locks are bypassed for an update; undefined during on-demand validation.                                                             |
+| **`req`**          | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
 
 <Banner type="warning">
   On update operations, data contains only the fields being changed. It may omit

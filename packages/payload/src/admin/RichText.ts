@@ -273,6 +273,7 @@ type RichTextAdapterBase<
       | 'config'
       | 'i18n'
       | 'interfaceNameDefinitions'
+      | 'schemaPurpose'
       | 'typeStringDefinitions'
       | 'variant'
     >,
