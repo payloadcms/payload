@@ -2788,7 +2788,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         const createAutosavedDoc = async (payload: Payload) => {
           const { id } = await payload.create({
             collection: autosaveCollectionSlug,
-            data: { _status: 'draft', title: 'original' },
+            data: { _status: 'draft', description: 'description', title: 'original' },
             draft: true,
             overrideAccess: true,
           })
@@ -2823,7 +2823,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
             return docs.map(({ version }) => version.title)
           }
 
-          return { autosave, getVersionTitles }
+          return { id, autosave, getVersionTitles }
         }
 
         test('should reject the autosave when updateVersion refuses it with an APIError', async ({
@@ -2913,46 +2913,66 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
           expect(await getVersionTitles()).toContain('second autosave')
         })
 
-        test('should keep the document and its versions in sync when updateVersion refuses an unpublish', async ({
-          payload,
-        }) => {
-          const { id } = await payload.create({
-            collection: autosaveCollectionSlug,
-            data: { _status: 'published', description: 'description', title: 'published' },
-            overrideAccess: true,
-          })
+        // These updates write the document before its version, so failing here would leave the two out of sync
+        for (const { name, args, expectedStatus } of [
+          { name: 'an unpublish', args: { unpublishAllLocales: true }, expectedStatus: 'draft' },
+          {
+            name: 'an unpublish sent as an autosave',
+            args: { autosave: true, unpublishAllLocales: true },
+            expectedStatus: 'draft',
+          },
+          {
+            name: 'an autosave that publishes',
+            args: { autosave: true, data: { _status: 'published' as const } },
+            expectedStatus: 'published',
+          },
+        ]) {
+          test(`should keep the document and its versions in sync when updateVersion refuses ${name}`, async ({
+            payload,
+          }) => {
+            const { id, autosave } = await createAutosavedDoc(payload)
 
-          onTestFinished(async () => {
-            vi.restoreAllMocks()
-            await cleanupDocuments({ collectionSlugs: [autosaveCollectionSlug], payload })
-          })
+            if (expectedStatus === 'draft') {
+              await payload.update({
+                id,
+                collection: autosaveCollectionSlug,
+                data: { _status: 'published' },
+                overrideAccess: true,
+              })
+              await autosave('autosave over the published document')
+            }
 
-          vi.spyOn(payload.db, 'updateVersion').mockRejectedValueOnce(
-            new APIError(refusal.message, refusal.status),
-          )
+            const spy = vi
+              .spyOn(payload.db, 'updateVersion')
+              .mockRejectedValueOnce(new APIError(refusal.message, refusal.status))
 
-          await payload.update({
-            id,
-            collection: autosaveCollectionSlug,
-            data: {},
-            overrideAccess: true,
-            unpublishAllLocales: true,
-          })
+            await payload.update({
+              id,
+              collection: autosaveCollectionSlug,
+              data: {},
+              overrideAccess: true,
+              ...args,
+            })
 
-          const doc = await payload.findByID({
-            id,
-            collection: autosaveCollectionSlug,
-            overrideAccess: true,
-          })
-          const { docs: latestVersions } = await payload.findVersions({
-            collection: autosaveCollectionSlug,
-            overrideAccess: true,
-            where: { and: [{ parent: { equals: id } }, { latest: { equals: true } }] },
-          })
+            expect(spy).toHaveBeenCalled()
 
-          expect(doc._status).toBe('draft')
-          expect(latestVersions.map(({ version }) => version._status)).toStrictEqual(['draft'])
-        })
+            const doc = await payload.findByID({
+              id,
+              collection: autosaveCollectionSlug,
+              overrideAccess: true,
+            })
+            const { docs: latestVersions } = await payload.findVersions({
+              collection: autosaveCollectionSlug,
+              overrideAccess: true,
+              where: { and: [{ parent: { equals: id } }, { latest: { equals: true } }] },
+            })
+
+            expect(doc._status).toBe(expectedStatus)
+            expect(latestVersions.map(({ version }) => version._status)).toStrictEqual([
+              expectedStatus,
+            ])
+          })
+        }
       })
     })
   })

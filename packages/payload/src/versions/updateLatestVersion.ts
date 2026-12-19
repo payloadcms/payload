@@ -6,8 +6,8 @@ import type { JsonObject, PayloadRequest } from '../types/index.js'
 import { APIError, ValidationError } from '../errors/index.js'
 
 type Args<TData extends JsonObject> = {
-  autosave?: boolean
   collection?: SanitizedCollectionConfig
+  draft?: boolean
   global?: SanitizedGlobalConfig
   id?: number | string
   now: string
@@ -26,8 +26,8 @@ type Args<TData extends JsonObject> = {
  */
 export async function updateLatestVersion<TData extends JsonObject>({
   id,
-  autosave,
   collection,
+  draft,
   global,
   now,
   payload,
@@ -97,10 +97,10 @@ export async function updateLatestVersion<TData extends JsonObject>({
       req,
     })
   } catch (err) {
-    // An APIError is a deliberate refusal, so an autosave has to fail with it. ValidationError is the exception:
+    // An APIError is a deliberate refusal, so the save has to fail with it. ValidationError is the exception:
     // adapters also throw it for unique violations, which concurrent autosaves can cause.
-    // Unpublishing keeps the fallback, because the document itself is already written at this point.
-    if (autosave && err instanceof APIError && !(err instanceof ValidationError)) {
+    // Other saves keep the fallback, because they have already written the document itself.
+    if (draft && err instanceof APIError && !(err instanceof ValidationError)) {
       throw err
     }
 
