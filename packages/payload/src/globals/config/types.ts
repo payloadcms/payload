@@ -127,6 +127,8 @@ export type BeforeChangeHook = (args: {
    * Whether access control is being overridden for this operation
    */
   overrideAccess?: boolean
+  /** Whether document locks are bypassed for this operation. */
+  overrideLock?: boolean
   req: PayloadRequest
 }) => any
 

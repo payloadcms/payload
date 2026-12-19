@@ -21,6 +21,7 @@ import { DefaultDocumentIDType, Where } from 'payload'
 
 export const ProductsCollection: CollectionOverride = ({ defaultCollection }) => ({
   ...defaultCollection,
+  generateFrontendURL: ({ doc }) => (doc.slug ? `/products/${encodeURIComponent(doc.slug)}` : null),
   admin: {
     ...defaultCollection?.admin,
     defaultColumns: ['title', 'enableVariants', '_status', 'variants.variants'],
@@ -185,9 +186,6 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
 
             MetaDescriptionField({}),
             PreviewField({
-              // if the `generateUrl` function is configured
-              hasGenerateFn: true,
-
               // field paths to match the target field for data
               titlePath: 'meta.title',
               descriptionPath: 'meta.description',

@@ -71,7 +71,7 @@ import type {
 } from '../index.js'
 import type { QueryPreset, QueryPresetConstraints } from '../query-presets/types.js'
 import type { SanitizedJobsConfig } from '../queues/config/types/index.js'
-import type { MaybePromise, PayloadRequest, Where } from '../types/index.js'
+import type { MaybePromise, PayloadRequest, Where, WithFrontendURL } from '../types/index.js'
 import type {
   UploadSessionsConfig,
   UploadSessionTransferConfig,
@@ -327,18 +327,14 @@ export type LivePreviewConfig = {
    * or if you need to do something more complex, cache your function as needed.
    */
   url?:
-    | ((args: {
-        collectionConfig?: SanitizedCollectionConfig
-        data: Record<string, any>
-        globalConfig?: SanitizedGlobalConfig
-        locale: Locale
-        /**
-         * @deprecated
-         * Use `req.payload` instead. This will be removed in the next major version.
-         */
-        payload: Payload
-        req: PayloadRequest
-      }) => LivePreviewURLType | Promise<LivePreviewURLType>)
+    | ((
+        args: {
+          collectionConfig?: SanitizedCollectionConfig
+          data: Record<string, any>
+          globalConfig?: SanitizedGlobalConfig
+          req: PayloadRequest
+        } & WithFrontendURL,
+      ) => LivePreviewURLType | Promise<LivePreviewURLType>)
     | LivePreviewURLType
 }
 
@@ -373,10 +369,9 @@ export type MetaConfig = {
 export type ServerOnlyLivePreviewProperties = keyof Pick<RootLivePreviewConfig, 'url'>
 
 type GeneratePreviewURLOptions = {
-  locale: string
   req: PayloadRequest
   token: null | string
-}
+} & WithFrontendURL
 
 export type GeneratePreviewURL = (
   doc: Record<string, unknown>,
