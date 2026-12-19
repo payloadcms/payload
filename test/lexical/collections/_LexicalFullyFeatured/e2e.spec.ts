@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import path from 'path'
+import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
@@ -328,6 +329,35 @@ describe('Lexical Fully Featured', () => {
     await expect(lexical.drawer).toBeHidden()
     await inlineBlock.nth(1).locator('button').first().click()
     await expect(lexical.drawer.locator('input').first()).toHaveValue('World changed')
+  })
+
+  test('table cell action menu stays open in a nested editor inside a block', async ({ page }) => {
+    await lexical.slashCommand('tableblock')
+    const nestedEditor = lexical.editor.locator(
+      '.LexicalEditorTheme__block [data-lexical-editor="true"]',
+    )
+    await expect(nestedEditor).toBeVisible()
+    await nestedEditor.click()
+    await lexical.slashCommand('table', false)
+    await lexical.drawer.getByText('Save changes').click()
+    await expect(lexical.drawer).toBeHidden()
+
+    const rows = nestedEditor.locator('tr')
+    await expect(rows).toHaveCount(5)
+    await rows.nth(1).locator('.LexicalEditorTheme__tableCell').nth(1).click()
+
+    const actionButton = page.locator('.table-cell-action-button')
+    await expect(actionButton).toBeVisible()
+    await actionButton.click()
+
+    const menu = page.locator('.table-action-menu-dropdown')
+    await expect(menu).toBeVisible()
+    // Pressing the button used to move the selection out of the cell, which closed the menu right after it opened
+    await wait(500)
+    await expect(menu).toBeVisible()
+
+    await menu.locator('[data-test-id="table-insert-row-below"]').click()
+    await expect(rows).toHaveCount(6)
   })
 })
 

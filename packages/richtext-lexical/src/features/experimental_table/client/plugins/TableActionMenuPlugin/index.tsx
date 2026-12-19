@@ -639,6 +639,7 @@ function TableCellActionMenuContainer({
               e.stopPropagation()
               setIsMenuOpen(!isMenuOpen)
             }}
+            onMouseDown={(e) => e.preventDefault()}
             ref={menuRootRef}
             type="button"
           >

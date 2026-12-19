@@ -77,6 +77,21 @@ export const LexicalFullyFeatured: CollectionConfig = {
                   },
                 ],
               },
+              {
+                slug: 'tableBlock',
+                fields: [
+                  {
+                    name: 'table',
+                    type: 'richText',
+                    editor: lexicalEditor({
+                      features: ({ defaultFeatures }) => [
+                        ...defaultFeatures,
+                        EXPERIMENTAL_TableFeature(),
+                      ],
+                    }),
+                  },
+                ],
+              },
             ],
             inlineBlocks: [
               {
