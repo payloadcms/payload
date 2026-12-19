@@ -11,6 +11,16 @@
       "dependsOn": ["^build"],
       "outputs": ["./dist/**"]
     },
+    "@payloadcms/ui#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/build-dev-bundles.mjs"],
+      "outputs": ["./dist/**"]
+    },
+    "@payloadcms/richtext-lexical#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/build-dev-bundles.mjs"],
+      "outputs": ["./dist/**"]
+    },
     "build:debug": {
       "cache": true,
       "dependsOn": ["^build:debug"],

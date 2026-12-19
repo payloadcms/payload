@@ -257,3 +257,9 @@ export default withPayload(undefined, {
 ```
 
 When linking Payload source in a TanStack Start app, set `devBundleServerPackages: true` so Vite can transform the source files. This option does not change production build behavior.
+
+### Prebuilt admin client in Next.js development
+
+When you use Turbopack, `withPayload` loads prebuilt client code from the published UI and Lexical packages. Your app still supplies React and the editor dependencies, and Fast Refresh still handles your custom components. The Payload source workspace and production builds use the regular entry points.
+
+The browser evaluates the installed package code using the [development Content Security Policy supported by Next.js](https://nextjs.org/docs/app/guides/content-security-policy#development-environment). If your development policy blocks `unsafe-eval` or you want to debug the regular entry points, pass `devBundleServerPackages: true` in the second argument to `withPayload`. This also opts back into bundling server dependencies.
