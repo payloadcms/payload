@@ -4,7 +4,7 @@ import type { MergeResult } from '../merge.js'
 
 import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
 import { createIsolatedDeferredCleanupContext } from '../../utilities/transactionCallbacks.js'
-import { mergeBranch } from '../merge.js'
+import { runBranchMerge } from '../merge.js'
 import { branchesCollectionSlug } from '../types.js'
 
 export type ScheduleMergeTaskInput = {
@@ -138,11 +138,13 @@ export const getScheduleMergeTask = ({
     let result: MergeResult
 
     try {
-      result = await mergeBranch(req.payload, {
+      result = await runBranchMerge({
         branch: input.branch,
         changes: input.changes?.length ? input.changes : undefined,
         closeBranch: Boolean(input.closeBranch),
+        isScheduled: true,
         overrideAccess: false,
+        payload: req.payload,
         req,
         user,
       })
