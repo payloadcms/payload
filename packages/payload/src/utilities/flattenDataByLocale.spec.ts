@@ -1,8 +1,9 @@
 import type { Field, FlattenedBlock } from '../fields/config/types.js'
+import type { PayloadRequest } from '../types/index.js'
 
 import { describe, expect, it } from 'vitest'
 
-import { flattenDataByLocale } from './flattenDataByLocale.js'
+import { flattenDataByLocale, projectDataByLocale } from './flattenDataByLocale.js'
 
 const localizedText = (name: string): Field => ({
   name,
@@ -10,6 +11,84 @@ const localizedText = (name: string): Field => ({
 })
 
 describe('flattenDataByLocale', () => {
+  it('should skip stored editor nodes when their schemas have no localized fields', () => {
+    const body = { root: { children: [] } }
+    let schemaReads = 0
+    const fields: Field[] = [
+      {
+        name: 'body',
+        type: 'richText',
+        editor: {
+          CellComponent: 'TestCell',
+          FieldComponent: 'TestField',
+          getStoredSubFields: () => {
+            throw new Error('Read a fully shared editor')
+          },
+          getSubFieldSchemas: () => {
+            schemaReads++
+            return [[{ name: 'label', type: 'text' }]]
+          },
+          validate: () => true,
+        },
+      },
+    ]
+    const req = { payload: { config: { blocks: [] } } } as unknown as PayloadRequest
+
+    for (const locale of ['en', 'fr']) {
+      const view = projectDataByLocale({
+        configBlockReferences: [],
+        docWithLocales: { body },
+        fields,
+        locale,
+        req,
+      })
+      expect(view.body).toBe(body)
+    }
+    expect(schemaReads).toBe(1)
+  })
+
+  it('should reuse untouched rows and editor values when reading one locale', () => {
+    const fields: Field[] = [
+      { name: 'rows', type: 'array', fields: [{ name: 'title', type: 'text', localized: true }] },
+      { name: 'body', type: 'richText', localized: true },
+    ]
+    const original = {
+      rows: [{ id: 'shared' }, { id: 'translated', title: { en: 'Hello', fr: 'Bonjour' } }],
+      body: { en: { root: {} }, fr: { root: {} } },
+    }
+    const view = projectDataByLocale({
+      configBlockReferences: [],
+      docWithLocales: original,
+      fields,
+      locale: 'fr',
+    })
+
+    expect(view.body).toBe(original.body.fr)
+    expect(view.rows[0]).toBe(original.rows[0])
+    expect(view.rows[1]).toEqual({ id: 'translated', title: 'Bonjour' })
+    expect(original.rows[1]?.title).toEqual({ en: 'Hello', fr: 'Bonjour' })
+  })
+
+  it('should copy only the selected locale and keep its mutable values isolated', () => {
+    const selected = { children: [{ text: 'French' }] }
+    const result = flattenDataByLocale({
+      configBlockReferences: [],
+      docWithLocales: {
+        content: {
+          get en() {
+            throw new Error('Read an unrelated translation')
+          },
+          fr: selected,
+        },
+      },
+      fields: [{ name: 'content', type: 'json', localized: true }],
+      locale: 'fr',
+    })
+
+    result.content.children[0].text = 'Changed by validation'
+    expect(selected.children[0].text).toBe('French')
+  })
+
   it('should recursively flatten localized arrays, blocks, groups, named tabs, and referenced blocks', () => {
     const referencedBlock = {
       fields: [localizedText('referencedText')],

@@ -22,6 +22,7 @@ export type ServerOnlyCollectionProperties = keyof Pick<
   | 'endpoints'
   | 'flattenedFields'
   | 'generateFrontendURL'
+  | 'hasLocalizedFields'
   | 'hooks'
   | 'indexes'
   | 'joins'
@@ -97,6 +98,7 @@ const serverOnlyCollectionProperties: Partial<ServerOnlyCollectionProperties>[] 
   'polymorphicJoins',
   'flattenedFields',
   'generateFrontendURL',
+  'hasLocalizedFields',
   'indexes',
   'sanitizedIndexes',
   'select',

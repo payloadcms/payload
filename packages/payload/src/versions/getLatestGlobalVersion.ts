@@ -14,7 +14,7 @@ type Args = {
   req?: PayloadRequest
   slug: string
   storageWhere?: Where
-  where: Where
+  where?: Where
 }
 
 export const getLatestGlobalVersion = async ({
@@ -53,23 +53,24 @@ export const getLatestGlobalVersion = async ({
     slug,
     locale,
     req,
-    where: storageWhere ? combineQueries(where, storageWhere) : where,
+    where: storageWhere ? combineQueries(where ?? {}, storageWhere) : where,
   })
 
   const hasGlobalAccess = Boolean(global && Object.keys(global).length > 0)
 
-  const existingGlobal = hasWhereAccessResult(where)
-    ? await payload.db.findGlobal({
-        slug,
-        locale,
-        req,
-        where: storageWhere,
-      })
-    : global
+  const existingGlobal =
+    where && hasWhereAccessResult(where)
+      ? await payload.db.findGlobal({
+          slug,
+          locale,
+          req,
+          where: storageWhere,
+        })
+      : global
   const globalExists = Boolean(existingGlobal && Object.keys(existingGlobal).length > 0)
   const latestVersionExists = Boolean(latestVersion)
 
-  if (latestVersion && hasWhereAccessResult(where)) {
+  if (latestVersion && where && hasWhereAccessResult(where)) {
     latestVersion = (
       await payload.db.findGlobalVersions({
         global: slug,
