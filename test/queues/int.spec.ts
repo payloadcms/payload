@@ -1,3 +1,5 @@
+import type { Where } from 'payload'
+
 import { spawn } from 'node:child_process'
 import { readFile, rm } from 'node:fs/promises'
 import path from 'path'
@@ -106,6 +108,25 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
   })
 
   test.describe('access control', () => {
+    test('should restrict job statistics reads for admin users', async ({ payload }) => {
+      expect(user.collection).toBe(payload.config.admin.user)
+      await expect(
+        payload.findGlobal({ slug: 'payload-jobs-stats', overrideAccess: false, user }),
+      ).rejects.toThrow(Forbidden)
+    })
+
+    test('should restrict job statistics updates for admin users', async ({ payload }) => {
+      expect(user.collection).toBe(payload.config.admin.user)
+      await expect(
+        payload.updateGlobal({
+          slug: 'payload-jobs-stats',
+          data: { stats: {} },
+          overrideAccess: false,
+          user,
+        }),
+      ).rejects.toThrow(Forbidden)
+    })
+
     test('should deny raw job creation when access control is enabled', async ({ payload }) => {
       const req = await createPayloadRequest({ payload, user })
 
@@ -2402,6 +2423,49 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     const runResponse = await payload.jobs.run({ silent: true, overrideAccess: true })
     expect(runResponse.noJobsRemaining).toBe(true)
     expect(runResponse.jobStatus).toBeUndefined()
+  })
+
+  test('should cancel only the scheduled job with the exact input message', async ({ payload }) => {
+    const message = "Editor's Café/UK"
+    const waitUntil = new Date(Date.now() + 60_000)
+    const job = await payload.jobs.queue({
+      input: { message },
+      overrideAccess: true,
+      task: 'CreateSimple',
+      waitUntil,
+    })
+    const otherJob = await payload.jobs.queue({
+      input: { message: `${message} 2` },
+      overrideAccess: true,
+      task: 'CreateSimple',
+      waitUntil,
+    })
+
+    const where: Where = {
+      and: [{ taskSlug: { equals: 'CreateSimple' } }, { 'input.message': { equals: message } }],
+    }
+    const { totalDocs } = await payload.count({
+      collection: 'payload-jobs',
+      overrideAccess: true,
+      where,
+    })
+    expect(totalDocs).toBe(1)
+
+    await payload.jobs.cancel({ overrideAccess: true, where })
+
+    const canceled = await payload.findByID({
+      id: job.id,
+      collection: 'payload-jobs',
+      overrideAccess: true,
+    })
+    const pending = await payload.findByID({
+      id: otherJob.id,
+      collection: 'payload-jobs',
+      overrideAccess: true,
+    })
+    expect(canceled.error).toMatchObject({ cancelled: true })
+    expect(pending.hasError).toBe(false)
+    expect(pending.waitUntil).toBe(waitUntil.toISOString())
   })
 
   test('ensure jobs can be cancelled using payload.jobs.cancel', async ({ payload }) => {

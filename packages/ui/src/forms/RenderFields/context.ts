@@ -1,3 +1,5 @@
+import type { ClientField, SanitizedFieldPermissions } from 'payload'
+
 import React from 'react'
 
 /**
@@ -41,3 +43,13 @@ export const useFieldPath = () => {
 
   return context
 }
+
+export const FieldRendererContext = React.createContext<
+  | ((props: {
+      field: ClientField
+      path: string
+      permissions: SanitizedFieldPermissions
+      readOnly?: boolean
+    }) => React.ReactNode)
+  | undefined
+>(undefined)

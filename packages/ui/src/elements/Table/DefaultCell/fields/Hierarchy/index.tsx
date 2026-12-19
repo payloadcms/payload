@@ -20,6 +20,7 @@ import {
 } from '../../../../../utilities/hierarchyCollectionRestrictions.js'
 import { getHierarchyListURL } from '../../../../../views/HierarchyList/getHierarchyListURL.js'
 import { Button } from '../../../../Button/index.js'
+import { CollectionIcon } from '../../../../CollectionIcon/index.js'
 import { HierarchyActionsMenu } from '../../../../Hierarchy/ActionsMenu/index.js'
 import { useHierarchyModal } from '../../../../Hierarchy/Modal/useHierarchyModal.js'
 import { useListRelationships } from '../../../RelationshipProvider/index.js'
@@ -33,7 +34,6 @@ export type HierarchyCellProps = DefaultCellComponentProps<RelationshipFieldClie
 export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   cellData: cellDataFromProps,
   collectionSlug,
-  customCellProps,
   field,
   rowData,
 }) => {
@@ -59,7 +59,6 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
     ? getEntityConfig({ collectionSlug: hierarchyCollectionSlug })
     : undefined
 
-  // Use pre-rendered icon from server if available, otherwise determine on client
   const { hierarchyConfig, relatedCollectionSlugs, typeFieldName } = useMemo(
     () => getHierarchyCollectionRestrictions({ collectionConfig: hierarchyCollectionConfig }),
     [hierarchyCollectionConfig],
@@ -94,15 +93,17 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   )
 
   const IconComponent = hierarchyConfig?.allowHasMany === false ? FolderIcon : TagIcon
-  const hierarchyIcon = customCellProps?.hierarchyIcon as React.ReactNode | undefined
-  const icon = hierarchyIcon ?? <IconComponent />
+  const Icon = hierarchyCollectionSlug ? (
+    <CollectionIcon collectionSlug={hierarchyCollectionSlug} placement="table-cell" />
+  ) : (
+    <IconComponent />
+  )
 
   // Set up the hierarchy modal
   const [HierarchyModal, , { openModal }] = useHierarchyModal({
     disabledIds,
     filterByCollection,
     hierarchyCollectionSlug: hierarchyCollectionSlug || '',
-    Icon: icon,
   })
 
   // Lazy-mount the modal so its column browser doesn't eagerly fetch root items
@@ -303,7 +304,7 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
             buttonStyle="secondary"
             className={`${baseClass}__button`}
             extraButtonProps={triggerProps?.extraButtonProps}
-            icon={icon}
+            icon={Icon}
             iconPosition="left"
             margin={false}
             onClick={triggerProps?.onClick ?? handleOpenModal}

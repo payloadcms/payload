@@ -4,9 +4,9 @@ import { sanitizeUrl } from 'payload/shared'
 import type { SerializedAutoLinkNode, SerializedLinkNode } from '../../../../../types/nodeTypes.js'
 import type { HTMLConverters } from '../types.js'
 
-export const LinkHTMLConverter: (args: {
-  internalDocToHref?: (args: { linkNode: SerializedLinkNode }) => string
-}) => HTMLConverters<SerializedAutoLinkNode | SerializedLinkNode> = ({ internalDocToHref }) => ({
+export const LinkHTMLConverter: (
+  args?: Record<string, never>,
+) => HTMLConverters<SerializedAutoLinkNode | SerializedLinkNode> = () => ({
   autolink: ({ node, nodesToHTML, providedDirAttribute, providedStyleTag }) => {
     const children = nodesToHTML({
       nodes: node.children,
@@ -23,12 +23,14 @@ export const LinkHTMLConverter: (args: {
 
     let href: string = node.fields.url ?? ''
     if (node.fields.linkType === 'internal') {
-      if (internalDocToHref) {
-        href = internalDocToHref({ linkNode: node })
+      const frontendURL = node.fields.doc?.frontendURL
+
+      if (frontendURL !== undefined) {
+        href = frontendURL ?? '#'
       } else {
         // eslint-disable-next-line no-console
         console.error(
-          'Lexical => HTML converter: Link converter: found internal link, but internalDocToHref is not provided',
+          'Lexical => HTML converter: Link converter: found internal link without a frontend URL. Add generateFrontendURL to the linked collection and fetch the document with a depth of at least 1 (the default)',
         )
         href = '#' // fallback
       }

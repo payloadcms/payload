@@ -21,15 +21,13 @@ import type { SlotColumn } from './SlotTable.js'
 import type { RelatedGroup, TableRow } from './types.js'
 
 import { CardGrid } from '../../../elements/CardGrid/index.js'
+import { CollectionIcon } from '../../../elements/CollectionIcon/index.js'
 import { CreateDocumentButton } from '../../../elements/CreateDocumentButton/index.js'
 import { DocumentCard } from '../../../elements/DocumentCard/index.js'
 import { Link } from '../../../elements/Link/index.js'
 import { NoListResults } from '../../../elements/NoListResults/index.js'
 import { SimplePagination } from '../../../elements/Pagination/SimplePagination/index.js'
 import { TableSection } from '../../../elements/TableSection/index.js'
-import { DocumentIcon } from '../../../icons/Document/index.js'
-import { FolderIcon } from '../../../icons/Folder/index.js'
-import { TagIcon } from '../../../icons/Tag/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentSelection } from '../../../providers/DocumentSelection/index.js'
 import { useRouteCache } from '../../../providers/RouteCache/index.js'
@@ -62,8 +60,6 @@ export type HierarchyTableProps = {
   collections?: CollectionOption[]
   collectionSlug: string
   hasCreatePermission?: boolean
-  /** Resolved hierarchy icon component */
-  HierarchyIcon?: React.ReactNode
   hierarchyLabel: string
   layout?: DocumentLayout
   parentFieldName?: string
@@ -81,7 +77,6 @@ export function HierarchyTable({
   collections,
   collectionSlug,
   hasCreatePermission,
-  HierarchyIcon,
   hierarchyLabel,
   layout = 'table',
   parentFieldName,
@@ -369,9 +364,8 @@ export function HierarchyTable({
         _collectionLabel: childrenLabel,
         _collectionSlug: collectionSlug,
         _hasChildren: Boolean(doc._hasChildren),
-        _hierarchyIcon: HierarchyIcon,
       })),
-    [HierarchyIcon, allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
+    [allowedCollectionsFieldName, childDocs, childrenLabel, collectionSlug],
   )
 
   const hasChildren = (childPaginationData.totalDocs || 0) > 0
@@ -380,8 +374,8 @@ export function HierarchyTable({
   // Unified groups array
   type GroupState = {
     docs: TableRow[]
-    isChildren: boolean
     isHierarchyEnabled: boolean
+    isHierarchyGroup: boolean
     isLoading: boolean
     label: string
     onCheckboxChange: (row: TableRow) => void
@@ -399,8 +393,8 @@ export function HierarchyTable({
       groups.push({
         slug: collectionSlug,
         docs: childTableData,
-        isChildren: true,
         isHierarchyEnabled: true,
+        isHierarchyGroup: true,
         isLoading: childLoading,
         label: childrenLabel,
         onCheckboxChange: (row: TableRow) =>
@@ -446,8 +440,8 @@ export function HierarchyTable({
       groups.push({
         slug: group.collectionSlug,
         docs: relatedTableData,
-        isChildren: false,
         isHierarchyEnabled: false,
+        isHierarchyGroup: false,
         isLoading: state.isLoading,
         label: relatedLabel,
         onCheckboxChange: (row: TableRow) =>
@@ -491,8 +485,6 @@ export function HierarchyTable({
   ])
 
   const hierarchyConfig = getEntityConfig({ collectionSlug })?.hierarchy
-  const isFolder =
-    hierarchyConfig && typeof hierarchyConfig === 'object' && hierarchyConfig.allowHasMany === false
   const hierarchyParentFieldName =
     hierarchyConfig && typeof hierarchyConfig === 'object'
       ? hierarchyConfig.parentFieldName || 'parent'
@@ -587,34 +579,30 @@ export function HierarchyTable({
                   })
                   const mimeType = typeof row.mimeType === 'string' ? row.mimeType : undefined
                   const thumbnailSrc =
-                    !group.isChildren && mimeType && isImage(mimeType)
+                    !group.isHierarchyGroup && mimeType && isImage(mimeType)
                       ? getBestFitFromSizes({
                           sizes: row.sizes as Record<string, { url?: string; width?: number }>,
                           thumbnailURL: row.thumbnailURL as string,
                           url: row.url as string,
                           width: row.width as number,
                         })
-                      : !group.isChildren && typeof row.thumbnailURL === 'string'
+                      : !group.isHierarchyGroup && typeof row.thumbnailURL === 'string'
                         ? row.thumbnailURL
                         : undefined
                   const isRowLocked = isLocked({ id: row.id, collectionSlug: group.slug })
 
                   return (
                     <DocumentCard
-                      href={group.isChildren ? hierarchyURL : editURL}
+                      href={group.isHierarchyGroup ? hierarchyURL : editURL}
                       isSelected={isSelected({ id: row.id, collectionSlug: group.slug })}
                       onSelect={isRowLocked ? undefined : () => group.onCheckboxChange(row)}
                       placeholder={
-                        group.isChildren ? (
-                          (row._hierarchyIcon ?? (isFolder ? <FolderIcon /> : <TagIcon />))
-                        ) : (
-                          <DocumentIcon />
-                        )
+                        <CollectionIcon collectionSlug={group.slug} placement="grid-card" />
                       }
                       thumbnail={thumbnailSrc ? { alt: '', src: thumbnailSrc } : undefined}
                       title={title}
                     >
-                      {group.isChildren ? (
+                      {group.isHierarchyGroup ? (
                         <Link aria-label={t('general:editLabel', { label: title })} href={editURL}>
                           {t('general:edit')}
                         </Link>

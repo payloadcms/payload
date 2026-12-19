@@ -7,6 +7,7 @@ type FetchAncestorPathArgs = {
   api: string
   collectionSlug: string
   itemId: number | string
+  locale?: string
   parentFieldName: string
   serverURL: string
   useAsTitle: string
@@ -27,6 +28,7 @@ export async function fetchAncestorPath({
   api,
   collectionSlug,
   itemId,
+  locale,
   parentFieldName,
   serverURL,
   useAsTitle,
@@ -36,6 +38,7 @@ export async function fetchAncestorPath({
       depth: MAX_HIERARCHY_DEPTH,
       joins: { [HIERARCHY_CONTENTS_FIELD]: false },
       limit: 1,
+      locale,
       select: { [parentFieldName]: true, [useAsTitle]: true },
       where: { id: { equals: itemId } },
     },

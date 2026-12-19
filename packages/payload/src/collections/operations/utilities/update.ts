@@ -287,6 +287,8 @@ export const updateDocument = async <
           draft: isSavingDraft,
           operation: 'update',
           originalDoc: publicationHookDoc,
+          overrideAccess,
+          overrideLock,
           req,
         })) || data
     }

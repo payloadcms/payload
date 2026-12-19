@@ -49,6 +49,7 @@ export const getFieldToJSONSchema: (args: {
     field,
     i18n,
     interfaceNameDefinitions,
+    schemaPurpose,
     typeStringDefinitions,
     variant = 'output',
   }) => {
@@ -71,6 +72,7 @@ export const getFieldToJSONSchema: (args: {
       i18n,
       interfaceNameDefinitions,
       nodeUnionName: NODE_UNION_NAME_PLACEHOLDER,
+      schemaPurpose,
       typeStringDefinitions,
       variant,
     }
@@ -177,7 +179,16 @@ export const getFieldToJSONSchema: (args: {
           variant,
         })
         siblingSuffix = nodeUnionName
-        namedUnions.push({ name: nodeUnionName, interfaceName, variant })
+        if (
+          !namedUnions.some(
+            (union) =>
+              union.name === nodeUnionName &&
+              union.interfaceName === interfaceName &&
+              union.variant === variant,
+          )
+        ) {
+          namedUnions.push({ name: nodeUnionName, interfaceName, variant })
+        }
       }
     } else {
       const hashInput = JSON.stringify(

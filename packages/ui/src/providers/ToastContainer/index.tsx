@@ -2,7 +2,8 @@
 import type { ClientConfig } from 'payload'
 
 import { useModal } from '@faceless-ui/modal'
-import React, { useCallback, useLayoutEffect, useState } from 'react'
+import { computeAccessibleName, isInaccessible } from 'dom-accessibility-api'
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Toaster } from 'sonner'
 
@@ -19,13 +20,82 @@ export const ToastContainer: React.FC<{
   const { admin: { toast: { duration, expand, limit, position } = {} } = {} } = config
 
   const { modalState } = useModal()
+  const portalContainerRef = useRef<HTMLDivElement | null>(null)
+  const announcedMessagesRef = useRef(new WeakMap<HTMLElement, string>())
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null)
+  const setToasterRef = useCallback((element: HTMLElement | null) => {
+    if (element && 'ariaNotify' in document && typeof document.ariaNotify === 'function') {
+      element.setAttribute('aria-live', 'off')
+    }
+  }, [])
   const setCloseIconRef = useCallback((element: HTMLSpanElement | null) => {
     element?.closest('[data-close-button]')?.setAttribute('aria-live', 'off')
   }, [])
 
   useLayoutEffect(() => {
-    const container = document.createElement('div')
+    if (
+      !portalContainer ||
+      !('ariaNotify' in document) ||
+      typeof document.ariaNotify !== 'function'
+    ) {
+      return
+    }
+
+    let timer: ReturnType<typeof setTimeout>
+    let maximumWaitTimer: ReturnType<typeof setTimeout> | undefined
+    const announceMessages = () => {
+      // Sonner renders newest first; announce a burst in the order it was created.
+      const notifications = Array.from(
+        portalContainer.querySelectorAll<HTMLElement>('[data-sonner-toast]'),
+      ).reverse()
+
+      for (const notification of notifications) {
+        if (notification.dataset.removed === 'true' || isInaccessible(notification)) {
+          continue
+        }
+
+        const message = getAnnouncementText({ node: notification }).replace(/\s+/g, ' ').trim()
+
+        if (
+          message &&
+          announcedMessagesRef.current.get(notification) !== message &&
+          'ariaNotify' in document &&
+          typeof document.ariaNotify === 'function'
+        ) {
+          document.ariaNotify(message, { priority: 'normal' })
+          announcedMessagesRef.current.set(notification, message)
+        }
+      }
+    }
+    const flushAnnouncements = () => {
+      clearTimeout(timer)
+      clearTimeout(maximumWaitTimer)
+      maximumWaitTimer = undefined
+      announceMessages()
+    }
+    const scheduleAnnouncement = () => {
+      clearTimeout(timer)
+      // Let confirmation dismissal and route focus settle before announcing.
+      timer = setTimeout(flushAnnouncements, 200)
+      // Continuous upload progress must not postpone unrelated confirmations indefinitely.
+      maximumWaitTimer ??= setTimeout(flushAnnouncements, 1000)
+    }
+    const observer = new MutationObserver(scheduleAnnouncement)
+
+    observer.observe(portalContainer, { characterData: true, childList: true, subtree: true })
+    scheduleAnnouncement()
+
+    return () => {
+      clearTimeout(timer)
+      clearTimeout(maximumWaitTimer)
+      observer.disconnect()
+    }
+  }, [portalContainer])
+
+  useLayoutEffect(() => {
+    const container = portalContainerRef.current ?? document.createElement('div')
+
+    portalContainerRef.current = container
 
     document.body.appendChild(container)
     setPortalContainer(container)
@@ -87,6 +157,7 @@ export const ToastContainer: React.FC<{
         right: 'var(--spacer-6)',
       }}
       position={position ?? 'bottom-right'}
+      ref={setToasterRef}
       style={{
         width: '280px',
       }}
@@ -112,4 +183,30 @@ export const ToastContainer: React.FC<{
     />,
     portalContainer,
   )
+}
+
+function getAnnouncementText({ node }: { node: Node }): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent || ''
+  }
+
+  if (!(node instanceof HTMLElement || node instanceof SVGElement)) {
+    return ''
+  }
+
+  if (node.matches('[data-close-button], [hidden], [aria-hidden="true"], script, style')) {
+    return ''
+  }
+
+  if (node.matches('button, a, img, svg, input, [aria-label], [aria-labelledby]')) {
+    const name = computeAccessibleName(node)
+
+    if (name) {
+      return name
+    }
+  }
+
+  return Array.from(node.childNodes)
+    .map((child) => getAnnouncementText({ node: child }))
+    .join(' ')
 }

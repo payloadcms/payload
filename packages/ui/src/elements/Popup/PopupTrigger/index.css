@@ -15,16 +15,17 @@
     background: transparent;
   }
 
-  .popup-button:hover:not(.popup-button--disabled) {
+  .popup-button:hover:not(.popup-button--disabled, :disabled) {
     background: var(--color-bg-transparent-hover);
   }
 
-  .popup-button:active:not(.popup-button--disabled),
-  .popup-button--active:not(.popup-button--disabled) {
+  .popup-button:active:not(.popup-button--disabled, :disabled),
+  .popup-button--active:not(.popup-button--disabled, :disabled) {
     background: var(--color-bg-transparent-pressed);
   }
 
-  .popup-button--disabled {
+  .popup-button--disabled,
+  .popup-button:disabled {
     cursor: not-allowed;
   }
 }

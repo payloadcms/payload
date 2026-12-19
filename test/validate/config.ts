@@ -2,6 +2,7 @@ import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { defaultDraftValidationBlock } from './blocks.js'
 import { validationCollections } from './collections.js'
+import { inputSchemaCollection } from './collections/InputSchema.js'
 import { localeFilterOperationEvents } from './events.js'
 import { validationGlobals } from './globals.js'
 import {
@@ -20,7 +21,7 @@ export default buildConfigWithDefaults({
       },
     },
     blocks: [defaultDraftValidationBlock],
-    collections: validationCollections,
+    collections: [...validationCollections, inputSchemaCollection],
     globals: validationGlobals,
     jobs: {
       deleteJobOnComplete: false,
