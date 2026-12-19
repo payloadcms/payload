@@ -12,6 +12,7 @@ import { generateUploadInstructions } from './generateUploadInstructions.js'
 import { generateURL } from './generateURL.js'
 import { getFile } from './getFile.js'
 import { createSegmentedUpload } from './segmentedUpload.js'
+import { getGCSObject, headGCSObject } from './storedObject.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateGcsAdapterArgs {
@@ -85,6 +86,18 @@ export function createGcsAdapter({
 
       return data
     },
+
+    getObject: ({ objectVersion, range, signal, storageFilePath }) =>
+      getGCSObject({
+        bucket,
+        client: getStorageClient(),
+        objectVersion,
+        range,
+        signal,
+        storageFilePath,
+      }),
+    headObject: ({ storageFilePath }) =>
+      headGCSObject({ bucket, client: getStorageClient(), storageFilePath }),
 
     staticHandler: (
       req,

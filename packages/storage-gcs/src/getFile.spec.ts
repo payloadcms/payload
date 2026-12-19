@@ -1,7 +1,8 @@
-import { PassThrough } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
 
 import { getFile } from './getFile.js'
+import { getGCSObject } from './storedObject.js'
 
 const createPendingDownload = () => {
   const nodeStream = new PassThrough()
@@ -68,4 +69,21 @@ describe('getFile stream cleanup', () => {
 
     expect(await response.text()).toBe('file')
   })
+})
+
+it('should ask GCS for the exact range, pinned to the generation', async () => {
+  const createReadStream = vi.fn(() => Readable.from([Buffer.from('ile')]))
+  const file = vi.fn(() => ({ createReadStream }))
+
+  const read = await getGCSObject({
+    bucket: 'bucket',
+    client: { bucket: () => ({ file }) } as never,
+    objectVersion: '42',
+    range: { endByte: 4, startByte: 1 },
+    storageFilePath: 'media/file.txt',
+  })
+
+  expect(file).toHaveBeenCalledWith('media/file.txt', { generation: 42 })
+  expect(createReadStream).toHaveBeenCalledWith({ decompress: false, end: 3, start: 1 })
+  expect(await new Response(read.stream).text()).toBe('ile')
 })

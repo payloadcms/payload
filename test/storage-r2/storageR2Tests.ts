@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { runStoredFileSourceTests } from '../__helpers/shared/storedFileSourceTests.js'
 import { r2Bucket } from './config.js'
 import { mediaSlug, mediaWithPrefixSlug, prefix } from './shared.js'
 
@@ -23,6 +24,8 @@ export const storageR2Tests = () => {
       await r2Bucket.delete(objects.map(({ key }: { key: string }) => key))
     }
   })
+
+  runStoredFileSourceTests({ collection: mediaWithPrefixSlug })
 
   test('should serve an upload with its stored content type and response headers', async ({
     payload,
