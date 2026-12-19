@@ -14,7 +14,7 @@ import { useRouteTransition } from '../../providers/RouteTransition/index.js'
 import { parseSearchParams } from '../../utilities/parseSearchParams.js'
 import { useRouter, useSearchParams } from '../RouterAdapter/index.js'
 import { ListQueryContext, ListQueryModifiedContext } from './context.js'
-import { getSearchWithListQuery } from './getSearchWithListQuery.js'
+import { getSearchWithListQuery, shouldUpdateListQueryURL } from './getSearchWithListQuery.js'
 import { mergeQuery } from './mergeQuery.js'
 import { sanitizeQuery } from './sanitizeQuery.js'
 
@@ -80,7 +80,13 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
           query: newQuery,
           updatedQuery: incomingQuery,
         })
-        if (window.location.search !== search) {
+        if (
+          shouldUpdateListQueryURL({
+            currentSearch: window.location.search,
+            query,
+            search,
+          })
+        ) {
           pendingUpdate = startRouteTransition(() => router.replace(search, { scroll: false }))
         }
       } else if (typeof onQueryChange === 'function') {
