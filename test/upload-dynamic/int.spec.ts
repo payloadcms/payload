@@ -8,6 +8,8 @@ import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
+import type { UploadTransforms } from './payload-types.js'
+
 // eslint-disable-next-line payload/no-relative-monorepo-imports -- Rename is a core operation tested before API wrappers.
 import { renameFileOperation } from '../../packages/payload/src/collections/operations/renameFile.js'
 import { test } from '../__helpers/int/vitest.js'
@@ -46,7 +48,7 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     payload,
     prefix,
   }: {
-    _transforms?: null | Record<string, unknown>
+    _transforms?: UploadTransforms
     collection?:
       | typeof dynamicMediaSlug
       | typeof publicCloudMediaSlug
