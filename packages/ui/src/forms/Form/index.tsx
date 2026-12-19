@@ -2,7 +2,7 @@
 import { dequal } from 'dequal/lite' // lite: no need for Map and Set support
 import { useRouter } from 'next/navigation.js'
 import { serialize } from 'object-to-formdata'
-import { type FormState, type PayloadRequest } from 'payload'
+import { type Data, type FormState, type PayloadRequest, type ValidationFieldError } from 'payload'
 import {
   deepCopyObjectSimpleWithoutReactComponents,
   getDataByPath as getDataByPathFunc,
@@ -175,6 +175,13 @@ export const Form: React.FC<FormProps> = (props) => {
 
   const prevFormState = useRef(formState)
 
+  /**
+   * The field errors of the last submit the server refused, with the data that submit sent.
+   * A form state request cannot reproduce some of them, such as uniqueness failures, so
+   * `executeOnChange` applies them again when merging its response, while the data is unchanged.
+   */
+  const submissionErrorsRef = useRef<{ data: Data; errors: ValidationFieldError[] }>(undefined)
+
   const validateForm = useCallback(async () => {
     const validatedFieldState = {}
     let isValid = true
@@ -312,7 +319,8 @@ export const Form: React.FC<FormProps> = (props) => {
         await wait(100)
       }
 
-      const data = reduceFieldsToValues(contextRef.current.fields, true)
+      const submittedFields = contextRef.current.fields
+      const data = reduceFieldsToValues(submittedFields, true)
 
       const serializableFormState = deepCopyObjectSimpleWithoutReactComponents(
         contextRef.current.fields,
@@ -431,6 +439,8 @@ export const Form: React.FC<FormProps> = (props) => {
         }
 
         if (res.status < 400) {
+          submissionErrorsRef.current = undefined
+
           if (typeof onSuccess === 'function') {
             const newFormState = await onSuccess(json, {
               context,
@@ -511,6 +521,15 @@ export const Form: React.FC<FormProps> = (props) => {
               type: 'ADD_SERVER_ERRORS',
               errors: fieldErrors,
             })
+
+            if (fieldErrors.length > 0) {
+              // Reduce the submitted fields again, as `data` may have been changed for the
+              // request (overrides, upload file)
+              submissionErrorsRef.current = {
+                data: reduceFieldsToValues(submittedFields, true),
+                errors: fieldErrors,
+              }
+            }
 
             nonFieldErrors.forEach((err) => {
               errorToast(<FieldErrorsToast errorMessage={err.message || t('error:unknown')} />)
@@ -660,6 +679,7 @@ export const Form: React.FC<FormProps> = (props) => {
       })
 
       contextRef.current = { ...initContextState } as FormContextType
+      submissionErrorsRef.current = undefined
       setModified(false)
       dispatchFields({ type: 'REPLACE_STATE', state: newState })
 
@@ -682,6 +702,7 @@ export const Form: React.FC<FormProps> = (props) => {
   const replaceState = useCallback(
     (state: FormState) => {
       contextRef.current = { ...initContextState } as FormContextType
+      submissionErrorsRef.current = undefined
       setModified(false)
       dispatchFields({ type: 'REPLACE_STATE', state })
     },
@@ -810,6 +831,7 @@ export const Form: React.FC<FormProps> = (props) => {
   useEffect(() => {
     if (initialState) {
       contextRef.current = { ...initContextState } as FormContextType
+      submissionErrorsRef.current = undefined
       dispatchFields({
         type: 'REPLACE_STATE',
         optimize: false,
@@ -839,6 +861,23 @@ export const Form: React.FC<FormProps> = (props) => {
   const classes = [className, baseClass].filter(Boolean).join(' ')
 
   const executeOnChange = useEffectEvent((submitted: boolean) => {
+    // Stop applying a refused submit's errors once the form no longer has the data it sent: at a
+    // change seen here, even if a later change restores that data, and at one made while the
+    // request was out
+    const dropChangedSubmissionErrors = () => {
+      if (
+        submissionErrorsRef.current &&
+        !dequal(
+          reduceFieldsToValues(contextRef.current.fields, true),
+          submissionErrorsRef.current.data,
+        )
+      ) {
+        submissionErrorsRef.current = undefined
+      }
+    }
+
+    dropChangedSubmissionErrors()
+
     queueTask(async () => {
       if (Array.isArray(onChange)) {
         let serverState: FormState
@@ -853,8 +892,11 @@ export const Form: React.FC<FormProps> = (props) => {
           })
         }
 
+        dropChangedSubmissionErrors()
+
         dispatchFields({
           type: 'MERGE_SERVER_STATE',
+          errors: submissionErrorsRef.current?.errors,
           prevStateRef: prevFormState,
           serverState,
         })

@@ -79,6 +79,7 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
   const { queueTask } = useQueue()
 
   const autosaveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const wasSkippedWhileInvalidRef = useRef(false)
 
   const handleAutosave = useEffectEvent(() => {
     autosaveTimeoutRef.current = undefined
@@ -98,6 +99,16 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
       } else {
         stopAutoSaveIndicator()
       }
+    }
+
+    const { valid } = reduceFieldsToValuesWithValidation(formState, true)
+
+    // Decide a skip before queueing, as `main` does: the retry below must see it before the form
+    // state response that ends it, and only a submit hides the saving indicator again
+    wasSkippedWhileInvalidRef.current = modified && submitted && !valid && validateOnDraft
+
+    if (wasSkippedWhileInvalidRef.current) {
+      return
     }
 
     queueTask(
@@ -141,11 +152,7 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
             method = 'POST'
           }
 
-          const { valid } = reduceFieldsToValuesWithValidation(formState, true)
-
-          const skipSubmission = submitted && !valid && validateOnDraft
-
-          if (!skipSubmission && modified && url) {
+          if (modified && url) {
             const result = await submit<any, OnSaveContext>({
               acceptValues: {
                 overrideLocalChanges: false,
@@ -210,6 +217,12 @@ export const Autosave: React.FC<Props> = ({ id, collection, global: globalDoc })
     const { updatedAt: __, ...prevFormData } = previousDebouncedData.current
 
     if (dequal(formData, prevFormData)) {
+      // Validity arrives with the form state response after the values settle,
+      // so retry an autosave that was skipped while the form was invalid
+      if (wasSkippedWhileInvalidRef.current) {
+        handleAutosave()
+      }
+
       return
     }
 

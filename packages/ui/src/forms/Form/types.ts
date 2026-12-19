@@ -201,6 +201,11 @@ export type ADD_ROW = {
 
 export type MERGE_SERVER_STATE = {
   acceptValues?: AcceptValues
+  /**
+   * Field errors to apply after merging, such as those of a failed submit that `serverState`
+   * cannot reproduce.
+   */
+  errors?: ValidationFieldError[]
   prevStateRef: React.RefObject<FormState>
   serverState: FormState
   type: 'MERGE_SERVER_STATE'
