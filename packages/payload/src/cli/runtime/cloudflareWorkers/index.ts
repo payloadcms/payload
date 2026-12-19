@@ -1,4 +1,4 @@
-import { registerHooks } from 'node:module'
+import * as nodeModule from 'node:module'
 
 /**
  * Lets the Payload config import `cloudflare:workers` when the CLI runs in Node.
@@ -11,11 +11,18 @@ import { registerHooks } from 'node:module'
  *
  * Node only loads the shim, and wrangler only starts a local workerd, if
  * something imports `cloudflare:workers`. Miniflare stops workerd when the CLI exits.
+ *
+ * `node:module` is imported as a namespace because Bun doesn't export
+ * `registerHooks`, and a named import would fail as soon as the CLI is loaded.
  */
 export const registerCloudflareWorkersShim = (): void => {
+  if (typeof nodeModule.registerHooks !== 'function') {
+    return
+  }
+
   const shimURL = new URL('./shim.js', import.meta.url).href
 
-  registerHooks({
+  nodeModule.registerHooks({
     resolve: (specifier, context, nextResolve) =>
       specifier === 'cloudflare:workers'
         ? { shortCircuit: true, url: shimURL }
