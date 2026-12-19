@@ -172,6 +172,8 @@ export const getConfig: () => Partial<Config> = () => ({
             },
           ],
         },
+        // Same name as the posts array to exercise join paths that cross collection boundaries.
+        { name: 'arrayWithIDs', type: 'join', collection: postsSlug, on: 'category' },
       ],
       versions: { drafts: true },
     },
@@ -256,6 +258,12 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'category',
           type: 'relationship',
           relationTo: 'categories',
+        },
+        {
+          name: 'linkedCategories',
+          type: 'join',
+          collection: 'categories',
+          on: 'hideout.camera1.time1Image',
         },
         {
           name: 'categoryID',
@@ -495,6 +503,12 @@ export const getConfig: () => Partial<Config> = () => ({
             {
               name: 'textLocalized',
               type: 'text',
+              localized: true,
+            },
+            {
+              name: 'details',
+              type: 'group',
+              fields: [{ name: 'title', type: 'text' }],
               localized: true,
             },
           ],

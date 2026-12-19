@@ -7,10 +7,6 @@ interface FieldFunctionProps {
    * @default 'meta.description'
    */
   descriptionPath?: string
-  /**
-   * Tell the component if the generate function is available as configured in the plugin config
-   */
-  hasGenerateFn?: boolean
   overrides?: Partial<UIField>
   /**
    * Path to the title field to use for the preview
@@ -20,14 +16,9 @@ interface FieldFunctionProps {
   titlePath?: string
 }
 
-type FieldFunction = ({ hasGenerateFn, overrides }: FieldFunctionProps) => UIField
+type FieldFunction = ({ overrides }: FieldFunctionProps) => UIField
 
-export const PreviewField: FieldFunction = ({
-  descriptionPath,
-  hasGenerateFn = false,
-  overrides,
-  titlePath,
-}) => {
+export const PreviewField: FieldFunction = ({ descriptionPath, overrides, titlePath }) => {
   return {
     name: 'preview',
     type: 'ui',
@@ -36,7 +27,6 @@ export const PreviewField: FieldFunction = ({
         Field: {
           clientProps: {
             descriptionPath,
-            hasGenerateURLFn: hasGenerateFn,
             titlePath,
           },
           path: '@payloadcms/plugin-seo/client#PreviewComponent',

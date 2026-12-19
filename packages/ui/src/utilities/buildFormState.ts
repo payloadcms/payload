@@ -14,6 +14,7 @@ import { fieldSchemasToFormState } from '../forms/fieldSchemasToFormState/index.
 import { renderField } from '../forms/fieldSchemasToFormState/renderField.js'
 import { getClientConfig } from './getClientConfig.js'
 import { getClientSchemaMap } from './getClientSchemaMap.js'
+import { getFrontendURL } from './getFrontendURL.js'
 import { getSchemaMap } from './getSchemaMap.js'
 import { handleFormStateLocking } from './handleFormStateLocking.js'
 import { handleLivePreview } from './handleLivePreview.js'
@@ -34,6 +35,7 @@ export type StaleDataState = {
 export type BuildFormStateSuccessResult = {
   clientConfig?: ClientConfig
   errors?: never
+  frontendURL?: string
   indexPath?: string
   livePreviewURL?: string
   lockedState?: LockedState
@@ -43,6 +45,7 @@ export type BuildFormStateSuccessResult = {
 }
 
 type BuildFormStateErrorResult = {
+  frontendURL?: never
   livePreviewURL?: never
   lockedState?: never
   previewURL?: never
@@ -110,6 +113,7 @@ export const buildFormState = async (
       payload,
       payload: { config },
     },
+    returnFrontendURL,
     returnLivePreviewURL,
     returnLockStatus,
     returnPreviewURL,
@@ -269,11 +273,24 @@ export const buildFormState = async (
     state: formStateResult,
   }
 
+  let frontendURL: null | string | undefined
+
+  if (returnFrontendURL) {
+    frontendURL = await getFrontendURL({ collectionSlug, data, globalSlug, req })
+
+    // Important: only set this when not null,
+    // Otherwise it will travel through the network as `$undefined`
+    if (frontendURL) {
+      res.frontendURL = frontendURL
+    }
+  }
+
   if (returnLivePreviewURL) {
     const { livePreviewURL } = await handleLivePreview({
       collectionSlug,
       config,
       data,
+      frontendURL,
       globalSlug,
       req,
     })
@@ -290,6 +307,7 @@ export const buildFormState = async (
       collectionSlug,
       config,
       data,
+      frontendURL,
       globalSlug,
       req,
     })

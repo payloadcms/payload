@@ -2,16 +2,11 @@ import escapeHTML from 'escape-html'
 import { sanitizeUrl } from 'payload/shared'
 
 import type { SerializedAutoLinkNode, SerializedLinkNode } from '../../../../../types/nodeTypes.js'
-import type { HTMLConvertersAsync, HTMLPopulateFn } from '../types.js'
+import type { HTMLConvertersAsync } from '../types.js'
 
-export const LinkHTMLConverterAsync: (args: {
-  internalDocToHref?: (args: {
-    linkNode: SerializedLinkNode
-    populate?: HTMLPopulateFn
-  }) => Promise<string> | string
-}) => HTMLConvertersAsync<SerializedAutoLinkNode | SerializedLinkNode> = ({
-  internalDocToHref,
-}) => ({
+export const LinkHTMLConverterAsync: (
+  args?: Record<string, never>,
+) => HTMLConvertersAsync<SerializedAutoLinkNode | SerializedLinkNode> = () => ({
   autolink: async ({ node, nodesToHTML, providedDirAttribute, providedStyleTag }) => {
     const children = (
       await nodesToHTML({
@@ -23,7 +18,7 @@ export const LinkHTMLConverterAsync: (args: {
 
     return `<a${providedDirAttribute}${providedStyleTag} href="${href}"${node.fields.newTab ? ' rel="noopener noreferrer" target="_blank"' : ''}>${children}</a>`
   },
-  link: async ({ node, nodesToHTML, populate, providedDirAttribute, providedStyleTag }) => {
+  link: async ({ node, nodesToHTML, providedDirAttribute, providedStyleTag }) => {
     const children = (
       await nodesToHTML({
         nodes: node.children,
@@ -32,12 +27,14 @@ export const LinkHTMLConverterAsync: (args: {
 
     let href: string = node.fields.url ?? ''
     if (node.fields.linkType === 'internal') {
-      if (internalDocToHref) {
-        href = await internalDocToHref({ linkNode: node, populate })
+      const frontendURL = node.fields.doc?.frontendURL
+
+      if (frontendURL !== undefined) {
+        href = frontendURL ?? '#'
       } else {
         // eslint-disable-next-line no-console
         console.error(
-          'Lexical => HTML converter: Link converter: found internal link, but internalDocToHref is not provided',
+          'Lexical => HTML converter: Link converter: found internal link without a frontend URL. Add generateFrontendURL to the linked collection and fetch the document with a depth of at least 1 (the default)',
         )
         href = '#' // fallback
       }
