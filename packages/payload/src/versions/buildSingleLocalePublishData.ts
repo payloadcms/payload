@@ -14,9 +14,10 @@ type Args = {
   currentDoc: JsonObject | null
   fields: Field[]
   /**
-   * The locale being saved (e.g. 'en').
+   * The locales being saved to the main document (e.g. `['en']` or the locales
+   * allowed by `localization.filterAvailableLocales`).
    */
-  locale: string
+  locales: string[]
   /**
    * The full locale-keyed result from `beforeChange` — used as the version data.
    */
@@ -24,10 +25,42 @@ type Args = {
 }
 
 /**
+ * Returns the subset of locales that should be updated in the main document when
+ * writing a non-draft localized-status update, or `undefined` when every configured
+ * locale can be written directly from `result`.
+ */
+export function getLocalizedPublishLocales({
+  filteredLocaleCodes,
+  locale,
+  localeCodes,
+  shouldApplyAllLocalesStatusChange,
+}: {
+  filteredLocaleCodes?: string[]
+  locale: string
+  localeCodes: string[]
+  shouldApplyAllLocalesStatusChange: boolean
+}): string[] | undefined {
+  if (!shouldApplyAllLocalesStatusChange && locale !== 'all') {
+    return [locale]
+  }
+
+  if (filteredLocaleCodes) {
+    const allowedLocaleSet = new Set(filteredLocaleCodes)
+
+    if (localeCodes.some((code) => !allowedLocaleSet.has(code))) {
+      return filteredLocaleCodes
+    }
+  }
+
+  return undefined
+}
+
+/**
  * Builds the data object to write to the main collection/global doc when saving
- * a single locale. The version row uses `result` as-is (all locales intact); the
- * main doc retains other locales from the current main doc. When publishing, only
- * previously-published locales are retained to avoid exposing stale draft data.
+ * a subset of locales (a single locale or the locales allowed by `filterAvailableLocales`).
+ * The version row uses `result` as-is (all locales intact); the main doc retains
+ * other locales from the current main doc. When publishing, only previously-published
+ * locales are retained to avoid exposing stale draft data.
  *
  * Returns the merged object (with `_status` set), ready for the DB write.
  */
@@ -35,7 +68,7 @@ export function buildLocalizedPublishData({
   config,
   currentDoc,
   fields,
-  locale,
+  locales,
   result,
 }: Args): JsonObject {
   const currentDocStatus =
@@ -47,7 +80,10 @@ export function buildLocalizedPublishData({
     result._status && typeof result._status === 'object' && !Array.isArray(result._status)
       ? (result._status as Record<string, unknown>)
       : {}
-  const localeStatus = resultStatus[locale] ?? currentDocStatus[locale] ?? 'draft'
+
+  const isPublishing = locales.some(
+    (locale) => (resultStatus[locale] ?? currentDocStatus[locale] ?? 'draft') === 'published',
+  )
 
   // Only carry forward locales that were previously published. The main doc can contain
   // stale draft-locale data written by the initial create (which always inserts into the
@@ -62,13 +98,17 @@ export function buildLocalizedPublishData({
     dataWithLocales: result,
     docWithLocales: currentDoc ?? {},
     fields,
-    localesToPreserve: localeStatus === 'published' ? previouslyPublishedLocales : undefined,
-    localesToUpdate: [locale],
+    localesToPreserve: isPublishing ? previouslyPublishedLocales : undefined,
+    localesToUpdate: locales,
   })
 
-  // Retain other locales' statuses and apply the saved locale's requested status.
+  // Retain other locales' statuses and apply each saved locale's requested status.
   const mergedStatus: Record<string, unknown> = { ...currentDocStatus }
-  mergedStatus[locale] = localeStatus
+
+  for (const locale of locales) {
+    mergedStatus[locale] = resultStatus[locale] ?? currentDocStatus[locale] ?? 'draft'
+  }
+
   merged._status = mergedStatus
 
   return merged
