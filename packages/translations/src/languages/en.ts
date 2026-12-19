@@ -680,6 +680,10 @@ export const enTranslations = {
       'Drag the focal point directly on the preview or adjust the values below.',
     fromURL: 'Upload file from URL',
     height: 'Height',
+    imageExceedsMaxInputPixels:
+      'Uploaded image is {{width}}x{{height}} ({{sourcePixels}} pixels), which exceeds the maximum input size of {{maxInputPixels}} pixels.',
+    imageExceedsMaxInputPixelsFrames:
+      'Uploaded image is {{width}}x{{height}} across {{frameCount}} frames ({{sourcePixels}} pixels), which exceeds the maximum input size of {{maxInputPixels}} pixels.',
     lessInfo: 'Less info',
     linkToFile: 'Link to file',
     moreInfo: 'More info',

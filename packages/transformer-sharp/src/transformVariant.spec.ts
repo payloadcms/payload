@@ -13,6 +13,13 @@ import type { SharpCollectionConfig, SharpDependency } from './types.js'
 import { createTransformVariant } from './transformVariant.js'
 import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
 
+// Renders the English `upload:imageExceedsMaxInputPixels*` templates, which is
+// all the refusal assertions below read from the request.
+const translate = (key: string, vars: Record<string, number>): string =>
+  key.endsWith('Frames')
+    ? `Uploaded image is ${vars.width}x${vars.height} across ${vars.frameCount} frames (${vars.sourcePixels} pixels), which exceeds the maximum input size of ${vars.maxInputPixels} pixels.`
+    : `Uploaded image is ${vars.width}x${vars.height} (${vars.sourcePixels} pixels), which exceeds the maximum input size of ${vars.maxInputPixels} pixels.`
+
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 // 200x200, 44 frames.
 const animatedWebp = readFileSync(path.resolve(dirname, '../../../test/uploads/animated.webp'))
@@ -114,6 +121,7 @@ const makeVariant = ({
     // Only the collection's `focalPoint` setting, which is all that Sharp reads from the request.
     // The cast is needed because a full `PayloadRequest` needs a running Payload instance.
     req: {
+      t: translate,
       payload: {
         collections: { media: { config: { upload: { focalPoint: collectionFocalPoint } } } },
       },

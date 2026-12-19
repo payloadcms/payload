@@ -102,12 +102,21 @@ export function createTransformVariant({
     const sourcePixels = selectedDimensions.width * selectedDimensions.height * frameCount
 
     if (sourcePixels > maxInputPixels) {
-      const frameDescription = frameCount > 1 ? ` across ${frameCount} frames` : ''
-
       throw new ValidationError({
         errors: [
           {
-            message: `Uploaded image is ${selectedDimensions.width}x${selectedDimensions.height}${frameDescription} (${sourcePixels} pixels), which exceeds the maximum input size of ${maxInputPixels} pixels.`,
+            message: req.t(
+              frameCount > 1
+              ? 'upload:imageExceedsMaxInputPixelsFrames'
+              : 'upload:imageExceedsMaxInputPixels',
+              {
+                frameCount,
+                height: selectedDimensions.height,
+                maxInputPixels,
+                sourcePixels,
+                width: selectedDimensions.width,
+              },
+            ),
             path: 'file',
           },
         ],

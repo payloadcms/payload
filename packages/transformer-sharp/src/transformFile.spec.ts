@@ -28,7 +28,14 @@ const mixedSizeThreePageTiff = readFileSync(
   path.resolve(dirname, '../../../test/uploads/mixed-size-three-page.tiff'),
 )
 
-const makeReq = (): PayloadRequest => ({}) as PayloadRequest
+// Renders the English `upload:imageExceedsMaxInputPixels*` templates, which is
+// all the refusal assertions below read from the request.
+const translate = (key: string, vars: Record<string, number>): string =>
+  key.endsWith('Frames')
+    ? `Uploaded image is ${vars.width}x${vars.height} across ${vars.frameCount} frames (${vars.sourcePixels} pixels), which exceeds the maximum input size of ${vars.maxInputPixels} pixels.`
+    : `Uploaded image is ${vars.width}x${vars.height} (${vars.sourcePixels} pixels), which exceeds the maximum input size of ${vars.maxInputPixels} pixels.`
+
+const makeReq = (): PayloadRequest => ({ t: translate }) as unknown as PayloadRequest
 
 const toBuffer = async (file: File): Promise<Buffer> => Buffer.from(await file.arrayBuffer())
 
