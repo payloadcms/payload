@@ -53,19 +53,9 @@ export const Posts: CollectionConfig = {
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
-      url: ({ data, req }) =>
-        generatePreviewPath({
-          slug: data?.slug,
-          collection: 'posts',
-          req,
-        }),
+      url: ({ frontendURL }) => generatePreviewPath({ path: frontendURL }),
     },
-    preview: (data, { req }) =>
-      generatePreviewPath({
-        slug: data?.slug as string,
-        collection: 'posts',
-        req,
-      }),
+    preview: (_doc, { frontendURL }) => generatePreviewPath({ path: frontendURL }),
     useAsTitle: 'title',
   },
   fields: [
