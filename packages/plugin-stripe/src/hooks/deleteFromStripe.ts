@@ -17,9 +17,13 @@ export type CollectionAfterDeleteHookWithArgs = (
 ) => Promise<void>
 
 export const deleteFromStripe: CollectionAfterDeleteHookWithArgs = async (args) => {
-  const { collection, doc, pluginConfig, req } = args
+  const { id, collection, context, doc, pluginConfig, req } = args
 
-  if (req.context.skipStripeDelete) {
+  // Other documents deleted by hooks can share the same request context.
+  if (
+    context.stripeDeletedCollection === collection.slug &&
+    context.stripeDeletedDocumentID === id
+  ) {
     return
   }
 

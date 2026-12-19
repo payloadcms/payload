@@ -68,7 +68,10 @@ export const handleDeleted: HandleDeleted = async (args) => {
           await payload.delete({
             id: foundDoc.id,
             collection: collectionSlug,
-            context: { skipStripeDelete: true },
+            context: {
+              stripeDeletedCollection: collectionSlug,
+              stripeDeletedDocumentID: foundDoc.id,
+            },
           })
 
           if (logs) {
@@ -77,10 +80,11 @@ export const handleDeleted: HandleDeleted = async (args) => {
             )
           }
         } catch (error: unknown) {
-          const msg = error instanceof Error ? error.message : error
-          if (logs) {
-            payload.logger.error(`Error deleting document: ${msg}`)
-          }
+          const msg = error instanceof Error ? error.message : String(error)
+          // Stripe has already been acknowledged, so keep the event ID even when sync logs are off.
+          payload.logger.error(
+            `Error deleting '${collectionSlug}' document '${foundDoc.id}' for Stripe event '${event.id}': ${msg}`,
+          )
         }
       }
     } catch (error: unknown) {
