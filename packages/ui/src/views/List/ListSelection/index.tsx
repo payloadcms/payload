@@ -42,11 +42,19 @@ export const ListSelection: React.FC<ListSelectionProps> = ({
   const { count, selectAll, selectedIDs, toggleAll, totalDocs } = useSelection()
   const { t } = useTranslation()
   const { baseFilter, query } = useListQuery()
+  const selectingAll = selectAll === SelectAllStatus.AllAvailable
   const bulkActionWhere = useMemo(() => {
-    const combinedWhere = combineWhereConstraints([baseFilter, query?.where, where])
+    // The list filter picks the documents only when selecting all across pages. Selected IDs
+    // already name the documents, and the list can show a newer draft while a bulk action reads
+    // the published version, which the filter may not match.
+    const combinedWhere = combineWhereConstraints([
+      baseFilter,
+      selectingAll ? query?.where : undefined,
+      where,
+    ])
 
     return Object.keys(combinedWhere).length > 0 ? combinedWhere : undefined
-  }, [baseFilter, query?.where, where])
+  }, [baseFilter, query?.where, selectingAll, where])
 
   const onActionSuccess = useCallback(() => toggleAll(), [toggleAll])
 
