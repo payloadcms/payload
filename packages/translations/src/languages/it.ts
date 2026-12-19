@@ -637,6 +637,7 @@ export const itTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Annullamento non riuscito. Nessuna versione precedentemente pubblicata trovata.',
     saveDraft: 'Salva Bozza',
+    scheduleAs: 'Programma come',
     scheduledSuccessfully: 'Programmato con successo.',
     schedulePublish: 'Pubblicazione Programmata',
     selectLocales: 'Seleziona le lingue da visualizzare',

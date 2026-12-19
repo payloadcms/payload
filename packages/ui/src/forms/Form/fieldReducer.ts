@@ -401,6 +401,7 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
         (field, [key, value]) => {
           if (
             [
+              'activeTab',
               'disableFormData',
               'errorMessage',
               'initialValue',

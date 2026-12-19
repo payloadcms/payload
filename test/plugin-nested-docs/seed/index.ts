@@ -1,15 +1,14 @@
 import type { Payload } from 'payload'
 
+import { editor } from '../shared.js'
+
 export const seed = async (payload: Payload): Promise<boolean> => {
   payload.logger.info('Seeding data...')
 
   try {
     await payload.create({
       collection: 'users',
-      data: {
-        email: 'demo@payloadcms.com',
-        password: 'demo',
-      },
+      data: editor,
     })
 
     const { id: parentID } = await payload.create({

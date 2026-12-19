@@ -1,7 +1,9 @@
 import type { Payload } from 'payload'
 
+import { sentryPlugin } from '@payloadcms/plugin-sentry'
+import * as Sentry from '@sentry/nextjs'
 import path from 'path'
-import { AuthenticationError, reload } from 'payload'
+import { AuthenticationError, buildConfig, reload } from 'payload'
 import { fileURLToPath } from 'url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
@@ -729,6 +731,32 @@ describe('Hooks', () => {
 
       expect(afterHotReloadPayloads).toContain(payload)
     })
+  })
+
+  describe('config level hooks with Sentry', () => {
+    it.each(['afterInit', 'afterHotReload'] as const)(
+      'should preserve %s hooks registered by an earlier plugin',
+      async (hookName) => {
+        const hook = () => undefined
+
+        const config = await buildConfig({
+          db: payload.config.db,
+          plugins: [
+            (config) => ({
+              ...config,
+              hooks: {
+                ...config.hooks,
+                [hookName]: [hook],
+              },
+            }),
+            sentryPlugin({ Sentry }),
+          ],
+          secret: payload.config.secret,
+        })
+
+        expect(config.hooks[hookName]).toEqual([hook])
+      },
+    )
   })
 
   describe('beforeValidate', () => {

@@ -632,6 +632,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Tilbakestill til publisert',
     revertUnsuccessful: 'Angre ikke vellykket. Ingen tidligere publiserte versjon funnet.',
     saveDraft: 'Lagre utkast',
+    scheduleAs: 'Planlegg som',
     scheduledSuccessfully: 'Planlegging vellykket.',
     schedulePublish: 'Planlegg publisering',
     selectLocales: 'Velg språk å vise',

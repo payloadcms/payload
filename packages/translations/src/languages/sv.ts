@@ -630,6 +630,7 @@ export const svTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Återställ publicerad',
     revertUnsuccessful: 'Återställning misslyckades. Ingen tidigare publicerad version hittades.',
     saveDraft: 'Spara utkast',
+    scheduleAs: 'Schemalägg som',
     scheduledSuccessfully: 'Schemalagt',
     schedulePublish: 'Schemalägg publicering',
     selectLocales: 'Välj språk att visa',
