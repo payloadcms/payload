@@ -293,12 +293,14 @@ describe('mergeLocalizedData', () => {
       const docWithLocales = {
         items: [
           {
+            id: 'row-1',
             name: {
               en: 'EN Item 1',
               es: 'ES Item 1',
             },
           },
           {
+            id: 'row-2',
             name: {
               en: 'EN Item 2',
               es: 'ES Item 2',
@@ -310,11 +312,13 @@ describe('mergeLocalizedData', () => {
       const dataWithLocales = {
         items: [
           {
+            id: 'row-1',
             name: {
               en: 'Updated EN Item 1',
             },
           },
           {
+            id: 'row-2',
             name: {
               en: 'Updated EN Item 2',
             },
@@ -332,17 +336,62 @@ describe('mergeLocalizedData', () => {
 
       expect(result.items).toEqual([
         {
+          id: 'row-1',
           name: {
             en: 'Updated EN Item 1',
             es: 'ES Item 1',
           },
         },
         {
+          id: 'row-2',
           name: {
             en: 'Updated EN Item 2',
             es: 'ES Item 2',
           },
         },
+      ])
+    })
+
+    it('should keep each row’s other locale values when rows are reordered', () => {
+      const fields: Field[] = [
+        {
+          name: 'items',
+          type: 'array',
+          fields: [
+            {
+              name: 'name',
+              type: 'text',
+              localized: true,
+            },
+          ],
+        },
+      ]
+
+      const docWithLocales = {
+        items: [
+          { id: 'first', name: { en: 'First EN', es: 'First ES' } },
+          { id: 'second', name: { en: 'Second EN', es: 'Second ES' } },
+        ],
+      }
+
+      const dataWithLocales = {
+        items: [
+          { id: 'second', name: { en: 'Updated Second EN' } },
+          { id: 'first', name: { en: 'Updated First EN' } },
+        ],
+      }
+
+      const result = mergeLocalizedData({
+        configBlockReferences: [],
+        dataWithLocales,
+        docWithLocales,
+        fields,
+        localesToUpdate,
+      })
+
+      expect(result.items).toEqual([
+        { id: 'second', name: { en: 'Updated Second EN', es: 'Second ES' } },
+        { id: 'first', name: { en: 'Updated First EN', es: 'First ES' } },
       ])
     })
   })
@@ -471,6 +520,55 @@ describe('mergeLocalizedData', () => {
           },
         ],
       })
+    })
+
+    it('should not carry fields of the block previously at the same index into a new block', () => {
+      const fields: Field[] = [
+        {
+          name: 'content',
+          type: 'blocks',
+          blocks: [
+            {
+              slug: 'alpha',
+              fields: [{ name: 'alphaLabel', type: 'text', localized: true }],
+            },
+            {
+              slug: 'beta',
+              fields: [{ name: 'betaLabel', type: 'text', localized: true }],
+            },
+          ],
+        },
+      ]
+
+      const docWithLocales = {
+        content: [
+          {
+            id: 'alpha-row',
+            blockType: 'alpha',
+            alphaLabel: { en: 'Alpha EN', es: 'Alpha ES' },
+          },
+        ],
+      }
+
+      const dataWithLocales = {
+        content: [{ id: 'beta-row', blockType: 'beta', betaLabel: { en: 'Beta EN' } }],
+      }
+
+      const result = mergeLocalizedData({
+        configBlockReferences: [],
+        dataWithLocales,
+        docWithLocales,
+        fields,
+        localesToUpdate,
+      })
+
+      expect(result.content).toHaveLength(1)
+      expect(result.content[0]).toMatchObject({
+        id: 'beta-row',
+        blockType: 'beta',
+        betaLabel: { en: 'Beta EN' },
+      })
+      expect(result.content[0].alphaLabel).toBeUndefined()
     })
   })
 

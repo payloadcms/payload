@@ -130,8 +130,23 @@ export function mergeLocalizedData({
               result[field.name] = null
             } else if (Array.isArray(newValue)) {
               // Non-localized array - still process children for any localized fields
-              result[field.name] = newValue.map((newItem: JsonObject, index: number) => {
-                const existingItem = existingValue?.[index] || {}
+              // Index the existing rows once instead of scanning them for every new row
+              const existingById = new Map<unknown, JsonObject>()
+              if (Array.isArray(existingValue)) {
+                for (const item of existingValue) {
+                  if (
+                    item &&
+                    typeof item === 'object' &&
+                    !Array.isArray(item) &&
+                    item.id &&
+                    !existingById.has(item.id)
+                  ) {
+                    existingById.set(item.id, item as JsonObject)
+                  }
+                }
+              }
+              result[field.name] = newValue.map((newItem: JsonObject) => {
+                const existingItem = newItem.id ? (existingById.get(newItem.id) ?? {}) : {}
 
                 return mergeLocalizedData({
                   configBlockReferences,
@@ -173,7 +188,29 @@ export function mergeLocalizedData({
               result[field.name] = null
             } else if (Array.isArray(newValue)) {
               // Non-localized blocks - still process children for any localized fields
-              result[field.name] = newValue.map((newBlockData: JsonObject, index: number) => {
+              // Index the existing blocks once instead of scanning them for every new block
+              const existingBlocks = new Map<unknown, Map<unknown, JsonObject>>()
+              if (Array.isArray(existingValue)) {
+                for (const item of existingValue) {
+                  if (
+                    item &&
+                    typeof item === 'object' &&
+                    !Array.isArray(item) &&
+                    item.id &&
+                    item.blockType
+                  ) {
+                    let blocksOfType = existingBlocks.get(item.id)
+                    if (!blocksOfType) {
+                      blocksOfType = new Map()
+                      existingBlocks.set(item.id, blocksOfType)
+                    }
+                    if (!blocksOfType.has(item.blockType)) {
+                      blocksOfType.set(item.blockType, item as JsonObject)
+                    }
+                  }
+                }
+              }
+              result[field.name] = newValue.map((newBlockData: JsonObject) => {
                 const blockOrSlug = field.blocks.find((b) => {
                   const slug = typeof b === 'string' ? b : b.slug
                   return slug === newBlockData.blockType
@@ -185,8 +222,10 @@ export function mergeLocalizedData({
 
                 if (block) {
                   const blockData =
-                    Array.isArray(existingValue) && existingValue[index]
-                      ? (existingValue[index] as JsonObject)
+                    newBlockData.id && newBlockData.blockType
+                      ? (existingBlocks
+                          .get(newBlockData.id)
+                          ?.get(newBlockData.blockType) ?? {})
                       : {}
 
                   const merged = mergeLocalizedData({
