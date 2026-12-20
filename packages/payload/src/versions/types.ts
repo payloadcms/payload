@@ -39,6 +39,12 @@ export type IncomingDrafts = {
    */
   autosave?: Autosave | boolean
   /**
+   * Controls whether `_status` is stored per-locale when localization is configured.
+   * Auto-enabled when localization is configured and the collection/global has localized fields;
+   * set to `false` to explicitly opt out and share `_status` across all locales.
+   */
+  localizeStatus?: boolean
+  /**
    * Allow for editors to schedule publish / unpublish events in the future.
    */
   schedulePublish?: boolean | SchedulePublish
