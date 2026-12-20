@@ -58,12 +58,45 @@ const isStoredRelationshipID = ({
     if (customIDType === 'number') {
       // `.lean()` skips Mongoose casting. BSON int64 values inside the safe
       // integer range are returned as JavaScript numbers even when the schema
-      // stores BigInt, so both representations are valid stored IDs.
-      return typeof value === 'bigint' || (typeof value === 'number' && Number.isFinite(value))
+      // stores BigInt. Values outside that range are returned as BSON Long.
+      return (
+        typeof value === 'bigint' ||
+        (typeof value === 'number' && Number.isFinite(value)) ||
+        isBSONLong(value)
+      )
     }
 
     return false
   })
+}
+
+const isBSONLong = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && '_bsontype' in value && value._bsontype === 'Long'
+
+/**
+ * A localized join query stores the requested locale on the path, for example
+ * `chapters.fr`. Prefer that locale over the request locale.
+ */
+const getJoinQueryLocale = ({
+  locale,
+  path,
+  payload,
+}: {
+  locale?: string
+  path?: string
+  payload: Payload
+}): string | undefined => {
+  const segment = path?.split('.').at(-1)
+
+  if (
+    segment &&
+    payload.config.localization &&
+    payload.config.localization.localeCodes.includes(segment)
+  ) {
+    return segment
+  }
+
+  return locale || payload.config.localization?.defaultLocale
 }
 
 type SearchParam = {
@@ -304,7 +337,14 @@ export async function buildSearchParam({
 
             let path = relationshipField.localizedPath
             if (relationshipField.pathHasLocalized && payload.config.localization) {
-              path = path.replace('<locale>', locale || payload.config.localization.defaultLocale)
+              path = path.replace(
+                '<locale>',
+                getJoinQueryLocale({
+                  locale,
+                  path: parentPaths[i]?.path,
+                  payload,
+                }) || payload.config.localization.defaultLocale,
+              )
             }
             select[path] = true
 
@@ -409,7 +449,11 @@ export async function buildSearchParam({
           if (relationshipField.pathHasLocalized && payload.config.localization) {
             joinPath = joinPath.replace(
               '<locale>',
-              locale || payload.config.localization.defaultLocale,
+              getJoinQueryLocale({
+                locale,
+                path: parentPaths[i]?.path,
+                payload,
+              }) || payload.config.localization.defaultLocale,
             )
           }
 

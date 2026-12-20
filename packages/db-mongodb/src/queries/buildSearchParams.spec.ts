@@ -57,13 +57,107 @@ describe('buildSearchParam', () => {
 
     expect(numbers).toEqual([7])
 
+    const longID = { _bsontype: 'Long', toString: () => '18014398509481984' }
     const leanNumbers = await queryJoinParents({
       customIDType: 'number',
-      parents: [7, 8n, Number.NaN, '7'],
+      parents: [7, 8n, longID, Number.NaN, '7'],
       useBigIntForNumberIDs: true,
     })
 
-    expect(leanNumbers).toEqual([7, 8n])
+    expect(leanNumbers).toEqual([7, 8n, longID])
+  })
+
+  it('uses the locale from a localized join path instead of the request locale', async () => {
+    const chapterSelects: unknown[] = []
+    const chapterQueries: unknown[] = []
+    const localization = {
+      defaultLocale: 'en',
+      localeCodes: ['en', 'fr'],
+    }
+    const localizedJoinPayload = () =>
+      payloadWithModels(
+        {
+          authors: {
+            fields: [{ name: 'name', type: 'text' }] as FlattenedField[],
+            model: {
+              buildQuery: async ({ where }: { where: unknown }) => where,
+              find: () => ({
+                lean: () => ({
+                  select: async () => [{ _id: 'author-1' }],
+                }),
+              }),
+            },
+          },
+          books: { customIDType: 'text', fields: [] },
+          chapters: {
+            fields: [
+              { name: 'author', type: 'relationship', relationTo: 'authors' },
+              { name: 'book', type: 'relationship', relationTo: 'books', localized: true },
+              { name: 'title', type: 'text' },
+            ] as FlattenedField[],
+            model: {
+              buildQuery: async ({ where }: { where: unknown }) => where,
+              distinct: async (path: string, query: unknown) => {
+                chapterQueries.push({ path, query })
+                return ['book-1']
+              },
+              find: () => ({
+                lean: () => ({
+                  select: async (select: unknown) => {
+                    chapterSelects.push(select)
+                    return [{ _id: 'chapter-1', book: { fr: 'book-fr' } }]
+                  },
+                }),
+              }),
+            },
+          },
+        },
+        { localization },
+      )
+
+    const singleHop = await buildSearchParam({
+      collectionSlug: 'books',
+      fields: [
+        {
+          name: 'chapters',
+          type: 'join',
+          collection: 'chapters',
+          on: 'book',
+          localized: true,
+        },
+      ] as FlattenedField[],
+      incomingPath: 'chapters.fr.title',
+      locale: 'en',
+      operator: 'exists',
+      parentIsLocalized: false,
+      payload: localizedJoinPayload(),
+      val: true,
+    })
+
+    expect(chapterSelects).toEqual([{ _id: true, 'book.fr': true }])
+    expect(singleHop).toMatchObject({ path: '_id', value: { $in: ['book-fr'] } })
+
+    const multiHop = await buildSearchParam({
+      collectionSlug: 'books',
+      fields: [
+        {
+          name: 'chapters',
+          type: 'join',
+          collection: 'chapters',
+          on: 'book',
+          localized: true,
+        },
+      ] as FlattenedField[],
+      incomingPath: 'chapters.fr.author.name',
+      locale: 'en',
+      operator: 'exists',
+      parentIsLocalized: false,
+      payload: localizedJoinPayload(),
+      val: true,
+    })
+
+    expect(chapterQueries).toEqual([{ path: 'book.fr', query: { author: { $in: ['author-1'] } } }])
+    expect(multiHop).toMatchObject({ path: '_id', value: { $in: ['book-1'] } })
   })
 
   it('matches nested exists through an array relationship with $in', async () => {
@@ -158,16 +252,23 @@ const payloadWithModels = (
       fields: FlattenedField[]
       model?: {
         buildQuery: (args: { where: unknown }) => Promise<unknown>
+        distinct?: (path: string, query: unknown) => Promise<unknown[]>
         find: (...args: unknown[]) => unknown
       }
     }
   >,
-  { useBigIntForNumberIDs = false }: { useBigIntForNumberIDs?: boolean } = {},
+  {
+    localization,
+    useBigIntForNumberIDs = false,
+  }: {
+    localization?: { defaultLocale: string; localeCodes: string[] }
+    useBigIntForNumberIDs?: boolean
+  } = {},
 ): Payload => {
   const payload = {
     blocks: {},
     collections: {},
-    config: {},
+    config: localization ? { localization } : {},
     db: {
       collections: {},
       payload: undefined as unknown as Payload,
