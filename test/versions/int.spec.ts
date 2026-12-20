@@ -2690,6 +2690,82 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       })
 
+      test('should keep a single latest version when a save with an earlier updatedAt finishes last', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: {
+            description: 'A',
+            title: 'A',
+          },
+          overrideAccess: true,
+        })
+
+        const { docs: existingVersions } = await payload.findVersions({
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+          where: {
+            parent: {
+              equals: doc.id,
+            },
+          },
+        })
+
+        const versionData = structuredClone(existingVersions[0]!.version) as JsonObject
+
+        // Save B finishes first and becomes the latest version
+        const now = new Date().toISOString()
+        await payload.db.createVersion({
+          autosave: false,
+          collectionSlug: draftCollectionSlug,
+          createdAt: now,
+          parent: doc.id,
+          updatedAt: now,
+          versionData: structuredClone(versionData),
+        })
+
+        // Save A took its updatedAt stamp before B, but only inserts now.
+        // It must still clear `latest` from every other version of the
+        // parent, otherwise two versions end up with latest = true.
+        const earlier = new Date(Date.now() - 60_000).toISOString()
+        const lateVersion = await payload.db.createVersion({
+          autosave: false,
+          collectionSlug: draftCollectionSlug,
+          createdAt: earlier,
+          parent: doc.id,
+          updatedAt: earlier,
+          versionData: structuredClone(versionData),
+        })
+
+        const { docs } = await payload.findVersions({
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+          where: {
+            and: [
+              {
+                parent: {
+                  equals: doc.id,
+                },
+              },
+              {
+                latest: {
+                  equals: true,
+                },
+              },
+            ],
+          },
+        })
+
+        expect(docs).toHaveLength(1)
+        expect(docs[0]!.id).toBe(lateVersion.id)
+
+        await cleanupDocuments({
+          collectionSlugs: [draftCollectionSlug],
+          payload,
+        })
+      })
+
       test('should fall back to creating a new version when updateVersion fails due to a concurrent write', async ({
         payload,
       }) => {
