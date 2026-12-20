@@ -86,7 +86,7 @@ export function filterDataToSelectedLocales({
                 configBlockReferences,
                 docWithLocales: item,
                 fields: field.fields,
-                parentIsLocalized: fieldIsLocalized,
+                parentIsLocalized,
                 selectedLocales,
               }),
             )
@@ -122,7 +122,7 @@ export function filterDataToSelectedLocales({
                   configBlockReferences,
                   docWithLocales: blockData,
                   fields: block?.fields || [],
-                  parentIsLocalized: fieldIsLocalized,
+                  parentIsLocalized: fieldIsLocalized || parentIsLocalized,
                   selectedLocales,
                 })
 
@@ -180,7 +180,7 @@ export function filterDataToSelectedLocales({
                 configBlockReferences,
                 docWithLocales: groupValue as JsonObject,
                 fields: field.fields,
-                parentIsLocalized: fieldIsLocalized,
+                parentIsLocalized,
                 selectedLocales,
               })
             }
@@ -238,17 +238,11 @@ export function filterDataToSelectedLocales({
         case 'tabs': {
           for (const tab of field.tabs) {
             if (tabHasName(tab)) {
-              // Named tabs create a nested data structure
               if (tab.name in docWithLocales && typeof docWithLocales[tab.name] === 'object') {
                 const tabValue = docWithLocales[tab.name]
                 const tabIsLocalized = fieldShouldBeLocalized({ field: tab, parentIsLocalized })
 
-                if (
-                  tabIsLocalized &&
-                  tabValue &&
-                  typeof tabValue === 'object' &&
-                  !Array.isArray(tabValue)
-                ) {
+                if (tabIsLocalized && tabValue && !Array.isArray(tabValue)) {
                   result[tab.name] = filterLocaleMap(tabValue, selectedLocales, (localeValue) => {
                     if (
                       localeValue &&
