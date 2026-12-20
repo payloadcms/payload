@@ -1338,6 +1338,33 @@ describe('Collections - Uploads', () => {
         expect(await fileExists(path.join(expectedPath, mediaDoc.sizes.icon.filename))).toBe(false)
       })
 
+      it('should keep the existing file when an update with a new file fails validation', async () => {
+        const uploadsDir = path.resolve(dirname, './collections/Upload2/uploads')
+        const doc = await payload.create({
+          collection: 'uploads-2',
+          data: { prefix: 'keep' },
+          file: await getFileByPath(path.resolve(dirname, './image.png')),
+        })
+        const oldFilePath = path.join(uploadsDir, doc.filename!)
+        expect(await fileExists(oldFilePath)).toBe(true)
+
+        await expect(
+          payload.update({
+            id: doc.id,
+            collection: 'uploads-2',
+            data: { prefix: '' },
+            file: await getFileByPath(path.resolve(dirname, './small.png')),
+          }),
+        ).rejects.toThrow()
+
+        const unchangedDoc = await payload.findByID({ id: doc.id, collection: 'uploads-2' })
+
+        expect(unchangedDoc.filename).toBe(doc.filename)
+        expect(await fileExists(oldFilePath)).toBe(true)
+
+        await payload.delete({ id: doc.id, collection: 'uploads-2' })
+      })
+
       it('should replace image and delete old files - where query', async () => {
         const filePath = path.resolve(dirname, './image.png')
         const file = await getFileByPath(filePath)
