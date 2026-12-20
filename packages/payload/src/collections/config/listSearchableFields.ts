@@ -22,14 +22,14 @@ export const validateListSearchableFields = (config: CollectionConfig) => {
   const fields = flattenTopLevelFields(config.fields)
 
   for (const fieldName of config.admin.listSearchableFields) {
-    if (fieldName === 'id') {
+    if (fieldName === 'id' || fieldName === '_id') {
       continue
     }
 
     // Only validate the top-level segment of the path - relationship/join
     // paths such as `category.title` are resolved deeper in the query and
     // are not flattened top-level fields of this collection.
-    const topLevelFieldName = fieldName.split('.')[0]
+    const topLevelFieldName = fieldName.split(/\.|__/)[0]
 
     const searchableField = fields.find((field) => {
       if (fieldAffectsData(field)) {

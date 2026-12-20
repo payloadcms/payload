@@ -60,14 +60,34 @@ describe('sanitize - collections -', () => {
       ).not.toThrow()
     })
 
-    it('should not throw on default field: id', () => {
+    it.each(['id', '_id'])('should not throw on the default ID path %s', (idPath) => {
       expect(() =>
         sanitizeWithCollections([
           {
             ...defaultCollection,
             admin: {
-              listSearchableFields: ['id'],
+              listSearchableFields: [idPath],
             },
+          },
+        ]),
+      ).not.toThrow()
+    })
+
+    it.each(['group.title', 'group__title'])('should accept the nested path %s', (path) => {
+      expect(() =>
+        sanitizeWithCollections([
+          {
+            slug: 'collection-with-group',
+            admin: {
+              listSearchableFields: [path],
+            },
+            fields: [
+              {
+                name: 'group',
+                type: 'group',
+                fields: [{ name: 'title', type: 'text' }],
+              },
+            ],
           },
         ]),
       ).not.toThrow()
