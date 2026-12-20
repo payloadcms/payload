@@ -1,7 +1,7 @@
 import type { PaginateOptions, PipelineStage } from 'mongoose'
 import type { Find } from 'payload'
 
-import { flattenWhereToOperators } from 'payload'
+import { flattenWhereToOperators, hasDraftsEnabled } from 'payload'
 
 import type { MongooseAdapter } from './index.js'
 
@@ -48,6 +48,7 @@ export const find: Find = async function find(
     sort = buildSortParam({
       adapter: this,
       config: this.payload.config,
+      draftsEnabled: hasDraftsEnabled(collectionConfig),
       fields: collectionConfig.flattenedFields,
       locale,
       sort: sortArg || collectionConfig.defaultSort,

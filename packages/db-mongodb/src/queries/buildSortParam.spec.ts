@@ -228,6 +228,62 @@ describe('builds sort params', () => {
     expect(result).toStrictEqual({ 'version.order': 'desc', createdAt: 'desc' })
   })
 
+  // Drafts can leave required fields empty, so unique fields in drafts-enabled collections get a sparse index
+  it('adds a fallback on required unique field when drafts are enabled', () => {
+    const result = buildSortParam({
+      config,
+      draftsEnabled: true,
+      parentIsLocalized: false,
+      fields: [
+        {
+          name: 'order',
+          type: 'number',
+          required: true,
+          unique: true,
+        },
+      ],
+      locale: 'en',
+      sort: '-order',
+      timestamps: true,
+      adapter: {
+        disableFallbackSort: false,
+      } as MongooseAdapter,
+    })
+
+    expect(result).toStrictEqual({ order: 'desc', createdAt: 'desc' })
+  })
+
+  // Callers pass arrays like `collectionConfig.defaultSort`, which must not keep the fallback between calls
+  it('does not add the fallback to the sort array it was given', () => {
+    const sort = ['title']
+
+    const withTimestamps = buildSortParam({
+      config,
+      fields: [{ name: 'title', type: 'text' }],
+      locale: 'en',
+      sort,
+      timestamps: true,
+      adapter: {
+        disableFallbackSort: false,
+      } as MongooseAdapter,
+    })
+
+    const withoutTimestamps = buildSortParam({
+      config,
+      fields: [{ name: 'title', type: 'text' }],
+      locale: 'en',
+      sort,
+      timestamps: false,
+      adapter: {
+        disableFallbackSort: false,
+      } as MongooseAdapter,
+    })
+
+    expect(sort).toStrictEqual(['title'])
+    expect(withTimestamps).toStrictEqual({ title: 'asc', createdAt: 'desc' })
+    expect(withoutTimestamps).toStrictEqual({ title: 'asc', _id: 'desc' })
+  })
+
   it('adds a fallback on descending non-unique field', () => {
     const result = buildSortParam({
       config,
