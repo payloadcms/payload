@@ -74,6 +74,7 @@ export const updateByIDOperation = async <
   incomingArgs: Arguments<TSlug>,
 ): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   let args = incomingArgs
+  let tempFilePath: string | undefined
 
   try {
     const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
@@ -284,6 +285,10 @@ export const updateByIDOperation = async <
       throwOnMissingFile: false,
     })
 
+    // Capture the temp file before hooks run: the cloud storage plugin's afterChange
+    // clears req.file to prevent re-processing, which would hide this path from cleanup.
+    tempFilePath = req.file?.tempFilePath
+
     const select = sanitizeSelect({
       fields: collectionConfig.flattenedFields,
       forceSelect: collectionConfig.forceSelect,
@@ -330,6 +335,7 @@ export const updateByIDOperation = async <
       collectionConfig,
       config,
       req,
+      tempFilePath,
     })
 
     // /////////////////////////////////////
@@ -358,6 +364,7 @@ export const updateByIDOperation = async <
       collectionConfig: args.collection.config,
       config: args.req.payload.config,
       req: args.req,
+      tempFilePath,
     }).catch((unlinkError) => {
       args.req.payload.logger.error({ err: unlinkError, msg: 'Failed to remove temp file' })
     })
