@@ -44,15 +44,21 @@ export const getSchedulePublishTask = ({
         user.collection = input.user.relationTo
       }
 
+      const isPublishAllLocales = input.locale === undefined
+      // Validate in the locale the document was scheduled from when no specific
+      // locale was picked, so content written in another locale still validates.
+      const locale = input.locale ?? input.validationLocale
+      const isUnpublish = _status === 'draft'
+
       let publishSpecificLocale: string
 
-      if (input?.type === 'publish' && input.locale && req.payload.config.localization) {
+      if (input?.type === 'publish' && locale && req.payload.config.localization) {
         const matchedLocale = req.payload.config.localization.locales.find(
-          ({ code }) => code === input.locale,
+          ({ code }) => code === locale,
         )
 
         if (matchedLocale) {
-          publishSpecificLocale = input.locale
+          publishSpecificLocale = locale
         }
       }
 
@@ -72,7 +78,9 @@ export const getSchedulePublishTask = ({
           },
           depth: 0,
           overrideAccess: user === null,
+          publishAllLocales: _status === 'published' && isPublishAllLocales,
           publishSpecificLocale: publishSpecificLocale!,
+          unpublishAllLocales: isUnpublish,
           user,
         })
       }
@@ -85,7 +93,9 @@ export const getSchedulePublishTask = ({
           },
           depth: 0,
           overrideAccess: user === null,
+          publishAllLocales: _status === 'published' && isPublishAllLocales,
           publishSpecificLocale: publishSpecificLocale!,
+          unpublishAllLocales: isUnpublish,
           user,
         })
       }
