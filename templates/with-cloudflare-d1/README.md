@@ -78,6 +78,8 @@ pnpm run deploy
 
 This will spin up Wrangler in `production` mode, run any created migrations, build the app and then deploy the bundle up to Cloudflare.
 
+> **Note:** The build copies the values in your `.env`, `.env.local`, `.env.production` and `.env.production.local` files into the Worker bundle (`.open-next/cloudflare/next-env.mjs`), and the Worker uses them for any variable that has no Worker secret. Before deploying from your machine, move secrets such as `PAYLOAD_SECRET` out of those files and set them as Worker secrets instead, for example with `pnpm wrangler secret put PAYLOAD_SECRET`.
+
 That's it! You can if you wish move these steps into your CI pipeline as well.
 
 ## Enabling logs
