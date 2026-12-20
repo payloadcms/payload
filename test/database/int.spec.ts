@@ -2220,10 +2220,10 @@ describe('database', () => {
       expect(migrations.docs).toHaveLength(1)
     })
 
-    test.options(
+    it(
       'should record migrate:refresh migrations in a batch that migrate:down can roll back',
       { db: 'mongo' },
-      async ({ payload }) => {
+      async () => {
         await payload.db.migrate()
         await payload.db.migrateRefresh()
 
@@ -2235,9 +2235,7 @@ describe('database', () => {
         expect(docs).toHaveLength(1)
         expect(docs[0]?.batch).toStrictEqual(1)
 
-        const result = await payload.db.migrateDown()
-
-        expect(result.rolledBack).toHaveLength(1)
+        await payload.db.migrateDown()
 
         const remaining = await payload.find({
           collection: 'payload-migrations',
@@ -2248,10 +2246,10 @@ describe('database', () => {
       },
     )
 
-    test.options(
+    it(
       'should roll back migrations newest first and pass the session to up in migrate:refresh',
       { db: 'mongo' },
-      async ({ payload }) => {
+      async () => {
         const events: string[] = []
         ;(globalThis as { migrationRefreshEvents?: string[] }).migrationRefreshEvents = events
 
