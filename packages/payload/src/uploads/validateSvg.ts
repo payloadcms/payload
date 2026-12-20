@@ -69,7 +69,34 @@ const hasBlockedStyles = (value: string): boolean => {
   return decodedValue.toLowerCase().includes('@import') || hasBlockedURL(decodedValue)
 }
 
+/**
+ * Encodings that decode ASCII markup to the same characters as the UTF-8 or UTF-16 decoder used for
+ * inspection. TextDecoder resolves ISO-8859-1 and US-ASCII labels to windows-1252. Other declared
+ * encodings can make browsers read markup the scanner never saw.
+ */
+const inspectableXMLEncodings = new Set(['utf-8', 'utf-16be', 'utf-16le', 'windows-1252'])
+
+const getUnsupportedXMLEncoding = ({
+  declaration,
+}: {
+  declaration: string
+}): string | undefined => {
+  const encoding = /(?:^|\s)encoding\s*=\s*(["'])(.*?)\1/.exec(declaration)?.[2]
+
+  if (encoding === undefined) {
+    return undefined
+  }
+
+  try {
+    return inspectableXMLEncodings.has(new TextDecoder(encoding).encoding) ? undefined : encoding
+  } catch {
+    return encoding
+  }
+}
+
 export type SvgInspection = {
+  /** The XML declaration names an encoding the scanner cannot inspect reliably. */
+  hasUnsupportedEncoding: boolean
   isSafe: boolean
   isSvg: boolean
   isValid: boolean
@@ -112,6 +139,7 @@ const createSvgInspector = () => {
 
   let attributes: Array<{ name: string; value: string }> = []
   const elementNames: string[] = []
+  let unsupportedEncoding: string | undefined
   let isSafe = true
   let isSvg = false
   let isValid = true
@@ -123,8 +151,18 @@ const createSvgInspector = () => {
     throw error
   }
 
-  parser.onprocessinginstruction = ({ name }) => {
-    if (name.toLowerCase() === 'xml-stylesheet') {
+  parser.onprocessinginstruction = ({ name, body }) => {
+    const target = name.toLowerCase()
+
+    const declaredEncoding =
+      target === 'xml' ? getUnsupportedXMLEncoding({ declaration: body }) : undefined
+
+    if (declaredEncoding !== undefined) {
+      unsupportedEncoding ??= declaredEncoding
+      isSafe = false
+    }
+
+    if (target === 'xml-stylesheet') {
       isSafe = false
     }
   }
@@ -256,10 +294,12 @@ const createSvgInspector = () => {
       }
     },
     getResult: (): SvgInspection => ({
+      hasUnsupportedEncoding: unsupportedEncoding !== undefined,
       isSafe: rootElementSeen && isSafe && isValid,
       isSvg,
       isValid,
     }),
+    getUnsupportedEncoding: (): string | undefined => unsupportedEncoding,
     hasNonSvgRoot: (): boolean => rootElementSeen && !isSvg,
     markInvalid: () => {
       isValid = false
@@ -269,29 +309,116 @@ const createSvgInspector = () => {
 }
 
 export function inspectSvg(buffer: Buffer): SvgInspection {
-  const inspector = createSvgInspector()
-  const decoder = getXMLDecoder(buffer)
-  try {
-    for (let offset = 0; offset < buffer.length; offset += 64 * 1024) {
-      inspector.write(decoder.decode(buffer.subarray(offset, offset + 64 * 1024), { stream: true }))
-      if (inspector.hasNonSvgRoot()) {
-        return inspector.getResult()
-      }
-    }
-    inspector.write(decoder.decode())
-    inspector.close()
-    return inspector.getResult()
-  } catch (_error) {
-    inspector.markInvalid()
-    return { ...inspector.getResult(), isSafe: false }
+  const pass = inspectBuffer({ buffer, decoder: getXMLDecoder(buffer) })
+
+  if (pass.unsupportedEncoding === undefined) {
+    return pass.inspection
   }
+
+  const declaredDecoder = getDeclaredDecoder({ encoding: pass.unsupportedEncoding })
+
+  return mergeDeclaredEncodingInspection({
+    declaredInspection: declaredDecoder
+      ? inspectBuffer({ buffer, decoder: declaredDecoder }).inspection
+      : undefined,
+    inspection: pass.inspection,
+  })
 }
 
 export async function inspectSvgFile(
   filePath: string,
   options?: { highWaterMark?: number },
 ): Promise<SvgInspection> {
+  const pass = await inspectFile({ filePath, getDecoder: getXMLDecoder, options })
+
+  if (pass.unsupportedEncoding === undefined) {
+    return pass.inspection
+  }
+
+  const declaredDecoder = getDeclaredDecoder({ encoding: pass.unsupportedEncoding })
+
+  return mergeDeclaredEncodingInspection({
+    declaredInspection: declaredDecoder
+      ? (await inspectFile({ filePath, getDecoder: () => declaredDecoder, options })).inspection
+      : undefined,
+    inspection: pass.inspection,
+  })
+}
+
+type InspectionPass = {
+  inspection: SvgInspection
+  unsupportedEncoding: string | undefined
+}
+
+const getDeclaredDecoder = ({ encoding }: { encoding: string }): TextDecoder | undefined => {
+  try {
+    return new TextDecoder(encoding)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Browsers decode content with its declared encoding, which can reveal markup the scanner did not
+ * see. Content in an unsupported encoding is therefore never safe, and is SVG when either reading
+ * finds an SVG root or the declared encoding cannot be decoded.
+ */
+const mergeDeclaredEncodingInspection = ({
+  declaredInspection,
+  inspection,
+}: {
+  declaredInspection: SvgInspection | undefined
+  inspection: SvgInspection
+}): SvgInspection => ({
+  hasUnsupportedEncoding: true,
+  isSafe: false,
+  isSvg: !declaredInspection || inspection.isSvg || declaredInspection.isSvg,
+  isValid: declaredInspection?.isValid ?? inspection.isValid,
+})
+
+const inspectBuffer = ({
+  buffer,
+  decoder,
+}: {
+  buffer: Buffer
+  decoder: TextDecoder
+}): InspectionPass => {
   const inspector = createSvgInspector()
+  const getPass = (inspection: SvgInspection): InspectionPass => ({
+    inspection,
+    unsupportedEncoding: inspector.getUnsupportedEncoding(),
+  })
+
+  try {
+    for (let offset = 0; offset < buffer.length; offset += 64 * 1024) {
+      inspector.write(decoder.decode(buffer.subarray(offset, offset + 64 * 1024), { stream: true }))
+      if (inspector.hasNonSvgRoot()) {
+        return getPass(inspector.getResult())
+      }
+    }
+    inspector.write(decoder.decode())
+    inspector.close()
+    return getPass(inspector.getResult())
+  } catch (_error) {
+    inspector.markInvalid()
+    return getPass({ ...inspector.getResult(), isSafe: false })
+  }
+}
+
+const inspectFile = async ({
+  filePath,
+  getDecoder,
+  options,
+}: {
+  filePath: string
+  getDecoder: (prefix: Buffer) => TextDecoder
+  options?: { highWaterMark?: number }
+}): Promise<InspectionPass> => {
+  const inspector = createSvgInspector()
+  const getPass = (inspection: SvgInspection): InspectionPass => ({
+    inspection,
+    unsupportedEncoding: inspector.getUnsupportedEncoding(),
+  })
   let decoder: null | TextDecoder = null
   let prefix = Buffer.alloc(0)
 
@@ -303,25 +430,25 @@ export async function inspectSvgFile(
         if (prefix.length < 4) {
           continue
         }
-        decoder = getXMLDecoder(prefix)
+        decoder = getDecoder(prefix)
         content = prefix
       }
 
       inspector.write(decoder.decode(content, { stream: true }))
       if (inspector.hasNonSvgRoot()) {
-        return inspector.getResult()
+        return getPass(inspector.getResult())
       }
     }
-    decoder ??= getXMLDecoder(prefix)
+    decoder ??= getDecoder(prefix)
     if (prefix.length > 0 && prefix.length < 4) {
       inspector.write(decoder.decode(prefix, { stream: true }))
     }
     inspector.write(decoder.decode())
     inspector.close()
-    return inspector.getResult()
+    return getPass(inspector.getResult())
   } catch (_error) {
     inspector.markInvalid()
-    return { ...inspector.getResult(), isSafe: false }
+    return getPass({ ...inspector.getResult(), isSafe: false })
   }
 }
 

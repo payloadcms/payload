@@ -17,6 +17,6 @@ export const CollapseIcon: React.FC<{
     width={size}
     xmlns="http://www.w3.org/2000/svg"
   >
-    <path className="fill" d={paths[size]} />
+    <path className="fill" d={paths[size]} fill="currentColor" />
   </svg>
 )

@@ -139,6 +139,7 @@ export const resetPasswordOperation = async <TSlug extends AuthCollectionSlug>(
           collection: args.collection?.config,
           context: req.context,
           data: user,
+          draft: false,
           operation: 'update',
           req,
         })

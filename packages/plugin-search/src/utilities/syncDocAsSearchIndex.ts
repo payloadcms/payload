@@ -46,13 +46,13 @@ export const syncDocAsSearchIndex = async ({
     },
     title,
   }
-  const docKeyPrefix = `${collection}:${id}`
+  const docKeyPrefix = `${searchSlug}:${collection}:${id}`
   const docKey = req.payload.config.localization ? `${docKeyPrefix}:${syncLocale}` : docKeyPrefix
   const syncedDocsSet = (req.context?.syncedDocsSet as Set<string>) || new Set<string>()
 
   if (syncedDocsSet.has(docKey)) {
     /*
-     * prevents duplicate syncing of documents in the same request
+     * prevents duplicate syncing of documents to the same search collection in the same request
      * this can happen when hooks call `payload.update` within the create lifecycle
      * like the nested-docs plugin does
      */

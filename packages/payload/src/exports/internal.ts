@@ -24,11 +24,14 @@ export {
   verifyClientUploadReceipt,
 } from '../uploads/clientUploadReceipt.js'
 export { downloadFileToBuffer } from '../uploads/downloadFileToBuffer.js'
+export { retrieveFileResponse } from '../uploads/endpoints/getFile.js'
 export { getUploadInstructions } from '../uploads/endpoints/uploadInstructions.js'
+export { fileSelectionParams } from '../uploads/fileSelectionParams.js'
 export { getFileFromUploadInstructions } from '../uploads/getFileFromUploadInstructions.js'
 export { isXmlMimeType } from '../uploads/getFileTypeIdentity.js'
 export { getRangeRequestInfo } from '../uploads/getRangeRequestInfo.js'
 export { getSafeFileName, incrementName } from '../uploads/getSafeFilename.js'
+export { getVariantOwners } from '../uploads/getVariantOwners.js'
 export { isOriginalFileRequest } from '../uploads/isOriginalFileRequest.js'
 export { isRequestTimeFile } from '../uploads/isRequestTimeFile.js'
 export { parseRangeHeader } from '../uploads/parseRangeHeader.js'
@@ -39,24 +42,27 @@ export { uploadSessionsCollectionSlug } from '../uploads/sessions/slug.js'
 export {
   getStagedPartNumber,
   getStagedPartPath,
+  getStagedPartsPrefix,
   getUploadStagingPath,
   mapWithConcurrency,
   toReservedObject,
   UPLOAD_STAGING_PREFIX,
   withPermanentStorageErrors,
 } from '../uploads/sessions/storageHelpers.js'
+export { createFileSource } from '../uploads/transformers/createFileSource.js'
+export { getSourceFileResponse } from '../uploads/transformers/getSourceFileResponse.js'
 export {
+  buildFilenameWhere,
+  getRequestedFile,
+  resolveUploadDocument,
+} from '../uploads/transformers/resolveUploadDocument.js'
+export type { ResolvedUploadDocument } from '../uploads/transformers/resolveUploadDocument.js'
+export {
+  getFileSourceFile,
   getUploadFilePath,
-  getUploadTransformerInternal,
   setUploadFilePath,
-  uploadTransformerInternal,
-} from '../uploads/transformers/uploadTransformerBridge.js'
-export type {
-  TransformerWithInternalBridge,
-  UploadTransformation,
-  UploadTransformerInternal,
-  UploadTransformTask,
-} from '../uploads/transformers/uploadTransformerBridge.js'
+} from '../uploads/transformers/uploadFilePath.js'
+export { canBuildAtRequest } from '../uploads/transformState/planUpload.js'
 export { uploadContentSecurityPolicy } from '../uploads/uploadContentSecurityPolicy.js'
 export {
   batchProcessing,

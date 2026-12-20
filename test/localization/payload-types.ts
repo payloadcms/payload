@@ -62,13 +62,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_B58BE913".
+ * via the `definition` "LexicalNodes_0691B1E3".
  */
-export type LexicalNodes_B58BE913 =
+export type LexicalNodes_0691B1E3 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_B58BE913>
+  | SerializedParagraphNode<LexicalNodes_0691B1E3>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -79,13 +79,14 @@ export type LexicalNodes_B58BE913 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_B58BE913>
+  | SerializedQuoteNode<LexicalNodes_0691B1E3>
   | SerializedRelationshipNode<
       | 'richText'
       | 'blocks-fields'
       | 'nested-arrays'
       | 'nested-field-tables'
       | 'localized-drafts'
+      | 'localized-field-access'
       | 'localized-query-targets'
       | 'localized-query-references'
       | 'localized-date-fields'
@@ -117,11 +118,11 @@ export type LexicalNodes_B58BE913 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_B58BE913, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_B58BE913>
-  | SerializedListItemNode<LexicalNodes_B58BE913>
-  | SerializedHeadingNode<LexicalNodes_B58BE913>;
+  | SerializedAutoLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_0691B1E3>
+  | SerializedListItemNode<LexicalNodes_0691B1E3>
+  | SerializedHeadingNode<LexicalNodes_0691B1E3>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -148,6 +149,7 @@ export interface Config {
     'nested-arrays': NestedArray;
     'nested-field-tables': NestedFieldTable;
     'localized-drafts': LocalizedDraft;
+    'localized-field-access': LocalizedFieldAccess;
     'localized-query-targets': LocalizedQueryTarget;
     'localized-query-references': LocalizedQueryReference;
     'localized-date-fields': LocalizedDateField;
@@ -187,6 +189,7 @@ export interface Config {
     'nested-arrays': NestedArraysSelect<false> | NestedArraysSelect<true>;
     'nested-field-tables': NestedFieldTablesSelect<false> | NestedFieldTablesSelect<true>;
     'localized-drafts': LocalizedDraftsSelect<false> | LocalizedDraftsSelect<true>;
+    'localized-field-access': LocalizedFieldAccessSelect<false> | LocalizedFieldAccessSelect<true>;
     'localized-query-targets': LocalizedQueryTargetsSelect<false> | LocalizedQueryTargetsSelect<true>;
     'localized-query-references': LocalizedQueryReferencesSelect<false> | LocalizedQueryReferencesSelect<true>;
     'localized-date-fields': LocalizedDateFieldsSelect<false> | LocalizedDateFieldsSelect<true>;
@@ -303,7 +306,7 @@ export interface LocaleValidationBlock {
  */
 export interface RichText {
   id: string;
-  lexical?: LexicalRichText<LexicalNodes_B58BE913> | null;
+  lexical?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -574,6 +577,25 @@ export interface LocalizedDraft {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-field-access".
+ */
+export interface LocalizedFieldAccess {
+  id: string;
+  title?: string | null;
+  notes?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1438,6 +1460,10 @@ export interface PayloadLockedDocument {
         value: string | LocalizedDraft;
       } | null)
     | ({
+        relationTo: 'localized-field-access';
+        value: string | LocalizedFieldAccess;
+      } | null)
+    | ({
         relationTo: 'localized-query-targets';
         value: string | LocalizedQueryTarget;
       } | null)
@@ -1768,6 +1794,18 @@ export interface LocalizedDraftsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "localized-field-access_select".
+ */
+export interface LocalizedFieldAccessSelect<T extends boolean = true> {
+  title?: T;
+  notes?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2964,6 +3002,7 @@ export interface CollectionQueryWidget {
       | 'nested-arrays'
       | 'nested-field-tables'
       | 'localized-drafts'
+      | 'localized-field-access'
       | 'localized-query-targets'
       | 'localized-query-references'
       | 'localized-date-fields'
@@ -3018,6 +3057,7 @@ export interface ActivityWidget {
           | 'nested-arrays'
           | 'nested-field-tables'
           | 'localized-drafts'
+          | 'localized-field-access'
           | 'localized-query-targets'
           | 'localized-query-references'
           | 'localized-date-fields'
@@ -3147,6 +3187,7 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

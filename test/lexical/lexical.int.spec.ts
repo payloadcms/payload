@@ -48,6 +48,7 @@ import type { LexicalField, LexicalListsFeature, RichTextField } from './payload
 
 // Sync converters
 import {
+  convertLexicalToHTML,
   HeadingHTMLConverter,
   LinkHTMLConverter,
   ListHTMLConverter,
@@ -87,6 +88,7 @@ import {
   lexicalFullyFeaturedSlug,
   lexicalHeadingFeatureSlug,
   lexicalListsFeatureSlug,
+  lexicalLocalizedFieldsSlug,
   lexicalRelationshipFieldsSlug,
   richTextFieldsSlug,
   textFieldsSlug,
@@ -520,6 +522,107 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       expect(linkNode.fields.doc.value.text).toStrictEqual(textDoc.text)
     })
 
+    test('should render populated internal links with their frontend URL', async ({ payload }) => {
+      const richTextDoc = await payload.findByID({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        depth: 1,
+        overrideAccess: true,
+      })
+
+      const frontendURL = `/${textFieldsSlug}/${createdTextDocID}`
+      const linkNode = (richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
+        .children[3] as SerializedLinkNode
+
+      expect(linkNode.fields.doc?.frontendURL).toBe(frontendURL)
+      expect(convertLexicalToHTML({ data: richTextDoc.lexicalCustomFields })).toContain(
+        `href="${frontendURL}"`,
+      )
+    })
+
+    test('should add the frontend URL to internal links in GraphQL', async ({ restClient }) => {
+      const { data } = await restClient
+        .GRAPHQL_POST({
+          body: JSON.stringify({
+            query: `query {
+              RichTextField(id: ${JSON.stringify(createdRichTextDocID)}) {
+                lexicalCustomFields(depth: 1)
+              }
+            }`,
+          }),
+        })
+        .then((res) => res.json())
+
+      const linkNode = data.RichTextField.lexicalCustomFields.root.children[1].children[3]
+
+      expect(linkNode.fields.doc.frontendURL).toBe(`/${textFieldsSlug}/${createdTextDocID}`)
+    })
+
+    test('should not save the frontend URL of internal links', async ({ payload }) => {
+      const richTextDoc = await payload.findByID({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const linkNodeToSave = (
+        richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
+      ).children[3] as SerializedLinkNode
+
+      linkNodeToSave.fields.doc!.frontendURL = '/stale-path'
+
+      await payload.update({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        data: { lexicalCustomFields: richTextDoc.lexicalCustomFields },
+        overrideAccess: true,
+      })
+
+      const savedDoc = await payload.findByID({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const linkNode = (savedDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
+        .children[3] as SerializedLinkNode
+
+      expect(linkNode.fields.doc).not.toHaveProperty('frontendURL')
+    })
+
+    test('should not save the frontend URL of internal links when creating a document', async ({
+      payload,
+    }) => {
+      const richTextDoc = await payload.findByID({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const linkNodeToSave = (
+        richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
+      ).children[3] as SerializedLinkNode
+
+      linkNodeToSave.fields.doc!.frontendURL = '/stale-path'
+
+      const createdDoc = await payload.create({
+        collection: richTextFieldsSlug,
+        data: { lexicalCustomFields: richTextDoc.lexicalCustomFields, title: 'copy' },
+        overrideAccess: true,
+      })
+
+      const savedDoc = await payload.findByID({
+        id: createdDoc.id,
+        collection: richTextFieldsSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const linkNode = (savedDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
+        .children[3] as SerializedLinkNode
+
+      expect(linkNode.fields.doc).not.toHaveProperty('frontendURL')
+    })
+
     test('should populate relationship node', async ({ payload }) => {
       const richTextDoc: RichTextField = (
         await payload.find({
@@ -779,6 +882,63 @@ test.suite('Lexical', { config: './config.ts' }, () => {
 
     expect(newLexicalDoc.lexicalWithBlocks_markdown).toEqual(
       '[link to payload](https://payloadcms.com)',
+    )
+  })
+
+  test('should encode parentheses in markdown link URLs', async ({ payload }) => {
+    const newLexicalDoc = await payload.create({
+      collection: lexicalFieldsSlug,
+      data: {
+        lexicalWithBlocks: {
+          root: {
+            type: 'root',
+            children: [
+              {
+                type: 'paragraph',
+                children: [
+                  {
+                    type: 'link',
+                    children: [
+                      {
+                        type: 'text',
+                        detail: 0,
+                        format: 0,
+                        mode: 'normal',
+                        style: '',
+                        text: 'wiki',
+                        version: 1,
+                      },
+                    ],
+                    direction: 'ltr',
+                    fields: {
+                      linkType: 'custom',
+                      url: 'https://example.com/wiki/Foo_(bar)',
+                    },
+                    format: '',
+                    indent: 0,
+                    version: 3,
+                  },
+                ],
+                direction: 'ltr',
+                format: '',
+                indent: 0,
+                version: 1,
+              },
+            ],
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            version: 1,
+          },
+        },
+        title: 'Lexical Markdown Parentheses Test',
+      },
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    expect(newLexicalDoc.lexicalWithBlocks_markdown).toEqual(
+      '[wiki](https://example.com/wiki/Foo_%28bar%29)',
     )
   })
 
@@ -1099,6 +1259,26 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       expect(findSchemasWithVersion({ schema })).toEqual([])
     })
 
+    test('should use discovery by default', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const args = { collectionSlug: lexicalFieldsSlug, req } as const
+
+      expect(getCollectionInputSchema(args)).toEqual(
+        getCollectionInputSchema({ ...args, schemaPurpose: 'discovery' }),
+      )
+    })
+
+    test('should include the node version in the validation schema', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const schema = getCollectionInputSchema({
+        collectionSlug: lexicalFieldsSlug,
+        req,
+        schemaPurpose: 'validation',
+      })
+
+      expect(findSchemasWithVersion({ schema }).length).toBeGreaterThan(0)
+    })
+
     test('should accept existing rich text that still contains version', async ({ payload }) => {
       const req = await createPayloadRequest({ payload })
       const lexicalDoc = await findSeededLexicalDoc({ payload })
@@ -1288,6 +1468,95 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       expect(
         (lexicalDocES.lexicalBlocksSubLocalized.root.children[1].fields as any).textLocalized,
       ).toEqual('Spanish text in block')
+    })
+
+    test('should generate the frontend URL of internal links in each locale', async ({
+      payload,
+      restClient,
+    }) => {
+      const textCollection = payload.collections[textFieldsSlug].config
+      const { generateFrontendURL } = textCollection
+      textCollection.generateFrontendURL = ({ doc, req }) => {
+        req.clone?.()
+        return `/${req.locale}/${textFieldsSlug}/${doc.id}`
+      }
+
+      const editorStateWithLink = (text: string) => ({
+        root: {
+          type: 'root',
+          children: [
+            {
+              type: 'paragraph',
+              children: [
+                {
+                  type: 'link',
+                  children: [{ type: 'text', text, version: 1 }],
+                  fields: {
+                    doc: { relationTo: textFieldsSlug, value: createdTextDocID },
+                    linkType: 'internal',
+                    newTab: false,
+                  },
+                  version: 2,
+                },
+              ],
+              direction: null,
+              format: '',
+              indent: 0,
+              version: 1,
+            },
+          ],
+          direction: null,
+          format: '',
+          indent: 0,
+          version: 1,
+        },
+      })
+
+      const doc = await payload.create({
+        collection: lexicalLocalizedFieldsSlug,
+        data: { lexicalBlocksLocalized: editorStateWithLink('English link'), title: 'Links' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      await payload.update({
+        id: doc.id,
+        collection: lexicalLocalizedFieldsSlug,
+        data: { lexicalBlocksLocalized: editorStateWithLink('Spanish link'), title: 'Enlaces' },
+        locale: 'es',
+        overrideAccess: true,
+      })
+
+      try {
+        const docWithAllLocales = await payload.findByID({
+          id: doc.id,
+          collection: lexicalLocalizedFieldsSlug,
+          depth: 1,
+          locale: 'all',
+          overrideAccess: true,
+        })
+        const frontendURL = (locale: string) =>
+          (docWithAllLocales.lexicalBlocksLocalized as any)[locale].root.children[0].children[0]
+            .fields.doc.frontendURL
+
+        expect(frontendURL('en')).toBe(`/en/${textFieldsSlug}/${createdTextDocID}`)
+        expect(frontendURL('es')).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
+
+        const response = await restClient.GET(`/${lexicalLocalizedFieldsSlug}/${doc.id}`, {
+          query: { depth: 1, locale: 'all' },
+        })
+        const restDoc = await response.json()
+
+        expect(
+          restDoc.lexicalBlocksLocalized.es.root.children[0].children[0].fields.doc.frontendURL,
+        ).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
+      } finally {
+        textCollection.generateFrontendURL = generateFrontendURL
+        await payload.delete({
+          id: doc.id,
+          collection: lexicalLocalizedFieldsSlug,
+          overrideAccess: true,
+        })
+      }
     })
   })
 
@@ -2310,6 +2579,35 @@ test.describe('Lexical node union naming', () => {
     expect(afterSchemas).toContain("'documents'")
   })
 
+  test('keeps the output node union name when the first collections are added', () => {
+    const articles = () => ({
+      slug: 'articles',
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [RelationshipFeature({ disabledCollections: ['articles'] }), UploadFeature()],
+          }),
+        },
+      ],
+    })
+    const getOutputUnionNames = (collections: Record<string, unknown>[]) =>
+      Object.keys(getNodeUnionDefinitions({ collections })).filter(
+        (name) => !name.endsWith('_Input'),
+      )
+
+    const before = getOutputUnionNames([articles()])
+    const after = getOutputUnionNames([
+      articles(),
+      { slug: 'pages', fields: [] },
+      { slug: 'media', fields: [], upload: true },
+    ])
+
+    expect(before).toHaveLength(1)
+    expect(after).toEqual(before)
+  })
+
   test('gives editors that reference different collections distinct node unions', () => {
     const definitions = getNodeUnionDefinitions({
       collections: [
@@ -2711,6 +3009,36 @@ test.describe('Lexical editor interfaceName', () => {
     )
     expect(headingDefinitions).toHaveLength(1)
   })
+
+  test('generates schemas quickly across many fields using multiple named editors', () => {
+    const body = lexicalEditor({ interfaceName: 'BodyNodes' })
+    const article = lexicalEditor({ interfaceName: 'ArticleNodes' })
+    const note = lexicalEditor({
+      features: ({ defaultFeatures }) => defaultFeatures.filter((f) => f.key !== 'link'),
+      interfaceName: 'NoteNodes',
+    })
+
+    const fieldsOf = (prefix: string, editor: ReturnType<typeof lexicalEditor>) =>
+      Array.from({ length: 300 }, (_, index) => ({
+        name: `${prefix}${index}`,
+        type: 'richText',
+        editor,
+      }))
+
+    const jsonSchema = generateSchema({
+      fields: [
+        ...fieldsOf('body', body),
+        ...fieldsOf('article', article),
+        ...fieldsOf('note', note),
+      ],
+    })
+
+    expect(jsonSchema.$defs?.ArticleNodes).toEqual({
+      $ref: '#/$defs/BodyNodes',
+      tsType: 'BodyNodes',
+    })
+    expect(jsonSchema.$defs?.NoteNodes).toHaveProperty('oneOf')
+  }, 10_000)
 })
 
 async function findSeededLexicalDoc({ payload }: { payload: Payload }): Promise<LexicalField> {

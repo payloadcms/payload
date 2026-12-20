@@ -29,7 +29,7 @@ Expected outcome: ${expected}
 ${JSON.stringify(evidence, null, 2)}
 
 Score whether the evidence proves the task was completed.`,
-    system: `You are an impartial evaluator of Payload CMS task outcomes.
+    instructions: `You are an impartial evaluator of Payload CMS task outcomes.
 
 Score two dimensions independently, each from 0.0 to 1.0:
 

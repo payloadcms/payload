@@ -114,6 +114,28 @@ type ImageSizeOptions = keyof RegisteredImageSizeOptions extends never
 
 export type ImageSize = ImageSizeBase & ImageSizeOptions
 
+/** A variant that a transformer registers with `registerUploadVariants`. */
+export type UploadVariantRegistration = {
+  /**
+   * The saved `_transforms` keys that this variant is built from, for example `['focalPoint']`.
+   * Without it, the variant is made again each time the file is rebuilt.
+   *
+   * With it, the variant depends only on these keys:
+   * - A change to one of them rebuilds the file, also for `focalPoint` or a custom key, which do
+   *   not change the main file.
+   * - When an update with no new file rebuilds the file and none of these keys changed, the
+   *   stored variant is kept, and its hook is not called. A change to a key that a later stage
+   *   claims when it runs on the variant makes the variant again.
+   *
+   * This is not a claim: another transformer can use or claim the same key, and a key that
+   * changes the file still needs a stage that applies it.
+   *
+   * @experimental This option can change in a minor release while transformers move onto the
+   * planned variants hook.
+   */
+  usesTransformKeys?: string[]
+} & ImageSize
+
 export type GetAdminThumbnail = (args: { doc: Record<string, unknown> }) => false | null | string
 
 export type AllowList = Array<{
@@ -165,6 +187,10 @@ type Admin = {
      * when nothing matches.
      */
     filePreview?: PayloadComponent | UploadFilePreviewMap
+    /**
+     * Custom actions rendered in the file toolbar after the built-in actions. Shows only for a saved file.
+     */
+    toolbarActions?: PayloadComponent[]
   }
 }
 
@@ -229,10 +255,10 @@ export type UploadConfig = {
    * context identifies the destination for the current request, including each redirect hop.
    * `isSameOrigin` is true only when that destination matches a trusted origin established for a
    * relative file URL.
-   * If using this option, you should handle the removal of any sensitive cookies
-   * (like payload-prefixed cookies) to prevent leaking session information to external
-   * services. By default, Payload automatically filters out payload-prefixed cookies
-   * when this option is NOT defined.
+   * If using this option, return only the headers an untrusted host needs. Remove `cookie`,
+   * `authorization` and any other credentials, from Payload or any other auth system. By
+   * default, when this option is NOT defined, Payload sends the request's cookies only to a
+   * trusted origin and sends no cookies to any other host. Absolute file URLs are never trusted.
    *
    * Useful for adding custom headers to fetch from external providers.
    * @default undefined
@@ -455,19 +481,50 @@ export type checkFileRestrictionsParams = {
   checkFileContents?: boolean
   collection: CollectionConfig
   file: File
+  /**
+   * The result of an ISO base media box check that the caller ran over byte ranges, for a client
+   * upload whose `file.data` holds only its first bytes. Set, it replaces the check of `file.data`.
+   */
+  hasValidISOBaseMediaBoxes?: boolean
   req: PayloadRequest
+}
+
+/**
+ * A transformer that registered variants on a collection with `registerUploadVariants`.
+ *
+ * @experimental This shape can change in a minor release while transformers move onto the
+ * planned variants hook.
+ */
+export type VariantsOwner = {
+  /** The MIME patterns it makes variants for: its transformer's `mimeTypes`. */
+  mimeTypes: string[]
+  /** The transformer's `slug`. */
+  slug: string
+  /** The names of the variants it makes. */
+  variantNames: string[]
+  /**
+   * The `usesTransformKeys` of each variant that declares them, by variant name. A variant that
+   * is not listed declares none.
+   */
+  variantTransformKeys?: Record<string, string[]>
 }
 
 export type SanitizedUploadConfig = {
   staticDir: UploadConfig['staticDir']
+  /**
+   * The transformers that registered `variants`, in the order they registered. Each variant name
+   * has at most one owner for a MIME type. Written at startup by `registerUploadVariants`.
+   *
+   * @experimental This shape can change in a minor release while transformers move onto the
+   * planned variants hook.
+   */
+  variantOwners?: VariantsOwner[]
   /**
    * The collection's image sizes, as written at startup by a registered transformer such as
    * `sharpTransformer({ collections: { <slug>: { variants } } })`. Names and admin options
    * only — not authored on the collection.
    */
   variants?: ImageSize[]
-  /** The `slug` of the transformer that registered `variants` with `registerUploadVariants`. */
-  variantsTransformerSlug?: string
 } & UploadConfig
 
 export type File = {

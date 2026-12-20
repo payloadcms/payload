@@ -29,6 +29,8 @@ import { slugField } from '@/fields/slug'
 
 export const Posts: CollectionConfig = {
   slug: 'posts',
+  generateFrontendURL: ({ doc, req }) =>
+    doc.slug ? `/${req.locale}/posts/${encodeURIComponent(doc.slug)}` : null,
   access: {
     create: authenticated,
     delete: authenticated,
@@ -38,21 +40,21 @@ export const Posts: CollectionConfig = {
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
-      url: ({ data, locale }) => {
+      url: ({ data, req }) => {
         const path = generatePreviewPath({
           slug: typeof data?.slug === 'string' ? data.slug : '',
           collection: 'posts',
-          locale: locale.code,
+          locale: req.locale ?? '',
         })
 
         return `${process.env.NEXT_PUBLIC_SERVER_URL}${path}`
       },
     },
-    preview: (data, { locale }) => {
+    preview: (data, { req }) => {
       const path = generatePreviewPath({
         slug: typeof data?.slug === 'string' ? data.slug : '',
         collection: 'posts',
-        locale,
+        locale: req.locale ?? '',
       })
 
       return `${process.env.NEXT_PUBLIC_SERVER_URL}${path}`
@@ -141,9 +143,6 @@ export const Posts: CollectionConfig = {
 
             MetaDescriptionField({}),
             PreviewField({
-              // if the `generateUrl` function is configured
-              hasGenerateFn: true,
-
               // field paths to match the target field for data
               titlePath: 'meta.title',
               descriptionPath: 'meta.description',

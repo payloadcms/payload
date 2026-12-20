@@ -299,7 +299,7 @@ export const trTranslations: DefaultTranslationsObject = {
     and: 've',
     anotherUser: 'Başka bir kullanıcı',
     anotherUserTakenOver: 'Başka bir kullanıcı bu belgenin düzenlemesini devraldı.',
-    apiResponse: 'API yanıtı',
+    apiResponse: 'API yanıtı, salt okunur',
     applyChanges: 'Değişiklikleri Uygula',
     ascending: 'artan',
     auto: 'Otomatik',
@@ -591,6 +591,7 @@ export const trTranslations: DefaultTranslationsObject = {
   hierarchy: {
     folderLocation: 'Klasör konumu',
     goTo: '"{{name}}" öğesine gidin',
+    invalidParent: 'Başka bir üst belge seçin. Bu seçim bir döngü oluşturur.',
     itemsMovedTo: "{{title}} {{destination}}'ye taşındı",
     itemsMovedToRoot: '{{title}} kök bölüme taşındı.',
     moveTo: 'Taşı...',
@@ -662,6 +663,8 @@ export const trTranslations: DefaultTranslationsObject = {
     cropBottom: 'Alt kırpma tutamacı',
     cropBottomLeft: 'Sol alt kırpma tutamacı',
     cropBottomRight: 'Sağ alt kırpma tutamacı',
+    cropLargerThanImage:
+      'Kırpma alanı görselden büyüktür. Kırpma alanı {{cropWidth}} × {{cropHeight}} pikseldir, görsel ise {{imageWidth}} × {{imageHeight}} pikseldir.',
     cropLeft: 'Sol kırpma tutamacı',
     cropRight: 'Sağ kırpma tutamacı',
     cropToolDescription:
@@ -673,6 +676,7 @@ export const trTranslations: DefaultTranslationsObject = {
     dragAndDrop: 'Bir dosya sürükleyip bırakabilirsiniz',
     dragAndDropHere: 'veya buraya bir dosya sürükleyip bırakabilirsiniz',
     editImage: 'Görüntüyü Düzenle',
+    file: 'Dosya',
     fileName: 'Dosya adı',
     fileSize: 'Dosya boyutu',
     filesToUpload: 'Yüklemek için Dosyalar',
@@ -701,6 +705,16 @@ export const trTranslations: DefaultTranslationsObject = {
     setFocalPoint: 'Odak noktasını ayarla',
     sizes: 'Boyutlar',
     sizesFor: '{{label}} için boyutlar',
+    transformKeyNeedsStoredOriginal_one:
+      'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur ve orijinal dosya saklanmaz.',
+    transformKeyNeedsStoredOriginal_other:
+      'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur ve orijinal dosya saklanmaz.',
+    transformKeyNotAppliedAtRequest_one:
+      'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur, ancak bu anahtarı istek sırasında uygulamaz.',
+    transformKeyNotAppliedAtRequest_other:
+      'Yapılandırılmış hiçbir dönüştürücü bu anahtarı yükleme sırasında uygulamamaktadır. {{owners}}, "{{collection}}" koleksiyonunun {{mimeType}} varyantlarını istek üzerine oluşturur, ancak bu anahtarı istek sırasında uygulamaz.',
+    transformKeySkippedByCompleteStage:
+      '"{{completedTransformer}}" dönüştürücüsü complete döndürdü, bu nedenle bu anahtarı uygulayan "{{skippedTransformer}}" dönüştürücüsü çalıştırılmadı.',
     uploadFileMismatch: 'Seçilen dosya kesintiye uğrayan yüklemeyle eşleşmiyor.',
     uploadingFile: '{{filename}} yükleniyor',
     uploadingFileProgress: '{{filename}} yükleniyor: %{{percent}}',
@@ -776,11 +790,13 @@ export const trTranslations: DefaultTranslationsObject = {
     currentlyPublished: 'Şu Anda Yayınlanmaktadır',
     currentlyViewing: 'Şu anda görüntüleniyor',
     currentPublishedVersion: 'Mevcut Yayınlanan Sürüm',
+    deletedText: 'Silinen metin',
     draft: 'Taslak',
     draftHasPublishedVersion: 'Taslak (yayınlanmış versiyonu var)',
     draftSavedSuccessfully: 'Taslak başarıyla kaydedildi.',
     duplicateScheduledEvent:
       'Bu etkinlik zaten bu saat için planlanmış. Farklı bir saat seçin veya mevcut etkinliği silin.',
+    endDeletedText: 'Silinen metnin sonu',
     lastSavedAgo: '{{distance}} önce kaydedildi',
     modifiedOnly: 'Yalnızca değiştirilmiş',
     moreVersions: 'Daha fazla versiyon...',
@@ -807,6 +823,7 @@ export const trTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Yayınlanana geri döndür',
     revertUnsuccessful: 'Geri alınamadı. Daha önce yayımlanmış bir sürüm bulunamadı.',
     saveDraft: 'Taslağı kaydet',
+    scheduleAs: 'Şu şekilde planla',
     scheduledSuccessfully: 'Başarıyla planlandı.',
     schedulePublish: 'Yayını Planla',
     selectLocales: 'Görüntülenecek yerel ayarları seçin',
@@ -828,6 +845,7 @@ export const trTranslations: DefaultTranslationsObject = {
     versionCount_other: '{{count}} sürüm bulundu',
     versionID: 'Sürüm ID',
     versions: 'Sürümler',
+    versionsCount: '{{label}}, toplam {{count}}',
     viewingVersion: '{{entityLabel}} {{documentTitle}} için sürümler gösteriliyor',
     viewingVersionGlobal: '`Global {{entityLabel}} için sürümler gösteriliyor',
     viewingVersions: '{{entityLabel}} {{documentTitle}} için sürümler gösteriliyor',

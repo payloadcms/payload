@@ -57,16 +57,6 @@ export type GenerateImage<T = any> = (
   } & PartialDocumentInfoContext,
 ) => { id: number | string } | number | Promise<{ id: number | string } | number | string> | string
 
-export type GenerateURL<T = any> = (
-  args: {
-    collectionConfig?: CollectionConfig
-    doc: T
-    globalConfig?: GlobalConfig
-    locale?: string
-    req: PayloadRequest
-  } & PartialDocumentInfoContext,
-) => Promise<string> | string
-
 export type SEOPluginConfig = {
   /**
    * Collections to include the SEO fields in
@@ -81,10 +71,6 @@ export type SEOPluginConfig = {
   generateDescription?: GenerateDescription
   generateImage?: GenerateImage
   generateTitle?: GenerateTitle
-  /**
-   *
-   */
-  generateURL?: GenerateURL
   /**
    * Globals to include the SEO fields in
    */

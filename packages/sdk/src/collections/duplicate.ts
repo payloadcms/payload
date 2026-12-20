@@ -9,6 +9,8 @@ import type {
   TransformCollectionWithSelect,
 } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type DuplicateOptions<
   T extends PayloadTypesShape,
   TSlug extends CollectionSlug<T>,
@@ -66,7 +68,7 @@ export async function duplicate<
     init,
     json: options.data ?? {},
     method: 'POST',
-    path: `/${options.collection}/${encodeURIComponent(String(options.id))}/duplicate`,
+    path: `/${encodePathSegment({ segment: options.collection })}/${encodePathSegment({ segment: options.id })}/duplicate`,
   })
 
   const json = await response.json()

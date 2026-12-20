@@ -125,11 +125,14 @@ export default buildConfigWithDefaults({
           code: 'es',
           label: 'Spanish',
         },
+        {
+          code: 'fr',
+          label: 'French',
+        },
       ],
     },
     plugins: [
       seoPlugin({
-        generateURL: () => 'https://example.com/accessibility-post',
         globals: [menuSlug],
       }),
     ],

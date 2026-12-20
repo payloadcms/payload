@@ -18,14 +18,16 @@ import {
 import { wait } from 'payload/shared'
 import * as qs from 'qs-esm'
 import { fileURLToPath } from 'url'
-import { expect, vi } from 'vitest'
+import { expect, onTestFinished, vi } from 'vitest'
 
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
+import type { DraftHookCall } from './draftHookCalls.js'
 import type { AutosaveMultiSelectPost, DraftPost } from './payload-types.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 import { cloudStorageDeletedFilenames } from './collections/DraftsWithUploadCloudStorage.js'
+import { registerValidationDraftHookCalls } from './draftHookCalls.js'
 import { cleanupDocuments, cleanupGlobal, createDraftDocument } from './helpers.js'
 import {
   autosaveCollectionSlug,
@@ -60,6 +62,19 @@ const dirname = path.dirname(filename)
 
 const formatGraphQLID = ({ payload }: { payload: Payload }, id: number | string) =>
   payload.db.defaultIDType === 'number' ? id : `"${id}"`
+
+const expectDraftHookCalls = ({
+  calls,
+  draft,
+  stages,
+}: {
+  calls: DraftHookCall[]
+  draft: boolean | undefined
+  stages: string[]
+}) => {
+  expect([...new Set(calls.map(({ stage }) => stage))].sort()).toEqual([...stages].sort())
+  expect(calls.every((call) => call.draft === draft)).toBe(true)
+}
 
 const seedGlobalSiblingLocales = async ({
   slug,
@@ -141,6 +156,190 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.describe('Collections - Local', () => {
+    test('passes the effective draft save mode to collection and nested field hooks', async ({
+      payload,
+    }) => {
+      const stages = [
+        'collection.beforeValidate',
+        'collection.beforeChange',
+        'collection.afterChange',
+        'field.beforeValidate',
+        'field.beforeChange',
+        'field.afterChange',
+      ]
+      const title = `draft hook mode ${Date.now()}`
+      const createCalls: DraftHookCall[] = []
+      const doc = await payload.create({
+        collection: draftCollectionSlug,
+        context: { draftHookCalls: createCalls },
+        data: { description: 'description', title },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      try {
+        expectDraftHookCalls({ calls: createCalls, draft: true, stages })
+        // Draft creation still inserts an initial main document.
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).id,
+        ).toBe(doc.id)
+
+        const draftCalls: DraftHookCall[] = []
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: draftCalls },
+          data: { title: `${title} version` },
+          draft: true,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: draftCalls, draft: true, stages })
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).title,
+        ).toBe(title)
+
+        const mainCalls: DraftHookCall[] = []
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: mainCalls },
+          data: { _status: 'draft', title: `${title} main` },
+          draft: false,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: mainCalls, draft: false, stages })
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).title,
+        ).toBe(`${title} main`)
+
+        const publishCalls: DraftHookCall[] = []
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: publishCalls },
+          data: { _status: 'published', title: `${title} published` },
+          draft: true,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: publishCalls, draft: false, stages })
+
+        const validationCalls: DraftHookCall[] = []
+        const token = `${title} validation`
+        const unregister = registerValidationDraftHookCalls({ calls: validationCalls, token })
+        try {
+          const validation = await payload.validate({
+            id: doc.id,
+            collection: draftCollectionSlug,
+            context: { draftHookToken: token },
+            data: { title: `${title} validated` },
+            draft: true,
+            overrideAccess: true,
+          })
+          expect(validation.valid).toBe(true)
+        } finally {
+          unregister()
+        }
+        expectDraftHookCalls({
+          calls: validationCalls,
+          draft: undefined,
+          stages: stages.filter((stage) => !stage.endsWith('afterChange')),
+        })
+      } finally {
+        await payload.delete({ id: doc.id, collection: draftCollectionSlug, overrideAccess: true })
+      }
+    })
+
+    test('passes the restore destination to collection and nested field hooks', async ({
+      payload,
+    }) => {
+      const stages = [
+        'collection.beforeValidate',
+        'collection.beforeChange',
+        'collection.afterChange',
+        'field.beforeValidate',
+        'field.beforeChange',
+        'field.afterChange',
+      ]
+      const title = `restore hook mode ${Date.now()}`
+      const doc = await payload.create({
+        collection: draftCollectionSlug,
+        data: { _status: 'published', description: 'description', title },
+        overrideAccess: true,
+      })
+
+      try {
+        const { docs } = await payload.findVersions({
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+          where: { parent: { equals: doc.id } },
+        })
+        const versionID = docs[0]!.id
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { _status: 'published', title: `${title} current` },
+          overrideAccess: true,
+        })
+
+        const draftCalls: DraftHookCall[] = []
+        await payload.restoreVersion({
+          id: versionID,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: draftCalls },
+          draft: true,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: draftCalls, draft: true, stages })
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).title,
+        ).toBe(`${title} current`)
+
+        const mainCalls: DraftHookCall[] = []
+        await payload.restoreVersion({
+          id: versionID,
+          collection: draftCollectionSlug,
+          context: { draftHookCalls: mainCalls },
+          draft: false,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: mainCalls, draft: false, stages })
+        expect(
+          (
+            await payload.findByID({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              overrideAccess: true,
+            })
+          ).title,
+        ).toBe(title)
+      } finally {
+        await payload.delete({ id: doc.id, collection: draftCollectionSlug, overrideAccess: true })
+      }
+    })
     test('should reject invalid IDs before finding a draft collection document', async ({
       payload,
     }) => {
@@ -3879,6 +4078,122 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.describe('Globals - Local', () => {
+    test('passes the effective draft mode to global field hooks and restores', async ({
+      payload,
+    }) => {
+      const stages = [
+        'global.beforeValidate',
+        'global.beforeChange',
+        'global.afterChange',
+        'global.field.beforeValidate',
+        'global.field.beforeChange',
+        'global.field.afterChange',
+      ]
+      await cleanupGlobal({ deleteRecord: true, globalSlug: simpleDraftGlobalSlug, payload })
+
+      try {
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          data: { _status: 'published', title: 'historical hook value' },
+          overrideAccess: true,
+        })
+        const { docs } = await payload.findGlobalVersions({
+          slug: simpleDraftGlobalSlug,
+          limit: 1,
+          overrideAccess: true,
+          sort: '-updatedAt',
+        })
+        const versionID = docs[0]!.id
+
+        const draftCalls: DraftHookCall[] = []
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          context: { draftHookCalls: draftCalls },
+          data: { title: 'draft hook value' },
+          draft: true,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: draftCalls, draft: true, stages })
+        expect(
+          (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
+        ).toBe('historical hook value')
+
+        const mainCalls: DraftHookCall[] = []
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          context: { draftHookCalls: mainCalls },
+          data: { _status: 'draft', title: 'main hook value' },
+          draft: false,
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({ calls: mainCalls, draft: false, stages })
+        expect(
+          (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
+        ).toBe('main hook value')
+
+        const draftRestoreCalls: DraftHookCall[] = []
+        await restoreVersionOperationGlobal({
+          id: versionID,
+          draft: true,
+          globalConfig: payload.globals.config.find(({ slug }) => slug === simpleDraftGlobalSlug)!,
+          overrideAccess: true,
+          req: await createPayloadRequest({
+            context: { draftHookCalls: draftRestoreCalls },
+            payload,
+          }),
+        })
+        expectDraftHookCalls({
+          calls: draftRestoreCalls,
+          draft: true,
+          stages: ['global.afterChange', 'global.field.afterChange'],
+        })
+        expect(
+          (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
+        ).toBe('main hook value')
+
+        const mainRestoreCalls: DraftHookCall[] = []
+        await payload.restoreGlobalVersion({
+          id: versionID,
+          slug: simpleDraftGlobalSlug,
+          context: { draftHookCalls: mainRestoreCalls },
+          overrideAccess: true,
+        })
+        expectDraftHookCalls({
+          calls: mainRestoreCalls,
+          draft: false,
+          stages: ['global.afterChange', 'global.field.afterChange'],
+        })
+        expect(
+          (await payload.findGlobal({ slug: simpleDraftGlobalSlug, overrideAccess: true })).title,
+        ).toBe('historical hook value')
+
+        const validationCalls: DraftHookCall[] = []
+        const token = `global draft hook validation ${Date.now()}`
+        const unregister = registerValidationDraftHookCalls({ calls: validationCalls, token })
+        try {
+          const validation = await payload.validateGlobal({
+            slug: simpleDraftGlobalSlug,
+            context: { draftHookToken: token },
+            data: { title: 'validated hook value' },
+            draft: true,
+            overrideAccess: true,
+          })
+          expect(validation.valid).toBe(true)
+        } finally {
+          unregister()
+        }
+        expectDraftHookCalls({
+          calls: validationCalls,
+          draft: undefined,
+          stages: stages.filter((stage) => !stage.endsWith('afterChange')),
+        })
+      } finally {
+        await cleanupGlobal({ deleteRecord: true, globalSlug: simpleDraftGlobalSlug, payload })
+      }
+      const liveGlobalAfterCleanup = await payload.db.findGlobal({ slug: simpleDraftGlobalSlug })
+      expect(Object.keys(liveGlobalAfterCleanup ?? {})).toHaveLength(0)
+    })
+
     let globalVersionID: number | string
     test.beforeEach(async ({ payload }) => {
       const title2 = 'Here is an updated global title in EN'
@@ -4947,6 +5262,102 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         ).rejects.toThrow(Forbidden)
       })
 
+      const seedCollectionRestoreReadAccess = async ({
+        payload,
+      }: {
+        payload: Payload
+      }): Promise<{ docID: number | string; versionID: number | string }> => {
+        const doc = await payload.create({
+          collection: restoreAccessCollectionSlug,
+          data: { title: 'historical' },
+          overrideAccess: true,
+        })
+        createdCollectionDocIDs.push(doc.id)
+
+        await payload.update({
+          id: doc.id,
+          collection: restoreAccessCollectionSlug,
+          data: { title: 'current' },
+          overrideAccess: true,
+        })
+
+        const versions = await payload.findVersions({
+          collection: restoreAccessCollectionSlug,
+          limit: 100,
+          overrideAccess: true,
+          where: { parent: { equals: doc.id } },
+        })
+        const target = versions.docs.find((version) => version.version.title === 'historical')
+
+        return { docID: doc.id, versionID: target!.id }
+      }
+
+      test('should throw Forbidden when restoring a collection version without read-version access', async ({
+        payload,
+      }) => {
+        const { docID, versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        await expect(
+          payload.restoreVersion({
+            id: versionID,
+            collection: restoreAccessCollectionSlug,
+            // Allow the update so the read-version check is isolated.
+            context: { readVersionsMode: 'deny', restoreAccessMode: 'allow' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findByID({
+          id: docID,
+          collection: restoreAccessCollectionSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+        expect(current.title).toBe('current')
+      })
+
+      test('should throw Forbidden when collection read-version access filters out the selected version', async ({
+        payload,
+      }) => {
+        const { docID, versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        await expect(
+          payload.restoreVersion({
+            id: versionID,
+            collection: restoreAccessCollectionSlug,
+            // Allow the update so the read-version check is isolated.
+            context: { readVersionsMode: 'constrained', restoreAccessMode: 'allow' },
+            overrideAccess: false,
+            user,
+          }),
+        ).rejects.toThrow(Forbidden)
+
+        const current = await payload.findByID({
+          id: docID,
+          collection: restoreAccessCollectionSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+        expect(current.title).toBe('current')
+      })
+
+      test('should restore a collection version when read-version and update access allow it', async ({
+        payload,
+      }) => {
+        const { versionID } = await seedCollectionRestoreReadAccess({ payload })
+
+        const restored = await payload.restoreVersion({
+          id: versionID,
+          collection: restoreAccessCollectionSlug,
+          context: { restoreAccessMode: 'allow' },
+          overrideAccess: false,
+          user,
+        })
+
+        expect(restored.title).toBe('historical')
+      })
+
       test('should authorize the draft intent when restoring a published global as a draft', async ({
         payload,
         restClient,
@@ -5480,6 +5891,12 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
   })
 
   test.describe('Scheduled Publish', () => {
+    function advancePastScheduledTime() {
+      // Only move the clock used by the job query. Database timers must run normally.
+      vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+      onTestFinished(() => vi.useRealTimers())
+    }
+
     test('should allow collection scheduled publish', async ({ payload }) => {
       const draft = await payload.create({
         collection: draftCollectionSlug,
@@ -5513,7 +5930,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -5565,7 +5982,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const res = await payload.jobs.run({ overrideAccess: true })
 
@@ -5630,7 +6047,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         value: secondaryAdminUser.id,
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -5696,7 +6113,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -5752,7 +6169,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       ).docs[0]
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -5812,7 +6229,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         })
       ).docs[0]
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run({ overrideAccess: true })
 
@@ -5858,7 +6275,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -6012,7 +6429,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 
@@ -6049,7 +6466,7 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run({ overrideAccess: true })
 

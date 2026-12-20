@@ -2,6 +2,7 @@ import type { PgSchema } from 'drizzle-orm/pg-core'
 import type { FlattenedField, Payload, PayloadRequest } from 'payload'
 
 import { sql } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 
 import type { BasePostgresAdapter, PostgresDB } from '../../types.js'
 import type { DocsToResave, PathsToQuery } from './types.js'
@@ -21,6 +22,8 @@ type Args = {
   req?: Partial<PayloadRequest>
   tableName: string
 }
+
+const pgDialect = new PgDialect()
 
 export const migrateRelationships = async ({
   adapter,
@@ -45,18 +48,17 @@ export const migrateRelationships = async ({
 
   const schemaName = (adapter.pgSchema as PgSchema).schemaName ?? 'public'
 
-  const where = Array.from(pathsToQuery).reduce((statement, path, i) => {
-    return (statement += `
-"${schemaName}"."${tableName}${adapter.relationshipsSuffix}"."path" LIKE '${path}'${pathsToQuery.size !== i + 1 ? ' OR' : ''}
-`)
-  }, '')
+  const relationshipsTable = sql`${sql.identifier(schemaName)}.${sql.identifier(`${tableName}${adapter.relationshipsSuffix}`)}`
+
+  const where = sql.join(
+    Array.from(pathsToQuery).map((path) => sql`${relationshipsTable}."path" LIKE ${path}`),
+    sql` OR `,
+  )
 
   while (typeof paginationResult === 'undefined' || paginationResult.rows.length > 0) {
-    const paginationStatement = `SELECT DISTINCT parent_id FROM "${schemaName}"."${tableName}${adapter.relationshipsSuffix}" WHERE
-    ${where} ORDER BY parent_id LIMIT 500 OFFSET ${offset * 500};
-  `
-
-    paginationResult = await db.execute(sql.raw(`${paginationStatement}`))
+    paginationResult = await db.execute(
+      sql`SELECT DISTINCT parent_id FROM ${relationshipsTable} WHERE ${where} ORDER BY parent_id LIMIT 500 OFFSET ${offset * 500}`,
+    )
 
     if (paginationResult.rows.length === 0) {
       return
@@ -64,15 +66,22 @@ export const migrateRelationships = async ({
 
     offset += 1
 
-    const statement = `SELECT * FROM "${schemaName}"."${tableName}${adapter.relationshipsSuffix}" WHERE
-    (${where}) AND parent_id IN (${paginationResult.rows.map((row) => `'${row.parent_id}'`).join(', ')});
-`
+    // Parent IDs can be user-chosen text, so they are bound as parameters
+    const parentIDs = sql.join(
+      paginationResult.rows.map((row) => sql`${row.parent_id}`),
+      sql`, `,
+    )
+
+    const statement = sql`SELECT * FROM ${relationshipsTable} WHERE (${where}) AND parent_id IN (${parentIDs})`
+
     if (debug) {
+      const { params, sql: statementSQL } = pgDialect.sqlToQuery(statement)
+
       payload.logger.info('FINDING ROWS TO MIGRATE')
-      payload.logger.info(statement)
+      payload.logger.info({ msg: statementSQL, params })
     }
 
-    const result = await db.execute(sql.raw(`${statement}`))
+    const result = await db.execute(statement)
 
     const docsToResave: DocsToResave = {}
 
@@ -102,10 +111,12 @@ export const migrateRelationships = async ({
     })
   }
 
-  const deleteStatement = `DELETE FROM "${schemaName}"."${tableName}${adapter.relationshipsSuffix}" WHERE ${where}`
+  const deleteStatement = sql`DELETE FROM ${relationshipsTable} WHERE ${where}`
   if (debug) {
+    const { params, sql: statementSQL } = pgDialect.sqlToQuery(deleteStatement)
+
     payload.logger.info('DELETING ROWS')
-    payload.logger.info(deleteStatement)
+    payload.logger.info({ msg: statementSQL, params })
   }
-  await db.execute(sql.raw(`${deleteStatement}`))
+  await db.execute(deleteStatement)
 }

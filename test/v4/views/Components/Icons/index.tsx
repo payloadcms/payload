@@ -13,7 +13,6 @@ import {
   CodeBlockIcon,
   CopyIcon,
   DocumentIcon,
-  Dots,
   DuplicateIcon,
   EditIcon,
   EyeIcon,
@@ -34,7 +33,6 @@ import {
   SortDownIcon,
   SortUpIcon,
   SwapIcon,
-  ThreeDotsIcon,
   TrashIcon,
   WriteIcon,
   XIcon,
@@ -162,15 +160,6 @@ const icons: IconEntry[] = [
 
   // Special icons
   { name: 'CheckIcon', render: () => <CheckIcon /> },
-  {
-    name: 'Dots (vertical)',
-    render: () => <Dots orientation="vertical" />,
-  },
-  {
-    name: 'Dots (horizontal)',
-    render: () => <Dots orientation="horizontal" />,
-  },
-  { name: 'ThreeDotsIcon', render: () => <ThreeDotsIcon /> },
 ]
 
 export const IconsView: React.FC = () => {

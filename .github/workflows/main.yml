@@ -50,6 +50,8 @@ jobs:
               - '.github/filters/a11y.yml'
               - '.github/scripts/a11y/**'
               - '.github/workflows/main.yml'
+              - '.github/workflows/{int,e2e}.config.ts'
+              - '.github/workflows/utilities/{int,e2e}-matrix.ts'
               - '.github/actions/start-services/**'
               - '.github/actions/setup/**'
               - '.github/scripts/visual/**'
@@ -65,7 +67,11 @@ jobs:
               - '.github/filters/a11y.yml'
               - '.github/scripts/a11y/**'
               - '.github/workflows/main.yml'
+              - '.github/workflows/{int,e2e}.config.ts'
+              - '.github/workflows/utilities/{int,e2e}-matrix.ts'
               - '.github/actions/start-services/**'
+              - '.github/actions/setup/**'
+              - '.github/actions/setup-playwright/**'
               - '.github/scripts/audit-deps/**'
               - 'packages/**'
               - 'test/**'
@@ -349,20 +355,22 @@ jobs:
         id: generate
         run: |
           matrix=$(node .github/workflows/int.config.ts)
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
+  # Doesn't wait for `build`: int tests run from source, since package exports point at `src`.
+  # Files marked `needsBuild` in int.config.ts run in `tests-int-needs-build` instead.
   tests-int:
     permissions:
       actions: read
       contents: read
     runs-on: ubuntu-26.04
-    needs: [changes, build, int-matrix, probe-next-canary]
+    needs: [changes, int-matrix]
     if: needs.changes.outputs.needs_tests == 'true'
-    name: int-${{ matrix.database }}${{ matrix.total-shards > 1 && format(' ({0}/{1})', matrix.shard, matrix.total-shards) || '' }}
+    name: int-${{ matrix.database }} (${{ matrix.file || format('{0}/{1}', matrix.shard, matrix.total-shards) }})
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix).int }}
 
     env:
       AWS_ENDPOINT_URL: http://127.0.0.1:4566
@@ -371,22 +379,28 @@ jobs:
       AWS_REGION: us-east-1
 
     steps:
+      - name: Reserve Supabase database port
+        if: matrix.database == 'supabase'
+        run: |
+          # Keep outbound connections from taking the database port during setup.
+          reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}54322"
+
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Node setup
         uses: ./.github/actions/setup
         with:
-          restore-build: true
+          pnpm-run-install: false
 
-      - name: Configure Redis
-        run: |
-          echo "REDIS_URL=redis://127.0.0.1:6379" >> $GITHUB_ENV
-
-      - name: Start services
+      - name: Install dependencies and start services
         id: db
         uses: ./.github/actions/start-services
         with:
           database: ${{ matrix.database }}
+          install-dependencies: true
+          redis: ${{ !matrix.file }}
+          storage: ${{ !matrix.file }}
 
       - name: Integration Tests
         env:
@@ -395,12 +409,48 @@ jobs:
           POSTGRES_URL: ${{ steps.db.outputs.POSTGRES_URL }}
           MONGODB_URL: ${{ steps.db.outputs.MONGODB_URL }}
           MONGODB_ATLAS_URL: ${{ steps.db.outputs.MONGODB_ATLAS_URL }}
+          REDIS_URL: redis://127.0.0.1:6379
+          TEST_FILE: ${{ matrix.file }}
+        run: |
+          if [[ -n "$TEST_FILE" ]]; then
+            pnpm test:int "$TEST_FILE"
+          else
+            pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} ${{ matrix.exclude }}
+          fi
+
+  # Runs the int test files marked `needsBuild` in int.config.ts, which need `build` output.
+  tests-int-needs-build:
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-26.04
+    needs: [changes, build, int-matrix, probe-next-canary]
+    if: needs.changes.outputs.needs_tests == 'true'
+    name: int-${{ matrix.database }} (needs build)
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.int-matrix.outputs.matrix).needsBuild }}
+
+    # Starts no services. Today only create-payload-app needs a build, and it doesn't use any.
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Node setup
+        uses: ./.github/actions/setup
+        with:
+          restore-build: true
+
+      - name: Integration Tests
+        env:
+          NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
+          PAYLOAD_DATABASE: ${{ matrix.database }}
         run: |
           if [ "${{ needs.probe-next-canary.outputs.healthy }}" = "false" ]; then
             echo "::warning::Next.js canary publish is incomplete on npm (next@${{ needs.probe-next-canary.outputs.next_version }}); skipping Canary tests for this run."
-            pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }} -t '^(?!.*Canary).*$'
+            pnpm test:int ${{ matrix.files }} -t '^(?!.*Canary).*$'
           else
-            pnpm test:int --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
+            pnpm test:int ${{ matrix.files }}
           fi
 
   # Generate the E2E test matrix from TypeScript config
@@ -424,7 +474,7 @@ jobs:
         id: generate
         run: |
           matrix=$(node .github/workflows/e2e.config.ts)
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   # Prepare prod test environment once, shared by all E2E shards
   e2e-prep:
@@ -456,6 +506,7 @@ jobs:
         with:
           name: e2e-prep-${{ github.sha }}
           path: e2e-prep.tar.zst
+          compression-level: 0
           if-no-files-found: error
 
   tests-e2e:
@@ -483,15 +534,29 @@ jobs:
       - name: Node setup
         uses: ./.github/actions/setup
         with:
+          pnpm-restore-cache: false
           restore-build: true
 
-      - name: Download prepared test environment
+      # A stalled artifact transfer can consume most of the job timeout.
+      - &download-prepared
+        name: Download prepared test environment
+        id: download
+        timeout-minutes: 4
+        continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
+        with: &prepared-artifact
           name: e2e-prep-${{ github.sha }}
           path: .
 
-      - name: Extract prepared test environment
+      - &retry-download
+        name: Retry prepared environment download
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: *prepared-artifact
+
+      - &extract-prepared
+        name: Extract prepared test environment
         shell: bash
         run: |
           if [ ! -f e2e-prep.tar.zst ]; then
@@ -512,6 +577,8 @@ jobs:
         uses: ./.github/actions/start-services
         with:
           database: mongodb
+          redis: false
+          storage: ${{ !matrix.suite || startsWith(matrix.suite, 'storage-') || matrix.suite == 'plugin-cloud-storage' || matrix.suite == 'plugin-import-export' }}
 
       - name: Setup Playwright
         uses: ./.github/actions/setup-playwright
@@ -564,7 +631,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: test-results-${{ matrix.suite || 'all-suites' }}_${{ matrix.framework }}_${{ matrix.shard }}${{ matrix.disableCacheComponents && '_without-cc' || '' }}
+          name: test-results-${{ matrix.artifactSuite || 'all-suites' }}_${{ matrix.framework }}_${{ matrix.shard }}${{ matrix.disableCacheComponents && '_without-cc' || '' }}
           path: test/test-results/
           if-no-files-found: ignore
           retention-days: 1
@@ -580,16 +647,18 @@ jobs:
     permissions:
       actions: read
       contents: read
-    name: Accessibility [${{ matrix.framework }}]
+    name: Accessibility [${{ matrix.framework }}] (${{ matrix.shard }})
     runs-on: ubuntu-26.04
-    needs: [changes, e2e-prep]
+    needs: [changes, build]
     if: needs.changes.outputs.needs_a11y == 'true'
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         framework: [next, tanstack-start]
+        shard: [editing, other]
     env:
+      A11Y_SHARD: ${{ matrix.shard }}
       PAYLOAD_FRAMEWORK: ${{ matrix.framework }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -597,34 +666,52 @@ jobs:
       - name: Node setup
         uses: ./.github/actions/setup
         with:
+          pnpm-restore-cache: false
           restore-build: true
-
-      - name: Download prepared test environment
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: e2e-prep-${{ github.sha }}
-          path: .
-
-      - name: Extract prepared test environment
-        shell: bash
-        run: |
-          tar --zstd -xf e2e-prep.tar.zst
-          rm e2e-prep.tar.zst
 
       - name: Start services
         uses: ./.github/actions/start-services
         with:
           database: mongodb
+          redis: false
+          storage: false
 
       - name: Setup Playwright
         uses: ./.github/actions/setup-playwright
         timeout-minutes: 10
 
+      # Setup runs alongside E2E Prep. Only the download requires the finished archive.
+      - name: Wait for prepared test environment
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          until gh api "$run/artifacts?name=e2e-prep-$GITHUB_SHA" --jq '.artifacts[] | select(.expired == false) | .id' | grep -q .; do
+            if gh api "$run/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "E2E Prep" and .status == "completed") | .conclusion' | grep -vqx success; then
+              echo "::error::E2E Prep did not complete successfully."
+              exit 1
+            fi
+            sleep 5
+          done
+
+      - *download-prepared
+      - *retry-download
+      - *extract-prepared
+
       - name: Accessibility tests
         id: a11y_tests
-        run: pnpm test:e2e:prod:server:run a11y --workers=1 --grep-invert="@visual"
+        # Playwright groups tests with beforeAll hooks, so native sharding puts all admin workflows together.
+        run: |
+          editing='Document editing|Complex fields|Relationships and drawers|Media management'
+          if [[ "$A11Y_SHARD" == editing ]]; then
+            pnpm test:e2e:prod:server:run a11y --workers=1 --grep="$editing" --grep-invert="@visual"
+          else
+            pnpm test:e2e:prod:server:run a11y --workers=1 --grep-invert="@visual|$editing"
+          fi
         env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: results_a11y_${{ matrix.framework }}_1.json
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results_a11y_${{ matrix.framework }}_${{ matrix.shard }}.json
           A11Y_REPORT_PATH: ${{ github.workspace }}/test/test-results/a11y-summary.md
           A11Y_MATCHED_FILES: ${{ needs.changes.outputs.a11y_files }}
           NEXT_TELEMETRY_DISABLED: 1
@@ -634,7 +721,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: test-results-a11y_${{ matrix.framework }}_${{ github.run_attempt }}
+          name: test-results-a11y_${{ matrix.framework }}_${{ matrix.shard }}_${{ github.run_attempt }}
           path: test/test-results/
           if-no-files-found: ignore
           retention-days: 7
@@ -651,7 +738,7 @@ jobs:
         if: always()
         continue-on-error: true
         with:
-          name: a11y-summary-${{ matrix.framework }}-${{ github.run_attempt }}
+          name: a11y-summary-${{ matrix.framework }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: test/test-results/a11y-summary.md
           if-no-files-found: warn
           retention-days: 7
@@ -787,6 +874,9 @@ jobs:
           - template: blank-tanstack
             database: mongodb
 
+          # Local D1 and R2 through wrangler, no database service
+          - template: with-cloudflare-d1-tanstack
+
           - template: website
             database: mongodb
 
@@ -824,7 +914,7 @@ jobs:
       - name: Build Template
         run: |
           pnpm run script:pack --all --dest templates/${{ matrix.template }}
-          pnpm run script:build-template-with-local-pkgs ${{ matrix.template }} $DB_CONNECTION
+          pnpm run script:build-template-with-local-pkgs ${{ matrix.template }} ${DB_CONNECTION:+"$DB_CONNECTION"}
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
           DB_CONNECTION: ${{ steps.db.outputs.POSTGRES_URL || steps.db.outputs.MONGODB_URL }}
@@ -866,6 +956,7 @@ jobs:
         run: pnpm --filter scripts check-template-build-approvals
 
   tests-type-generation:
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
@@ -895,27 +986,34 @@ jobs:
       - name: Generate GraphQL schema file
         run: pnpm dev:generate-graphql-schema graphql-schema-gen
 
-  # Test content-api integration with packed packages. Each job runs its own
+  # Test content-api integration. Each job runs its own
   # ephemeral Content API instance pulled from Figma's ECR, backed by a Postgres
   # service container, a Valkey container (required at startup for rate
   # limiting and stale collections), and a LocalStack container for S3 storage tests. This
   # gives each run an isolated sandbox, avoiding data collisions between
   # concurrent CI runs and removing the need for shared credentials.
+  # Like `tests-int`, it runs from source and doesn't wait for `build`.
   tests-content-api:
-    name: Content API Tests
+    name: Content API Tests (${{ matrix.shard }}/${{ matrix.total-shards }})
     runs-on: ubuntu-26.04
-    needs: [changes, build]
+    needs: [changes]
     # Skip fork PRs, bot PRs and audit fix branches. This job assumes an AWS role, and a bot PR
     # runs dependency versions that no person has reviewed.
     if: >-
-      needs.changes.outputs.needs_tests == 'true'
+      github.repository == 'payloadcms/payload'
+      && needs.changes.outputs.needs_tests == 'true'
       && github.event.pull_request.head.repo.fork == false
       && github.event.pull_request.user.type != 'Bot'
       && !startsWith(github.head_ref, 'ci/audit-deps-fix-')
     # Non-blocking while adapter coverage is incomplete. Once the full suite
-    # passes, migrate to the `tests-int` matrix pattern (`pnpm test:int`
-    # with --shard); `test:int:summary` cannot shard.
+    # passes, move it into the `tests-int` matrix (`pnpm test:int`).
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # The suites take about 25 minutes in one job, which made this the slowest job in CI
+        shard: [1, 2, 3]
+        total-shards: [3]
     env:
       # Only high-integrity figma/figma CI pushes to the `release-` copy. The
       # non-release repository also gets images built from unmerged branches.
@@ -963,8 +1061,6 @@ jobs:
 
       - name: Node setup
         uses: ./.github/actions/setup
-        with:
-          restore-build: true
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
@@ -1035,7 +1131,7 @@ jobs:
 
       - name: Wait for Content API to be ready
         run: |
-          for i in $(seq 1 60); do
+          for _ in {1..60}; do
             if curl -sf http://localhost:8080/health > /dev/null; then
               echo "Content API is ready"
               exit 0
@@ -1048,7 +1144,7 @@ jobs:
 
       - name: Run Content API Integration Tests
         continue-on-error: true
-        run: pnpm test:int:summary
+        run: pnpm test:int:summary --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
           PAYLOAD_DATABASE: content-api
@@ -1068,6 +1164,7 @@ jobs:
         build-and-test-templates,
         tests-unit,
         tests-int,
+        tests-int-needs-build,
         e2e-prep,
         tests-e2e,
         tests-a11y,

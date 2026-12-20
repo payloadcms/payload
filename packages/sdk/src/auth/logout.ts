@@ -2,6 +2,8 @@ import type { AuthCollectionSlug, PayloadTypesShape } from 'payload'
 
 import type { PayloadSDK } from '../index.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type LogoutOptions<T extends PayloadTypesShape, TSlug extends AuthCollectionSlug<T>> = {
   /**
    * End every session of the user, not only the one making the request.
@@ -19,7 +21,7 @@ export async function logout<T extends PayloadTypesShape, TSlug extends AuthColl
     args: { allSessions: options.allSessions },
     init,
     method: 'POST',
-    path: `/${options.collection}/logout`,
+    path: `/${encodePathSegment({ segment: options.collection })}/logout`,
   })
 
   return response.json()
