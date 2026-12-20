@@ -40,6 +40,10 @@ export const getSchedulePublishTask = ({
       }
 
       const isPublishAllLocales = input.locale === undefined
+      // Validate in the locale the document was scheduled from when no specific
+      // locale was picked, so content written in another locale still validates.
+      const locale = input.locale ?? input.validationLocale
+      const isUnpublish = _status === 'draft'
 
       if (input.doc) {
         const collectionSlug = input.doc.relationTo
@@ -58,10 +62,11 @@ export const getSchedulePublishTask = ({
             _status,
           },
           depth: 0,
-          locale: input.locale,
+          locale,
           overrideAccess: user === null,
           publishAllLocales: _status === 'published' && isPublishAllLocales,
           req,
+          unpublishAllLocales: isUnpublish,
           user,
         })
       }
@@ -75,10 +80,11 @@ export const getSchedulePublishTask = ({
             _status,
           },
           depth: 0,
-          locale: input.locale,
+          locale,
           overrideAccess: user === null,
           publishAllLocales: _status === 'published' && isPublishAllLocales,
           req,
+          unpublishAllLocales: isUnpublish,
           user,
         })
       }

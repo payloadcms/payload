@@ -17,4 +17,9 @@ export type SchedulePublishTaskInput = {
   locale?: string
   type?: string
   user?: SchedulePublishTaskUser
+  /**
+   * The locale the document was scheduled from. The job validates the document in this
+   * locale when no specific locale was picked (the drawer's "All" option).
+   */
+  validationLocale?: string
 }
