@@ -350,7 +350,10 @@ export const generateFileData = async <T>({
 
       // Apply resize after cropping to ensure it conforms to resizeOptions
       if (resizeOptions && !resizeOptions.withoutEnlargement) {
+        // Without an extract in `cropImage`, the file still has its EXIF orientation. On a turned
+        // file this does nothing.
         const resizedAfterCrop = await sharp(croppedImage)
+          .rotate()
           .resize({
             fit: resizeOptions?.fit || 'cover',
             height: resizeOptions?.height,

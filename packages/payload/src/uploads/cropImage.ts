@@ -47,8 +47,9 @@ export async function cropImage({
     }
 
     const { height: originalHeight, width: originalWidth } = dimensions
-    const newWidth = Number(widthInPixels)
-    const newHeight = Number(heightInPixels)
+    // Kept inside the original as it is shown
+    const newWidth = Math.min(Number(widthInPixels), originalWidth)
+    const newHeight = Math.min(Number(heightInPixels), originalHeight)
 
     const dimensionsChanged = originalWidth !== newWidth || originalHeight !== newHeight
 
@@ -76,13 +77,16 @@ export async function cropImage({
     }
 
     const formattedCropData = {
-      height: Number(heightInPixels),
-      left: percentToPixel(x, dimensions.width),
-      top: percentToPixel(y, dimensions.height),
-      width: Number(widthInPixels),
+      height: newHeight,
+      left: Math.max(0, Math.min(percentToPixel(x, originalWidth), originalWidth - newWidth)),
+      top: Math.max(0, Math.min(percentToPixel(y, originalHeight), originalHeight - newHeight)),
+      width: newWidth,
     }
 
-    let cropped = sharp(file.tempFilePath || file.data, sharpOptions).extract(formattedCropData)
+    // The crop is in the pixels of the image as it is shown, so apply the EXIF orientation first
+    let cropped = sharp(file.tempFilePath || file.data, sharpOptions)
+      .rotate()
+      .extract(formattedCropData)
 
     cropped = await optionallyAppendMetadata({
       req: req!,
