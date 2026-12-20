@@ -28,6 +28,7 @@ type staticTypes =
   | 'point'
   | 'relationship'
   | 'richText'
+  | 'slug'
   | 'text'
   | 'textarea'
   | 'upload'
@@ -61,6 +62,14 @@ type DefaultsType = {
 }
 
 const defaults: DefaultsType = {
+  slug: {
+    operators: [
+      ...[...operators.equality, ...operators.partial, ...operators.contains].map((operator) => ({
+        name: operator,
+        type: GraphQLString,
+      })),
+    ],
+  },
   checkbox: {
     operators: [
       ...operators.equality.map((operator) => ({
