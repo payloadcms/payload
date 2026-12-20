@@ -240,13 +240,40 @@ export function filterDataToSelectedLocales({
             if (tabHasName(tab)) {
               // Named tabs create a nested data structure
               if (tab.name in docWithLocales && typeof docWithLocales[tab.name] === 'object') {
-                result[tab.name] = filterDataToSelectedLocales({
-                  configBlockReferences,
-                  docWithLocales: docWithLocales[tab.name],
-                  fields: tab.fields,
-                  parentIsLocalized,
-                  selectedLocales,
-                })
+                const tabValue = docWithLocales[tab.name]
+                const tabIsLocalized = fieldShouldBeLocalized({ field: tab, parentIsLocalized })
+
+                if (
+                  tabIsLocalized &&
+                  tabValue &&
+                  typeof tabValue === 'object' &&
+                  !Array.isArray(tabValue)
+                ) {
+                  result[tab.name] = filterLocaleMap(tabValue, selectedLocales, (localeValue) => {
+                    if (
+                      localeValue &&
+                      typeof localeValue === 'object' &&
+                      !Array.isArray(localeValue)
+                    ) {
+                      return filterDataToSelectedLocales({
+                        configBlockReferences,
+                        docWithLocales: localeValue,
+                        fields: tab.fields,
+                        parentIsLocalized: true,
+                        selectedLocales,
+                      })
+                    }
+                    return localeValue
+                  })
+                } else {
+                  result[tab.name] = filterDataToSelectedLocales({
+                    configBlockReferences,
+                    docWithLocales: tabValue,
+                    fields: tab.fields,
+                    parentIsLocalized,
+                    selectedLocales,
+                  })
+                }
               }
             } else {
               // Unnamed tabs pass through the same data level
