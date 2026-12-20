@@ -3,11 +3,11 @@ import type { GenericTranslationsObject } from '@payloadcms/translations'
 export const sv: GenericTranslationsObject = {
   $schema: '../translation-schema.json',
   'plugin-redirects': {
-    customUrl: 'URL',
-    documentToRedirect: 'Dokument',
-    fromUrl: 'Från',
+    customUrl: 'Anpassad URL',
+    documentToRedirect: 'Dokument att omdirigera till',
+    fromUrl: 'Från-URL',
     internalLink: 'Intern länk',
-    redirectType: 'Typ',
-    toUrlType: 'Till',
+    redirectType: 'Omdirigeringstyp',
+    toUrlType: 'Typ av mål-URL',
   },
 }
