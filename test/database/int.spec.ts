@@ -38,6 +38,7 @@ import type { Global2, Post } from './payload-types.js'
 
 import { sanitizeQueryValue } from '../../packages/db-mongodb/src/queries/sanitizeQueryValue.js'
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { removeFiles } from '../__helpers/shared/removeFiles.js'
 import { devUser } from '../credentials.js'
 import {
@@ -2448,6 +2449,9 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       'should record migrate:refresh migrations in a batch that migrate:down can roll back',
       { db: 'mongo' },
       async ({ payload }) => {
+        // the suite doesn't reset between tests, so drop records left by earlier tests
+        await payload.delete({ collection: 'payload-migrations', overrideAccess: true, where: {} })
+
         await payload.db.migrate()
         await payload.db.migrateRefresh()
 
@@ -2461,6 +2465,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
 
         const result = await payload.db.migrateDown()
 
+        assert(result)
         expect(result.rolledBack).toHaveLength(1)
 
         const remaining = await payload.find({
@@ -2476,6 +2481,13 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       'should roll back migrations newest first and pass the session to up in migrate:refresh',
       { db: 'mongo' },
       async ({ payload }) => {
+        // the suite doesn't reset between tests, so drop records left by earlier tests
+        await payload.delete({ collection: 'payload-migrations', overrideAccess: true, where: {} })
+
+        // adapters without transactions (cosmosdb, firestore) don't create a session
+        const expectedSession = databaseAdapterSupportsTransactions({
+          adapter: process.env.PAYLOAD_DATABASE!,
+        })
         const events: string[] = []
         ;(globalThis as { migrationRefreshEvents?: string[] }).migrationRefreshEvents = events
 
@@ -2506,8 +2518,8 @@ export async function down(): Promise<void> {
         expect(events).toStrictEqual([
           'down second',
           'down first',
-          'up first session=true',
-          'up second session=true',
+          `up first session=${expectedSession}`,
+          `up second session=${expectedSession}`,
         ])
       },
     )
