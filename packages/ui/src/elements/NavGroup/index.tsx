@@ -2,7 +2,7 @@
 import type { NavPreferences } from 'payload'
 
 import { PREFERENCE_KEYS } from 'payload/shared'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 
 import { ChevronIcon } from '../../icons/Chevron/index.js'
 import { usePreferences } from '../../providers/Preferences/index.js'
@@ -22,8 +22,35 @@ export const NavGroup: React.FC<Props> = ({ children, isOpen: isOpenFromProps, l
     typeof isOpenFromProps !== 'undefined' ? !isOpenFromProps : false,
   )
 
-  const { setPreference } = usePreferences()
+  const { getPreference, setPreference } = usePreferences()
   const { navOpen } = useNav()
+
+  // On a client navigation the server can render this group from a preference
+  // snapshot that predates a fold the user just toggled, because the preference
+  // write is batched and async. The tab's preferences cache already holds the
+  // merged value, so reconcile from it after mount.
+  useEffect(() => {
+    if (!label) {
+      return
+    }
+
+    let active = true
+
+    const reconcileFromPreferencesCache = async () => {
+      const navPrefs = await getPreference<NavPreferences>(PREFERENCE_KEYS.NAV)
+      const cachedOpen = navPrefs?.groups?.[label]?.open
+
+      if (active && typeof cachedOpen === 'boolean') {
+        setCollapsed(!cachedOpen)
+      }
+    }
+
+    void reconcileFromPreferencesCache()
+
+    return () => {
+      active = false
+    }
+  }, [getPreference, label])
 
   if (label) {
     const toggleCollapsed = () => {
