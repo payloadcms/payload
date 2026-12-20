@@ -14,6 +14,7 @@ import { devUser } from '../credentials.js'
 import { autosavePostsSlug } from './collections/Autosave/index.js'
 import { conditionsSlug } from './collections/Conditions/index.js'
 import { postsSlug } from './collections/Posts/index.js'
+import { staleDataGlobalSlug, staleDataPostsSlug } from './config.js'
 
 // eslint-disable-next-line payload/no-relative-monorepo-imports
 import { renderDocumentHandler } from '../../packages/next/src/views/Document/handleServerFunction.js'
@@ -1466,5 +1467,97 @@ describe('Form State', () => {
 
     expect(state.array).toBeDefined()
     expect(state?.array?.rows).toEqual([]) // should be [] not undefined
+  })
+
+  it('should forward req headers and context during stale data check for collections', async () => {
+    const req = await createLocalReq(
+      {
+        req: {
+          headers: new Headers({
+            cookie: 'stale-check=allowed',
+          }),
+        },
+        user,
+      },
+      payload,
+    )
+
+    const postData = await payload.create({
+      collection: staleDataPostsSlug,
+      data: {
+        title: 'Stale Check Post',
+      },
+    })
+
+    const { staleDataState } = await buildFormState({
+      id: postData.id,
+      checkForStaleData: true,
+      collectionSlug: staleDataPostsSlug,
+      data: postData,
+      docPermissions: undefined,
+      docPreferences: {
+        fields: {},
+      },
+      documentFormState: undefined,
+      mockRSCs: true,
+      operation: 'update',
+      originalUpdatedAt: new Date(0).toISOString(),
+      renderAllFields: false,
+      req,
+      schemaPath: staleDataPostsSlug,
+    })
+
+    expect(staleDataState).toEqual({
+      currentUpdatedAt: postData.updatedAt,
+      isStale: true,
+    })
+
+    await payload.delete({
+      id: postData.id,
+      collection: staleDataPostsSlug,
+    })
+  })
+
+  it('should forward req headers and context during stale data check for globals', async () => {
+    const req = await createLocalReq(
+      {
+        req: {
+          headers: new Headers({
+            cookie: 'stale-check=allowed',
+          }),
+        },
+        user,
+      },
+      payload,
+    )
+
+    const globalData = await payload.updateGlobal({
+      slug: staleDataGlobalSlug,
+      data: {
+        title: 'Stale Check Global',
+      },
+    })
+
+    const { staleDataState } = await buildFormState({
+      checkForStaleData: true,
+      data: globalData,
+      docPermissions: undefined,
+      docPreferences: {
+        fields: {},
+      },
+      documentFormState: undefined,
+      globalSlug: staleDataGlobalSlug,
+      mockRSCs: true,
+      operation: 'update',
+      originalUpdatedAt: new Date(0).toISOString(),
+      renderAllFields: false,
+      req,
+      schemaPath: staleDataGlobalSlug,
+    })
+
+    expect(staleDataState).toEqual({
+      currentUpdatedAt: globalData.updatedAt,
+      isStale: true,
+    })
   })
 })

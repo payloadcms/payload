@@ -10,13 +10,46 @@ import { PostsCollection, postsSlug } from './collections/Posts/index.js'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+export const staleDataPostsSlug = 'stale-data-posts'
+export const staleDataGlobalSlug = 'stale-data-global'
+
 export default buildConfigWithDefaults({
-  collections: [PostsCollection, AutosavePostsCollection, ConditionsCollection],
   admin: {
     importMap: {
       baseDir: path.resolve(dirname),
     },
   },
+  collections: [
+    PostsCollection,
+    AutosavePostsCollection,
+    ConditionsCollection,
+    {
+      slug: staleDataPostsSlug,
+      access: {
+        read: ({ req }) => Boolean(req.headers.get('cookie')?.includes('stale-check=allowed')),
+      },
+      fields: [
+        {
+          name: 'title',
+          type: 'text',
+        },
+      ],
+    },
+  ],
+  globals: [
+    {
+      slug: staleDataGlobalSlug,
+      access: {
+        read: ({ req }) => Boolean(req.headers.get('cookie')?.includes('stale-check=allowed')),
+      },
+      fields: [
+        {
+          name: 'title',
+          type: 'text',
+        },
+      ],
+    },
+  ],
   onInit: async (payload) => {
     await payload.create({
       collection: 'users',
