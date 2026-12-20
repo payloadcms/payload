@@ -14,7 +14,7 @@ import type {
 
 import { renderTable } from '@payloadcms/ui/rsc'
 import { formatDate } from '@payloadcms/ui/shared'
-import { flattenAllFields } from 'payload'
+import { combineQueries, getFieldByPath } from 'payload'
 
 import { createSerializableValue } from './createSerializableValue.js'
 import { extractRelationshipDisplayValue } from './extractRelationshipDisplayValue.js'
@@ -64,8 +64,7 @@ export const handleGroupBy = async ({
 
   const dataByGroup: Record<string, PaginatedDocs> = {}
 
-  // NOTE: is there a faster/better way to do this?
-  const flattenedFields = flattenAllFields({ fields: collectionConfig.fields })
+  const { flattenedFields } = collectionConfig
 
   const groupByFieldPath = query.groupBy.replace(/^-/, '')
 
@@ -113,6 +112,29 @@ export const handleGroupBy = async ({
 
       // Extract value or relationship ID for database query
       const valueOrRelationshipID = extractValueOrRelationshipID(potentiallyPopulatedRelationship)
+      let groupWhere: Where = { [groupByFieldPath]: { equals: valueOrRelationshipID } }
+
+      // MongoDB can group an empty array under null without matching it in a dotted null query.
+      if (valueOrRelationshipID === null && req.payload.db.name === 'mongoose') {
+        const or = [groupWhere]
+        const segments = groupByFieldPath.split('.')
+
+        for (let i = 1; i < segments.length; i++) {
+          const path = segments.slice(0, i).join('.')
+          if (getFieldByPath({ fields: flattenedFields, path })?.field.type === 'array') {
+            or.push({ [path]: { equals: [] } })
+          }
+        }
+
+        const field = getFieldByPath({ fields: flattenedFields, path: groupByFieldPath })?.field
+        if (field && 'hasMany' in field && field.hasMany) {
+          or.push({ [groupByFieldPath]: { equals: [] } })
+        }
+
+        if (or.length > 1) {
+          groupWhere = { or }
+        }
+      }
 
       const groupData = await req.payload.find({
         collection: collectionSlug,
@@ -135,12 +157,7 @@ export const handleGroupBy = async ({
         sort: query?.sort,
         trash,
         user,
-        where: {
-          ...(whereWithMergedSearch || {}),
-          [groupByFieldPath]: {
-            equals: valueOrRelationshipID,
-          },
-        },
+        where: combineQueries(whereWithMergedSearch, groupWhere),
       })
 
       // Extract heading
