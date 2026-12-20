@@ -194,6 +194,10 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
 
       const doc = await db.query[tableName].findFirst(findManyArgs)
 
+      if (!doc) {
+        return null
+      }
+
       return transform<T>({
         adapter,
         config: adapter.payload.config,
@@ -785,6 +789,10 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
   findManyArgs.where = eq(adapter.tables[tableName].id, insertedRow.id)
 
   const doc = await db.query[tableName].findFirst(findManyArgs)
+
+  if (!doc) {
+    return null
+  }
 
   // //////////////////////////////////
   // TRANSFORM DATA
