@@ -5,6 +5,7 @@ import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { Payload } from '../index.js'
 
 import { APIError } from '../errors/APIError.js'
+import { ValidationError } from '../errors/ValidationError.js'
 import { updateLatestVersion } from './updateLatestVersion.js'
 
 const latestVersion = {
@@ -64,6 +65,60 @@ describe('updateLatestVersion', () => {
       }),
     ).rejects.toThrow('Refused')
     expect(findGlobalVersions).toHaveBeenCalledTimes(1)
+  })
+
+  // A ValidationError from the adapter is how the concurrent-write race
+  // surfaces on Drizzle (unique constraint on the locale index), so it must
+  // keep using the fallback instead of being rethrown like other APIErrors.
+  it('falls back when updateVersion fails with a ValidationError', async () => {
+    const freshVersion = { ...latestVersion, updatedAt: '2026-12-19T00:30:00.000Z' }
+    const payload = mockPayload({
+      findVersions: vi
+        .fn()
+        .mockResolvedValueOnce({ docs: [latestVersion] })
+        .mockResolvedValueOnce({ docs: [freshVersion] }),
+      updateVersion: vi.fn().mockRejectedValue(
+        new ValidationError({
+          collection: 'notes',
+          errors: [{ message: 'Value must be unique', path: '_parent_id' }],
+        }),
+      ),
+    })
+
+    await expect(
+      updateLatestVersion({
+        collection,
+        id: 'doc-1',
+        now: '2026-12-19T01:00:00.000Z',
+        payload,
+        versionData: { title: 'after' },
+      }),
+    ).resolves.toStrictEqual(freshVersion)
+  })
+
+  it('falls back when updateGlobalVersion fails with a ValidationError', async () => {
+    const freshVersion = { ...latestVersion, updatedAt: '2026-12-19T00:30:00.000Z' }
+    const payload = mockPayload({
+      findGlobalVersions: vi
+        .fn()
+        .mockResolvedValueOnce({ docs: [latestVersion] })
+        .mockResolvedValueOnce({ docs: [freshVersion] }),
+      updateGlobalVersion: vi.fn().mockRejectedValue(
+        new ValidationError({
+          errors: [{ message: 'Value must be unique', path: '_parent_id' }],
+          global: 'settings',
+        }),
+      ),
+    })
+
+    await expect(
+      updateLatestVersion({
+        global,
+        now: '2026-12-19T01:00:00.000Z',
+        payload,
+        versionData: { title: 'after' },
+      }),
+    ).resolves.toStrictEqual(freshVersion)
   })
 
   it('returns the concurrent write when updateVersion fails with another error', async () => {
