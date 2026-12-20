@@ -197,6 +197,7 @@
       &__value,
       &__label {
         white-space: normal;
+        overflow-wrap: anywhere;
       }
 
       &__controls-wrapper {
@@ -214,6 +215,11 @@
           padding-left: var(--gutter-h);
         }
         flex-wrap: wrap;
+
+        button {
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
       }
     }
 
