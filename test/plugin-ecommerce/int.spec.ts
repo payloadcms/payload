@@ -182,6 +182,57 @@ describe('ecommerce', () => {
     expect(variants).toBeTruthy()
   })
 
+  describe('variant options validation', () => {
+    let productID: string
+    let existingOptions: string[]
+
+    beforeAll(async () => {
+      const variants = await payload.find({
+        collection: 'variants',
+        depth: 0,
+        limit: 1,
+        overrideAccess: true,
+      })
+      const variant = variants.docs[0]!
+
+      productID = typeof variant.product === 'object' ? variant.product.id : variant.product
+      existingOptions = variant.options.map((option) =>
+        typeof option === 'object' ? option.id : option,
+      )
+    })
+
+    it.for([
+      {
+        name: 'no options',
+        data: () => ({ options: [], product: productID }),
+        message: 'Variant options are required.',
+      },
+      {
+        name: 'an option missing for a variant type',
+        data: () => ({ options: existingOptions.slice(0, 1), product: productID }),
+        message: 'All variant options are required.',
+      },
+      {
+        name: 'an options combination already in use',
+        data: () => ({ options: existingOptions, product: productID }),
+        message:
+          'This variant combo is already in use by another variant. Please select different options.',
+      },
+    ])('should return a translated message for $name', async ({ data, message }) => {
+      await expect(
+        payload.create({
+          collection: 'variants',
+          data: data(),
+          overrideAccess: true,
+        }),
+      ).rejects.toMatchObject({
+        data: {
+          errors: expect.arrayContaining([expect.objectContaining({ message, path: 'options' })]),
+        },
+      })
+    })
+  })
+
   describe('guest cart access', () => {
     it('should allow guest users to create carts', async () => {
       // Create a cart without authentication
