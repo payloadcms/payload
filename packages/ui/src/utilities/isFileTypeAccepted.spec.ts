@@ -23,6 +23,15 @@ describe('isFileTypeAccepted', () => {
     ).toBe(true)
   })
 
+  it('accepts a file when the universal wildcard follows a specific type', () => {
+    expect(
+      isFileTypeAccepted({
+        file: createFile({ type: 'application/pdf' }),
+        mimeTypes: ['image/*', '*/*'],
+      }),
+    ).toBe(true)
+  })
+
   it('should reject a file that matches no MIME type', () => {
     expect(
       isFileTypeAccepted({

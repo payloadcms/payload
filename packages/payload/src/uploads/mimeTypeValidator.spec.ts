@@ -30,6 +30,13 @@ describe('mimeTypeValidator', () => {
     expect(validate('image/gif', options)).toBe(true)
   })
 
+  it('accepts any MIME type with the universal wildcard', () => {
+    const validate = mimeTypeValidator(['*/*'])
+
+    expect(validate('image/png', options)).toBe(true)
+    expect(validate('application/pdf', options)).toBe(true)
+  })
+
   it('should validate multiple wildcards', () => {
     const mimeTypes = ['image/*', 'audio/*']
     const validate = mimeTypeValidator(mimeTypes)
