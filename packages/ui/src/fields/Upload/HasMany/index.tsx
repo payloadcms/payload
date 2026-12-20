@@ -6,6 +6,7 @@ import React from 'react'
 import { DraggableSortableItem } from '../../../elements/DraggableSortable/DraggableSortableItem/index.js'
 import { DraggableSortable } from '../../../elements/DraggableSortable/index.js'
 import { DragHandleIcon } from '../../../icons/DragHandle/index.js'
+import { useTranslation } from '../../../providers/Translation/index.js'
 import { RelationshipContent } from '../RelationshipContent/index.js'
 import { UploadCard } from '../UploadCard/index.js'
 
@@ -46,6 +47,8 @@ export function UploadComponentHasMany(props: Props) {
     serverURL,
     showCollectionSlug = false,
   } = props
+
+  const { t } = useTranslation()
 
   const moveRow = React.useCallback(
     (moveFromIndex: number, moveToIndex: number) => {
@@ -109,6 +112,11 @@ export function UploadComponentHasMany(props: Props) {
             })
           }
 
+          const trimmedFilename = typeof value?.filename === 'string' ? value.filename.trim() : ''
+          const dragLabel = trimmedFilename
+            ? `${t('general:move')} ${trimmedFilename}`
+            : t('general:move')
+
           return (
             <DraggableSortableItem disabled={!isSortable || readonly} id={id} key={id}>
               {(draggableSortableItemProps) => (
@@ -129,6 +137,7 @@ export function UploadComponentHasMany(props: Props) {
                   <UploadCard size="small">
                     {draggableSortableItemProps && (
                       <div
+                        aria-label={dragLabel}
                         className={`${baseClass}__drag`}
                         {...draggableSortableItemProps.attributes}
                         {...draggableSortableItemProps.listeners}
