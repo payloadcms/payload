@@ -1,8 +1,30 @@
-import type { FieldsPermissions } from '../../auth/types.js'
+import type { FieldPermissions, FieldsPermissions } from '../../auth/types.js'
 import type { FlattenedField } from '../../fields/config/types.js'
 import type { PayloadRequest } from '../../types/index.js'
 
 import { fieldShouldBeLocalized } from '../../fields/config/types.js'
+
+/**
+ * The permissions of the fields inside a field. `populateFieldPermissions` leaves out the subtree of
+ * a field whose fields only inherit, so every field inside has the field's own permissions.
+ */
+const childPermissions = (
+  permission: FieldPermissions | undefined,
+  children: FieldsPermissions | undefined,
+): FieldsPermissions => {
+  if (children) {
+    return children
+  }
+
+  if (!permission) {
+    return {}
+  }
+
+  return new Proxy<FieldsPermissions>(
+    {},
+    { get: (_, key) => (typeof key === 'string' ? permission : undefined) },
+  )
+}
 
 /**
  * Query paths omit block slugs, so every block that can supply the complete path must allow it.
@@ -66,7 +88,9 @@ export const hasReadAccessToQueryPath = ({
             ? hasReadAccessToQueryPath({
                 fields: block.flattenedFields,
                 isParentLocalized: isLocalized,
-                permissions: permission?.blocks?.[block.slug]?.fields || {},
+                permissions: permission?.blocks
+                  ? permission.blocks[block.slug]?.fields || {}
+                  : childPermissions(permission, undefined),
                 req,
                 resolvedField,
                 segments: remaining,
@@ -82,7 +106,7 @@ export const hasReadAccessToQueryPath = ({
     canRead = hasReadAccessToQueryPath({
       fields: field.flattenedFields,
       isParentLocalized: isLocalized,
-      permissions: permission?.fields || {},
+      permissions: childPermissions(permission, permission?.fields),
       req,
       resolvedField,
       segments: remaining,
