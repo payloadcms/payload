@@ -60,11 +60,15 @@ export const sendEmail = async (
 
             const emailTo = emailToFromConfig || defaultToEmail || payload.email.defaultFromAddress
 
-            const to = replaceDoubleCurlys(emailTo, submissionData)
-            const cc = emailCC ? replaceDoubleCurlys(emailCC, submissionData) : ''
-            const bcc = emailBCC ? replaceDoubleCurlys(emailBCC, submissionData) : ''
-            const from = replaceDoubleCurlys(emailFrom, submissionData)
-            const replyTo = replaceDoubleCurlys(emailReplyTo || emailFrom, submissionData)
+            // Addresses and subjects are plain text, so HTML-escaping would corrupt them.
+            const replacePlainText = (value: string): string =>
+              replaceDoubleCurlys(value, submissionData, { escapeValues: false })
+
+            const to = replacePlainText(emailTo)
+            const cc = emailCC ? replacePlainText(emailCC) : ''
+            const bcc = emailBCC ? replacePlainText(emailBCC) : ''
+            const from = replacePlainText(emailFrom)
+            const replyTo = replacePlainText(emailReplyTo || emailFrom)
 
             const serializedMessage = await serializeLexical(
               message,
@@ -78,7 +82,7 @@ export const sendEmail = async (
               from,
               html: `<div>${serializedMessage}</div>`,
               replyTo,
-              subject: replaceDoubleCurlys(subject, submissionData),
+              subject: replacePlainText(subject),
               to,
             }
           }),

@@ -38,7 +38,8 @@ export const createLinkHTMLConverter = ({ baseURL }: { baseURL: string }): HTMLC
         : getInternalHref({ baseURL, frontendURL: node.fields.doc?.frontendURL })
 
     if (submissionData) {
-      href = replaceDoubleCurlys(href, submissionData)
+      // The complete URL is sanitized and escaped below.
+      href = replaceDoubleCurlys(href, submissionData, { escapeValues: false })
     }
 
     const safeHref = escapeHTML(sanitizeUrl(href))

@@ -606,6 +606,75 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
     })
   })
 
+  test('should only escape submission values in the HTML of sent emails', async ({ payload }) => {
+    const emailForm = await payload.create({
+      collection: formsSlug,
+      data: {
+        confirmationMessage: form.confirmationMessage,
+        confirmationType: 'message',
+        emails: [
+          {
+            bcc: '{{email}}',
+            cc: '{{email}}',
+            emailFrom: '{{email}}',
+            emailTo: '{{email}}',
+            message: {
+              root: {
+                type: 'root',
+                children: [{ type: 'text', text: 'Hello {{name}}', version: 1 }],
+                direction: null,
+                format: '',
+                indent: 0,
+                version: 1,
+              },
+            },
+            replyTo: '{{email}}',
+            subject: 'Enquiry from {{name}}',
+          },
+        ],
+        fields: [
+          { name: 'name', blockType: 'text' },
+          { name: 'email', blockType: 'email' },
+        ],
+        title: 'Email escaping form',
+      },
+      overrideAccess: true,
+    })
+    const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined)
+
+    try {
+      await payload.create({
+        collection: formSubmissionsSlug,
+        data: {
+          form: emailForm.id,
+          submissionData: [
+            { field: 'name', value: "Pat O'Brien & <b>Sons</b>" },
+            { field: 'email', value: "pat.o'brien@example.com" },
+          ],
+        },
+        overrideAccess: true,
+      })
+
+      expect(sendEmail).toHaveBeenCalledWith({
+        bcc: "pat.o'brien@example.com",
+        cc: "pat.o'brien@example.com",
+        from: "pat.o'brien@example.com",
+        html: '<div>Hello Pat O&#39;Brien &amp; &lt;b&gt;Sons&lt;/b&gt;</div>',
+        replyTo: "pat.o'brien@example.com",
+        subject: "Enquiry from Pat O'Brien & <b>Sons</b>",
+        to: "pat.o'brien@example.com",
+      })
+    } finally {
+      sendEmail.mockRestore()
+      await payload.delete({
+        collection: formSubmissionsSlug,
+        overrideAccess: true,
+        where: { form: { equals: emailForm.id } },
+      })
+      await payload.delete({ id: emailForm.id, collection: formsSlug, overrideAccess: true })
+    }
+  })
+
   test.describe('replaceDoubleCurlys', () => {
     const testVariables = [
       { field: 'name', value: '<script>alert("xss")</script>' },
@@ -780,6 +849,34 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
       expect(result).not.toContain('<img')
       expect(result).toContain('&quot;')
       expect(result).toContain('&lt;img')
+    })
+
+    test('escapes submission values in href once', async () => {
+      const result = await FormBuilderLinkConverter.converter({
+        converters: [],
+        node: {
+          children: [],
+          fields: { linkType: 'custom', newTab: false, url: 'https://example.com/{{value}}' },
+        },
+        parent: {},
+        submissionData: [{ field: 'value', value: 'search?a=1&b=2"><img src=x>' }],
+      } as any)
+      expect(result).toBe(
+        '<a href="https://example.com/search?a=1&amp;b=2&quot;&gt;&lt;img src=x&gt;"></a>',
+      )
+    })
+
+    test('blocks javascript: from submission values in href', async () => {
+      const result = await FormBuilderLinkConverter.converter({
+        converters: [],
+        node: {
+          children: [],
+          fields: { linkType: 'custom', newTab: false, url: '{{value}}' },
+        },
+        parent: {},
+        submissionData: [{ field: 'value', value: 'javascript:alert(1)' }],
+      } as any)
+      expect(result).toBe('<a href="#"></a>')
     })
 
     test('allows safe https URLs', async () => {
