@@ -178,13 +178,8 @@
 
       &__content {
         width: 100%;
-        overflow: auto;
+        flex-wrap: wrap;
         padding-inline: base(2);
-        // this container has a fixed height
-        // this means the scrollbar (when present) overlaps the content
-        &::-webkit-scrollbar {
-          display: none;
-        }
       }
 
       &__popup {
@@ -195,20 +190,13 @@
 
       &__meta {
         width: auto;
+        flex-wrap: wrap;
         gap: calc(var(--base) / 2);
+      }
 
-        &::after {
-          content: '';
-          display: block;
-          position: absolute;
-          right: 0;
-          width: base(0.8);
-          height: var(--base);
-          background: linear-gradient(to right, transparent, var(--theme-bg));
-          flex-shrink: 0;
-          z-index: 1111;
-          pointer-events: none;
-        }
+      &__value,
+      &__label {
+        white-space: normal;
       }
 
       &__controls-wrapper {
@@ -217,7 +205,7 @@
         transform: translate3d(0, 0, 0);
         padding-right: var(--gutter-h);
         justify-content: space-between;
-        height: var(--doc-controls-height);
+        min-height: var(--doc-controls-height);
         border-top: 1px solid var(--theme-elevation-100);
       }
 
@@ -225,26 +213,7 @@
         [dir='ltr'] & {
           padding-left: var(--gutter-h);
         }
-        overflow: auto;
-
-        // do not show scrollbar because the parent container has a static height
-        // this container has a gradient overlay as visual indication of `overflow: scroll`
-        &::-webkit-scrollbar {
-          display: none;
-        }
-
-        &::after {
-          content: '';
-          display: block;
-          position: sticky;
-          right: 0;
-          width: calc(var(--base) * 2);
-          height: calc(var(--base) * 1.5);
-          background: linear-gradient(to right, transparent, var(--theme-bg));
-          flex-shrink: 0;
-          z-index: 1111;
-          pointer-events: none;
-        }
+        flex-wrap: wrap;
       }
     }
 
