@@ -1,3 +1,5 @@
 export const autosavePostsSlug = 'autosave-posts'
 export const draftPostsSlug = 'draft-posts'
 export const autosaveReorderCorruptionSlug = 'autosave-reorder-corruption'
+export const staleDataPostsSlug = 'stale-data-posts'
+export const staleDataGlobalSlug = 'stale-data-global'
