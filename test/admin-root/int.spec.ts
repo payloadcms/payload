@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
-import { devUser } from '../credentials.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
+import { devUser } from '../credentials.js'
 import { postsSlug } from './collections/Posts/index.js'
 
 let payload: Payload
@@ -72,5 +72,50 @@ describe('Admin (Root) Tests', () => {
       .then((res) => res.json())
 
     expect(data.doc.text).toEqual('REST API EXAMPLE')
+  })
+
+  it('should fall back to default icon in /api/og when custom graphics.Icon is configured and importMap is undefined', async () => {
+    const defaultResponse = await restClient.GET('/og', {
+      auth: false,
+      query: { title: 'Custom Icon Fallback' },
+    })
+
+    expect(defaultResponse.status).toBe(200)
+    const defaultImage = Buffer.from(await defaultResponse.arrayBuffer())
+
+    const previousGraphics = payload.config.admin.components?.graphics
+    const hasImportMap = 'importMap' in payload && payload.importMap !== undefined
+    const previousImportMap = payload.importMap
+
+    payload.config.admin.components = {
+      ...payload.config.admin.components,
+      graphics: {
+        ...previousGraphics,
+        Icon: '/components/Icon#Icon',
+      },
+    }
+    Reflect.deleteProperty(payload, 'importMap')
+
+    try {
+      const response = await restClient.GET('/og', {
+        auth: false,
+        query: { title: 'Custom Icon Fallback' },
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Content-Type')).toBe('image/png')
+
+      const image = Buffer.from(await response.arrayBuffer())
+      expect(image.equals(defaultImage)).toBe(true)
+    } finally {
+      if (hasImportMap) {
+        payload.importMap = previousImportMap
+      }
+      if (previousGraphics === undefined) {
+        delete payload.config.admin.components.graphics
+      } else {
+        payload.config.admin.components.graphics = previousGraphics
+      }
+    }
   })
 })
