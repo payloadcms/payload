@@ -69,7 +69,9 @@ export function createHandleRequest({
       const metadata = await sharpDependency(sourceBuffer, sharpOptions).metadata()
       const frameCount = isAnimated ? (metadata.pages ?? 1) : 1
       const frameHeight = metadata.pageHeight ?? metadata.height
-      // EXIF orientations 5-8 rotate the image by 90°, so `.rotate()` below swaps its axes.
+      // EXIF orientations 5-8 rotate the image by 90°, so `.rotate()` below swaps its axes. This
+      // reads the raw metadata rather than `getShownSize`, because it needs an animated source's
+      // frame height.
       const isRotatedQuarterTurn = [5, 6, 7, 8].includes(metadata.orientation!)
       const output = getOutputDimensions({
         fit: dynamicDefaults.fit,

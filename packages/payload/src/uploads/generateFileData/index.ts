@@ -27,7 +27,7 @@ import {
   hasDeferredContentChecks,
   shouldReadClientUploadByRanges,
 } from './source/readClientUploadByRanges.js'
-import { readUploadSource } from './source/readUploadSource.js'
+import { readUploadSource, readUploadSourceSize } from './source/readUploadSource.js'
 import { getStoredOriginal, selectUploadSource } from './source/selectUploadSource.js'
 import { checkFileAndUseDetectedType } from './utils/checkFileAndUseDetectedType.js'
 import { getUploadStorage } from './utils/getUploadStorage.js'
@@ -124,10 +124,34 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   // the transformers' changes.
   const docToSave =
     operation === 'update' ? { ...originalDoc, ...data } : isDuplicating ? originalDoc : data
+  // The source is selected first, so a crop written without a new file can measure the stored
+  // original. Nothing is read unless that happens.
+  const selectedSource = selectUploadSource({
+    currentFileData,
+    externalUploadSource,
+    isDuplicating,
+    newFile,
+    operation,
+  })
+  const storedMimeType =
+    (selectedSource.type === 'retainedOriginal' ? selectedSource.original.mimeType : undefined) ??
+    currentFileData?.mimeType
+
   // A create from a URL reads its file later, so a saved crop is checked once the file is read.
   let edits = await resolveUploadEdits({
     ...editArgs,
     canWaitForFile: operation === 'create' && !req.file,
+    readStoredOriginalSize:
+      selectedSource.type === 'retainedOriginal' || selectedSource.type === 'documentFile'
+        ? () =>
+            readUploadSourceSize({
+              collection,
+              originalDoc,
+              req,
+              source: selectedSource,
+              storedMimeType,
+            })
+        : undefined,
   })
   let uploadEdits = edits.uploadEdits
   let pipelineDoc = createPipelineDoc({ doc: docToSave, edits, hasTransformers })
@@ -137,17 +161,21 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     req,
   })
 
-  // 2. Select the source and decide whether it is processed. Nothing is read yet.
-  const source = selectUploadSource({
-    currentFileData,
-    externalUploadSource,
-    isDuplicating,
-    newFile,
-    operation,
-  })
+  // 2. Decide whether the source is processed. A retained original that was measured above keeps
+  // the measured size, so it is saved in place of a size saved before sizes followed the EXIF
+  // orientation.
+  const { storedOriginalSize } = edits
+  const source =
+    selectedSource.type === 'retainedOriginal' && storedOriginalSize
+      ? { ...selectedSource, original: { ...selectedSource.original, ...storedOriginalSize } }
+      : selectedSource
   const retainedOriginal = source.type === 'retainedOriginal' ? source.original : undefined
   const storedOriginal = getStoredOriginal({ source })
-  const storedMimeType = retainedOriginal?.mimeType ?? currentFileData?.mimeType
+
+  // Transformers and planning see the measured size too, as it will be saved.
+  if (retainedOriginal && storedOriginalSize && pipelineDoc.original) {
+    pipelineDoc.original = { ...pipelineDoc.original, ...storedOriginalSize }
+  }
 
   // A rebuild reads the stored original, so planning sees its size and type, as the stages
   // will after the read. The name stays the main file's, as for the file that is read.
@@ -167,7 +195,15 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     await declaredChecks.checkStageChanges(docs)
 
     return assembleResult<T>({
-      data: fileData,
+      // The measured size replaces a saved one, which a save that builds no file carries over
+      // unchanged, so `original` matches the size the crop was checked against.
+      data:
+        storedOriginalSize && retainedOriginal
+          ? {
+              ...fileData,
+              original: { ...(fileData.original ?? retainedOriginal), ...storedOriginalSize },
+            }
+          : fileData,
       editArgs,
       edits,
       files,
