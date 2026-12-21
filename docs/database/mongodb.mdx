@@ -124,7 +124,7 @@ const prefixMatch: MongooseOperatorHandler = {
 
 `like` and `not_like` call the handler once per space-separated word. A handler targeting any other operator fails at initialization.
 
-Handlers compose: `mongooseAccentInsensitive()` changes only literal letters and keeps escapes, character classes, and group syntax from earlier handlers, so a handler like `prefix-match` can run before or after it.
+List `mongooseAccentInsensitive()` before handlers that change the pattern. It builds its pattern from the search value, replacing each letter with a group, and throws if an earlier handler already changed the pattern. Handlers after it, such as `prefix-match`, receive its pattern and can add anchors or quantifiers around the letter groups.
 
 ### Limitations
 

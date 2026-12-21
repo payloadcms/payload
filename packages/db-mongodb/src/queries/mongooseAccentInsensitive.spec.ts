@@ -113,61 +113,30 @@ describe('mongooseAccentInsensitive', () => {
     }
   })
 
-  it('keeps a quantifier from an earlier handler applied to the whole letter', () => {
-    const pattern = transform('cafe', '^ca+fe?$')
+  it('reads a letter typed with marks as the letter they compose, keeping the rest', () => {
+    // NFC composes `ệ` and leaves U+0301, which no precomposed letter includes.
+    const search = 'e\u0323\u0302\u0301'
 
-    expect(matches('', 'Caaafé', pattern)).toBe(true)
-    expect(matches('', 'Caf', pattern)).toBe(true)
-    expect(matches('', 'Caf\u0301e\u0301', pattern)).toBe(false)
-  })
-
-  it('matches through regular expression syntax from earlier handlers', () => {
-    const cases: Array<[pattern: string, matching: string[], nonMatching: string[]]> = [
-      ['^cafe', ['Café com leite'], ['Um café']],
-      ['\\bcafe\\b', ['Um Cafe forte'], ['Cafeteria']],
-      ['(?:cafe|cha)$', ['Um chá'], ['Café com leite']],
-      ['(?<drink>cafe)\\k<drink>', ['caféCafé'], ['Café']],
-      ['(?<!x)cafe', ['Café'], ['xcafé']],
-      ['(?=c)cafe', ['Café'], ['Tea']],
-      ['caf[eé]', ['cafe', 'café'], ['cafè']],
-      ['caf[^e]', ['cafa'], ['cafe']],
-      ['\\p{Lu}afe', ['Cafe'], ['1afe']],
-      ['\\u{63}afe', ['Café'], ['bafe']],
-      ['\\cJcafe', ['\ncafé'], ['café']],
-      ['\\x63afe', ['Café'], ['bafe']],
-    ]
-
-    for (const [pattern, matching, nonMatching] of cases) {
-      const transformed = transform('cafe', pattern)
-
-      for (const text of matching) {
-        expect(matches('', text, transformed), `${pattern} on ${text}`).toBe(true)
-      }
-      for (const text of nonMatching) {
-        expect(matches('', text, transformed), `${pattern} on ${text}`).toBe(false)
-      }
+    for (const stored of [search.normalize('NFC'), search.normalize('NFD'), 'e']) {
+      expect(matches(search, stored), JSON.stringify(stored)).toBe(true)
     }
   })
 
-  it('keeps PCRE syntax that JavaScript lacks unchanged', () => {
-    for (const syntax of [
-      '\\Qa.e\\E',
-      '\\A',
-      '(?i)',
-      '(?i-m:',
-      '(?#note)',
-      '(?(name)',
-      '(?P<name>',
-      '(?P=name)',
-      '(*UTF)',
-      '[[:alpha:]]',
-      '\\g{name}',
-    ]) {
-      const transformed = transform('cafe', `${syntax}cafe`)
+  it('rejects a pattern that an earlier handler changed', () => {
+    expect(() => transform('cafe', '^cafe')).toThrow(
+      'Operator handler "mongoose-accent-insensitive" must be listed before handlers that change the pattern.',
+    )
+  })
 
-      expect(transformed.slice(0, syntax.length), syntax).toBe(syntax)
-      expect(transformed.slice(syntax.length), syntax).toBe(transform('cafe'))
-    }
+  it('lets a later handler add syntax around each letter group', () => {
+    const anchored = new RegExp(`^${transform('cafe')}$`, 'iu')
+    const repeated = new RegExp(`^${transform('cafe')}+$`, 'iu')
+
+    expect(anchored.test('Café')).toBe(true)
+    expect(anchored.test('Um café')).toBe(false)
+    // The quantifier applies to the whole letter group, so `é` can repeat.
+    expect(repeated.test('Caféé')).toBe(true)
+    expect(repeated.test('Cafés')).toBe(false)
   })
 
   it('keeps the pattern for values longer than 256 characters', () => {

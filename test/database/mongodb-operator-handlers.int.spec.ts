@@ -201,63 +201,47 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
     expect(new Set(fieldTypes)).toEqual(new Set(['json']))
   })
 
-  test('keeps regular expression syntax from a handler that runs before the preset', async () => {
+  test('rejects a handler that changes the pattern before the preset', async () => {
     const payload = await initPayload(
       buildAccentConfig([
         {
           name: 'prefix',
           operators: ['like'],
-          transformRegex: ({ pattern }) => `\\A${pattern}`,
+          transformRegex: ({ pattern }) => `^${pattern}`,
         },
         mongooseAccentInsensitive(),
       ]),
     )
     activePayloads.push(payload)
 
-    const prefixed = await payload.create({
-      collection: 'accent-items',
-      overrideAccess: true,
-      data: { title: 'Café com leite' },
-    })
-    await payload.create({
-      collection: 'accent-items',
-      overrideAccess: true,
-      data: { title: 'Um café' },
-    })
-
-    expect(await findIDs(payload, { where: { title: { like: 'cafe' } } })).toEqual([prefixed.id])
+    await expect(findIDs(payload, { where: { title: { like: 'cafe' } } })).rejects.toThrow(
+      'must be listed before handlers that change the pattern',
+    )
   })
 
-  test('applies a quantifier from an earlier handler to the whole accent-insensitive letter', async () => {
+  test('lets a handler after the preset add syntax around each letter', async () => {
     const payload = await initPayload(
       buildAccentConfig([
-        {
-          name: 'optional-plural',
-          operators: ['like'],
-          transformRegex: ({ pattern }) => `^${pattern}s?$`,
-        },
         mongooseAccentInsensitive(),
+        {
+          name: 'whole-value-repeating-last-letter',
+          operators: ['like'],
+          transformRegex: ({ pattern }) => `\\A${pattern}+\\z`,
+        },
       ]),
     )
     activePayloads.push(payload)
 
-    const ids: (number | string)[] = []
-    for (const title of ['Café', 'Cafés', 'Cafés frios']) {
-      ids.push(
-        (
-          await payload.create({
-            collection: 'accent-items',
-            overrideAccess: true,
-            data: { title },
-          })
-        ).id,
-      )
+    const ids: Record<string, number | string> = {}
+    for (const title of ['Café', 'Caféé', 'Cafés', 'Um café']) {
+      ids[title] = (
+        await payload.create({ collection: 'accent-items', overrideAccess: true, data: { title } })
+      ).id
     }
 
-    expect(await findIDs(payload, { where: { title: { like: 'cafe' } } })).toEqual(
-      expect.arrayContaining([ids[0], ids[1]]),
+    expect((await findIDs(payload, { where: { title: { like: 'cafe' } } })).sort()).toEqual(
+      [ids['Café'], ids['Caféé']].sort(),
     )
-    expect(await findIDs(payload, { where: { title: { like: 'cafe' } } })).not.toContain(ids[2])
   })
 
   test.describe('with mongooseAccentInsensitive() configured', () => {
@@ -385,6 +369,21 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
 
       expect(await findIDs(payload, { where: { title: { like: 'sarka' } } })).toEqual(
         expect.arrayContaining([seeded['Šárka:NFC'], seeded['Šárka:NFD']]),
+      )
+    })
+
+    test('matches a letter typed with marks that NFC only partly composes', async () => {
+      // NFC composes `ệ` and leaves U+0301, which no precomposed letter includes.
+      const search = 'Vie\u0323\u0302\u0301t'
+      const stored = await payload.create({
+        collection: 'accent-items',
+        overrideAccess: true,
+        data: { title: search.normalize('NFC') },
+      })
+
+      // Accent-insensitive, so the seeded `Việt` values match too.
+      expect((await findIDs(payload, { where: { title: { contains: search } } })).sort()).toEqual(
+        [stored.id, seeded['Việt:NFC'], seeded['Việt:NFD']].sort(),
       )
     })
 
