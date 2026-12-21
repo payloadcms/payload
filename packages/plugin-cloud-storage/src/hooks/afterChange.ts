@@ -154,6 +154,9 @@ export const getAfterChangeHook =
           // Clear to prevent re-processing
           req.file = undefined
           req.payloadUploadSizes = undefined
+          const originalQuery = req.query
+          req.query = { ...req.query }
+          delete req.query.uploadEdits
 
           try {
             const updatedDoc = await req.payload.update({
@@ -170,6 +173,7 @@ export const getAfterChangeHook =
             // Persist all adapter metadata, but do not add unselected fields to the response.
             docWithMetadata = select ? { ...doc, ...updatedDoc } : { ...doc, ...uploadMetadata }
           } finally {
+            req.query = originalQuery
             delete req.context.skipCloudStorage
           }
         }
