@@ -2224,6 +2224,9 @@ describe('database', () => {
       'should record migrate:refresh migrations in a batch that migrate:down can roll back',
       { db: 'mongo' },
       async () => {
+        // the suite doesn't reset between tests, so drop records left by earlier tests
+        await payload.delete({ collection: 'payload-migrations', overrideAccess: true, where: {} })
+
         await payload.db.migrate()
         await payload.db.migrateRefresh()
 
@@ -2250,6 +2253,9 @@ describe('database', () => {
       'should roll back migrations newest first and pass the session to up in migrate:refresh',
       { db: 'mongo' },
       async () => {
+        // the suite doesn't reset between tests, so drop records left by earlier tests
+        await payload.delete({ collection: 'payload-migrations', overrideAccess: true, where: {} })
+
         const events: string[] = []
         ;(globalThis as { migrationRefreshEvents?: string[] }).migrationRefreshEvents = events
 
