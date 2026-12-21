@@ -40,6 +40,7 @@ import {
   updateOne,
   updateVersion,
   upsert,
+  writeReferenceRows,
 } from '@payloadcms/drizzle'
 import {
   columnToCodeConverter,
@@ -176,6 +177,7 @@ export function sqliteAdapter(args: Args): DatabaseAdapterObj<SQLiteAdapter> {
       updateMany,
       versionsSuffix: args.versionsSuffix || '_v',
       // DatabaseAdapter
+      beginReferenceTransaction: args.transactionOptions === false ? undefined : beginTransaction,
       beginTransaction: args.transactionOptions ? beginTransaction : defaultBeginTransaction(),
       commitTransaction,
       connect,
@@ -230,6 +232,7 @@ export function sqliteAdapter(args: Args): DatabaseAdapterObj<SQLiteAdapter> {
       updateOne,
       updateVersion,
       upsert,
+      writeReferenceRows,
     })
 
     adapter.blocksToJsonMigrator = createBlocksToJsonMigrator({

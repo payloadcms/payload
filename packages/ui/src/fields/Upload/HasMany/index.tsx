@@ -6,6 +6,7 @@ import React from 'react'
 import { DraggableSortableItem } from '../../../elements/DraggableSortable/DraggableSortableItem/index.js'
 import { DraggableSortable } from '../../../elements/DraggableSortable/index.js'
 import { AlignJustifiedIcon } from '../../../icons/AlignJustified/index.js'
+import { getUploadRowIDs } from '../getUploadRowIDs.js'
 import { RelationshipContent } from '../RelationshipContent/index.js'
 import { UploadCard } from '../UploadCard/index.js'
 
@@ -47,6 +48,10 @@ export function UploadComponentHasMany(props: Props) {
     showCollectionSlug = false,
   } = props
 
+  const rowIDs = getUploadRowIDs({
+    rows: fileDocs.map(({ relationTo, value }) => ({ id: value.id, collection: relationTo })),
+  })
+
   const moveRow = React.useCallback(
     (moveFromIndex: number, moveToIndex: number) => {
       if (moveFromIndex === moveToIndex) {
@@ -76,7 +81,7 @@ export function UploadComponentHasMany(props: Props) {
     <div className={[baseClass, className].filter(Boolean).join(' ')}>
       <DraggableSortable
         className={`${baseClass}__draggable-rows`}
-        ids={fileDocs?.map(({ value }) => String(value.id))}
+        ids={rowIDs}
         onDragEnd={({ moveFromIndex, moveToIndex }) => moveRow(moveFromIndex, moveToIndex)}
       >
         {fileDocs.map(({ relationTo, value }, index) => {
@@ -110,7 +115,11 @@ export function UploadComponentHasMany(props: Props) {
           }
 
           return (
-            <DraggableSortableItem disabled={!isSortable || readonly} id={id} key={id}>
+            <DraggableSortableItem
+              disabled={!isSortable || readonly}
+              id={rowIDs[index]!}
+              key={rowIDs[index]}
+            >
               {(draggableSortableItemProps) => (
                 <div
                   className={[

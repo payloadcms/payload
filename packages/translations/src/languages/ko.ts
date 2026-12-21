@@ -326,6 +326,7 @@ export const koTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       '이 작업은 기존 인덱스를 삭제하고 모든 컬렉션 내의 문서를 다시 인덱싱합니다.',
     confirmRestoration: '복구를 확인하십시오',
+    continueAnyway: '그래도 계속',
     copied: '복사됨',
     copy: '복사',
     copyField: '필드 복사',
@@ -459,6 +460,7 @@ export const koTranslations: DefaultTranslationsObject = {
     notShownInTable: '표에 표시되지 않음',
     noUpcomingEventsScheduled: '예정된 행사가 없습니다.',
     noValue: '값 없음',
+    noVisibleReferences: '볼 수 있는 사용 위치가 없습니다.',
     of: '의',
     only: '오직',
     open: '열기',
@@ -482,6 +484,14 @@ export const koTranslations: DefaultTranslationsObject = {
     presets: '프리셋',
     previous: '이전',
     previousPage: '표의 이전 페이지',
+    referenceIndexIncomplete:
+      '참조 색인이 완료될 때까지 일부 사용 위치가 표시되지 않을 수 있습니다.',
+    referenceLocations_one: '위치 {{count}}개',
+    referenceLocations_other: '위치 {{count}}개',
+    references: '참조',
+    referenceSafeSubset: '확인이 필요 없는 문서로 계속',
+    referenceWarning:
+      '이 작업은 이 문서를 사용하는 콘텐츠에 영향을 줄 수 있습니다. 계속하기 전에 사용 위치를 확인하세요.',
     reindex: '재인덱싱',
     reindexingAll: '모든 {{collections}}를 다시 인덱싱하는 중입니다.',
     reloadDocument: '문서 다시 불러오기',
@@ -574,6 +584,7 @@ export const koTranslations: DefaultTranslationsObject = {
     value: '값',
     viewing: '열람',
     viewReadOnly: '읽기 전용으로 보기',
+    viewUses: '사용 위치 보기',
     welcome: '환영합니다',
     where: '어디에서',
     yes: '네',

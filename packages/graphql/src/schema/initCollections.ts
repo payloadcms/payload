@@ -302,6 +302,7 @@ export function initCollections({ config, graphqlResult }: InitCollectionsGraphQ
       graphqlResult.Mutation.fields[`update${singularName}`] = {
         type: collection.graphQL.type,
         args: {
+          ...(collectionConfig.references ? { confirmReferences: { type: GraphQLBoolean } } : {}),
           id: { type: new GraphQLNonNull(idType) },
           autosave: { type: GraphQLBoolean },
           ...(updateMutationInputType
@@ -336,6 +337,7 @@ export function initCollections({ config, graphqlResult }: InitCollectionsGraphQ
       graphqlResult.Mutation.fields[`delete${singularName}`] = {
         type: collection.graphQL.type,
         args: {
+          ...(collectionConfig.references ? { confirmReferences: { type: GraphQLBoolean } } : {}),
           id: { type: new GraphQLNonNull(idType) },
           trash: { type: GraphQLBoolean },
         },

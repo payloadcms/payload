@@ -42,6 +42,7 @@ import {
   updateVersion,
   upsert,
   validateOperatorHandlers,
+  writeReferenceRows,
 } from '@payloadcms/drizzle'
 import {
   columnToCodeConverter,
@@ -225,6 +226,7 @@ export function vercelPostgresAdapter(args: Args = {}): DatabaseAdapterObj<Verce
       updateOne,
       updateVersion,
       upsert,
+      writeReferenceRows,
     })
 
     adapter.blocksToJsonMigrator = createBlocksToJsonMigrator({

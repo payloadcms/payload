@@ -15,6 +15,7 @@ import { buildPoliciesType } from './schema/buildPoliciesType.js'
 import { buildValidationResultType } from './schema/buildValidationResultType.js'
 import { initCollections } from './schema/initCollections.js'
 import { initGlobals } from './schema/initGlobals.js'
+import { initReferenceOperations } from './schema/referenceOperations.js'
 import { wrapCustomFields } from './utilities/wrapCustomResolver.js'
 
 export function configToSchema(config: SanitizedConfig): {
@@ -63,6 +64,7 @@ export function configToSchema(config: SanitizedConfig): {
 
   initCollections({ config, graphqlResult })
   initGlobals({ config, graphqlResult })
+  initReferenceOperations({ config, graphqlResult })
 
   graphqlResult.Query.fields['Access'] = {
     type: buildPoliciesType(config),
