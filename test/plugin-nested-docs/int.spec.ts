@@ -502,7 +502,118 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       expect(translated.categorization?.at(-1)?.url).toBe('/page/middle/leaf')
     })
 
-    test.for(['published', 'draft'] as const)(
+    test('should follow draft-only children after a shared move', async ({ payload }) => {
+      const root = await createPage({ payload, slug: 'root' })
+      const page = await createPage({ payload, parent: root.id, slug: 'page' })
+      const query = {
+        collection: 'pages',
+        draft: true,
+        locale: 'en',
+        overrideAccess: true,
+      } as const
+      const child = await payload.create({
+        ...query,
+        data: { _status: 'draft', parent: page.id, slug: 'child', title: 'Child' },
+      })
+
+      const leaf = await payload.create({
+        ...query,
+        data: { _status: 'draft', parent: child.id, slug: 'leaf', title: 'Leaf' },
+      })
+
+      await payload.update({
+        id: page.id,
+        collection: 'pages',
+        data: { _status: 'published', parent: null },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const pending = await payload.findByID({ ...query, id: leaf.id })
+
+      expect(pending._status).toBe('draft')
+      expect(pending.breadcrumbs?.at(-1)?.url).toBe('/page/child/leaf')
+    })
+
+    test('should refresh a locked child without replacing its draft or history', async ({
+      payload,
+    }) => {
+      const a = await createPage({ payload, slug: 'a' })
+      const page = await createPage({ payload, parent: a.id, slug: 'page' })
+      const leaf = await createPage({ payload, parent: page.id, slug: 'leaf' })
+      const query = {
+        id: leaf.id,
+        collection: 'pages',
+        locale: 'de',
+        overrideAccess: true,
+        depth: 0,
+      } as const
+
+      await payload.update({ ...query, data: { _status: 'draft', title: 'Pending' }, draft: true })
+
+      const lock = await payload.create({
+        collection: 'payload-locked-documents',
+        data: {
+          document: { relationTo: 'pages', value: leaf.id },
+          user: { relationTo: 'users', value: (await getEditor({ payload })).id },
+        },
+        overrideAccess: true,
+      })
+      const versions = async () =>
+        (
+          await payload.db.findVersions({
+            collection: 'pages',
+            limit: 0,
+            sort: '-updatedAt',
+            where: { parent: { equals: leaf.id } },
+          })
+        ).docs
+      const before = await versions()
+
+      try {
+        await payload.update({
+          id: page.id,
+          collection: 'pages',
+          data: { _status: 'published', parent: null },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        const live = await payload.findByID(query)
+        const pending = await payload.findByID({ ...query, draft: true })
+        const after = await versions()
+
+        expect(live).toMatchObject({
+          _status: 'published',
+          fullTitle: 'de-page > de-leaf',
+          title: 'de-leaf',
+        })
+        expect(pending).toMatchObject({
+          _status: 'draft',
+          fullTitle: 'de-page > Pending',
+          title: 'Pending',
+        })
+        expect(pending.breadcrumbs?.at(-1)?.url).toBe('/de-page/de-leaf')
+        expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id))
+        expect(after.filter((v) => !v.latest)).toEqual(before.filter((v) => !v.latest))
+        expect(
+          await payload.findByID({
+            id: lock.id,
+            collection: 'payload-locked-documents',
+            overrideAccess: true,
+            depth: 0,
+          }),
+        ).toMatchObject({ id: lock.id })
+      } finally {
+        await payload.delete({
+          collection: 'payload-locked-documents',
+          overrideAccess: true,
+          where: { id: { equals: lock.id } },
+        })
+      }
+    })
+
+    test.for(['published', 'draft', 'pending draft'] as const)(
       'should preserve a concurrent %s edit during a shared move',
       async (status, { payload }) => {
         const a = await createPage({ payload, slug: 'a' })
@@ -514,29 +625,48 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
           locale: 'de',
           overrideAccess: true,
         } as const
-        const hooks = payload.collections.pages.config.hooks.beforeOperation
-        const isDraft = status === 'draft'
+        const { hooks, versions } = payload.collections.pages.config
+        const isDraft = status !== 'published'
+        const isPending = status === 'pending draft'
+        const nextStatus = isDraft ? 'draft' : 'published'
 
-        // Commit another editor's change after discovery but before the refresh loads the child.
+        if (!versions) {
+          throw new Error('Expected page versions')
+        }
+
+        const max = versions.maxPerDoc
+
+        if (isPending) {
+          await payload.update({
+            ...query,
+            data: { _status: 'draft', title: 'Pending' },
+            draft: true,
+          })
+        }
+
+        // Commit another edit after the refresh has loaded the child, before its write.
         let hasEdited = false
-        hooks.unshift(async ({ args, operation, req }) => {
+
+        hooks.beforeChange.push(async ({ originalDoc, req }) => {
           if (
             !hasEdited &&
-            operation === 'update' &&
-            'id' in args &&
-            args.id === leaf.id &&
-            req.locale === 'de'
+            originalDoc?.id === leaf.id &&
+            req.locale === 'de' &&
+            (!isPending || originalDoc._status === 'draft')
           ) {
             hasEdited = true
+
             await payload.update({
               ...query,
-              data: { _status: status, title: 'New title' },
+              data: { _status: nextStatus, title: 'New title' },
               draft: isDraft,
             })
           }
         })
 
         try {
+          versions.maxPerDoc = 1
+
           const move = payload.update({
             id: page.id,
             collection: 'pages',
@@ -546,21 +676,25 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
             overrideAccess: true,
           })
           const result = await move.catch((error: unknown) => error)
-          expect(result).toMatchObject(
-            isDraft ? { status: 409 } : { id: page.id, _status: 'published' },
-          )
+
+          expect(hasEdited).toBe(true)
+          expect(result).toMatchObject({ status: 409 })
         } finally {
-          hooks.shift()
+          versions.maxPerDoc = max
+
+          hooks.beforeChange.pop()
         }
 
         const editedCopy = await payload.findByID({ ...query, draft: isDraft })
-        expect(editedCopy).toMatchObject({ _status: status, title: 'New title' })
+
+        expect(editedCopy).toMatchObject({ _status: nextStatus, title: 'New title' })
         expect(editedCopy.breadcrumbs?.at(-1)).toMatchObject({
           label: 'New title',
           url: '/de-page/de-leaf',
         })
 
         const published = await payload.findByID(query)
+
         expect(published.title).toBe(isDraft ? 'de-leaf' : 'New title')
       },
     )
@@ -629,6 +763,25 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
         locale: 'de',
       })
       expect(moved.categorization?.at(-1)?.url).toBe('/child')
+
+      await payload.update({
+        id: child.id,
+        collection: 'categories',
+        data: { owner: parent.id },
+        locale: 'en',
+        overrideAccess: true,
+        select: { name: true },
+      })
+
+      const translated = await payload.findByID({
+        id: child.id,
+        collection: 'categories',
+        fallbackLocale: false,
+        locale: 'de',
+        overrideAccess: true,
+      })
+
+      expect(translated.categorization?.at(-1)?.url).toBe('/parent/child')
     })
   })
 
