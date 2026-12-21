@@ -17,7 +17,17 @@ import {
 import { wait } from 'payload/shared'
 import * as qs from 'qs-esm'
 import { fileURLToPath } from 'url'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 import type { AutosaveMultiSelectPost, DraftPost } from './payload-types.js'
@@ -4309,6 +4319,12 @@ describe('Versions', () => {
   })
 
   describe('Scheduled Publish', () => {
+    function advancePastScheduledTime() {
+      // Only move the clock used by the job query. Database timers must run normally.
+      vi.useFakeTimers({ now: Date.now() + 4000, toFake: ['Date'] })
+      onTestFinished(() => vi.useRealTimers())
+    }
+
     it('should allow collection scheduled publish', async () => {
       const draft = await payload.create({
         collection: draftCollectionSlug,
@@ -4334,7 +4350,7 @@ describe('Versions', () => {
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run()
 
@@ -4382,7 +4398,7 @@ describe('Versions', () => {
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const res = await payload.jobs.run()
 
@@ -4441,7 +4457,7 @@ describe('Versions', () => {
         value: secondaryAdminUser.id,
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run()
 
@@ -4500,7 +4516,7 @@ describe('Versions', () => {
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run()
 
@@ -4554,7 +4570,7 @@ describe('Versions', () => {
         })
       ).docs[0] as any
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run()
 
@@ -4612,7 +4628,7 @@ describe('Versions', () => {
         })
       ).docs[0] as any
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       const runResponse = await payload.jobs.run()
 
@@ -4660,7 +4676,7 @@ describe('Versions', () => {
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run()
 
@@ -4797,7 +4813,7 @@ describe('Versions', () => {
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run()
 
@@ -4831,7 +4847,7 @@ describe('Versions', () => {
         waitUntil: new Date(currentDate.getTime() + 3000),
       })
 
-      await wait(4000)
+      advancePastScheduledTime()
 
       await payload.jobs.run()
 
