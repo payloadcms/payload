@@ -38,6 +38,7 @@ import type { Global2, Post } from './payload-types.js'
 
 import { sanitizeQueryValue } from '../../packages/db-mongodb/src/queries/sanitizeQueryValue.js'
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { removeFiles } from '../__helpers/shared/removeFiles.js'
 import { devUser } from '../credentials.js'
 import {
@@ -2443,6 +2444,86 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       expect(error).toBeUndefined()
       expect(migrations.docs).toHaveLength(1)
     })
+
+    test.options(
+      'should record migrate:refresh migrations in a batch that migrate:down can roll back',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        // the suite doesn't reset between tests, so drop records left by earlier tests
+        await payload.delete({ collection: 'payload-migrations', overrideAccess: true, where: {} })
+
+        await payload.db.migrate()
+        await payload.db.migrateRefresh()
+
+        const { docs } = await payload.find({
+          collection: 'payload-migrations',
+          overrideAccess: true,
+        })
+
+        expect(docs).toHaveLength(1)
+        expect(docs[0]?.batch).toStrictEqual(1)
+
+        const result = await payload.db.migrateDown()
+
+        assert(result)
+        expect(result.rolledBack).toHaveLength(1)
+
+        const remaining = await payload.find({
+          collection: 'payload-migrations',
+          overrideAccess: true,
+        })
+
+        expect(remaining.docs).toHaveLength(0)
+      },
+    )
+
+    test.options(
+      'should roll back migrations newest first and pass the session to up in migrate:refresh',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        // the suite doesn't reset between tests, so drop records left by earlier tests
+        await payload.delete({ collection: 'payload-migrations', overrideAccess: true, where: {} })
+
+        // no session without transactions: cosmosdb and firestore use defaultBeginTransaction
+        // (transactionOptions becomes undefined), and connect() sets false without a replica set
+        const expectedSession =
+          databaseAdapterSupportsTransactions({ adapter: process.env.PAYLOAD_DATABASE! }) &&
+          (payload.db as { transactionOptions?: false | object }).transactionOptions !== false
+        const events: string[] = []
+        ;(globalThis as { migrationRefreshEvents?: string[] }).migrationRefreshEvents = events
+
+        for (const name of ['first', 'second']) {
+          fs.writeFileSync(
+            path.join(
+              payload.db.migrationDir,
+              `19990101_00000${name === 'first' ? 1 : 2}_${name}.ts`,
+            ),
+            `export async function up({ session }: { session?: unknown }): Promise<void> {
+  globalThis.migrationRefreshEvents?.push('up ${name} session=' + Boolean(session))
+}
+
+export async function down(): Promise<void> {
+  globalThis.migrationRefreshEvents?.push('down ${name}')
+}
+`,
+          )
+        }
+
+        await payload.db.migrate()
+        events.length = 0
+
+        await payload.db.migrateRefresh()
+
+        delete (globalThis as { migrationRefreshEvents?: string[] }).migrationRefreshEvents
+
+        expect(events).toStrictEqual([
+          'down second',
+          'down first',
+          `up first session=${expectedSession}`,
+          `up second session=${expectedSession}`,
+        ])
+      },
+    )
   })
 
   // known drizzle issue: https://github.com/payloadcms/payload/issues/4597
