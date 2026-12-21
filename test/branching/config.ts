@@ -568,7 +568,17 @@ export default buildConfigWithDefaults({
           {
             name: 'navItems',
             type: 'array',
-            fields: [{ name: 'label', type: 'text' }],
+            fields: [
+              {
+                name: 'label',
+                type: 'text',
+                hooks: {
+                  afterChange: [(args) => hookSpy.headerItemHooks?.afterChange(args)],
+                  beforeChange: [(args) => hookSpy.headerItemHooks?.beforeChange(args)],
+                  beforeValidate: [(args) => hookSpy.headerItemHooks?.beforeValidate(args)],
+                },
+              },
+            ],
           },
           {
             name: 'navigationBlocks',

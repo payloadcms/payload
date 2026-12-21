@@ -1,4 +1,5 @@
 import type { RichTextAdapter } from '../../../admin/RichText.js'
+import type { MergeInfo } from '../../../branching/types.js'
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { ValidationFieldError } from '../../../errors/index.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
@@ -61,6 +62,7 @@ type Args = {
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation: boolean
+  merge?: MergeInfo
   mergeLocaleActions: (() => Promise<void> | void)[]
   operation: FieldOperation
   overrideAccess: boolean
@@ -105,6 +107,7 @@ export const promise = async ({
   getFieldValidator,
   global,
   isValidationOperation,
+  merge,
   mergeLocaleActions,
   operation,
   overrideAccess,
@@ -211,6 +214,7 @@ export const promise = async ({
           field,
           global,
           indexPath: indexPathSegments,
+          merge,
           operation,
           originalDoc: doc,
           overrideAccess,
@@ -518,6 +522,7 @@ export const promise = async ({
               getFieldValidator,
               global,
               isValidationOperation,
+              merge,
               mergeLocaleActions,
               operation,
               overrideAccess,
@@ -616,6 +621,7 @@ export const promise = async ({
                 getFieldValidator,
                 global,
                 isValidationOperation,
+                merge,
                 mergeLocaleActions,
                 operation,
                 overrideAccess,
@@ -667,6 +673,7 @@ export const promise = async ({
         getFieldValidator,
         global,
         isValidationOperation,
+        merge,
         mergeLocaleActions,
         operation,
         overrideAccess,
@@ -736,6 +743,7 @@ export const promise = async ({
         getFieldValidator,
         global,
         isValidationOperation,
+        merge,
         mergeLocaleActions,
         operation,
         overrideAccess,
@@ -825,6 +833,7 @@ export const promise = async ({
             getFieldValidator,
             global,
             isValidationOperation,
+            merge,
             mergeLocaleActions,
             operation,
             overrideAccess,
@@ -862,6 +871,7 @@ export const promise = async ({
                   ),
             global,
             indexPath: indexPathSegments,
+            merge,
             mergeLocaleActions,
             operation,
             originalDoc: doc,
@@ -938,6 +948,7 @@ export const promise = async ({
         getFieldValidator,
         global,
         isValidationOperation,
+        merge,
         mergeLocaleActions,
         operation,
         overrideAccess,
@@ -979,6 +990,7 @@ export const promise = async ({
         getFieldValidator,
         global,
         isValidationOperation,
+        merge,
         mergeLocaleActions,
         operation,
         overrideAccess,

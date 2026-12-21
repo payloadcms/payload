@@ -1,6 +1,6 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { JsonObject, PayloadRequest } from '../../../types/index.js'
 
 import { traverseFields } from './traverseFields.js'
@@ -18,6 +18,7 @@ type Args<T extends JsonObject> = {
   doc: T
   draft: boolean
   global: null | SanitizedGlobalConfig
+  merge?: MergeInfo
   operation: 'create' | 'update'
   previousDoc: T
   req: PayloadRequest
@@ -34,6 +35,7 @@ export const afterChange = async <T extends JsonObject>({
   doc: incomingDoc,
   draft,
   global,
+  merge,
   operation,
   previousDoc,
   req,
@@ -46,6 +48,7 @@ export const afterChange = async <T extends JsonObject>({
     draft,
     fields: (collection?.fields || global?.fields)!,
     global,
+    merge,
     operation,
     parentIndexPath: '',
     parentIsLocalized: false,

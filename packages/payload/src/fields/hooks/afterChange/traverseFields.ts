@@ -1,6 +1,6 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { Field, TabAsField } from '../../config/types.js'
 
@@ -18,6 +18,7 @@ type Args = {
   draft: boolean
   fields: (Field | TabAsField)[]
   global: null | SanitizedGlobalConfig
+  merge?: MergeInfo
   operation: 'create' | 'update'
   parentIndexPath: string
   /**
@@ -43,6 +44,7 @@ export const traverseFields = async ({
   draft,
   fields,
   global,
+  merge,
   operation,
   parentIndexPath,
   parentIsLocalized,
@@ -69,6 +71,7 @@ export const traverseFields = async ({
         field,
         fieldIndex,
         global,
+        merge,
         operation,
         parentIndexPath,
         parentIsLocalized: parentIsLocalized!,

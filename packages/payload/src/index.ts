@@ -44,7 +44,6 @@ export {
 import type { InitOptions, SanitizedConfig } from './config/types.js'
 import type { BaseDatabaseAdapter, PaginatedDistinctDocs, PaginatedDocs } from './database/types.js'
 import type { InitializedEmailAdapter } from './email/types.js'
-import type { FlattenedBlock, ValueWithRelation } from './fields/config/types.js'
 import type { DataFromGlobalSlug, Globals, SelectFromGlobalSlug } from './globals/config/types.js'
 import type {
   ApplyDisableErrors,
@@ -173,7 +172,7 @@ import {
   type CountVersionsOptions,
 } from './collections/operations/local/countVersions.js'
 import { consoleEmailAdapter } from './email/consoleEmailAdapter.js'
-import { fieldAffectsData } from './fields/config/types.js'
+import { fieldAffectsData, type FlattenedBlock } from './fields/config/types.js'
 import { getJobsLocalAPI } from './queues/localAPI.js'
 import { _internal_jobSystemGlobals } from './queues/utilities/getCurrentDate.js'
 import { formatAdminURL } from './utilities/formatAdminURL.js'
@@ -1520,12 +1519,6 @@ type Payload = BasePayload
 
 interface RequestContext {
   [key: string]: unknown
-  /** Source branch of a merge write. The target remains `req.branch === 'main'`. */
-  branch?: string
-  /** Last recorded source editor, or null when the merge has no author history. */
-  changedBy?: null | ValueWithRelation
-  /** Set on writes applying a branch change to main, including scheduled merges. */
-  isMerge?: boolean
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -1635,6 +1628,7 @@ export type {
   MergeApplicationOutcome,
   MergeCleanupOutcome,
   MergeEventChange,
+  MergeInfo,
   MergeProgress,
   MergeRecoveryOutcome,
   MergeWarning,

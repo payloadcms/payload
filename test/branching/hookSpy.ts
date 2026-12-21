@@ -5,6 +5,7 @@ import type {
   CollectionAfterDeleteHook,
   FieldHook,
   GlobalAfterChangeHook,
+  MergeInfo,
   PayloadRequest,
   RequestContext,
 } from 'payload'
@@ -24,6 +25,7 @@ export const hookSpy: {
   branchValidation?: BranchMergeValidate
   headerAfterChange?: GlobalAfterChangeHook
   headerBeforeOperation?: () => void
+  headerItemHooks?: { afterChange: FieldHook; beforeChange: FieldHook; beforeValidate: FieldHook }
   homepageGlobalAccessWrites?: {
     heroTitle?: unknown
     locale?: string
@@ -57,16 +59,16 @@ export const hookSpy: {
 // Snapshot the public values while the hook runs. Requests can be reused between operations.
 export const writeContext = ({
   context,
+  merge,
   operation,
   req,
 }: {
   context: RequestContext
+  merge?: MergeInfo
   operation?: string
   req: PayloadRequest
 }) => ({
-  branch: context.branch,
-  changedBy: context.changedBy,
-  isMerge: context.isMerge,
+  merge,
   operation,
   target: req.branch,
   trace: context.trace,

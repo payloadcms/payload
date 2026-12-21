@@ -2220,8 +2220,8 @@ test.suite(
           const effect = vi.fn()
           const rebuild = vi.fn()
           hookSpy.afterMerge = rebuild
-          hookSpy.afterChange = async ({ context, req }) => {
-            expect(context.isMerge).toBe(true)
+          hookSpy.afterChange = async ({ merge, req }) => {
+            expect(merge?.branch).toBe(branchName)
             await scheduleAfterTransactionCommit({ callback: effect, req })
           }
           try {

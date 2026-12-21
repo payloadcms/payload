@@ -52,8 +52,6 @@ test.suite('Branching: scheduled merge of a new post', { config: './config.ts' }
     await payload.jobs.runByID({ id: job.id, overrideAccess: true })
 
     const expected = {
-      branch: branch.name,
-      isMerge: true,
       trace: undefined,
       user: user.id,
       operation: 'create',
@@ -62,9 +60,12 @@ test.suite('Branching: scheduled merge of a new post', { config: './config.ts' }
     expect(writes).toHaveBeenCalledTimes(2)
     expect(writes).toHaveBeenCalledWith(post.id, {
       ...expected,
-      changedBy: { relationTo: 'users', value: editor.id },
+      merge: { branch: branch.name, changedBy: { relationTo: 'users', value: editor.id } },
     })
-    expect(writes).toHaveBeenCalledWith(anonymous.id, { ...expected, changedBy: null })
+    expect(writes).toHaveBeenCalledWith(anonymous.id, {
+      ...expected,
+      merge: { branch: branch.name, changedBy: null },
+    })
   })
 
   test('should merge a new post in a background job with a website revalidation hook', async ({

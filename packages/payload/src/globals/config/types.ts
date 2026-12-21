@@ -21,6 +21,7 @@ import type {
   GlobalAdminCustom,
   GlobalCustom,
   GlobalSlug,
+  MergeInfo,
   RequestContext,
   TypedGlobal,
   TypedGlobalSelect,
@@ -103,6 +104,8 @@ export type BeforeValidateHook = (args: {
   draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** Hook operation being performed. */
   operation: GlobalChangeOperation
   originalDoc?: any
@@ -120,6 +123,8 @@ export type BeforeChangeHook = (args: {
   draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** Hook operation being performed. */
   operation: GlobalChangeOperation
   originalDoc?: any
@@ -140,6 +145,8 @@ export type AfterChangeHook = (args: {
   draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** Hook operation being performed. */
   operation: 'update'
   /**
@@ -185,6 +192,8 @@ export type BeforeOperationHook = (args: {
    * The Global which this hook is being run on
    * */
   global: SanitizedGlobalConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Hook operation being performed
    */

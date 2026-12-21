@@ -16,6 +16,7 @@ export const buildAfterOperation = async <
       const hookResult = await hook({
         args,
         collection,
+        merge: operationArgs.merge,
         operation,
         overrideAccess,
         req: args.req,

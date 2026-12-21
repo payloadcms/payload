@@ -1,5 +1,6 @@
 import type { DeepPartial } from 'ts-essentials'
 
+import type { BranchMergeOptions } from '../../../branching/types.js'
 import type {
   PayloadRequest,
   PopulateType,
@@ -14,6 +15,7 @@ import type {
   SelectFromGlobalSlug,
 } from '../../config/types.js'
 
+import { branchMergeInfoKey } from '../../../branching/types.js'
 import { APIError } from '../../../errors/index.js'
 import {
   deepCopyObjectSimple,
@@ -113,7 +115,7 @@ export async function updateGlobalLocal<
   TSelect extends SelectFromGlobalSlug<TSlug>,
 >(
   payload: Payload,
-  options: Options<TSlug, TSelect>,
+  options: BranchMergeOptions & Options<TSlug, TSelect>,
 ): Promise<TransformGlobalWithSelect<TSlug, TSelect>> {
   const {
     slug: globalSlug,
@@ -141,6 +143,7 @@ export async function updateGlobalLocal<
     try {
       return await updateOperation<TSlug, TSelect>({
         slug: globalSlug,
+        [branchMergeInfoKey]: options[branchMergeInfoKey],
         // Each attempt starts from the caller's input because field and global hooks may mutate data.
         data: deepCopyObjectSimple(data),
         depth,

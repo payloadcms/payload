@@ -251,24 +251,23 @@ Discard removes only branch-owned work. It does not change `main`. Payload block
 
 An order created on a branch can reach `afterChange` twice with `operation: 'create'`. The first call stages the order. The second applies it to `main`. Payload keeps the normal hook lifecycle for collection creates, updates, deletes, and global updates, including their field hooks.
 
-During a merge write, Payload supplies these values in both `context` and `req.context`.
+When Payload applies a selected change to `main`, collection, global, and field write hooks receive an optional `merge` argument of type `MergeInfo`. Check `if (merge)` to identify these writes.
 
-| Property    | Value                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `isMerge`   | `true` when applying a selected change to `main`.                                                                         |
-| `branch`    | The source branch name. The target is still `req.branch === 'main'`.                                                      |
-| `changedBy` | The source author's unpopulated relationship, for example `{ relationTo: 'users', value: 42 }`, or `null` if unavailable. |
+| Property          | Value                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `merge.branch`    | The source branch name. The target is still `req.branch === 'main'`.                                                      |
+| `merge.changedBy` | The source author's unpopulated relationship, for example `{ relationTo: 'users', value: 42 }`, or `null` if unavailable. |
 
-Payload uses the managed `updatedBy` of the source state being applied, including a draft. If several people edited the document, this identifies the last recorded editor of that state. For a permanent delete, Payload uses the author of the deletion record. Missing or disabled author tracking can leave `changedBy` null. Access checks and target authorship use `req.user`, the person merging or the user who scheduled the merge.
+Payload uses the managed `updatedBy` of the source state being applied, including a draft. If several people edited the document, this identifies the last recorded editor of that state. For a permanent delete, Payload uses the author of the deletion record. Missing or disabled author tracking can leave `merge.changedBy` null. Access checks and target authorship use `req.user`, the person merging or the user who scheduled the merge.
 
-Dry runs and validation can run hooks without writing content. Keep validation free of side effects. Payload sets the merge fields on the target write and leaves the caller's request available for later ordinary writes. Nested operations that pass the hook's `req` share its context.
+The `merge` argument is `undefined` during staging, dry runs, validation-only passes, and direct writes to main. A nested Local API call that reuses the hook's `req` shares application context without inheriting `merge`. Payload leaves application keys in `context` and `req.context` untouched.
 
 Choose which writes an `afterChange` hook should handle.
 
 | Policy                                     | When to run the hook logic                                          |
 | ------------------------------------------ | ------------------------------------------------------------------- |
 | Main including merges                      | `req.branch === 'main'`                                             |
-| Direct writes to main only                 | `req.branch === 'main' && !context.isMerge`                         |
+| Direct writes to main only                 | `req.branch === 'main' && !merge`                                   |
 | Every write, including staging and merging | Always run it. Use this for work that can safely run on every save. |
 
 Suppose direct orders already get a confirmation at checkout. For orders created on a branch, defer the confirmation until the merge commits.
@@ -280,12 +279,12 @@ import { scheduleAfterTransactionCommit } from 'payload'
 import { sendConfirmation } from './orders'
 
 export const confirmMergedOrder: CollectionAfterChangeHook = async ({
-  context,
   doc,
+  merge,
   operation,
   req,
 }) => {
-  if (operation !== 'create' || !context.isMerge) return
+  if (operation !== 'create' || !merge) return
 
   const orderID = doc.id
   await scheduleAfterTransactionCommit({

@@ -1,8 +1,8 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { BeforeValidateOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 
-import { type RequestContext } from '../../../index.js'
 import { traverseFields } from './traverseFields.js'
 
 type Args<T extends JsonObject> = {
@@ -16,6 +16,7 @@ type Args<T extends JsonObject> = {
   fallbackDoc?: JsonObject
   global: null | SanitizedGlobalConfig
   id?: number | string
+  merge?: MergeInfo
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
   operation: BeforeValidateOperation
   overrideAccess: boolean
@@ -42,6 +43,7 @@ export const beforeValidate = async <T extends JsonObject>({
   draft,
   fallbackDoc,
   global,
+  merge,
   onFieldAccess,
   operation,
   overrideAccess,
@@ -58,6 +60,7 @@ export const beforeValidate = async <T extends JsonObject>({
     draft,
     fields: (collection?.fields || global?.fields)!,
     global,
+    merge,
     onFieldAccess,
     operation,
     overrideAccess,
