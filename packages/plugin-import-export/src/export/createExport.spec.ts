@@ -141,4 +141,124 @@ describe('createExport', () => {
 
     expect(parseColumnNames(await response.text())).toEqual(["'-legacy"])
   })
+
+  it('should not repeat rows when the limit is not a multiple of the batch size', async () => {
+    const titles = ['Item 1', 'Item 2', 'Item 3', 'Item 4']
+    const req = createRequest({ fieldValues: titles })
+    // Mock find with real pagination semantics: `page` is relative to `limit`.
+    req.payload.find = vi.fn(async ({ limit, page }: { limit: number; page: number }) => {
+      const start = (page - 1) * limit
+      return {
+        docs: titles.slice(start, start + limit).map((title) => ({ title })),
+        hasNextPage: start + limit < titles.length,
+      }
+    }) as typeof req.payload.find
+
+    const response = await createExport({
+      batchSize: 2,
+      collectionSlug: 'posts',
+      download: true,
+      exportCollection: 'exports',
+      fields: ['title'],
+      format: 'csv',
+      id: 'export-id',
+      limit: 3,
+      name: 'items',
+      req,
+      userCollection: '',
+      userID: '',
+    })
+
+    expect(parseTitles(await response.text())).toEqual(['Item 1', 'Item 2', 'Item 3'])
+  })
+
+  it('should not repeat rows in saved exports when the limit is not a multiple of the batch size', async () => {
+    const titles = ['Item 1', 'Item 2', 'Item 3', 'Item 4']
+    const req = createRequest({ fieldValues: titles })
+    req.payload.find = vi.fn(async ({ limit, page }: { limit: number; page: number }) => {
+      const start = (page - 1) * limit
+      return {
+        docs: titles.slice(start, start + limit).map((title) => ({ title })),
+        hasNextPage: start + limit < titles.length,
+      }
+    }) as typeof req.payload.find
+
+    await createExport({
+      batchSize: 2,
+      collectionSlug: 'posts',
+      exportCollection: 'exports',
+      fields: ['title'],
+      format: 'csv',
+      id: '',
+      limit: 3,
+      name: 'items',
+      req,
+      userCollection: '',
+      userID: '',
+    })
+
+    expect(req.file).toBeDefined()
+    expect(parseTitles(req.file!.data)).toEqual(['Item 1', 'Item 2', 'Item 3'])
+  })
+
+  it('should keep the page offset when the limit is below the batch size', async () => {
+    const titles = ['Item 1', 'Item 2', 'Item 3', 'Item 4']
+    const req = createRequest({ fieldValues: titles })
+    req.payload.find = vi.fn(async ({ limit, page }: { limit: number; page: number }) => {
+      const start = (page - 1) * limit
+      return {
+        docs: titles.slice(start, start + limit).map((title) => ({ title })),
+        hasNextPage: start + limit < titles.length,
+      }
+    }) as typeof req.payload.find
+
+    const response = await createExport({
+      batchSize: 2,
+      collectionSlug: 'posts',
+      download: true,
+      exportCollection: 'exports',
+      fields: ['title'],
+      format: 'csv',
+      id: 'export-id',
+      limit: 1,
+      name: 'items',
+      page: 2,
+      req,
+      userCollection: '',
+      userID: '',
+    })
+
+    // `page` is relative to `limit`, so page 2 with limit 1 is the second document.
+    expect(parseTitles(await response.text())).toEqual(['Item 2'])
+  })
+
+  it('should keep the page offset in saved exports when the limit is below the batch size', async () => {
+    const titles = ['Item 1', 'Item 2', 'Item 3', 'Item 4']
+    const req = createRequest({ fieldValues: titles })
+    req.payload.find = vi.fn(async ({ limit, page }: { limit: number; page: number }) => {
+      const start = (page - 1) * limit
+      return {
+        docs: titles.slice(start, start + limit).map((title) => ({ title })),
+        hasNextPage: start + limit < titles.length,
+      }
+    }) as typeof req.payload.find
+
+    await createExport({
+      batchSize: 2,
+      collectionSlug: 'posts',
+      exportCollection: 'exports',
+      fields: ['title'],
+      format: 'csv',
+      id: '',
+      limit: 1,
+      name: 'items',
+      page: 2,
+      req,
+      userCollection: '',
+      userID: '',
+    })
+
+    expect(req.file).toBeDefined()
+    expect(parseTitles(req.file!.data)).toEqual(['Item 2'])
+  })
 })
