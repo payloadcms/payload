@@ -107,6 +107,11 @@ export const LivePreviewProvider: React.FC<LivePreviewProviderProps> = ({
   const { setPreference } = usePreferences()
 
   const iframeRef = React.useRef<HTMLIFrameElement>(null)
+  // Buffer an early `ready` handshake posted before `url` is resolved from props.
+  const pendingReadyRef = useRef<{
+    origin: string
+    source: MessageEventSource | null
+  } | null>(null)
 
   const [isExpanded, setIsExpanded] = useState(false)
 
@@ -215,23 +220,63 @@ export const LivePreviewProvider: React.FC<LivePreviewProviderProps> = ({
   }, [breakpoint, breakpoints])
 
   /**
-   * Receive the `ready` message from the popup window
+   * Receive the `ready` message from the iframe or popup window
    * This indicates that the app is ready to receive `window.postMessage` events
    * This is also the only cross-origin way of detecting when a popup window has loaded
    * Unlike iframe elements which have an `onLoad` handler, there is no way to access `window.open` on popups
    */
   useEffect(() => {
+    const isMatchingOrigin = (targetURL: string, origin: string): boolean => {
+      if (!targetURL || !origin) {
+        return false
+      }
+      try {
+        return new URL(targetURL).origin === origin
+      } catch {
+        return targetURL.startsWith(origin)
+      }
+    }
+
+    const isKnownPreviewSource = (source: MessageEventSource | null): boolean => {
+      if (!source) {
+        return false
+      }
+      return source === iframeRef.current?.contentWindow || source === popupRef.current
+    }
+
+    const pending = pendingReadyRef.current
+    if (pending && url) {
+      pendingReadyRef.current = null
+      if (isMatchingOrigin(url, pending.origin) && isKnownPreviewSource(pending.source)) {
+        setAppIsReady(true)
+        setLastReadyAt(Date.now())
+      }
+    }
+
     const handleMessage = (event: MessageEvent) => {
       if (
-        url?.startsWith(event.origin) &&
-        event.data &&
-        typeof event.data === 'object' &&
-        event.data.type === 'payload-live-preview'
+        !event.data ||
+        typeof event.data !== 'object' ||
+        event.data.type !== 'payload-live-preview' ||
+        !event.data.ready
       ) {
-        if (event.data.ready) {
-          setAppIsReady(true)
-          setLastReadyAt(Date.now())
+        return
+      }
+
+      if (!url) {
+        if (event.origin && isKnownPreviewSource(event.source)) {
+          pendingReadyRef.current = {
+            origin: event.origin,
+            source: event.source,
+          }
         }
+        return
+      }
+
+      if (isMatchingOrigin(url, event.origin)) {
+        pendingReadyRef.current = null
+        setAppIsReady(true)
+        setLastReadyAt(Date.now())
       }
     }
 
@@ -240,7 +285,7 @@ export const LivePreviewProvider: React.FC<LivePreviewProviderProps> = ({
     return () => {
       window.removeEventListener('message', handleMessage)
     }
-  }, [url])
+  }, [url, popupRef])
 
   useEffect(() => {
     if (isFirstRender.current) {
