@@ -62,22 +62,27 @@ const isBSONLong = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && '_bsontype' in value && value._bsontype === 'Long'
 
 /**
- * A localized join query stores the requested locale on the path, for example
- * `chapters.fr`. Prefer that locale over the request locale.
+ * A localized join query stores the requested locale after the join field name,
+ * for example `chapters.fr`. A join whose own name equals a locale code, such as
+ * `fr`, has no locale suffix and should keep the request locale.
  */
 const getJoinQueryLocale = ({
+  joinFieldName,
   locale,
   path,
   payload,
 }: {
+  joinFieldName: string
   locale?: string
   path?: string
   payload: Payload
 }): string | undefined => {
-  const segment = path?.split('.').at(-1)
+  const segments = path?.split('.') ?? []
+  const segment = segments.at(-1)
 
   if (
     segment &&
+    segments.at(-2) === joinFieldName &&
     payload.config.localization &&
     payload.config.localization.localeCodes.includes(segment)
   ) {
@@ -449,6 +454,7 @@ export async function buildSearchParam({
               path = path.replace(
                 '<locale>',
                 getJoinQueryLocale({
+                  joinFieldName: parentField.name,
                   locale,
                   path: parentPaths[i]?.path,
                   payload,
@@ -559,6 +565,7 @@ export async function buildSearchParam({
             joinPath = joinPath.replace(
               '<locale>',
               getJoinQueryLocale({
+                joinFieldName: parentField.name,
                 locale,
                 path: parentPaths[i]?.path,
                 payload,
