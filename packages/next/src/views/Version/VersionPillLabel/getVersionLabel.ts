@@ -19,7 +19,11 @@ type Args = {
   version: {
     id: number | string
     publishedLocale?: string
-    version: { _status?: 'draft' | 'published'; updatedAt: string }
+    version: {
+      /** Per locale when versions are read with `locale: 'all'` and `localizeStatus` is enabled */
+      _status?: 'draft' | 'published' | Partial<Record<string, 'draft' | 'published'>>
+      updatedAt: string
+    }
   }
 }
 
@@ -38,7 +42,8 @@ export function getVersionLabel({
   name: 'currentDraft' | 'currentlyPublished' | 'draft' | 'previouslyPublished' | 'published'
   pillStyle: Parameters<typeof Pill>[0]['pillStyle']
 } {
-  const status = version.version._status
+  const rawStatus = version.version._status
+  const status = typeof rawStatus === 'object' ? rawStatus?.[currentLocale] : rawStatus
 
   if (status === 'draft') {
     const publishedNewerThanDraft =
