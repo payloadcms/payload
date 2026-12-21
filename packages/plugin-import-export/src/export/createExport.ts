@@ -314,19 +314,23 @@ export const createExport = async (args: CreateExportArgs) => {
           return
         }
 
+        // Keep `limit` constant across batches: `page` is defined relative
+        // to `limit`, so shrinking the last batch to `remaining` would
+        // shift the page window and repeat earlier documents. Slice instead.
         const result = await payload.find({
           ...findArgs,
           page: currentBatchPage,
-          limit: Math.min(batchSize, remaining),
+          limit: batchSize,
         })
+        const batchDocs = result.docs.slice(0, remaining)
 
         if (debug) {
           req.payload.logger.debug(
-            `Streaming batch ${currentBatchPage} with ${result.docs.length} docs`,
+            `Streaming batch ${currentBatchPage} with ${batchDocs.length} docs`,
           )
         }
 
-        if (result.docs.length === 0) {
+        if (batchDocs.length === 0) {
           // Close JSON array properly if JSON
           if (!isCSV) {
             // If first batch with no docs, output empty array; otherwise just close
@@ -340,7 +344,7 @@ export const createExport = async (args: CreateExportArgs) => {
 
         if (isCSV) {
           // --- CSV Streaming ---
-          const batchRows = result.docs.map((doc) =>
+          const batchRows = batchDocs.map((doc) =>
             filterDisabledCSV(
               flattenObject({
                 data: doc,
@@ -352,7 +356,7 @@ export const createExport = async (args: CreateExportArgs) => {
             ),
           )
 
-          const originalDocs = result.docs as Record<string, unknown>[]
+          const originalDocs = batchDocs as Record<string, unknown>[]
           let batchRowsToWrite = batchRows
           if (exportHooks?.before && batchRows.length > 0) {
             batchRowsToWrite = await exportHooks.before({
@@ -427,7 +431,7 @@ export const createExport = async (args: CreateExportArgs) => {
           }
         } else {
           // --- JSON Streaming ---
-          const batchRows = result.docs.map(
+          const batchRows = batchDocs.map(
             (doc) =>
               filterDisabledJSON(
                 applyFieldHooks({
@@ -442,7 +446,7 @@ export const createExport = async (args: CreateExportArgs) => {
               ) as Record<string, unknown>,
           )
 
-          const originalDocs = result.docs as Record<string, unknown>[]
+          const originalDocs = batchDocs as Record<string, unknown>[]
           let batchRowsToWrite = batchRows
           if (exportHooks?.before && batchRows.length > 0) {
             batchRowsToWrite = await exportHooks.before({
@@ -478,7 +482,7 @@ export const createExport = async (args: CreateExportArgs) => {
           }
         }
 
-        fetched += result.docs.length
+        fetched += batchDocs.length
         isFirstBatch = false
         currentBatchPage += 1
 
