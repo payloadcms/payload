@@ -13,6 +13,85 @@ import { isObjectID } from '../utilities/isObjectID.js'
 import { operatorMap } from './operatorMap.js'
 import { sanitizeQueryValue } from './sanitizeQueryValue.js'
 
+/**
+ * Relationship values keep the related collection's ID type. ObjectIds are always accepted.
+ * Text and number IDs are accepted only when that collection is configured to use them.
+ */
+const isStoredRelationshipID = ({
+  field,
+  payload,
+  value,
+}: {
+  field: FlattenedField
+  payload: Payload
+  value: unknown
+}): boolean => {
+  if (isObjectID(value)) {
+    return true
+  }
+
+  if ((field.type !== 'relationship' && field.type !== 'upload') || value == null) {
+    return false
+  }
+
+  const targets = Array.isArray(field.relationTo) ? field.relationTo : [field.relationTo]
+
+  return targets.some((target) => {
+    const customIDType = payload.collections[target]?.customIDType
+
+    if (customIDType === 'text') {
+      return typeof value === 'string' && value.length > 0
+    }
+
+    if (customIDType === 'number') {
+      // `.lean()` skips Mongoose casting. BSON int64 values inside the safe
+      // integer range are returned as JavaScript numbers even when the schema
+      // stores BigInt. Values outside that range are returned as BSON Long.
+      return (
+        typeof value === 'bigint' ||
+        (typeof value === 'number' && Number.isFinite(value)) ||
+        isBSONLong(value)
+      )
+    }
+
+    return false
+  })
+}
+
+const isBSONLong = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && '_bsontype' in value && value._bsontype === 'Long'
+
+/**
+ * A localized join query stores the requested locale after the join field name,
+ * for example `chapters.fr`. A join whose own name equals a locale code, such as
+ * `fr`, has no locale suffix and should keep the request locale.
+ */
+const getJoinQueryLocale = ({
+  joinFieldName,
+  locale,
+  path,
+  payload,
+}: {
+  joinFieldName: string
+  locale?: string
+  path?: string
+  payload: Payload
+}): string | undefined => {
+  const segments = path?.split('.') ?? []
+  const segment = segments.at(-1)
+
+  if (
+    segment &&
+    segments.at(-2) === joinFieldName &&
+    payload.config.localization &&
+    payload.config.localization.localeCodes.includes(segment)
+  ) {
+    return segment
+  }
+
+  return locale || payload.config.localization?.defaultLocale
+}
+
 type SearchParam = {
   path?: string
   rawQuery?: unknown
@@ -301,11 +380,16 @@ export async function buildSearchParam({
 
     const { operator: formattedOperator, rawQuery, val: formattedValue } = sanitizedQueryValue
 
+    // A direct field can return its terminal raw query, including `exists`.
+    // Nested paths must continue: `exists` on the relationship field returns only
+    // `rawQuery` and no operator, which would drop the related-field predicate.
     if (rawQuery && paths.length === 1) {
       return { value: rawQuery }
     }
 
-    if (!formattedOperator) {
+    const relationshipOperator = formattedOperator ?? (paths.length > 1 ? operator : undefined)
+
+    if (!relationshipOperator) {
       return undefined
     }
 
@@ -315,12 +399,20 @@ export async function buildSearchParam({
       // Remove top collection and reverse array
       // to work backwards from top
       const pathsToQuery = paths.slice(1).reverse()
+      const parentPaths = paths.slice(0, -1).reverse()
 
       let relationshipQuery: SearchParam = {
         value: {},
       }
 
       for (const [i, { collectionSlug, path: subPath }] of pathsToQuery.entries()) {
+        // The arrays are reversed together, so both entries describe the same relationship hop.
+        const parentField = parentPaths[i]?.field
+
+        if (!parentField) {
+          return undefined
+        }
+
         if (!collectionSlug) {
           throw new APIError(`Collection with the slug ${collectionSlug} was not found.`)
         }
@@ -336,23 +428,22 @@ export async function buildSearchParam({
             payload,
             where: {
               [subPath]: {
-                [formattedOperator]: val,
+                [relationshipOperator]: val,
               },
             },
           })
-
-          const field = paths[0].field
 
           const select: Record<string, boolean> = {
             _id: true,
           }
 
           let joinPath: null | string = null
+          let relationshipField: ReturnType<typeof getFieldByPath> = null
 
-          if (field.type === 'join') {
-            const relationshipField = getFieldByPath({
+          if (parentField.type === 'join') {
+            relationshipField = getFieldByPath({
               fields: collectionConfig.flattenedFields,
-              path: field.on,
+              path: parentField.on,
             })
             if (!relationshipField) {
               throw new APIError('Relationship field was not found')
@@ -360,7 +451,15 @@ export async function buildSearchParam({
 
             let path = relationshipField.localizedPath
             if (relationshipField.pathHasLocalized && payload.config.localization) {
-              path = path.replace('<locale>', locale || payload.config.localization.defaultLocale)
+              path = path.replace(
+                '<locale>',
+                getJoinQueryLocale({
+                  joinFieldName: parentField.name,
+                  locale,
+                  path: parentPaths[i]?.path,
+                  payload,
+                }) || payload.config.localization.defaultLocale,
+              )
             }
             select[path] = true
 
@@ -393,13 +492,29 @@ export async function buildSearchParam({
                 }
               }
 
+              if (!relationshipField) {
+                return
+              }
+
               if (Array.isArray(ref)) {
                 for (const item of ref) {
-                  if (isObjectID(item)) {
+                  if (
+                    isStoredRelationshipID({
+                      field: relationshipField.field,
+                      payload,
+                      value: item,
+                    })
+                  ) {
                     $in.push(item)
                   }
                 }
-              } else if (isObjectID(ref)) {
+              } else if (
+                isStoredRelationshipID({
+                  field: relationshipField.field,
+                  payload,
+                  value: ref,
+                })
+              ) {
                 $in.push(ref)
               }
             } else {
@@ -422,13 +537,51 @@ export async function buildSearchParam({
           const nextSubPath = pathsToQuery[i + 1]?.path
 
           if (nextSubPath) {
-            relationshipQuery = { value: { [nextSubPath]: $in } }
+            relationshipQuery = {
+              value: joinPath ? { _id: { $in } } : { [nextSubPath]: { $in } },
+            }
           }
 
           continue
         }
 
         const subQuery = relationshipQuery.value as QueryFilter<any>
+
+        /**
+         * Follow this join back to its parent IDs.
+         * For example, matching songs yield album IDs, then artist IDs.
+         */
+        if (parentField.type === 'join') {
+          const relationshipField = getFieldByPath({
+            fields: collectionConfig.flattenedFields,
+            path: parentField.on,
+          })
+          if (!relationshipField) {
+            throw new APIError('Relationship field was not found')
+          }
+
+          let joinPath = relationshipField.localizedPath
+          if (relationshipField.pathHasLocalized && payload.config.localization) {
+            joinPath = joinPath.replace(
+              '<locale>',
+              getJoinQueryLocale({
+                joinFieldName: parentField.name,
+                locale,
+                path: parentPaths[i]?.path,
+                payload,
+              }) || payload.config.localization.defaultLocale,
+            )
+          }
+
+          const $in = await SubModel.distinct(joinPath, subQuery)
+          if (i + 1 === pathsToQuery.length) {
+            return { path: '_id', value: { $in } }
+          }
+
+          relationshipQuery = { value: { _id: { $in } } }
+          continue
+        }
+
         const result = await SubModel.find(subQuery, subQueryOptions)
 
         const $in = result.map((doc) => doc._id)
