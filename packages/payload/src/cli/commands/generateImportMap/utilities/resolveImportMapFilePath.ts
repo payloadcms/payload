@@ -31,6 +31,9 @@ const defaultCandidateDirectories = (rootDir: string, adminRoute: string): strin
     // TanStack Start: `_payload` pathless route folder at the app root
     path.resolve(rootDir, `app/${TANSTACK_PAYLOAD_DIR}/`),
     path.resolve(rootDir, `src/app/${TANSTACK_PAYLOAD_DIR}/`),
+    // TanStack Start's default routes directory, where create-payload-app adds Payload to an
+    // existing app
+    path.resolve(rootDir, `src/routes/${TANSTACK_PAYLOAD_DIR}/`),
   ]
 }
 
