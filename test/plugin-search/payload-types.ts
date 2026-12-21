@@ -74,6 +74,7 @@ export interface Config {
     'custom-ids-2': CustomIds2;
     'filtered-locales': FilteredLocale;
     search: Search;
+    'secondary-search': SecondarySearch;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -88,6 +89,7 @@ export interface Config {
     'custom-ids-2': CustomIds2Select<false> | CustomIds2Select<true>;
     'filtered-locales': FilteredLocalesSelect<false> | FilteredLocalesSelect<true>;
     search: SearchSelect<false> | SearchSelect<true>;
+    'secondary-search': SecondarySearchSelect<false> | SecondarySearchSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -245,6 +247,29 @@ export interface Search {
   createdAt: string;
 }
 /**
+ * This is a collection of automatically created search results. These results are used by the global site search and will be updated automatically as documents in the CMS are created or updated.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "secondary-search".
+ */
+export interface SecondarySearch {
+  id: string;
+  title?: string | null;
+  priority?: number | null;
+  doc:
+    | {
+        relationTo: 'pages';
+        value: string | Page;
+      }
+    | {
+        relationTo: 'posts';
+        value: string | Post;
+      };
+  slug?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -295,6 +320,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'search';
         value: string | Search;
+      } | null)
+    | ({
+        relationTo: 'secondary-search';
+        value: string | SecondarySearch;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -423,6 +452,18 @@ export interface SearchSelect<T extends boolean = true> {
   doc?: T;
   id?: T;
   excerpt?: T;
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "secondary-search_select".
+ */
+export interface SecondarySearchSelect<T extends boolean = true> {
+  title?: T;
+  priority?: T;
+  doc?: T;
   slug?: T;
   updatedAt?: T;
   createdAt?: T;

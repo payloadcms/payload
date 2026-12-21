@@ -16,6 +16,8 @@ import type {
   TransformCollectionWithSelect,
 } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type FindOptions<
   T extends PayloadTypesShape,
   TSlug extends CollectionSlug<T>,
@@ -104,7 +106,7 @@ export async function find<
     args: options,
     init,
     method: 'GET',
-    path: `/${options.collection}`,
+    path: `/${encodePathSegment({ segment: options.collection })}`,
   })
 
   return response.json()

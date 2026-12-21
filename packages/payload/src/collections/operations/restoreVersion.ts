@@ -168,6 +168,19 @@ export const restoreVersionOperation = async <
       )
     }
 
+    // Restoring reads the selected version, so it must also pass read-version access.
+    if (!overrideAccess) {
+      await req.payload.findVersionByID({
+        id: String(id),
+        collection: collectionConfig.slug,
+        depth: 0,
+        overrideAccess: false,
+        req,
+        // Versions saved while the document was trashed keep `deletedAt`; the parent's trash state is checked above.
+        trash: true,
+      })
+    }
+
     // /////////////////////////////////////
     // fetch previousDoc
     // /////////////////////////////////////
@@ -284,6 +297,7 @@ export const restoreVersionOperation = async <
             data,
             operation: 'update',
             originalDoc,
+            overrideAccess,
             req: reqWithValidationLocale,
           })) || data
       }
@@ -321,6 +335,10 @@ export const restoreVersionOperation = async <
     result.updatedAt = new Date().toISOString()
     // Ensure status respects restoreAsDraft arg
     result._status = draftArg ? 'draft' : result._status
+    // Restoring brings back content only. Trashed documents are rejected above, so keep it out of the trash.
+    if (collectionConfig.trash) {
+      delete result.deletedAt
+    }
     if (!draftArg) {
       result = await req.payload.db.updateOne({
         id: parentDocID,
