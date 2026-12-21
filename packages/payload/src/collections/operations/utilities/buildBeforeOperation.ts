@@ -99,6 +99,7 @@ export async function buildBeforeOperation<TOperationGeneric extends CollectionS
         args: newArgs,
         collection,
         context: args.req!.context,
+        merge: operationArgs.merge,
         operation: hookOperation,
         overrideAccess,
         req: args.req!,

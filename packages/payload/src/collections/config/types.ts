@@ -42,6 +42,7 @@ import type {
   CollectionSlug,
   GeneratedTypes,
   JsonObject,
+  MergeInfo,
   RequestContext,
   TypedAuthOperations,
   TypedCollection,
@@ -206,6 +207,8 @@ export type BeforeValidateHook<T extends TypeWithID = any> = (args: {
   data?: Partial<T>
   /** Whether this operation saves a draft version. Undefined for validation-only operations. */
   draft?: boolean
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Hook operation being performed
    */
@@ -226,6 +229,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
   data: Partial<T>
   /** Whether this operation saves a draft version. Undefined for validation-only operations. */
   draft?: boolean
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Hook operation being performed
    */
@@ -251,6 +256,8 @@ export type AfterChangeHook<T extends TypeWithID = any> = (args: {
   doc: T
   /** Whether this operation saved a draft version. */
   draft?: boolean
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Hook operation being performed
    */
@@ -297,6 +304,8 @@ export type BeforeDeleteHook = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   id: number | string
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** Whether access control is bypassed for this operation. */
   overrideAccess?: boolean
   /** Whether document locks are bypassed for this operation. */
@@ -310,6 +319,8 @@ export type AfterDeleteHook<T extends TypeWithID = any> = (args: {
   context: RequestContext
   doc: T
   id: number | string
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   req: PayloadRequest
 }) => any
 

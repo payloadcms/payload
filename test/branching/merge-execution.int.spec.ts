@@ -1,15 +1,17 @@
 import type { Payload, User } from 'payload'
 
-import { createPayloadRequest } from 'payload'
-import { expect } from 'vitest'
+import { createPayloadRequest, scheduleAfterTransactionCommit } from 'payload'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { hookSpy } from './hookSpy.js'
+import { createBranchEditor } from './createBranchEditor.js'
+import { hookSpy, writeContext } from './hookSpy.js'
 import { loginBranchUser } from './loginBranchUser.js'
-import { branchChangesSlug, branchesSlug, postsSlug } from './shared.js'
+import { branchChangesSlug, branchesSlug, headerGlobalSlug, postsSlug } from './shared.js'
 
 let payload: Payload
 let user: User
+let editor: User
 
 test.suite(
   'Branching: merge-execution',
@@ -19,6 +21,7 @@ test.suite(
       payload = payloadInstance
 
       user = await loginBranchUser({ payload })
+      editor = await createBranchEditor({ payload })
     })
 
     test.describe('Merge', () => {
@@ -59,6 +62,14 @@ test.suite(
       })
 
       test.afterEach(async () => {
+        delete hookSpy.afterChange
+        delete hookSpy.afterMerge
+        delete hookSpy.beforeChange
+        delete hookSpy.headerItemHooks
+        delete hookSpy.headerAfterChange
+        delete hookSpy.postAfterDelete
+        delete hookSpy.postTitleAfterChange
+
         const rows = await payload.find({
           branch: false,
           collection: postsSlug,
@@ -292,23 +303,171 @@ test.suite(
         expect(onMain.title).toBe('edited on branch')
       })
 
-      test('should fire afterChange hooks on merge with the right operation', async () => {
-        const calls: { operation: string; title: unknown }[] = []
-
-        hookSpy.afterChange = (args) => {
-          calls.push({ operation: args.operation, title: args.doc.title })
+      test('should mark only selected merge writes and defer effects until commit', async () => {
+        const branch = 'mergeme'
+        const req = await createPayloadRequest({
+          context: { trace: 'keep' },
+          payload,
+          user: editor,
+        })
+        const confirmOrder = vi
+          .fn<(id: number | string) => Promise<void>>()
+          .mockResolvedValue(undefined)
+        const rebuild = vi.fn()
+        const calls = vi.fn()
+        const fieldHook = vi.fn()
+        hookSpy.postTitleAfterChange = (args) => {
+          fieldHook(writeContext(args))
+        }
+        hookSpy.afterChange = async (args) => {
+          const { doc, operation, req } = args
+          calls(writeContext(args))
+          if (args.merge && operation === 'create') {
+            await scheduleAfterTransactionCommit({
+              callback: () => confirmOrder(doc.id),
+              req,
+            })
+          }
+        }
+        hookSpy.afterMerge = ({ branch, results }) => rebuild(branch, results)
+        const beforeChange = vi.fn()
+        hookSpy.beforeChange = ({ merge, operation }) => {
+          beforeChange(operation, merge)
         }
 
-        await payload.branches.merge({ branch: 'mergeme', user })
-
-        hookSpy.afterChange = undefined
-
-        expect(calls.some((c) => c.operation === 'create' && c.title === 'created on branch')).toBe(
-          true,
+        const order = await payload.create({
+          branch,
+          collection: postsSlug,
+          data: { title: 'order' },
+          user,
+        })
+        expect(calls).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ merge: undefined, operation: 'create', target: branch }),
         )
-        expect(calls.some((c) => c.operation === 'update' && c.title === 'edited on branch')).toBe(
-          true,
-        )
+        calls.mockClear()
+        fieldHook.mockClear()
+        beforeChange.mockClear()
+
+        const preview = await payload.branches.merge({ branch, dryRun: true, req })
+        expect(beforeChange).toHaveBeenCalledWith('validate', undefined)
+        expect(beforeChange.mock.calls.every(([, merge]) => merge === undefined)).toBe(true)
+        expect(calls).not.toHaveBeenCalled()
+        expect(confirmOrder).not.toHaveBeenCalled()
+        expect(rebuild).not.toHaveBeenCalled()
+
+        const create = preview.mergeable.find((change) => change.docID === order.id)!
+        await payload.branches.merge({ branch, changes: [create.changeID], req })
+
+        const expected = {
+          merge: { branch, changedBy: { relationTo: 'users', value: user.id } },
+          operation: 'create',
+          target: 'main',
+          trace: 'keep',
+          user: editor.id,
+        }
+        expect(beforeChange).toHaveBeenCalledWith('create', expected.merge)
+        expect(calls).toHaveBeenCalledExactlyOnceWith(expected)
+        expect(fieldHook).toHaveBeenCalledExactlyOnceWith(expected)
+        expect(confirmOrder).toHaveBeenCalledExactlyOnceWith(order.id)
+        expect(rebuild).toHaveBeenCalledExactlyOnceWith(branch, [create])
+
+        await payload.branches.discard({ branch, user })
+        expect(calls).toHaveBeenCalledTimes(1)
+        expect(confirmOrder).toHaveBeenCalledTimes(1)
+        expect(rebuild).toHaveBeenCalledTimes(1)
+
+        await payload.create({ collection: postsSlug, data: { title: 'direct' }, req })
+        expect(calls).toHaveBeenLastCalledWith({
+          ...expected,
+          merge: undefined,
+        })
+        expect(confirmOrder).toHaveBeenCalledTimes(1)
+      })
+
+      test('should preserve application context and keep merge metadata off nested writes', async () => {
+        const branch = 'mergeme'
+        const context = { branch: 7, changedBy: 'plugin', isMerge: 'custom', merge: 'application' }
+        const req = await createPayloadRequest({ context, payload, user: editor })
+        const writes = vi.fn()
+        hookSpy.afterChange = async (args) => {
+          expect(args.context).toMatchObject(context)
+          expect(args.req.context).toMatchObject(context)
+          writes(args.doc.title, args.merge)
+          if (args.operation === 'create') {
+            await args.req.payload.update({
+              id: mainDocID,
+              collection: postsSlug,
+              data: { title: 'nested update' },
+              overrideAccess: false,
+              req: args.req,
+            })
+          }
+        }
+
+        const preview = await payload.branches.merge({ branch, dryRun: true, req })
+        const create = preview.mergeable.find((change) => change.operation === 'create')!
+        await payload.branches.merge({ branch, changes: [create.changeID], req })
+
+        expect(writes.mock.calls).toEqual([
+          ['created on branch', { branch, changedBy: { relationTo: 'users', value: user.id } }],
+          ['nested update', undefined],
+        ])
+        expect(req.context).toMatchObject(context)
+      })
+
+      test('should attribute updates, deletes and globals to the last source editor', async () => {
+        const branch = 'mergeme'
+        await payload.update({
+          id: mainDocID,
+          branch,
+          collection: postsSlug,
+          data: { title: 'last edit' },
+          user: editor,
+        })
+        const removed = await payload.create({
+          collection: postsSlug,
+          data: { title: 'remove' },
+          user,
+        })
+        await payload.delete({ id: removed.id, branch, collection: postsSlug, user: editor })
+        await payload.updateGlobal({
+          slug: headerGlobalSlug,
+          branch,
+          data: { navItems: [{ label: 'menu' }], navLabel: 'edit' },
+          user: editor,
+        })
+
+        const writes = vi.fn()
+        hookSpy.afterChange = (args) => writes(args.doc.title, writeContext(args))
+        hookSpy.postAfterDelete = (args) => writes('delete', writeContext(args))
+        hookSpy.headerAfterChange = (args) => writes('global', writeContext(args))
+        const nestedField = vi.fn()
+        hookSpy.headerItemHooks = {
+          afterChange: ({ merge }) => nestedField('afterChange', merge),
+          beforeChange: ({ merge }) => nestedField('beforeChange', merge),
+          beforeValidate: ({ merge }) => nestedField('beforeValidate', merge),
+        }
+        await payload.branches.merge({ branch, user })
+
+        const expected = {
+          merge: { branch, changedBy: { relationTo: 'users', value: editor.id } },
+          operation: 'update',
+          target: 'main',
+          trace: undefined,
+          user: user.id,
+        }
+        expect(writes).toHaveBeenCalledTimes(4)
+        expect(writes).toHaveBeenCalledWith('last edit', expected)
+        expect(writes).toHaveBeenCalledWith('delete', { ...expected, operation: undefined })
+        expect(writes).toHaveBeenCalledWith('global', expected)
+        for (const hook of ['beforeValidate', 'beforeChange', 'afterChange']) {
+          expect(nestedField).toHaveBeenCalledWith(hook, expected.merge)
+        }
+        expect(writes).toHaveBeenCalledWith('created on branch', {
+          ...expected,
+          merge: { branch, changedBy: { relationTo: 'users', value: user.id } },
+          operation: 'create',
+        })
       })
 
       test('should re-run beforeChange hooks on merge', async () => {

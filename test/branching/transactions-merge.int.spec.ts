@@ -1,6 +1,12 @@
 import type { Payload, PayloadRequest, User } from 'payload'
 
-import { commitTransaction, createPayloadRequest, initTransaction, killTransaction } from 'payload'
+import {
+  commitTransaction,
+  createPayloadRequest,
+  initTransaction,
+  killTransaction,
+  scheduleAfterTransactionCommit,
+} from 'payload'
 import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
@@ -2211,9 +2217,18 @@ test.suite(
 
           expect(await initTransaction(req)).toBe(true)
 
+          const effect = vi.fn()
+          const rebuild = vi.fn()
+          hookSpy.afterMerge = rebuild
+          hookSpy.afterChange = async ({ merge, req }) => {
+            expect(merge?.branch).toBe(branchName)
+            await scheduleAfterTransactionCommit({ callback: effect, req })
+          }
           try {
             await payload.branches.merge({ branch: branchName, req })
             await killTransaction(req)
+            expect(effect).not.toHaveBeenCalled()
+            expect(rebuild).not.toHaveBeenCalled()
 
             const onMain = await payload.findByID({
               id: mainDocument.id,
@@ -2248,6 +2263,8 @@ test.suite(
               cleanupOutcome: 'pending',
             })
           } finally {
+            delete hookSpy.afterChange
+            delete hookSpy.afterMerge
             if (req.transactionID) {
               await killTransaction(req)
             }

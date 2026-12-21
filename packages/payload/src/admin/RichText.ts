@@ -13,7 +13,7 @@ import type {
   Validate,
 } from '../fields/config/types.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
-import type { RequestContext, TypedFallbackLocale } from '../index.js'
+import type { MergeInfo, RequestContext, TypedFallbackLocale } from '../index.js'
 import type {
   BeforeValidateOperation,
   FieldOperation,
@@ -147,6 +147,7 @@ export type BaseRichTextHookArgs<
   /** The global which the field belongs to. If the field belongs to a collection, this will be null. */
   global: null | SanitizedGlobalConfig
   indexPath: number[]
+  merge?: MergeInfo
   /** The full original document in `update` operations. In the `afterChange` hook, this is the resulting document of the operation. */
   originalDoc?: TData
   parentIsLocalized: boolean

@@ -1628,6 +1628,7 @@ export type {
   MergeApplicationOutcome,
   MergeCleanupOutcome,
   MergeEventChange,
+  MergeInfo,
   MergeProgress,
   MergeRecoveryOutcome,
   MergeWarning,

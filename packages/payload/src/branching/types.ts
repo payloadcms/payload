@@ -1,4 +1,4 @@
-import type { SingleRelationshipField } from '../fields/config/types.js'
+import type { SingleRelationshipField, ValueWithRelation } from '../fields/config/types.js'
 import type { CollectionSlug, GlobalSlug } from '../index.js'
 import type { MaybePromise, PayloadRequest } from '../types/index.js'
 import type { Access } from './../config/types.js'
@@ -63,6 +63,21 @@ export type BranchOperation = (typeof branchOperations)[number]
 export type MergeApplicationOutcome = (typeof mergeApplicationOutcomes)[number]
 export type MergeCleanupOutcome = (typeof mergeCleanupOutcomes)[number]
 export type MergeRecoveryOutcome = (typeof mergeRecoveryOutcomes)[number]
+
+/** Source of a write applied to main by an immediate or scheduled merge. */
+export type MergeInfo = {
+  /** Source branch name. The target remains `req.branch === 'main'`. */
+  branch: string
+  /** Last recorded source editor, or null when authorship is unavailable. */
+  changedBy: null | ValueWithRelation
+}
+
+// Carry metadata on the operation, so nested Local API calls can reuse req independently.
+export const branchMergeInfoKey = Symbol('branchMergeInfo')
+
+export type BranchMergeOptions = {
+  [branchMergeInfoKey]?: MergeInfo
+}
 
 export type MergeableChange = {
   changeID: number | string

@@ -1,6 +1,6 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { BeforeValidateOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { Field, TabAsField } from '../../config/types.js'
 
@@ -24,6 +24,7 @@ type Args<T> = {
   fields: (Field | TabAsField)[]
   global: null | SanitizedGlobalConfig
   id?: number | string
+  merge?: MergeInfo
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
   operation: BeforeValidateOperation
   overrideAccess: boolean
@@ -55,6 +56,7 @@ export const traverseFields = async <T>({
   draft,
   fields,
   global,
+  merge,
   onFieldAccess,
   operation,
   overrideAccess,
@@ -86,6 +88,7 @@ export const traverseFields = async <T>({
         field,
         fieldIndex,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
