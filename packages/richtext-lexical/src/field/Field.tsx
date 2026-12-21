@@ -20,6 +20,7 @@ import {
 import { mergeFieldStyles } from '@payloadcms/ui/shared'
 import { dequal } from 'dequal/lite'
 import { type Validate } from 'payload'
+import { deepCopyObjectSimple } from 'payload/shared'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 
@@ -148,7 +149,7 @@ const RichTextComponent: React.FC<
     (editorState: EditorState) => {
       // Capture `editorState` in the closure so we can safely run later.
       const updateFieldValue = () => {
-        const newState = editorState.toJSON()
+        const newState = deepCopyObjectSimple(editorState.toJSON(), true)
 
         if (dequal(prevValueRef.current, newState)) {
           return
