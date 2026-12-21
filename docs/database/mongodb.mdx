@@ -124,10 +124,12 @@ const prefixMatch: MongooseOperatorHandler = {
 
 `like` and `not_like` call the handler once per space-separated word. A handler targeting any other operator fails at initialization.
 
+Handlers compose: `mongooseAccentInsensitive()` changes only literal letters and keeps escapes, character classes, and group syntax from earlier handlers, so a handler like `prefix-match` can run before or after it.
+
 ### Limitations
 
-- Handlers only apply where the adapter builds a `$regex`: `contains`, `like`, and `not_like`. Rich text and JSON queries are not affected.
-- `mongooseAccentInsensitive()` covers Latin letters with diacritics (for example `á`, `ç`, `ñ`, `ü`). Letters that are not a base letter plus a diacritic, such as `ß` or `æ`, are matched only as typed.
+- Handlers only apply where the adapter builds a `$regex`: `contains`, `like`, and `not_like`. A handler without `fieldTypes` also runs for these operators on other field types, including JSON and rich text; the accent-insensitive preset is limited to `text` and `textarea`.
+- With `mongooseAccentInsensitive()`, an unaccented search letter matches the Latin letters with diacritics it lists (for example `á`, `ç`, `ñ`, `š`, `ü`). An accented search letter matches itself and its base letter, in composed or decomposed form, even when it is not listed, such as `ệ`. Letters that are not a base letter plus a diacritic, such as `ß` or `æ`, match only as typed.
 - Values longer than 256 characters keep the default pattern, to stay well within MongoDB's regular expression size limit.
 
 ### Indexing

@@ -34,6 +34,7 @@ const MONGO_ATLAS = {
   label: 'MongoDB Atlas Local',
   profile: 'mongodb-atlas',
 } as const
+const defaultMongoAtlasUrl = `mongodb://${MONGO_ATLAS.host}:${MONGO_ATLAS.port}/payload?directConnection=true&replicaSet=mongodb-atlas-local`
 const POSTGRES = {
   envVar: 'POSTGRES_URL',
   host: 'localhost',
@@ -80,7 +81,7 @@ export const dbAdapters = {
     ensureIndexes: true,
     url:
         process.env.${MONGO_ATLAS.envVar} || process.env.DATABASE_URL ||
-      'mongodb://${MONGO_ATLAS.host}:${MONGO_ATLAS.port}/payload?directConnection=true&replicaSet=mongodb-atlas-local',
+      '${defaultMongoAtlasUrl}',
   })`,
   },
   cosmosdb: {
@@ -282,6 +283,15 @@ export type DatabaseAdapterType = keyof typeof dbAdapters
 
 export const defaultPostgresUrl = `postgres://payload:payload@${POSTGRES.host}:${POSTGRES.port}/payload`
 export const defaultMongoUrl = `mongodb://payload:payload@${MONGO.host}:${MONGO.port}/payload?authSource=admin&directConnection=true&replicaSet=rs0`
+
+/**
+ * URL of the MongoDB server the generated adapter connects to, for specs that build their own
+ * MongoDB adapter: MongoDB Atlas Local for `mongodb-atlas`, the regular MongoDB service otherwise.
+ */
+export const getMongoUrl = (adapter = process.env.PAYLOAD_DATABASE): string =>
+  adapter === 'mongodb-atlas'
+    ? process.env[MONGO_ATLAS.envVar] || process.env.DATABASE_URL || defaultMongoAtlasUrl
+    : process.env[MONGO.envVar] || process.env.DATABASE_URL || defaultMongoUrl
 
 /**
  * Write the chosen adapter's source to test/databaseAdapter.js.

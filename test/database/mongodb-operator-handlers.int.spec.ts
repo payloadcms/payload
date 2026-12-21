@@ -7,9 +7,9 @@ import { mergeListSearchAndWhere } from 'payload/shared'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { defaultMongoUrl } from '../dbAdapters.js'
+import { getMongoUrl } from '../dbAdapters.js'
 
-const url = process.env.MONGODB_URL || defaultMongoUrl
+const url = getMongoUrl()
 
 const getAccentCollections = () => [
   {
@@ -42,6 +42,7 @@ const getAccentCollections = () => [
         blocks: [{ slug: 'textBlock', fields: [{ name: 'value', type: 'text' as const }] }],
       },
       { name: 'tagsText', type: 'text' as const, hasMany: true },
+      { name: 'meta', type: 'json' as const },
     ],
     versions: false,
   },
@@ -65,7 +66,13 @@ const buildAccentConfig = (operatorHandlers?: MongooseOperatorHandler[]) =>
 
 const findIDs = async (payload: Payload, { locale, where }: { locale?: string; where: Where }) =>
   (
-    await payload.find({ collection: 'accent-items', locale, overrideAccess: true, where })
+    await payload.find({
+      collection: 'accent-items',
+      locale,
+      overrideAccess: true,
+      pagination: false,
+      where,
+    })
   ).docs.map(({ id }) => id)
 
 test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('mongodb') }, () => {
@@ -166,6 +173,93 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
     expect([...new Set(calls)]).toEqual(['first:like:title:title:a.b:a\\.b', 'second:a\\.b'])
   })
 
+  test('runs a handler without fieldTypes on JSON fields, and the preset only on text fields', async () => {
+    const fieldTypes: string[] = []
+    const payload = await initPayload(
+      buildAccentConfig([
+        {
+          name: 'record-field-type',
+          operators: ['like'],
+          transformRegex: ({ field, pattern }) => {
+            fieldTypes.push(field.type)
+            return pattern
+          },
+        },
+        mongooseAccentInsensitive(),
+      ]),
+    )
+    activePayloads.push(payload)
+
+    const doc = await payload.create({
+      collection: 'accent-items',
+      overrideAccess: true,
+      data: { meta: { label: 'Café' } },
+    })
+
+    expect(await findIDs(payload, { where: { 'meta.label': { like: 'Café' } } })).toEqual([doc.id])
+    expect(await findIDs(payload, { where: { 'meta.label': { like: 'cafe' } } })).toHaveLength(0)
+    expect(new Set(fieldTypes)).toEqual(new Set(['json']))
+  })
+
+  test('keeps regular expression syntax from a handler that runs before the preset', async () => {
+    const payload = await initPayload(
+      buildAccentConfig([
+        {
+          name: 'prefix',
+          operators: ['like'],
+          transformRegex: ({ pattern }) => `\\A${pattern}`,
+        },
+        mongooseAccentInsensitive(),
+      ]),
+    )
+    activePayloads.push(payload)
+
+    const prefixed = await payload.create({
+      collection: 'accent-items',
+      overrideAccess: true,
+      data: { title: 'Café com leite' },
+    })
+    await payload.create({
+      collection: 'accent-items',
+      overrideAccess: true,
+      data: { title: 'Um café' },
+    })
+
+    expect(await findIDs(payload, { where: { title: { like: 'cafe' } } })).toEqual([prefixed.id])
+  })
+
+  test('applies a quantifier from an earlier handler to the whole accent-insensitive letter', async () => {
+    const payload = await initPayload(
+      buildAccentConfig([
+        {
+          name: 'optional-plural',
+          operators: ['like'],
+          transformRegex: ({ pattern }) => `^${pattern}s?$`,
+        },
+        mongooseAccentInsensitive(),
+      ]),
+    )
+    activePayloads.push(payload)
+
+    const ids: (number | string)[] = []
+    for (const title of ['Café', 'Cafés', 'Cafés frios']) {
+      ids.push(
+        (
+          await payload.create({
+            collection: 'accent-items',
+            overrideAccess: true,
+            data: { title },
+          })
+        ).id,
+      )
+    }
+
+    expect(await findIDs(payload, { where: { title: { like: 'cafe' } } })).toEqual(
+      expect.arrayContaining([ids[0], ids[1]]),
+    )
+    expect(await findIDs(payload, { where: { title: { like: 'cafe' } } })).not.toContain(ids[2])
+  })
+
   test.describe('with mongooseAccentInsensitive() configured', () => {
     let payload: Payload
     let seeded: Record<string, number | string>
@@ -183,6 +277,22 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
             data: { title },
           })
         ).id
+      }
+
+      // Letters with diacritics the variant table does not list, stored composed and decomposed.
+      for (const title of ['Šárka', 'Việt']) {
+        for (const [form, stored] of [
+          ['NFC', title],
+          ['NFD', title.normalize('NFD')],
+        ]) {
+          seeded[`${title}:${form}`] = (
+            await payload.create({
+              collection: 'accent-items',
+              overrideAccess: true,
+              data: { title: stored },
+            })
+          ).id
+        }
       }
 
       // Same text stored decomposed (NFD): base letter followed by a combining accent.
@@ -264,6 +374,20 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
       ])
     })
 
+    test('keeps matching accented letters outside the variant table, composed or decomposed', async () => {
+      for (const title of ['Šárka', 'Việt']) {
+        for (const search of [title, title.normalize('NFD')]) {
+          expect(await findIDs(payload, { where: { title: { contains: search } } })).toEqual(
+            expect.arrayContaining([seeded[`${title}:NFC`], seeded[`${title}:NFD`]]),
+          )
+        }
+      }
+
+      expect(await findIDs(payload, { where: { title: { like: 'sarka' } } })).toEqual(
+        expect.arrayContaining([seeded['Šárka:NFC'], seeded['Šárka:NFD']]),
+      )
+    })
+
     test('transforms every word of a multi-word like query', async () => {
       expect(await findIDs(payload, { where: { title: { like: 'acido apple' } } })).toEqual([
         richDoc.id,
@@ -273,6 +397,14 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
     test('keeps regular expression metacharacters literal', async () => {
       expect(await findIDs(payload, { where: { title: { like: '.*' } } })).toHaveLength(0)
       expect(await findIDs(payload, { where: { title: { contains: 'C(a' } } })).toHaveLength(0)
+    })
+
+    test('accepts the longest value it transforms, with the largest letter classes', async () => {
+      for (const letter of ['u', 'Ü']) {
+        await expect(
+          findIDs(payload, { where: { title: { contains: letter.repeat(256) } } }),
+        ).resolves.toEqual([])
+      }
     })
 
     test('leaves equals exact', async () => {
