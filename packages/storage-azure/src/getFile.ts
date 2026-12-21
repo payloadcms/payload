@@ -105,16 +105,6 @@ export async function getFile({
       })
     }
 
-    // Download with range if partial
-    blob =
-      rangeResult.type === 'partial'
-        ? await blockBlobClient.download(
-            rangeResult.rangeStart,
-            rangeResult.rangeEnd - rangeResult.rangeStart + 1,
-            { abortSignal: abortController.signal },
-          )
-        : await blockBlobClient.download(0, undefined, { abortSignal: abortController.signal })
-
     let headers = new Headers(incomingHeaders)
 
     // Add range-related headers from the result
@@ -150,18 +140,31 @@ export async function getFile({
       })
     }
 
-    if (!blob.readableStreamBody || !isNodeReadableStream(blob.readableStreamBody)) {
-      return new Response('Internal Server Error', { status: 500 })
-    }
+    // Download with range if partial
+    blob =
+      rangeResult.type === 'partial'
+        ? await blockBlobClient.download(
+            rangeResult.rangeStart,
+            rangeResult.rangeEnd - rangeResult.rangeStart + 1,
+            { abortSignal: abortController.signal },
+          )
+        : await blockBlobClient.download(0, undefined, { abortSignal: abortController.signal })
 
-    const stream = blob.readableStreamBody
-    stream.on('error', (err: Error) => {
+    // Listen before any early return: the finally block aborts the download, and the SDK then
+    // destroys the body stream with an AbortError that would otherwise crash the process.
+    blob.readableStreamBody?.on('error', (err: Error) => {
       req.payload.logger.error({
         err,
         msg: 'Error while streaming Azure blob (aborting)',
       })
       abortRequestAndDestroyStream({ abortController, blob })
     })
+
+    if (!blob.readableStreamBody || !isNodeReadableStream(blob.readableStreamBody)) {
+      return new Response('Internal Server Error', { status: 500 })
+    }
+
+    const stream = blob.readableStreamBody
 
     streamed = true
     return new Response(stream, { headers, status: rangeResult.status })
