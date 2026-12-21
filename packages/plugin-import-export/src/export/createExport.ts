@@ -291,10 +291,15 @@ export const createExport = async (args: CreateExportArgs) => {
 
     const encoder = new TextEncoder()
     let isFirstBatch = true
-    let currentBatchPage = adjustedPage
     let fetched = 0
     const maxDocs =
       typeof maxExportDocuments === 'number' ? maxExportDocuments : Number.POSITIVE_INFINITY
+    // `page` is relative to the user `limit`; translate the old first-fetch
+    // offset into batch-sized pages so a constant `limit: batchSize` does not
+    // shift the starting window when the user limit is below batchSize.
+    const firstOffset = (adjustedPage - 1) * Math.min(batchSize, maxDocs)
+    let currentBatchPage = Math.floor(firstOffset / batchSize) + 1
+    let skip = firstOffset % batchSize
 
     const effectiveStreamDocs =
       typeof maxExportDocuments === 'number' ? Math.min(totalDocs, maxExportDocuments) : totalDocs
@@ -322,7 +327,8 @@ export const createExport = async (args: CreateExportArgs) => {
           page: currentBatchPage,
           limit: batchSize,
         })
-        const batchDocs = result.docs.slice(0, remaining)
+        const batchDocs = result.docs.slice(skip, skip + remaining)
+        skip = 0
 
         if (debug) {
           req.payload.logger.debug(

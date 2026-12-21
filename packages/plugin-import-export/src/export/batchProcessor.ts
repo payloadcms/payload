@@ -116,6 +116,21 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
   const batchSize = options.batchSize ?? 100
   const debug = options.debug ?? false
 
+
+  // `page` is relative to the user `limit`, so the first fetch used to start at
+  // offset (startPage - 1) * min(batchSize, maxDocs). Translate that offset into
+  // batch-sized pages (plus leading documents to discard from the first batch)
+  // so keeping `limit: batchSize` constant does not shift the starting window
+  // when the user limit is below batchSize.
+  const startWindow = (
+    startPage: number,
+    maxDocs: number,
+  ): { page: number; skip: number } => {
+    const firstLimit = Math.min(batchSize, maxDocs)
+    const offset = (startPage - 1) * firstLimit
+    return { page: Math.floor(offset / batchSize) + 1, skip: offset % batchSize }
+  }
+
   const computeTotalBatches = (totalDocs: number | undefined, maxDocs: number): number => {
     const effectiveDocs =
       totalDocs !== undefined
@@ -151,8 +166,11 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
     const columnsSet = new Set<string>()
     const columns: string[] = []
 
-    let currentPage = startPage
+    const window = startWindow(startPage, maxDocs)
+    let currentPage = window.page
+    let skip = window.skip
     let fetched = 0
+    let batchCounter = 0
     let hasNextPage = true
 
     while (hasNextPage) {
@@ -170,7 +188,8 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
         limit: batchSize,
         page: currentPage,
       })
-      const batchDocs = result.docs.slice(0, remaining)
+      const batchDocs = result.docs.slice(skip, skip + remaining)
+      skip = 0
 
       if (debug) {
         req.payload.logger.debug(
@@ -178,7 +197,7 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
         )
       }
 
-      const batchNumber = currentPage - startPage + 1
+      const batchNumber = ++batchCounter
       const originalDocs = batchDocs as Record<string, unknown>[]
       const batchData = batchDocs.map((doc) => transformDoc(doc as TDoc))
 
@@ -265,8 +284,11 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
     const columnsSet = new Set<string>()
     const columns: string[] = []
 
-    let currentPage = startPage
+    const window = startWindow(startPage, maxDocs)
+    let currentPage = window.page
+    let skip = window.skip
     let fetched = 0
+    let batchCounter = 0
     let hasNextPage = true
 
     while (hasNextPage) {
@@ -284,7 +306,8 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
         limit: batchSize,
         page: currentPage,
       })
-      const batchDocs = result.docs.slice(0, remaining)
+      const batchDocs = result.docs.slice(skip, skip + remaining)
+      skip = 0
 
       if (debug) {
         req.payload.logger.debug(
@@ -292,7 +315,7 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
         )
       }
 
-      const batchNumber = currentPage - startPage + 1
+      const batchNumber = ++batchCounter
       const originalDocs = batchDocs as Record<string, unknown>[]
       const batchData = batchDocs.map((doc) => transformDoc(doc as TDoc))
 
@@ -355,7 +378,9 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
     const columnsSet = new Set<string>()
     const columns: string[] = []
 
-    let currentPage = startPage
+    const window = startWindow(startPage, maxDocs)
+    let currentPage = window.page
+    let skip = window.skip
     let fetched = 0
     let hasNextPage = true
 
@@ -374,7 +399,8 @@ export function createExportBatchProcessor(options: ExportBatchProcessorOptions 
         limit: batchSize,
         page: currentPage,
       })
-      const batchDocs = result.docs.slice(0, remaining)
+      const batchDocs = result.docs.slice(skip, skip + remaining)
+      skip = 0
 
       if (debug) {
         req.payload.logger.debug(
