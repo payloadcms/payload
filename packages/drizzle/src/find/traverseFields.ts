@@ -530,10 +530,19 @@ export const traverseFields = ({
             where: joinQueryWhere,
           })
 
+          const newAliasTableName = getNameFromDrizzleTable(newAliasTable)
+
           for (let key in selectFields) {
             const val = selectFields[key]
 
-            if (val.table && getNameFromDrizzleTable(val.table) === joinCollectionTableName) {
+            // Columns may already point at the alias table, e.g. a custom `id` field in `where`.
+            // Normalize those keys too, otherwise `id` is selected twice and Postgres errors.
+            if (
+              val.table &&
+              [joinCollectionTableName, newAliasTableName].includes(
+                getNameFromDrizzleTable(val.table),
+              )
+            ) {
               delete selectFields[key]
               key = key.split('.').pop()
               selectFields[key] = newAliasTable[key]
