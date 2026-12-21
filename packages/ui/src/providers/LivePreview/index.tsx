@@ -107,7 +107,8 @@ export const LivePreviewProvider: React.FC<LivePreviewProviderProps> = ({
   const { setPreference } = usePreferences()
 
   const iframeRef = React.useRef<HTMLIFrameElement>(null)
-  // Buffer an early `ready` handshake posted before `url` is resolved from props.
+  // Buffer an early `ready` handshake posted during initial mount before `url` resolves.
+  const hasResolvedInitialURLRef = useRef(false)
   const pendingReadyRef = useRef<{
     origin: string
     source: MessageEventSource | null
@@ -150,6 +151,8 @@ export const LivePreviewProvider: React.FC<LivePreviewProviderProps> = ({
       }
 
       if (incomingURL !== url) {
+        hasResolvedInitialURLRef.current = true
+        pendingReadyRef.current = null
         setAppIsReady(false)
         setURL(incomingURL)
       }
@@ -244,6 +247,10 @@ export const LivePreviewProvider: React.FC<LivePreviewProviderProps> = ({
       return source === iframeRef.current?.contentWindow || source === popupRef.current
     }
 
+    if (url) {
+      hasResolvedInitialURLRef.current = true
+    }
+
     const pending = pendingReadyRef.current
     if (pending && url) {
       pendingReadyRef.current = null
@@ -264,7 +271,11 @@ export const LivePreviewProvider: React.FC<LivePreviewProviderProps> = ({
       }
 
       if (!url) {
-        if (event.origin && isKnownPreviewSource(event.source)) {
+        if (
+          !hasResolvedInitialURLRef.current &&
+          event.origin &&
+          isKnownPreviewSource(event.source)
+        ) {
           pendingReadyRef.current = {
             origin: event.origin,
             source: event.source,
