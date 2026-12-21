@@ -16,7 +16,7 @@ export const defaultProductsValidation: ProductsValidation = ({
   const priceField = `priceIn${currency.toUpperCase()}`
 
   if (variant) {
-    if (!variant[priceField]) {
+    if (!Number.isFinite(variant[priceField])) {
       throw new Error(`Variant with ID ${variant.id} does not have a price in ${currency}.`)
     }
 
@@ -27,7 +27,7 @@ export const defaultProductsValidation: ProductsValidation = ({
     }
   } else if (product) {
     // Validate the product's details only if the variant is not provided as it can have its own inventory and price
-    if (!product[priceField]) {
+    if (!Number.isFinite(product[priceField])) {
       throw new Error(`Product does not have a price in.`, {
         cause: { code: MissingPrice, codes: [product.id, currency] },
       })
