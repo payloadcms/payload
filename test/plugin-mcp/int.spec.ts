@@ -1657,6 +1657,59 @@ describe('@payloadcms/plugin-mcp', () => {
       expect((updatedPage as any).layout[0].blockType).toBe('hero')
       expect((updatedPage as any).layout[0].heading).toBe('Updated Hero Heading')
     })
+
+    it('should update a block row that sends an empty select as null', async () => {
+      const page = await payload.create({
+        collection: 'pages',
+        data: {
+          title: 'Page with an empty select',
+          layout: [{ blockType: 'textContent', body: 'Original body.' }],
+        },
+      })
+
+      createdPageIds.push(page.id)
+
+      const [row] = (page as any).layout
+      const apiKey = await getPagesApiKey(true)
+
+      // A read returns `align: null` for the empty select; clients send the row back as read.
+      const response = await restClient.POST('/mcp', {
+        body: JSON.stringify({
+          id: 1,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: {
+            name: 'updatePages',
+            arguments: {
+              id: page.id,
+              layout: [
+                { id: row.id, align: null, blockType: 'textContent', body: 'Updated body.' },
+              ],
+            },
+          },
+        }),
+        headers: {
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const json = await parseStreamResponse(response)
+
+      expect(json.result).toBeDefined()
+      expect(json.result.isError).toBeFalsy()
+
+      const updatedPage = await payload.findByID({
+        collection: 'pages',
+        id: page.id,
+      })
+
+      expect((updatedPage as any).layout).toHaveLength(1)
+      expect((updatedPage as any).layout[0].id).toBe(row.id)
+      expect((updatedPage as any).layout[0].body).toBe('Updated body.')
+      expect((updatedPage as any).layout[0].align ?? null).toBeNull()
+    })
   })
 
   describe('Virtual Fields', () => {
@@ -3240,6 +3293,50 @@ describe('@payloadcms/plugin-mcp', () => {
         expect(doc.arrayField[0].item).toBe('Updated item B')
         expect(doc.arrayField[1].id).toBe(rowA.id)
         expect(doc.arrayField[1].item).toBe('Updated item A')
+      })
+
+      it('should clear optional select and radio fields with null', async () => {
+        const created = await (payload as any).create({
+          collection: 'field-types',
+          data: {
+            textField: 'Empty select test',
+            selectField: 'option1',
+            radioField: 'radio1',
+          },
+        })
+        createdFieldTypeIds.push(created.id)
+
+        const apiKey = await getFieldTypesApiKey(true, false)
+        const response = await restClient.POST('/mcp', {
+          body: JSON.stringify({
+            id: 1,
+            jsonrpc: '2.0',
+            method: 'tools/call',
+            params: {
+              name: 'updateFieldTypes',
+              arguments: {
+                id: created.id,
+                radioField: null,
+                selectField: null,
+              },
+            },
+          }),
+          headers: {
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+        })
+
+        const json = await parseStreamResponse(response)
+
+        expect(json.result).toBeDefined()
+        expect(json.result.isError).toBeFalsy()
+
+        const doc = extractJsonBlock(json.result.content[0].text)
+
+        expect(doc.selectField ?? null).toBeNull()
+        expect(doc.radioField ?? null).toBeNull()
       })
     })
 

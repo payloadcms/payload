@@ -10,12 +10,15 @@ import type { JSONSchema4 } from 'json-schema'
  * `'array'`) throughout the schema tree. Without this, `json-schema-to-zod`
  * emits a Zod union which the MCP SDK serialises back as `anyOf`, stripping
  * the concrete `type` from the output and breaking schema introspection.
+ *
+ * Also lets nullable enums (optional select and radio fields) accept `null`.
  */
 export function sanitizeJsonSchema(schema: JSONSchema4, isRoot = true): JSONSchema4 {
   if (isRoot) {
     delete schema?.properties?.id
     delete schema?.properties?.createdAt
     delete schema?.properties?.updatedAt
+    allowNullInNullableEnums(schema)
   }
 
   if (Array.isArray(schema.required)) {
@@ -54,6 +57,37 @@ export function sanitizeJsonSchema(schema: JSONSchema4, isRoot = true): JSONSche
  * to emit `anyOf: [{ type: 'array', items: ... }, { type: 'null' }]`, which
  * has no top-level `type` property and breaks schema introspection by clients.
  */
+/**
+ * Adds `null` to the `enum` of every schema whose `type` allows `null`.
+ *
+ * An optional select or radio field is described as `type: ['string', 'null']`
+ * with an `enum` of its option values only. `json-schema-to-zod` builds the Zod
+ * schema from the `enum` alone, so `null` is rejected, although reads return
+ * `null` for an empty field and the update operation accepts it. A document
+ * read through the find tool could then not be sent back to the update tool.
+ *
+ * Walks the whole tree, including block rows under `anyOf` / `oneOf`.
+ */
+function allowNullInNullableEnums(schema: unknown): void {
+  if (Array.isArray(schema)) {
+    schema.forEach(allowNullInNullableEnums)
+    return
+  }
+  if (!schema || typeof schema !== 'object') {
+    return
+  }
+  const node = schema as JSONSchema4
+  if (
+    Array.isArray(node.type) &&
+    node.type.includes('null') &&
+    Array.isArray(node.enum) &&
+    !node.enum.includes(null)
+  ) {
+    node.enum = [...node.enum, null]
+  }
+  Object.values(node).forEach(allowNullInNullableEnums)
+}
+
 function normalizeNullableType(schema: JSONSchema4): void {
   if (!Array.isArray(schema.type)) {
     return

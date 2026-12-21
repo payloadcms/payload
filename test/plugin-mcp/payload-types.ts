@@ -325,6 +325,7 @@ export interface Page {
         | HeroBlock
         | {
             body?: string | null;
+            align?: ('start' | 'center') | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'textContent';
@@ -828,6 +829,7 @@ export interface PagesSelect<T extends boolean = true> {
           | T
           | {
               body?: T;
+              align?: T;
               id?: T;
               blockName?: T;
             };
