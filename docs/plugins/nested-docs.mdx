@@ -256,6 +256,18 @@ This plugin supports localization by default. If the `localization` property is 
 the `breadcrumbs` field is automatically localized. For more details on how localization works in Payload, see
 the [Localization](https://payloadcms.com/docs/configuration/localization) docs.
 
+When a collection shares one parent across locales, moving a document updates the existing
+localized breadcrumbs on that document and its readable descendants. The plugin refreshes the
+live copy and the latest draft separately. A move does not publish pending edits.
+
+The generator can use a readable document's own title and slug even when field access hides those
+values. Restrict access to the breadcrumbs field if its labels or URLs contain sensitive information.
+
+Use transactions when possible. Without a transaction, a failed refresh can leave some paths
+unchanged after the parent has moved. Retrying the same save may not refresh those paths because
+the parent is already set. On SQL databases, a concurrent autosave can also change the same
+revision between the plugin's last check and the write.
+
 ## TypeScript
 
 All types can be directly imported:

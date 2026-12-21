@@ -18,9 +18,16 @@ import {
 import { getDocumentID } from '../utilities/getParents.js'
 import { refreshBreadcrumbs } from '../utilities/refreshBreadcrumbs.js'
 
-export const resaveChildren =
-  (pluginConfig: NestedDocsPluginConfig): CollectionAfterChangeHook =>
-  async ({ collection, data, doc, operation, overrideAccess, previousDoc, req }) => {
+export const resaveChildren = (pluginConfig: NestedDocsPluginConfig): CollectionAfterChangeHook =>
+  async function refreshChildren({
+    collection,
+    data,
+    doc,
+    operation,
+    overrideAccess,
+    previousDoc,
+    req,
+  }) {
     if (collection?.versions?.drafts && (doc._status ?? data._status) !== 'published') {
       // If the parent is a draft, don't resave children
       return
@@ -90,6 +97,8 @@ export const resaveChildren =
       return index >= 0 && getDocumentID({ value: trail[index - 1]?.doc }) !== parentID
     }
 
+    // The traversal already visits each descendant. Do not restart it from its own notification.
+    const afterChange = collection.hooks.afterChange.filter((hook) => hook !== refreshChildren)
     const visited = new Set<number | string>([doc.id])
 
     const resave = async ({ requests, where }: { requests: PayloadRequest[]; where: Where }) => {
@@ -132,6 +141,7 @@ export const resaveChildren =
                 needsRefresh({ child, locale: req.locale })
               ) {
                 await refreshBreadcrumbs({
+                  afterChange,
                   breadcrumbSlug,
                   child,
                   collection,
@@ -140,14 +150,25 @@ export const resaveChildren =
                 })
               }
             } else if (isVersion === (child._status === 'draft')) {
-              await req.payload.update({
-                id: child.id,
-                collection: collection.slug,
-                data: child,
-                depth: 0,
-                draft: child._status !== 'published',
-                req: refreshReq,
-              })
+              try {
+                await req.payload.update({
+                  id: child.id,
+                  collection: collection.slug,
+                  data: child,
+                  depth: 0,
+                  draft: child._status !== 'published',
+                  req: refreshReq,
+                })
+              } catch (err) {
+                if (err instanceof ValidationError) {
+                  throw err
+                }
+                req.payload.logger.error({
+                  err,
+                  msg: 'Nested Docs plugin encountered an error while re-saving a child document.',
+                })
+                return []
+              }
             }
           }
         }

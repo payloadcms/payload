@@ -5,7 +5,7 @@ import path from 'path'
 import { createLocalReq, ValidationError } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Page } from './payload-types.js'
 
@@ -336,6 +336,136 @@ describe('@payloadcms/plugin-nested-docs', () => {
         locale: 'de',
       })
     }
+
+    it('should preserve restricted breadcrumb inputs on readable descendants', async () => {
+      const root = await createPage({ slug: 'root' })
+      const page = await createPage({ slug: 'page' })
+      const leaf = await createPage({ slug: 'leaf', parent: page.id })
+      const editor = {
+        collection: 'pages',
+        context: { restrictedPage: leaf.id },
+        locale: 'en',
+        overrideAccess: false,
+        user,
+      } as const
+
+      const restricted = await payload.findByID({ ...editor, id: leaf.id })
+
+      expect(restricted.slug).toBeUndefined()
+      expect(restricted.title).toBeUndefined()
+
+      await payload.update({
+        ...editor,
+        id: page.id,
+        data: { _status: 'published', parent: root.id },
+      })
+
+      for (const locale of ['en', 'de'] as const) {
+        const moved = await payload.findByID({
+          id: leaf.id,
+          collection: 'pages',
+          fallbackLocale: false,
+          locale,
+          overrideAccess: true,
+        })
+
+        expect(moved.breadcrumbs?.at(-1)).toMatchObject({
+          label: moved.title,
+          url: locale === 'en' ? '/root/page/leaf' : '/de-root/de-page/de-leaf',
+        })
+      }
+    })
+
+    it('should refresh nested localized hooks without replacing sibling values', async () => {
+      const root = await createPage({ slug: 'root' })
+      const page = await createPage({ slug: 'page' })
+      const leaf = await createPage({ slug: 'leaf', parent: page.id })
+      const query = { id: leaf.id, collection: 'pages', overrideAccess: true } as const
+
+      await payload.update({
+        ...query,
+        data: { _status: 'draft', seo: { note: 'Keep me' }, title: 'Pending' },
+        draft: true,
+        locale: 'de',
+      })
+      await payload.update({
+        id: page.id,
+        collection: 'pages',
+        data: { _status: 'published', parent: root.id },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const live = await payload.findByID({ ...query, locale: 'en' })
+      const pending = await payload.findByID({ ...query, draft: true, locale: 'de' })
+
+      expect(live.seo?.fullTitle).toBe('root > page > leaf')
+      expect(pending.seo).toMatchObject({
+        fullTitle: 'de-root > de-page > Pending',
+        note: 'Keep me',
+      })
+    })
+
+    it('should notify collection hooks once per refreshed live translation', async () => {
+      const root = await createPage({ slug: 'root' })
+      const page = await createPage({ slug: 'page' })
+      const leaf = await createPage({ slug: 'leaf', parent: page.id })
+      const { hooks } = payload.collections.pages.config
+      const changes: string[][] = []
+
+      hooks.afterChange.push(({ doc, previousDoc, req }) => {
+        if (doc.id === leaf.id) {
+          changes.push([req.locale, previousDoc.breadcrumbs.at(-1).url, doc.breadcrumbs.at(-1).url])
+        }
+      })
+
+      try {
+        await payload.update({
+          id: page.id,
+          collection: 'pages',
+          data: { _status: 'published', parent: root.id },
+          locale: 'en',
+          overrideAccess: true,
+        })
+      } finally {
+        hooks.afterChange.pop()
+      }
+
+      expect(changes).toEqual([
+        ['en', '/page/leaf', '/root/page/leaf'],
+        ['de', '/de-page/de-leaf', '/de-root/de-page/de-leaf'],
+      ])
+    })
+
+    it('should keep ordinary saves successful when a child hook fails', async () => {
+      const page = await createPage({ slug: 'page' })
+      const leaf = await createPage({ slug: 'leaf', parent: page.id })
+      const { hooks } = payload.collections.pages.config
+      const failure = new Error('Child refresh failed')
+      const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+
+      hooks.beforeChange.push(({ originalDoc }) => {
+        if (originalDoc?.id === leaf.id) {
+          throw failure
+        }
+      })
+
+      try {
+        const saved = await payload.update({
+          id: page.id,
+          collection: 'pages',
+          data: { _status: 'published', title: 'Edited' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        expect(saved.title).toBe('Edited')
+        expect(log).toHaveBeenCalledWith(expect.objectContaining({ err: failure }))
+      } finally {
+        log.mockRestore()
+        hooks.beforeChange.pop()
+      }
+    })
 
     it('should refresh localized breadcrumbs on a shared move and preserve descendant drafts', async () => {
       const a = await createPage({ slug: 'a' })

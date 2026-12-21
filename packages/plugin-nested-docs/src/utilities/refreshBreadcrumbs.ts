@@ -1,4 +1,5 @@
 import type {
+  CollectionAfterChangeHook,
   JsonObject,
   PayloadRequest,
   SanitizedCollectionConfig,
@@ -12,11 +13,13 @@ import {
   APIError,
   beforeChangeTraverseFields,
   deepCopyObjectSimple,
+  traverseFields,
   ValidationError,
 } from 'payload'
 import { fieldAffectsData, flattenTopLevelFields, hasDraftValidationEnabled } from 'payload/shared'
 
 type Args = {
+  afterChange: CollectionAfterChangeHook[]
   breadcrumbSlug: string
   child: JsonObject
   collection: SanitizedCollectionConfig
@@ -27,13 +30,14 @@ type Args = {
 // A shared move changes derived fields, not the child's publication state. A
 // normal update would release the editor's lock and add a revision per locale.
 export const refreshBreadcrumbs = async ({
+  afterChange,
   breadcrumbSlug,
-  child,
+  child: selected,
   collection,
   isVersion,
   req,
 }: Args) => {
-  const { id } = child
+  const { id } = selected
   const { db } = req.payload
   const query = { collection: collection.slug, locale: 'all', req }
   const isMongo = db.name === 'mongoose'
@@ -47,7 +51,25 @@ export const refreshBreadcrumbs = async ({
 
   const conflict = () => new APIError(req.t('general:documentModified'), 409)
 
-  if (!stored || (collection.timestamps && stored.updatedAt !== child.updatedAt)) {
+  if (!stored || (collection.timestamps && stored.updatedAt !== selected.updatedAt)) {
+    throw conflict()
+  }
+
+  // Discovery enforces read access. Only reload the selected copy for internal
+  // hooks when field access may have removed its title or slug.
+  const child: JsonObject = req.context.nestedDocsEnforceReadAccess
+    ? await req.payload.findByID({
+        id,
+        collection: collection.slug,
+        depth: 0,
+        draft: isVersion,
+        fallbackLocale: false,
+        overrideAccess: true,
+        req,
+      })
+    : selected
+
+  if (collection.timestamps && child.updatedAt !== selected.updatedAt) {
     throw conflict()
   }
 
@@ -73,14 +95,25 @@ export const refreshBreadcrumbs = async ({
     return
   }
 
+  // Keep the container of each localized hook so Payload can traverse nested fields.
+  const names = new Set([breadcrumbSlug])
+  traverseFields({
+    callback: ({ field, parentIsLocalized, parentPath }) => {
+      if (
+        field.type !== 'tab' &&
+        fieldAffectsData(field) &&
+        (field.localized || parentIsLocalized) &&
+        (field.hooks?.beforeChange?.length || field.hooks?.afterChange?.length)
+      ) {
+        names.add(parentPath.split('.')[0] || field.name)
+      }
+    },
+    config: req.payload.config,
+    fields: collection.fields,
+  })
   const fields = flattenTopLevelFields(collection.fields)
     .filter(fieldAffectsData)
-    .filter(
-      (field) =>
-        field.name === breadcrumbSlug ||
-        (field.localized &&
-          (field.hooks?.beforeChange?.length || field.hooks?.afterChange?.length)),
-    )
+    .filter((field) => field.name && names.has(field.name))
   const traversal = {
     ...args,
     data,
@@ -111,7 +144,8 @@ export const refreshBreadcrumbs = async ({
     throw new ValidationError({ collection: collection.slug, errors, req })
   }
 
-  const doc = { ...data }
+  // Locale merges also mutate nested objects. Hooks need the single-locale copy.
+  const doc = deepCopyObjectSimple(data)
 
   for (const merge of mergeLocaleActions) {
     await merge()
@@ -174,4 +208,12 @@ export const refreshBreadcrumbs = async ({
     siblingData: doc,
     siblingDoc: doc,
   })
+
+  // The latest published revision mirrors the live document.
+  if (!isVersion || args.draft) {
+    let result = doc
+    for (const hook of afterChange) {
+      result = (await hook({ ...args, data: doc, doc: result, previousDoc: child })) || result
+    }
+  }
 }
