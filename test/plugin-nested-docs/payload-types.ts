@@ -156,6 +156,10 @@ export interface Page {
   id: string;
   title: string;
   slug: string;
+  seo?: {
+    fullTitle?: string | null;
+    note?: string | null;
+  };
   fullTitle?: string | null;
   parent?: (string | null) | Page;
   breadcrumbs?:
@@ -470,6 +474,12 @@ export interface PayloadLlmInstruction {
 export interface PagesSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
+  seo?:
+    | T
+    | {
+        fullTitle?: T;
+        note?: T;
+      };
   fullTitle?: T;
   parent?: T;
   breadcrumbs?:
