@@ -4,6 +4,7 @@ import {
   buildStoragePathData,
   getFilePrefix as getDocPrefix,
 } from '@payloadcms/plugin-cloud-storage/utilities'
+import { APIError } from 'payload'
 import { getRangeRequestInfo, isXmlMimeType, uploadContentSecurityPolicy } from 'payload/internal'
 
 import type { R2Bucket, R2Object } from './types.js'
@@ -131,7 +132,12 @@ export async function getFile({
       headers,
       status: rangeResult.status,
     })
-  } catch (_err: unknown) {
+  } catch (err: unknown) {
+    // Client errors (e.g. invalid filename) keep their status via the endpoint error handler
+    if (err instanceof APIError && err.status < 500) {
+      throw err
+    }
+    req.payload.logger.error(err)
     return new Response('Internal Server Error', { status: 500 })
   }
 }
