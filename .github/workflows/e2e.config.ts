@@ -11,7 +11,7 @@ import { createE2EConfig } from './utilities/e2e-matrix.ts'
 
 export default createE2EConfig([
   { file: '_community', shards: 1 },
-  { file: 'a11y', shards: 1 },
+  { file: 'a11y', shards: 2 },
   { file: 'access-control', shards: 2 },
   { file: 'admin__e2e__banner', shards: 1 },
   { file: 'admin__e2e__general', shards: 3 },

@@ -79,6 +79,8 @@ Returns a boolean which allows or denies the ability to set a field's value when
 
 Returns a boolean which allows or denies the ability to read a field's value. If `false`, the entire property is omitted from the resulting document.
 
+Read access is also checked when a document is duplicated. The source document is read the same way as with `locale: 'all'`, before any `beforeDuplicate` hooks run, and any value that read would omit is not copied, including fields nested in rich text. The duplicate uses the field's default value instead. During duplication, `doc` and `siblingData` contain the data for all locales.
+
 **Available argument properties:**
 
 | Option            | Description                                                                                                                  |

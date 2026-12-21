@@ -190,23 +190,39 @@ As your application becomes more complex, you may want to define your function i
 import type { Access } from 'payload'
 import type { User } from '@/payload-types'
 
-export const canUpdateUser: Access<User> = ({ req: { user }, id }) => {
-  // Allow users with a role of 'admin'
-  if (user.roles && user.roles.some((role) => role === 'admin')) {
+export const canUpdateUser: Access<User> = ({ req: { user } }) => {
+  // Deny requests without a logged-in user
+  if (!user) {
+    return false
+  }
+
+  // Allow users with a role of 'admin' to update any user
+  if (user.roles?.includes('admin')) {
     return true
   }
 
-  // allow any other users to update only oneself
-  return user.id === id
+  // Allow any other users to update only themselves
+  return {
+    id: {
+      equals: user.id,
+    },
+  }
 }
 ```
+
+<Banner type="warning">
+  **Important:** Payload only passes `id` when a single document is being
+  updated. Bulk updates and collection-level permission checks call this
+  function without an `id`, so don't compare `id` to restrict access. Return a
+  [Query](../queries/overview) instead, which Payload applies in both cases.
+</Banner>
 
 The following arguments are provided to the `update` function:
 
 | Option     | Description                                                                                                                   |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **`req`**  | The [Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object containing the currently authenticated `user`. |
-| **`id`**   | `id` of document requested to update.                                                                                         |
+| **`id`**   | `id` of the document requested to update. Not provided for bulk updates or collection-level permission checks.                |
 | **`data`** | The data passed to update the document with.                                                                                  |
 
 <Banner type="success">
