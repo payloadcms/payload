@@ -17,7 +17,7 @@ import { runAxeScan } from '../__helpers/e2e/runAxeScan.js'
 import { openNav } from '../__helpers/e2e/toggleNav.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
-import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
+import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../playwright.config.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -151,6 +151,26 @@ test.describe('A11y', () => {
         verbose: false,
         selector: '.dashboard',
       })
+    })
+
+    test('Mobile nav close button - should have its own name and a visible focus indicator', async () => {
+      await page.setViewportSize({ height: 568, width: 320 })
+      await page.goto(postsUrl.admin)
+      await openNav(page)
+
+      const closeButton = page.locator('.nav__mobile-close')
+      await expect(closeButton).toHaveAccessibleName('Close Menu')
+
+      await expect(async () => {
+        await page.keyboard.press('Tab')
+        await expect(closeButton).toBeFocused({ timeout: 100 })
+      }).toPass({ timeout: POLL_TOPASS_TIMEOUT })
+
+      await expect(closeButton).toHaveCSS('outline-style', 'solid')
+      await expect(closeButton).toHaveCSS('outline-width', '2px')
+
+      await closeButton.click()
+      await expect(page.locator('.template-default--nav-open')).toBeHidden()
     })
 
     test('Posts create view - fields should have visible focus indicators', async ({}, testInfo) => {
