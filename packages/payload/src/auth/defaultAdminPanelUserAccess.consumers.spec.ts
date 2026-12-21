@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { addDefaultsToConfig, defaults } from '../config/defaults.js'
 import { getJobStatsGlobal } from '../queues/config/global.js'
+import { executeAccess } from './executeAccess.js'
 
 const createRequest = (collection?: string): PayloadRequest =>
   ({
@@ -36,10 +37,14 @@ describe('admin panel user access consumers', () => {
     }
   })
 
-  it('should scope job stats access to the admin auth collection', async () => {
+  it('should reserve job stats for the scheduler', async () => {
     const jobStats = getJobStatsGlobal({} as Config)
 
-    await expectAdminCollectionAccess(jobStats.access?.read)
-    await expectAdminCollectionAccess(jobStats.access?.update)
+    for (const req of [createRequest('admins'), createRequest('customers'), createRequest()]) {
+      for (const access of [jobStats.access?.read, jobStats.access?.update]) {
+        expect(access).toBeDefined()
+        await expect.soft(executeAccess({ req }, access!)).rejects.toMatchObject({ status: 403 })
+      }
+    }
   })
 })

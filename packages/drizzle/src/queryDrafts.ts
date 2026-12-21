@@ -19,11 +19,18 @@ export const queryDrafts: QueryDrafts = async function queryDrafts(
 
   const combinedWhere = combineQueries({ latest: { equals: true } }, where)
 
+  // Version fields sit under the `version` group, so join queries are looked up under that prefix
+  const versionJoins =
+    joins &&
+    Object.fromEntries(
+      Object.entries(joins).map(([joinPath, joinQuery]) => [`version.${joinPath}`, joinQuery]),
+    )
+
   const result = await findMany({
     adapter: this,
     collectionSlug: collection,
     fields,
-    joins,
+    joins: versionJoins,
     limit,
     locale,
     page,

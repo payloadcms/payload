@@ -41,6 +41,12 @@ type TraverseFieldArgs = {
   draftsEnabled?: boolean
   fields: FlattenedField[]
   forceWithFields?: boolean
+  /**
+   * Dot-separated path of the enclosing group and named tab fields, ending with a dot. Join fields
+   * look up their query under this prefix, which must match the `joinPath` the query was
+   * validated against.
+   */
+  joinPathPrefix?: string
   joinQuery: JoinQuery
   joins?: BuildQueryJoinAliases
   locale?: string
@@ -70,6 +76,7 @@ export const traverseFields = ({
   draftsEnabled,
   fields,
   forceWithFields,
+  joinPathPrefix = '',
   joinQuery = {},
   joins,
   locale,
@@ -354,6 +361,7 @@ export const traverseFields = ({
           draftsEnabled,
           fields: field.flattenedFields,
           forceWithFields,
+          joinPathPrefix: `${joinPathPrefix}${field.name}.`,
           joinQuery,
           joins,
           locale,
@@ -387,7 +395,7 @@ export const traverseFields = ({
           break
         }
 
-        const joinSchemaPath = `${path.replaceAll('_', '.')}${field.name}`
+        const joinSchemaPath = `${joinPathPrefix}${field.name}`
 
         if (joinQuery[joinSchemaPath] === false) {
           break
