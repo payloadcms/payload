@@ -103,10 +103,11 @@ export const handlePreview = async (req: PayloadRequest): Promise<Response> => {
 
   const select = Array.isArray(fields) && fields.length > 0 ? getSelect(fields) : undefined
   const draft = draftFromReq === 'yes'
-  const collectionHasVersions = Boolean(targetCollection.config.versions)
+  // _status only exists when drafts are enabled; versions alone (the v4
+  // default is { drafts: false, maxPerDoc: 100 }) has no such field.
+  const collectionHasDrafts = Boolean(targetCollection.config.versions?.drafts)
 
-  // Only filter by _status for versioned collections
-  const publishedWhere: Where = collectionHasVersions ? { _status: { equals: 'published' } } : {}
+  const publishedWhere: Where = collectionHasDrafts ? { _status: { equals: 'published' } } : {}
 
   const where: Where = {
     and: [whereFromReq, draft ? {} : publishedWhere],
