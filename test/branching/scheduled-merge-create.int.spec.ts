@@ -10,7 +10,8 @@ import { expect, vi } from 'vitest'
 import { revalidateRedirects } from '../../templates/website/src/hooks/revalidateRedirects.js'
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import { hookSpy } from './hookSpy.js'
+import { createBranchEditor } from './createBranchEditor.js'
+import { hookSpy, writeContext } from './hookSpy.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -25,6 +26,45 @@ test.suite('Branching: scheduled merge of a new post', { config: './config.ts' }
     delete hookSpy.afterChange
     delete hookSpy.redirectAfterChange
     vi.restoreAllMocks()
+  })
+
+  test('should use the latest author and the scheduling user for merge hooks', async ({
+    payload,
+  }) => {
+    const { branch, job, post, user } = await schedulePost({ payload })
+    const editor = await createBranchEditor({ payload })
+    await payload.update({
+      id: post.id,
+      branch: branch.name,
+      collection: postsSlug,
+      data: { title: 'After scheduling' },
+      user: editor,
+    })
+    const anonymous = await payload.create({
+      branch: branch.name,
+      collection: postsSlug,
+      data: { title: 'No author' },
+      overrideAccess: true,
+    })
+    const writes = vi.fn()
+    hookSpy.afterChange = (args) => writes(args.doc.id, writeContext(args))
+
+    await payload.jobs.runByID({ id: job.id, overrideAccess: true })
+
+    const expected = {
+      branch: branch.name,
+      isMerge: true,
+      trace: undefined,
+      user: user.id,
+      operation: 'create',
+      target: 'main',
+    }
+    expect(writes).toHaveBeenCalledTimes(2)
+    expect(writes).toHaveBeenCalledWith(post.id, {
+      ...expected,
+      changedBy: { relationTo: 'users', value: editor.id },
+    })
+    expect(writes).toHaveBeenCalledWith(anonymous.id, { ...expected, changedBy: null })
   })
 
   test('should merge a new post in a background job with a website revalidation hook', async ({
@@ -290,5 +330,5 @@ async function schedulePost({
     waitUntil: new Date(Date.now() - 60_000),
   })
 
-  return { branch, job, post }
+  return { branch, job, post, user }
 }

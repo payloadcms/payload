@@ -1039,8 +1039,10 @@ test.suite('Merge relationship filters', { config: './merge-relationships.config
 
     try {
       const operations = new Set<string | undefined>()
+      const mergeMarkers = new Set<boolean | undefined>()
       field.filterOptions = ({ id, req }) => {
         operations.add(req.operation)
+        mergeMarkers.add(req.context.isMerge)
         return id === owner.id
       }
       const preview = await payload.branches.merge({ branch, dryRun: true, user })
@@ -1048,6 +1050,8 @@ test.suite('Merge relationship filters', { config: './merge-relationships.config
       const result = await payload.branches.merge({ branch, user })
       expect(result.merged.map(({ docID }) => docID)).toEqual([owner.id])
       expect(operations).toEqual(new Set(['create', 'validate']))
+      // The stored translation is only validated, even during promotion.
+      expect(mergeMarkers).toEqual(new Set([undefined]))
     } finally {
       field.filterOptions = previousFilter
     }

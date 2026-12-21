@@ -9,7 +9,8 @@ import {
   updateByIDOperationForBranchMerge,
 } from '../../collections/operations/updateByID.js'
 import { copyDataWithFreshRowIDs } from '../../collections/operations/utilities/copyDataWithFreshRowIDs.js'
-import { tabHasName } from '../../fields/config/types.js'
+import { isManagedAuthorshipField } from '../../fields/baseFields/authorship/index.js'
+import { tabHasName, valueIsValueWithRelation } from '../../fields/config/types.js'
 import { getVersionsMax } from '../../utilities/getVersionsConfig.js'
 import {
   enforceMaxVersions,
@@ -21,10 +22,37 @@ import { branchMergeCreatedDocumentKey } from '../mergeWriteGuard.js'
 import { readLocalizedBranchWrite } from '../readLocalizedBranchWrite.js'
 import { isolateBranchState, withoutBranch } from '../resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from '../stripBranchMergeData.js'
-import { branchField, branchParentField, MAIN_BRANCH } from '../types.js'
+import {
+  branchChangesCollectionSlug,
+  branchField,
+  branchParentField,
+  MAIN_BRANCH,
+} from '../types.js'
 import { createMainBranchRequest } from '../validation.js'
 import { deleteBranchGlobalVersionChain, deleteBranchVersionChain } from '../versions.js'
 import { getGlobalSourceRevision, getTimestamp } from './utilities.js'
+
+// Read the managed author before stripping it from the data written as the merging user.
+// A custom field named updatedBy can hold arbitrary client input.
+const getMergeContext = ({
+  branch,
+  data,
+  fields,
+}: {
+  branch: string
+  data: Record<string, unknown>
+  fields: Field[]
+}) => {
+  const author = data.updatedBy
+  const changedBy =
+    valueIsValueWithRelation(author) &&
+    (typeof author.value === 'string' || typeof author.value === 'number') &&
+    fields.some((field) => isManagedAuthorshipField(field) && field.name === 'updatedBy')
+      ? { relationTo: author.relationTo, value: author.value }
+      : null
+
+  return { branch, changedBy, isMerge: true }
+}
 
 const forMain = ({
   collectionSlug,
@@ -416,11 +444,17 @@ export const applyChange = async ({
   }
 
   if (change.operation === 'delete') {
+    // The shadow still names the previous editor. Deleting creates a fresh change record.
     await payload.delete({
       id: docID,
       collection: collectionSlug,
+      context: getMergeContext({
+        branch,
+        data: change,
+        fields: payload.collections[branchChangesCollectionSlug]!.config.fields,
+      }),
       overrideAccess,
-      req: targetReq,
+      req: mainWriteReq,
     })
 
     return { cleanup: dropShadowRow, ...sourceIdentity }
@@ -437,12 +471,13 @@ export const applyChange = async ({
   const { fields } = collection
 
   if (change.operation === 'create') {
-    mainWriteReq.context = {
-      ...mainWriteReq.context,
-      [branchMergeCreatedDocumentKey]: { id: shadowID, collectionSlug },
-    }
     // A branch create promotes the latest source state. Trash access checks have no write.
     const rowWrite = writes.find((write) => write.operation === 'create')!
+    mainWriteReq.context = {
+      ...mainWriteReq.context,
+      ...getMergeContext({ branch, data: rowWrite.data, fields }),
+      [branchMergeCreatedDocumentKey]: { id: shadowID, collectionSlug },
+    }
     const localization = payload.config.localization
     const localeCodes = rowWrite.locales
     const createLocale =
@@ -523,6 +558,11 @@ export const applyChange = async ({
       continue
     }
 
+    mainWriteReq.context = {
+      ...mainWriteReq.context,
+      ...getMergeContext({ branch, data: write.data, fields }),
+    }
+
     if (write.trashState === 'apply') {
       await payload.update({
         id: docID,
@@ -530,7 +570,7 @@ export const applyChange = async ({
         data: { deletedAt: write.data.deletedAt ?? null } as never,
         draft: false,
         overrideAccess,
-        req: targetReq,
+        req: mainWriteReq,
         trash: true,
       })
 
@@ -990,6 +1030,7 @@ export const applyGlobalChange = async ({
 
       await payload.updateGlobal({
         slug: globalSlug,
+        context: getMergeContext({ branch, data, fields: globalConfig.fields }),
         data: stripBranchMergeGlobalData({ data, fields: globalConfig.fields }) as never,
         draft: write.draft,
         locale,

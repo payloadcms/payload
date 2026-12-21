@@ -83,6 +83,12 @@ export const createBranchMergeValidationRequest = ({
   delete validationReq.query.branch
   resetBranchState({ req: validationReq })
   delete validationContext._branchBypass
+  // Promotion also validates stored translations using a clone of the live write request.
+  if (validationContext.isMerge) {
+    delete validationContext.isMerge
+    delete validationContext.branch
+    delete validationContext.changedBy
+  }
   validationContext[branchMergeValidationContextKey] = true
   validationReq.operation = 'validate'
   validationReq.payloadDataLoader = getDataLoader(validationReq)
