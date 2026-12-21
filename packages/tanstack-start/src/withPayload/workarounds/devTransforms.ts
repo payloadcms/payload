@@ -71,13 +71,16 @@ window.__vite_plugin_react_preamble_installed__ = true
         next()
       })
     },
-    transform(code, id, options) {
-      if (options?.ssr) {
-        return
-      }
-      if (code.includes('process.cwd') && !id.includes('node_modules/.vite')) {
-        return code.replace(/process\.cwd\(\)/g, '"/"')
-      }
+    transform: {
+      filter: { code: /process\.cwd/, id: { exclude: /node_modules\/\.vite/ } },
+      handler(code, id, options) {
+        if (options?.ssr) {
+          return
+        }
+        if (code.includes('process.cwd') && !id.includes('node_modules/.vite')) {
+          return code.replace(/process\.cwd\(\)/g, '"/"')
+        }
+      },
     },
   }
 }
