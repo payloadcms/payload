@@ -415,6 +415,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Թաքցնել կողային վահանակը',
     import: 'Ներմուծում',
     increment: 'Աճ',
+    insert: 'Տեղադրել',
     isEditing: 'խմբագրում է',
     item: 'տարր',
     items: 'տեսականի',

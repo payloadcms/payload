@@ -410,6 +410,7 @@ export const csTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Skrýt postranní panel',
     import: 'Import',
     increment: 'Inkrement',
+    insert: 'Vložit',
     isEditing: 'upravuje',
     item: 'Položka',
     items: 'položky',

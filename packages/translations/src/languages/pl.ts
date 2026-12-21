@@ -414,6 +414,7 @@ export const plTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Ukryj panel boczny',
     import: 'Import',
     increment: 'Inkrementacja',
+    insert: 'Wstaw',
     isEditing: 'edytuje',
     item: 'Przedmiot',
     items: 'przedmioty',

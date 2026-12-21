@@ -52,7 +52,7 @@ export const BlocksDrawer: React.FC<Props> = (props) => {
       headerActions={[
         {
           disabled: !selectedBlock,
-          label: 'Insert',
+          label: t('general:insert'),
           onClick: handleInsert,
           style: 'primary',
         },

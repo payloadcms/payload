@@ -413,6 +413,7 @@ export const skTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Skryť bočný panel',
     import: 'Dovoz',
     increment: 'Inkrement',
+    insert: 'Vložiť',
     isEditing: 'upravuje',
     item: 'Položka',
     items: 'položky',

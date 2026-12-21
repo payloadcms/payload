@@ -421,6 +421,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Zijbalk verbergen',
     import: 'Importeren',
     increment: 'Verhogen',
+    insert: 'Invoegen',
     isEditing: 'is aan het bewerken',
     item: 'Artikel',
     items: 'artikelen',

@@ -418,6 +418,7 @@ export const itTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Nascondi barra laterale',
     import: 'Importare',
     increment: 'Incremento',
+    insert: 'Inserisci',
     isEditing: 'sta modificando',
     item: 'Articolo',
     items: 'articoli',

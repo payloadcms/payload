@@ -411,6 +411,7 @@ export const koTranslations: DefaultTranslationsObject = {
     hideSidebar: '사이드바 숨기기',
     import: '수입',
     increment: '증가',
+    insert: '삽입',
     isEditing: '편집 중',
     item: '항목',
     items: '항목들',

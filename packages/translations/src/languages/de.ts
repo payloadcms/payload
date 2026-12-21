@@ -425,6 +425,7 @@ export const deTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Seitenleiste ausblenden',
     import: 'Importieren',
     increment: 'Erhöhung',
+    insert: 'Einfügen',
     isEditing: 'bearbeitet gerade',
     item: 'Element',
     items: 'Elemente',

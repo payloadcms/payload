@@ -416,6 +416,7 @@ export const idTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Sembunyikan bilah samping',
     import: 'Impor',
     increment: 'Kenaikan',
+    insert: 'Sisipkan',
     isEditing: 'sedang mengedit',
     item: 'Item',
     items: 'item',

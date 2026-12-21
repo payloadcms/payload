@@ -152,6 +152,16 @@ describe('i18n', () => {
     )
   })
 
+  test('should translate the insert button of the blocks drawer', async () => {
+    // set language to Spanish
+    await setUserLanguage('es')
+
+    await page.goto(collection1URL.create)
+    await page.locator('#field-i18nBlocks > .blocks-field__drawer-toggler').click()
+
+    await expect(page.locator('.drawer__header__actions button')).toHaveText('Insertar')
+  })
+
   describe('i18n labels', () => {
     test('should show translated document field label', async () => {
       // set language to Spanish

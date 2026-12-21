@@ -425,6 +425,7 @@ export const frTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Masquer la barre latérale',
     import: 'Importation',
     increment: 'Incrément',
+    insert: 'Insérer',
     isEditing: 'est en train de modifier',
     item: 'Article',
     items: 'articles',

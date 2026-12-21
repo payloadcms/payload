@@ -405,6 +405,7 @@ export const myTranslations: DefaultTranslationsObject = {
     hideSidebar: 'ဘေး栏ကိုလှမ်းဖွင့်ပါ',
     import: 'သွင်းကုန်',
     increment: 'တိုးမြှင့်သည်',
+    insert: 'ထည့်သွင်းပါ',
     isEditing: 'ပြင်ဆင်နေသည်',
     item: 'အရာ',
     items: 'အရာများ',
