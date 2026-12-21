@@ -21,7 +21,7 @@ const matches = (search: string, text: string, pattern = transform(search)) =>
   new RegExp(pattern, 'iu').test(text)
 
 /** The only shape the preset adds: a group of letters, optionally followed by combining marks. */
-const LETTER_GROUP = /^\(\?:\[\p{L}+\]\[\u0300-\u036f\]\*\)$/u
+const LETTER_GROUP = /^\(\?:\[\p{L}+\]\(\?-i:\[\u0300-\u036f\]\)\*\)$/u
 
 /** Every Unicode scalar value. */
 function* allCharacters() {
@@ -80,22 +80,26 @@ describe('mongooseAccentInsensitive', () => {
 
   it('makes every letter match every other letter with the same base, composed or decomposed', () => {
     const failures: string[] = []
+    let pairs = 0
 
-    for (const [base, letters] of lettersByBase()) {
-      const pattern = transform(base)
+    for (const letters of lettersByBase().values()) {
+      const stored = letters.flatMap((letter) => [letter.normalize('NFC'), letter.normalize('NFD')])
 
-      for (const letter of letters) {
-        const letterPattern = transform(letter)
+      for (const search of letters) {
+        const regExp = new RegExp(`^${transform(search)}$`, 'iu')
 
-        for (const stored of [base, letter, letter.normalize('NFD'), letter.normalize('NFC')]) {
-          if (!matches('', stored, pattern) || !matches('', stored, letterPattern)) {
-            failures.push(`${JSON.stringify(letter)} / ${JSON.stringify(stored)}`)
+        for (const text of stored) {
+          pairs++
+
+          if (!regExp.test(text)) {
+            failures.push(`${JSON.stringify(search)} / ${JSON.stringify(text)}`)
           }
         }
       }
     }
 
     expect(failures).toEqual([])
+    expect(pairs).toBeGreaterThan(60_000)
   })
 
   it('matches partly composed forms of stacked diacritics in either direction', () => {
@@ -125,9 +129,12 @@ describe('mongooseAccentInsensitive', () => {
   })
 
   it('leaves characters without a base letter plus diacritics as typed', () => {
-    for (const text of ['ß', '한국', 'が', '2-1 #']) {
+    for (const text of ['한국', 'が', '2-1 #']) {
       expect(transform(text)).toBe(escapeRegExp(text))
     }
+    // `ß` is a base letter without precomposed variants: it matches itself, with or without marks.
+    expect(matches('ß', 'ß\u0301')).toBe(true)
+    expect(matches('ß', 'ss')).toBe(false)
     // `ø` and `æ` are base letters of their own: `ǿ` and `ǽ` decompose to them plus diacritics.
     expect(matches('ø', 'ǿ')).toBe(true)
     expect(matches('æ', 'ǽ')).toBe(true)
@@ -135,9 +142,18 @@ describe('mongooseAccentInsensitive', () => {
     expect(matches('ae', 'æ')).toBe(false)
   })
 
-  it('ignores diacritics typed on letters without precomposed variants', () => {
+  it('ignores diacritics on letters without precomposed variants, in both directions', () => {
     expect(matches('q\u0301x', 'qx')).toBe(true)
+    expect(matches('qx', 'q\u0301x')).toBe(true)
     expect(matches('q\u0301x', 'q\u0301x')).toBe(true)
+  })
+
+  it('does not let case-insensitive matching turn ignored marks into letters', () => {
+    // Under the `i` option, U+0345 folds to Greek iota.
+    expect(matches('ab', 'a\u03b9b')).toBe(false)
+    expect(matches('ab', 'a\u0399b')).toBe(false)
+    expect(matches('ab', 'a\u0345b')).toBe(true)
+    expect(matches('ab', 'A\u0301B')).toBe(true)
   })
 
   it('keeps the escaped input literal', () => {
@@ -180,9 +196,18 @@ describe('mongooseAccentInsensitive', () => {
         expect(new RegExp(pattern, 'iu').test(value)).toBe(true)
       }
     }
-    // The largest group takes 184 bytes, so any 89 letters still fit.
-    expect(transform('o'.repeat(89))).not.toBe('o'.repeat(89))
+    // The largest group takes 190 bytes, so any 86 letters still fit.
+    expect(transform('o'.repeat(86))).not.toBe('o'.repeat(86))
     expect(transform('o'.repeat(4096))).toBe('o'.repeat(4096))
+  })
+
+  it('builds the pattern in linear time when many marks follow a letter', () => {
+    // Canonical reordering of these marks takes seconds; the preset never normalizes them.
+    const value = `e${'\u0301'.repeat(40_000)}${'\u0323'.repeat(40_000)}`
+    const started = performance.now()
+
+    expect(matches(value, 'e')).toBe(true)
+    expect(performance.now() - started).toBeLessThan(200)
   })
 
   it('matches in linear time on adversarial input', () => {

@@ -7,7 +7,11 @@ const HANDLER_NAME = 'mongoose-accent-insensitive'
 /** Combining Diacritical Marks block, the diacritics this preset ignores. */
 const COMBINING_MARK = /^[\u0300-\u036f]$/
 const COMBINING_MARKS = /[\u0300-\u036f]/g
-const OPTIONAL_MARKS = '[\u0300-\u036f]*'
+/**
+ * Optional combining marks, matched case-sensitively: MongoDB applies the `i` option, under which
+ * U+0345 in this block also matches Greek iota (`ι`, `Ι`), so `ab` would match `aιb`.
+ */
+const OPTIONAL_MARKS = '(?-i:[\u0300-\u036f])*'
 const LETTER = /^\p{L}$/u
 
 /**
@@ -18,10 +22,9 @@ const LETTER = /^\p{L}$/u
 const MAX_PATTERN_BYTES = 16_384
 
 /**
- * Base letter of a letter, optionally followed by combining marks: its canonical decomposition without
- * diacritics, lowercase. `undefined` when that is not a single letter, such as for Hangul syllables or
- * kana with a voicing mark, whose decompositions use characters outside the Combining Diacritical
- * Marks block.
+ * Base letter of a letter: its canonical decomposition without diacritics, lowercase. `undefined` when
+ * that is not a single letter, such as for Hangul syllables or kana with a voicing mark, whose
+ * decompositions use characters outside the Combining Diacritical Marks block.
  */
 export const baseLetter = (text: string): string | undefined => {
   const base = text.normalize('NFD').replace(COMBINING_MARKS, '')
@@ -103,12 +106,16 @@ const getGroupsByBase = (): Map<string, string> => {
   return groupsByBase
 }
 
-/** Pattern for a typed letter and the combining marks typed after it. */
-const letterPattern = (char: string, marks: string): string => {
-  const base = baseLetter(char + marks)
+/**
+ * Pattern for a typed letter, or `undefined` when it has no base letter. Combining marks typed after
+ * the letter are left out: the group already accepts any of them. Only the letter is normalized, never
+ * the marks, because canonical reordering of a long run of marks takes quadratic time.
+ */
+const letterPattern = (char: string): string | undefined => {
+  const base = baseLetter(char)
 
   if (!base) {
-    return escapeRegExp(char + marks)
+    return undefined
   }
 
   const group = getGroupsByBase().get(base)
@@ -117,11 +124,7 @@ const letterPattern = (char: string, marks: string): string => {
     return group
   }
 
-  if (!marks) {
-    return char
-  }
-
-  // A letter without precomposed variants, typed with diacritics, such as `q` + U+0301.
+  // A letter without precomposed variants, such as `q`, still matches when stored with diacritics.
   const members = new Set<string>()
   addCaseVariants(members, base)
   addCaseVariants(members, char)
@@ -168,7 +171,8 @@ export const mongooseAccentInsensitive = (): MongooseOperatorHandler => {
           next++
         }
 
-        result += LETTER.test(char) ? letterPattern(char, marks) : escapeRegExp(char + marks)
+        result +=
+          (LETTER.test(char) ? letterPattern(char) : undefined) ?? escapeRegExp(char + marks)
         index = next
 
         // A UTF-16 code unit takes at least one UTF-8 byte, so this stops early on long values.

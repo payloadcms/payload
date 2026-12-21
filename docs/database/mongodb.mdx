@@ -129,8 +129,9 @@ List `mongooseAccentInsensitive()` before handlers that change the pattern. It b
 ### Limitations
 
 - Handlers only apply where the adapter builds a `$regex`: `contains`, `like`, and `not_like`. A handler without `fieldTypes` also runs for these operators on other field types, including JSON and rich text; the accent-insensitive preset is limited to `text` and `textarea`.
-- `mongooseAccentInsensitive()` derives its letter groups from the Unicode data of the Node.js runtime when the adapter is configured, which takes about 50 ms once. Letters that are not a base letter plus diacritics keep their identity: `ø` matches `ǿ` but not `o`, and `ß` or Hangul match only as typed. Marks outside U+0300–U+036F, such as the Japanese voicing mark, are not ignored.
-- A search whose pattern would exceed 16 KiB keeps the default pattern. MongoDB rejects regular expressions longer than 32,764 bytes, and the margin leaves room for handlers listed after the preset. Any `contains` value or `like` word of up to 89 letters fits.
+- `mongooseAccentInsensitive()` derives its letter groups from the Unicode data of the Node.js runtime when the adapter is configured, which takes about 50 ms once. Letters that are not a base letter plus diacritics keep their identity: `ø` matches `ǿ` but not `o`, `ß` does not match `ss`, and Hangul matches only as typed. Marks outside U+0300–U+036F, such as the Japanese voicing mark, are not ignored.
+- The preset matches combining marks case-sensitively with the inline modifier `(?-i:…)`, so that U+0345 does not match Greek iota under the `i` option. MongoDB supports it; on the [MongoDB-compatible databases](#using-other-mongodb-implementations) above, check that `$regex` accepts it.
+- A search whose pattern would exceed 16 KiB keeps the default pattern. MongoDB rejects regular expressions longer than 32,764 bytes, and the margin leaves room for handlers listed after the preset. Any `contains` value or `like` word of up to 86 letters fits.
 
 ### Indexing
 

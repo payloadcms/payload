@@ -442,6 +442,23 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
       ])
     })
 
+    test('keeps ignored marks case-sensitive and matches bare letters stored with marks', async () => {
+      // Under the `i` option, U+0345 folds to Greek iota; `q` has no precomposed variants.
+      const [plain, iota, markedQ] = await Promise.all(
+        ['Zab', 'Za\u03b9b', 'Zq\u0301x'].map((title) =>
+          payload.create({ collection: 'accent-items', overrideAccess: true, data: { title } }),
+        ),
+      )
+
+      expect(await findIDs(payload, { where: { title: { contains: 'zab' } } })).toEqual([plain!.id])
+      expect(await findIDs(payload, { where: { title: { like: 'za\u03b9b' } } })).toEqual([
+        iota!.id,
+      ])
+      expect(await findIDs(payload, { where: { title: { contains: 'zqx' } } })).toEqual([
+        markedQ!.id,
+      ])
+    })
+
     test('leaves equals exact', async () => {
       expect(await findIDs(payload, { where: { title: { equals: 'Acido' } } })).toHaveLength(0)
     })
