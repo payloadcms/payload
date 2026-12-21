@@ -37,6 +37,11 @@ export const Pages: CollectionConfig = {
               name: 'body',
               type: 'textarea',
             },
+            {
+              name: 'align',
+              type: 'select',
+              options: ['start', 'center'],
+            },
           ],
         },
       ],
