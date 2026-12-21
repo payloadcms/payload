@@ -1,6 +1,9 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
 import crypto from 'crypto'
+import { APIError } from 'payload'
+
+import { MissingPrice } from '../../utilities/errorCodes.js'
 
 type Props = {
   productsSlug: string
@@ -30,33 +33,25 @@ export const beforeChangeCart: (args: Props) => CollectionBeforeChangeHook =
       let subtotal = 0
 
       for (const item of data.items) {
-        if (item.variant) {
-          const id = typeof item.variant === 'object' ? item.variant.id : item.variant
+        const reference = item.variant || item.product
+        const id = typeof reference === 'object' ? reference.id : reference
+        const doc = await req.payload.findByID({
+          id,
+          collection: item.variant ? variantsSlug : productsSlug,
+          depth: 0,
+          select: { [priceField]: true },
+        })
+        const price = doc[priceField]
 
-          const variant = await req.payload.findByID({
-            id,
-            collection: variantsSlug,
-            depth: 0,
-            select: {
-              [priceField]: true,
-            },
+        if (!Number.isFinite(price)) {
+          // @ts-expect-error - translations are not typed in plugins yet
+          throw new APIError(req.t('plugin-ecommerce:priceNotSet'), 400, {
+            code: MissingPrice,
+            codes: [id, data.currency],
           })
-
-          subtotal += variant[priceField] * item.quantity
-        } else {
-          const id = typeof item.product === 'object' ? item.product.id : item.product
-
-          const product = await req.payload.findByID({
-            id,
-            collection: productsSlug,
-            depth: 0,
-            select: {
-              [priceField]: true,
-            },
-          })
-
-          subtotal += product[priceField] * item.quantity
         }
+
+        subtotal += price * item.quantity
       }
 
       data.subtotal = subtotal
