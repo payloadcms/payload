@@ -21,7 +21,6 @@ import { useStepNav } from '../../elements/StepNav/index.js'
 import { RelationshipProvider } from '../../elements/Table/RelationshipProvider/index.js'
 import { TableIdentityProvider } from '../../elements/Table/TableIdentity.js'
 import { ViewDescription } from '../../elements/ViewDescription/index.js'
-import { useControllableState } from '../../hooks/useControllableState.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { DocumentSelectionProvider } from '../../providers/DocumentSelection/index.js'
 import { useListQuery } from '../../providers/ListQuery/index.js'
@@ -72,14 +71,13 @@ export function DefaultListView(props: ListViewClientProps) {
     queryPresetPermissions,
     renderedFilters,
     resolvedFilterOptions,
-    Table: InitialTable,
+    Table,
     viewType,
   } = props
 
   const instanceID = useId()
   const wherePanelID = `list-controls-where-${instanceID}`
 
-  const [Table] = useControllableState(InitialTable)
   const [layout, setLayout] = useState<DocumentLayout>(documentLayout ?? 'table')
 
   const { allowCreate, createNewDrawerSlug, isInDrawer } = useListDrawerContext()
