@@ -79,6 +79,12 @@ export const OperatorHandlerJoinParents: CollectionConfig = {
       collection: [operatorHandlerJoinArticlesSlug, operatorHandlerJoinNotesSlug],
       on: 'parent',
     },
+    {
+      name: 'articles',
+      type: 'join',
+      collection: operatorHandlerJoinArticlesSlug,
+      on: 'parent',
+    },
   ],
   versions: false,
 }
