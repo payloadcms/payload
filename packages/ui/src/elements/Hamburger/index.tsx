@@ -17,19 +17,14 @@ export const Hamburger: React.FC<{
   const { closeIcon = 'x', isActive = false } = props
 
   return (
-    <div className={baseClass}>
+    <div aria-hidden="true" className={baseClass}>
       {!isActive && (
-        <div
-          aria-label={t('general:open')}
-          className={`${baseClass}__open-icon`}
-          title={t('general:open')}
-        >
+        <div className={`${baseClass}__open-icon`} title={t('general:open')}>
           <MenuIcon />
         </div>
       )}
       {isActive && (
         <div
-          aria-label={closeIcon === 'collapse' ? t('general:collapse') : t('general:close')}
           className={`${baseClass}__close-icon`}
           title={closeIcon === 'collapse' ? t('general:collapse') : t('general:close')}
         >
