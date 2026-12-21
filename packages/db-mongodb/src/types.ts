@@ -9,6 +9,7 @@ import type {
   DateField,
   EmailField,
   Field,
+  FlattenedField,
   GroupField,
   JoinField,
   JSONField,
@@ -169,3 +170,33 @@ export type MongooseMigration = {
   down: (args: MigrateDownArgs) => Promise<void>
   up: (args: MigrateUpArgs) => Promise<void>
 } & MigrationData
+
+/** Query operators whose comparison the MongoDB adapter builds as a case-insensitive `$regex`. */
+export type MongooseRegexOperator = 'contains' | 'like' | 'not_like'
+
+export type MongooseOperatorHandlerContext = {
+  /** The field being queried. For a path inside an array, blocks, group or tab, the nested field. */
+  field: FlattenedField
+  operator: MongooseRegexOperator
+  path: string
+  /**
+   * The `$regex` source built so far: the value escaped for a regular expression, then transformed
+   * by earlier matching handlers. Return a pattern that still treats the user's input as literal text.
+   */
+  pattern: string
+  /** The value being matched. `like` and `not_like` pass each space-separated word separately. */
+  value: string
+}
+
+export type MongooseOperatorHandler = {
+  /** Restricts the handler to these Payload field types. Omit to match every field type. */
+  fieldTypes?: FlattenedField['type'][]
+  name: string
+  operators: MongooseRegexOperator[]
+  /** Returns the `$regex` source to use in place of `pattern`. */
+  transformRegex: (context: MongooseOperatorHandlerContext) => string
+}
+
+export type MongooseQueryConfig = {
+  operatorHandlers?: MongooseOperatorHandler[]
+}
