@@ -372,19 +372,28 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
       )
     })
 
-    test('matches a letter typed with marks that NFC only partly composes', async () => {
-      // NFC composes `ệ` and leaves U+0301, which no precomposed letter includes.
-      const search = 'Vie\u0323\u0302\u0301t'
-      const stored = await payload.create({
-        collection: 'accent-items',
-        overrideAccess: true,
-        data: { title: search.normalize('NFC') },
-      })
+    test('matches a partly composed letter typed or stored in any equivalent form', async () => {
+      // `ẹ` + U+0302 + U+0301 is canonically `ệ` + U+0301, `ế` + U+0323, and the NFD sequence.
+      const forms = ['ẹ\u0302\u0301', 'ệ\u0301', 'ế\u0323', 'e\u0323\u0302\u0301']
+      const stored: (number | string)[] = []
 
-      // Accent-insensitive, so the seeded `Việt` values match too.
-      expect((await findIDs(payload, { where: { title: { contains: search } } })).sort()).toEqual(
-        [stored.id, seeded['Việt:NFC'], seeded['Việt:NFD']].sort(),
-      )
+      for (const form of forms) {
+        stored.push(
+          (
+            await payload.create({
+              collection: 'accent-items',
+              overrideAccess: true,
+              data: { title: `Vi${form}tnam` },
+            })
+          ).id,
+        )
+      }
+
+      for (const form of forms) {
+        expect(await findIDs(payload, { where: { title: { contains: `Vi${form}tnam` } } })).toEqual(
+          expect.arrayContaining(stored),
+        )
+      }
     })
 
     test('transforms every word of a multi-word like query', async () => {

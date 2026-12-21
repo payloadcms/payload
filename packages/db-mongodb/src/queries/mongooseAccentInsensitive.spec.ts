@@ -113,13 +113,53 @@ describe('mongooseAccentInsensitive', () => {
     }
   })
 
-  it('reads a letter typed with marks as the letter they compose, keeping the rest', () => {
-    // NFC composes `ệ` and leaves U+0301, which no precomposed letter includes.
-    const search = 'e\u0323\u0302\u0301'
+  it('matches a partly composed letter typed or stored in any equivalent form', () => {
+    // `ẹ` + U+0302 + U+0301 is canonically `ệ` + U+0301, `ế` + U+0323, and the NFD sequence.
+    const forms = ['ẹ\u0302\u0301', 'ệ\u0301', 'ế\u0323', 'e\u0323\u0302\u0301']
 
-    for (const stored of [search.normalize('NFC'), search.normalize('NFD'), 'e']) {
-      expect(matches(search, stored), JSON.stringify(stored)).toBe(true)
+    for (const search of forms) {
+      for (const stored of [...forms, 'e', 'E']) {
+        expect(
+          matches(search, stored),
+          `${JSON.stringify(search)} in ${JSON.stringify(stored)}`,
+        ).toBe(true)
+      }
     }
+  })
+
+  it('matches every precomposed Latin letter in its composed, decomposed and partial forms', () => {
+    const failures: string[] = []
+
+    for (const [start, end] of [
+      [0x00c0, 0x024f],
+      [0x1e00, 0x1eff],
+    ] as const) {
+      for (let codePoint = start; codePoint <= end; codePoint++) {
+        const char = String.fromCodePoint(codePoint)
+        const [base = '', ...marks] = [...char.normalize('NFD')]
+
+        if (marks.length === 0 || !marks.every((mark) => /[\u0300-\u036f]/.test(mark))) {
+          continue
+        }
+
+        // The base composed with each prefix of the marks, followed by the remaining marks.
+        const forms = marks.map(
+          (_, index) =>
+            (base + marks.slice(0, index + 1).join('')).normalize('NFC') +
+            marks.slice(index + 1).join(''),
+        )
+
+        for (const search of [char, char.normalize('NFD'), ...forms]) {
+          for (const stored of [char, char.normalize('NFD'), ...forms, base]) {
+            if (!matches(search, stored)) {
+              failures.push(`${JSON.stringify(search)} in ${JSON.stringify(stored)}`)
+            }
+          }
+        }
+      }
+    }
+
+    expect(failures).toEqual([])
   })
 
   it('rejects a pattern that an earlier handler changed', () => {

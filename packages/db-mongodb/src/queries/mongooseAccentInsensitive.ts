@@ -6,7 +6,6 @@ const HANDLER_NAME = 'mongoose-accent-insensitive'
 
 /** Combining diacritical marks, which follow the base letter in decomposed (NFD) text. */
 const COMBINING_MARK = /^[\u0300-\u036f]$/
-const COMBINING_MARKS = /[\u0300-\u036f]/g
 const LETTER = /^\p{L}$/u
 
 /**
@@ -47,36 +46,55 @@ const addCaseVariants = (members: Set<string>, letter: string): void => {
   }
 }
 
+/** Most combining marks of one letter whose combinations are listed, enough for stacked diacritics. */
+const MAX_MARKS = 4
+
 /**
- * Pattern for one letter, or `undefined` when it stays as typed: an unaccented letter without
- * variants, or a letter that does not decompose to a single base letter plus marks (such as `ß`).
+ * Pattern for a typed letter and the combining marks typed after it, or `undefined` when they stay as
+ * typed: an unaccented letter without variants, or a letter that does not decompose to a base letter
+ * plus combining marks (such as `ß` or Hangul).
  *
- * The group matches the letter itself, its case variants, its base letter and the listed variants,
- * each optionally followed by combining marks. The class holds letters only, which are literal inside
- * a character class, and is disjoint from the combining-mark class after it, so matching stays
- * linear. The non-capturing group makes a quantifier added by a later handler apply to the whole
- * letter.
+ * The group matches the typed letter, the base letter, its listed variants, and every precomposed
+ * letter formed by the base and a subset of the marks, such as `ẹ`, `ê` and `ệ` for `e` + U+0323 +
+ * U+0302, so stored text matches in any canonically equivalent form. Combining marks may follow. The
+ * class holds letters only, which are literal inside a character class, and is disjoint from the
+ * combining-mark class after it, so matching stays linear. The non-capturing group makes a quantifier
+ * added by a later handler apply to the whole letter.
  */
-const letterPattern = (letter: string): string | undefined => {
-  if (!LETTER.test(letter)) {
+const letterPattern = (char: string, typedMarks: string): string | undefined => {
+  if (!LETTER.test(char)) {
     return undefined
   }
 
-  const base = letter.normalize('NFD').replace(COMBINING_MARKS, '').toLowerCase()
-  const variants = VARIANTS[base]
+  const [base = '', ...marks] = [...(char + typedMarks).normalize('NFD')]
 
-  if (!variants && (base === letter.toLowerCase() || !LETTER.test(base))) {
+  if (!LETTER.test(base) || !marks.every((mark) => COMBINING_MARK.test(mark))) {
+    return undefined
+  }
+
+  const composedForms: string[] = []
+  const combinable = marks.slice(0, MAX_MARKS)
+
+  for (let subset = 1; subset < 1 << combinable.length; subset++) {
+    const selected = combinable.filter((_, index) => subset & (1 << index)).join('')
+    const composed = (base + selected).normalize('NFC')
+
+    if ([...composed].length === 1) {
+      composedForms.push(composed)
+    }
+  }
+
+  const variants = VARIANTS[base.toLowerCase()]
+
+  if (!variants && composedForms.length === 0) {
     return undefined
   }
 
   const members = new Set<string>()
 
-  for (const variant of variants ?? base) {
-    addCaseVariants(members, variant)
+  for (const letter of [...(variants ?? base), ...composedForms, char]) {
+    addCaseVariants(members, letter)
   }
-  // The letter itself and its composed equivalent, such as `ά` (U+1F71) and `ά` (U+03AC).
-  addCaseVariants(members, letter)
-  addCaseVariants(members, letter.normalize('NFC'))
 
   return `(?:[${[...members].join('')}][\u0300-\u036f]*)`
 }
@@ -119,11 +137,7 @@ export const mongooseAccentInsensitive = (): MongooseOperatorHandler => ({
         next++
       }
 
-      // A letter typed with combining marks is read as the letter they compose; marks NFC cannot
-      // compose into it remain after it and are matched by the group's combining-mark class.
-      const letter = marks ? [...(char + marks).normalize('NFC')][0]! : char
-
-      result += letterPattern(letter) ?? escapeRegExp(char + marks)
+      result += letterPattern(char, marks) ?? escapeRegExp(char + marks)
       index = next
     }
 
