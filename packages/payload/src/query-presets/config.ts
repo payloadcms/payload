@@ -57,7 +57,7 @@ export const getQueryPresetsConfig = (config: Config): CollectionConfig => ({
               Field: '@payloadcms/ui#QueryPresetsGroupByField',
             },
           },
-          label: 'Group By',
+          label: ({ t }) => t('general:groupBy'),
         },
         {
           name: 'columns',
@@ -68,6 +68,7 @@ export const getQueryPresetsConfig = (config: Config): CollectionConfig => ({
               Field: '@payloadcms/ui#QueryPresetsColumnField',
             },
           },
+          label: ({ t }) => t('general:columns'),
           validate: (value) => {
             if (value) {
               try {
@@ -107,7 +108,7 @@ export const getQueryPresetsConfig = (config: Config): CollectionConfig => ({
           },
         ],
       },
-      label: 'Filters',
+      label: ({ t }) => t('general:filters'),
     },
     {
       name: 'accessHeading',
@@ -127,7 +128,8 @@ export const getQueryPresetsConfig = (config: Config): CollectionConfig => ({
       name: 'isShared',
       type: 'checkbox',
       defaultValue: false,
-      validate: (isShared, { data }) => {
+      label: ({ t }) => t('general:isShared'),
+      validate: (isShared, { data, req }) => {
         const typedData = data as QueryPreset
 
         // ensure the `isShared` is only true if all constraints are 'onlyMe'
@@ -137,7 +139,7 @@ export const getQueryPresetsConfig = (config: Config): CollectionConfig => ({
           )
 
           if (!isShared && someOperationsAreShared) {
-            return 'If any constraint is not "onlyMe", the preset must be shared'
+            return req.t('validation:presetMustBeShared')
           }
         }
 
