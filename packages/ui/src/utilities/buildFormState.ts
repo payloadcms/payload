@@ -7,7 +7,7 @@ import type {
   ServerFunction,
 } from 'payload'
 
-import { canAccessAdmin, formatErrors, UnauthorizedError } from 'payload'
+import { formatErrors, UnauthorizedError } from 'payload'
 import { getSelectMode, reduceFieldsToValues } from 'payload/shared'
 
 import { fieldSchemasToFormState } from '../forms/fieldSchemasToFormState/index.js'
@@ -64,7 +64,6 @@ export const buildFormStateHandler: ServerFunction<
   const { req } = args
 
   try {
-    await canAccessAdmin({ req })
     const res = await buildFormState(args)
 
     return res

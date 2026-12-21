@@ -97,6 +97,7 @@ export interface Config {
     regression2: Regression2;
     hooks: Hook;
     'auth-collection': AuthCollection;
+    'owned-documents': OwnedDocument;
     'read-restricted': ReadRestricted;
     'differentiated-trash': DifferentiatedTrash;
     'restricted-trash': RestrictedTrash;
@@ -153,6 +154,7 @@ export interface Config {
     regression2: Regression2Select<false> | Regression2Select<true>;
     hooks: HooksSelect<false> | HooksSelect<true>;
     'auth-collection': AuthCollectionSelect<false> | AuthCollectionSelect<true>;
+    'owned-documents': OwnedDocumentsSelect<false> | OwnedDocumentsSelect<true>;
     'read-restricted': ReadRestrictedSelect<false> | ReadRestrictedSelect<true>;
     'differentiated-trash': DifferentiatedTrashSelect<false> | DifferentiatedTrashSelect<true>;
     'restricted-trash': RestrictedTrashSelect<false> | RestrictedTrashSelect<true>;
@@ -650,6 +652,29 @@ export interface BlocksFieldAccess {
       | null;
     tabReadOnlyBlockRefs?: Titleblock[] | null;
   };
+  blockTypeRows?:
+    | (
+        | {
+            value?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'lockedValueBlock';
+          }
+        | {
+            value?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'openValueBlock';
+          }
+      )[]
+    | null;
+  arrayRowsWithBlockType?:
+    | {
+        blockType?: string | null;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -962,6 +987,44 @@ export interface AuthCollection {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owned-documents".
+ */
+export interface OwnedDocument {
+  id: string;
+  owner?: string | null;
+  ownerNotes?: string | null;
+  details?: {
+    ownerNotes?: string | null;
+  };
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "read-restricted".
  */
 export interface ReadRestricted {
@@ -1260,6 +1323,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'auth-collection';
         value: string | AuthCollection;
+      } | null)
+    | ({
+        relationTo: 'owned-documents';
+        value: string | OwnedDocument;
       } | null)
     | ({
         relationTo: 'read-restricted';
@@ -1701,6 +1768,31 @@ export interface BlocksFieldAccessSelect<T extends boolean = true> {
             };
         tabReadOnlyBlockRefs?: T | {};
       };
+  blockTypeRows?:
+    | T
+    | {
+        lockedValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+        openValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  arrayRowsWithBlockType?:
+    | T
+    | {
+        blockType?: T;
+        value?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1871,6 +1963,23 @@ export interface AuthCollectionSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owned-documents_select".
+ */
+export interface OwnedDocumentsSelect<T extends boolean = true> {
+  owner?: T;
+  ownerNotes?: T;
+  details?:
+    | T
+    | {
+        ownerNotes?: T;
+      };
+  content?: T;
+  metadata?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
