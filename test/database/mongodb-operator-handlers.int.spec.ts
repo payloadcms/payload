@@ -407,12 +407,39 @@ test.suite('mongodb operator handlers', { db: (adapter) => adapter.startsWith('m
       expect(await findIDs(payload, { where: { title: { contains: 'C(a' } } })).toHaveLength(0)
     })
 
-    test('accepts the longest value it transforms, with the largest letter classes', async () => {
-      for (const letter of ['u', 'Ü']) {
-        await expect(
-          findIDs(payload, { where: { title: { contains: letter.repeat(256) } } }),
-        ).resolves.toEqual([])
+    test('keeps queries valid for long values, whether transformed or not', async () => {
+      // 80 letters fit the 16 KiB limit with the largest groups; 4096 fall back to the default.
+      for (const value of ['o'.repeat(80), 'Ö'.repeat(80), 'o'.repeat(4096)]) {
+        await expect(findIDs(payload, { where: { title: { contains: value } } })).resolves.toEqual(
+          [],
+        )
       }
+    })
+
+    test('matches stacked diacritics and singleton equivalents on MongoDB', async () => {
+      const titles = ['Vie\u0323\u0323\u0323\u0323\u0302t'.normalize('NFC'), 'Lab \u8c48']
+      const ids: (number | string)[] = []
+
+      for (const title of titles) {
+        ids.push(
+          (
+            await payload.create({
+              collection: 'accent-items',
+              overrideAccess: true,
+              data: { title },
+            })
+          ).id,
+        )
+      }
+
+      expect(
+        await findIDs(payload, {
+          where: { title: { contains: 'Vie\u0323\u0323\u0323\u0323\u0302t' } },
+        }),
+      ).toContain(ids[0])
+      expect(await findIDs(payload, { where: { title: { contains: 'lab \uf900' } } })).toEqual([
+        ids[1],
+      ])
     })
 
     test('leaves equals exact', async () => {

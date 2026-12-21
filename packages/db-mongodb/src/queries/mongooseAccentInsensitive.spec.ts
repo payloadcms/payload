@@ -3,7 +3,7 @@ import type { FlattenedField } from 'payload'
 import { escapeRegExp } from 'payload'
 import { describe, expect, it } from 'vitest'
 
-import { mongooseAccentInsensitive, VARIANTS } from './mongooseAccentInsensitive.js'
+import { baseLetter, mongooseAccentInsensitive } from './mongooseAccentInsensitive.js'
 
 const field = { name: 'title', type: 'text' } as FlattenedField
 
@@ -21,20 +21,34 @@ const matches = (search: string, text: string, pattern = transform(search)) =>
   new RegExp(pattern, 'iu').test(text)
 
 /** The only shape the preset adds: a group of letters, optionally followed by combining marks. */
-const EXPANDED_LETTER = /^\(\?:\[\p{L}+\]\[\u0300-\u036f\]\*\)$/u
+const LETTER_GROUP = /^\(\?:\[\p{L}+\]\[\u0300-\u036f\]\*\)$/u
+
+/** Every Unicode scalar value. */
+function* allCharacters() {
+  for (let codePoint = 0; codePoint <= 0x10ffff; codePoint++) {
+    if (codePoint < 0xd800 || codePoint > 0xdfff) {
+      yield String.fromCodePoint(codePoint)
+    }
+  }
+}
+
+/** Letters by base letter, for letters whose canonical decomposition differs from themselves. */
+const lettersByBase = () => {
+  const groups = new Map<string, string[]>()
+
+  for (const char of allCharacters()) {
+    const base = /^\p{L}$/u.test(char) && char.normalize('NFD') !== char && baseLetter(char)
+
+    if (base) {
+      groups.set(base, [...(groups.get(base) ?? [base]), char])
+    }
+  }
+
+  return groups
+}
 
 describe('mongooseAccentInsensitive', () => {
-  it('lists only variants that decompose to their base letter', () => {
-    for (const [letter, variants] of Object.entries(VARIANTS)) {
-      for (const variant of variants) {
-        if (variant !== 'ø') {
-          expect(variant.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).toBe(letter)
-        }
-      }
-    }
-  })
-
-  it('matches accented and unaccented text in both directions', () => {
+  it('matches accented and unaccented text in both directions, in any case', () => {
     expect(matches('silvia', 'Sílvia')).toBe(true)
     expect(matches('Sílvia', 'Silvia')).toBe(true)
     expect(matches('SILVIA', 'sílvia')).toBe(true)
@@ -42,43 +56,21 @@ describe('mongooseAccentInsensitive', () => {
     expect(matches('silvia', 'Silvio')).toBe(false)
   })
 
-  it('matches composed and decomposed (NFD) text for searches in either form', () => {
-    const composed = 'Graduação'
-    const decomposed = composed.normalize('NFD')
-
-    for (const search of ['graduacao', composed, decomposed]) {
-      expect(matches(search, composed)).toBe(true)
-      expect(matches(search, decomposed)).toBe(true)
-    }
-  })
-
   it('makes every character match itself, adding only letter groups', () => {
     const failures: string[] = []
 
-    for (let codePoint = 0; codePoint <= 0xffff; codePoint++) {
-      if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
+    for (const char of allCharacters()) {
+      const codePoint = char.codePointAt(0)!
+
+      // Every BMP character, and every letter elsewhere.
+      if (codePoint > 0xffff && !/^\p{L}$/u.test(char)) {
         continue
       }
 
-      const char = String.fromCodePoint(codePoint)
       const pattern = transform(char)
-      const wellFormed = pattern === escapeRegExp(char) || EXPANDED_LETTER.test(pattern)
-      let regex: RegExp | undefined
+      const wellFormed = pattern === escapeRegExp(char) || LETTER_GROUP.test(pattern)
 
-      try {
-        regex = new RegExp(pattern, 'iu')
-      } catch {
-        // Reported below.
-      }
-
-      // A letter that decomposes to a letter plus marks in the handled range also matches both forms.
-      const decomposable = /^\p{L}[\u0300-\u036f]+$/u.test(char.normalize('NFD'))
-
-      if (
-        !wellFormed ||
-        !regex?.test(char) ||
-        (decomposable && (!regex.test(char.normalize('NFC')) || !regex.test(char.normalize('NFD'))))
-      ) {
+      if (!wellFormed || !new RegExp(pattern, 'iu').test(char)) {
         failures.push(`U+${codePoint.toString(16).padStart(4, '0')}`)
       }
     }
@@ -86,18 +78,66 @@ describe('mongooseAccentInsensitive', () => {
     expect(failures).toEqual([])
   })
 
-  it('leaves characters without a single base letter literal', () => {
-    expect(transform('ß')).toBe('ß')
-    expect(transform('æ')).toBe('æ')
-    expect(transform('한국')).toBe('한국')
-    expect(transform('b2-b')).toBe('b2-b')
+  it('makes every letter match every other letter with the same base, composed or decomposed', () => {
+    const failures: string[] = []
+
+    for (const [base, letters] of lettersByBase()) {
+      const pattern = transform(base)
+
+      for (const letter of letters) {
+        const letterPattern = transform(letter)
+
+        for (const stored of [base, letter, letter.normalize('NFD'), letter.normalize('NFC')]) {
+          if (!matches('', stored, pattern) || !matches('', stored, letterPattern)) {
+            failures.push(`${JSON.stringify(letter)} / ${JSON.stringify(stored)}`)
+          }
+        }
+      }
+    }
+
+    expect(failures).toEqual([])
   })
 
-  it('keeps a combining mark that follows a literal character', () => {
-    const search = 'q\u0301x'
+  it('matches partly composed forms of stacked diacritics in either direction', () => {
+    // Canonically equivalent: `ẹ` + U+0302 + U+0301, `ệ` + U+0301, `ế` + U+0323, and NFD.
+    const forms = ['ẹ\u0302\u0301', 'ệ\u0301', 'ế\u0323', 'e\u0323\u0302\u0301']
+    // NFC of `e` + four U+0323 + U+0302 is `ệ` + three U+0323.
+    const manyMarks = 'e\u0323\u0323\u0323\u0323\u0302'
 
-    expect(matches(search, search)).toBe(true)
-    expect(matches(search, 'qx')).toBe(false)
+    for (const search of [...forms, manyMarks]) {
+      for (const stored of [...forms, manyMarks, manyMarks.normalize('NFC'), 'e']) {
+        expect(matches(search, stored)).toBe(true)
+      }
+    }
+  })
+
+  it('matches singleton canonical equivalents in both directions', () => {
+    for (const [a, b] of [
+      ['\uf900', '\u8c48'],
+      ['\u2126', '\u03a9'],
+      ['\u212a', 'K'],
+      ['\u212b', '\u00c5'],
+      ['\u1f71', '\u03ac'],
+    ] as const) {
+      expect(matches(a, b)).toBe(true)
+      expect(matches(b, a)).toBe(true)
+    }
+  })
+
+  it('leaves characters without a base letter plus diacritics as typed', () => {
+    for (const text of ['ß', '한국', 'が', '2-1 #']) {
+      expect(transform(text)).toBe(escapeRegExp(text))
+    }
+    // `ø` and `æ` are base letters of their own: `ǿ` and `ǽ` decompose to them plus diacritics.
+    expect(matches('ø', 'ǿ')).toBe(true)
+    expect(matches('æ', 'ǽ')).toBe(true)
+    expect(matches('o', 'ø')).toBe(false)
+    expect(matches('ae', 'æ')).toBe(false)
+  })
+
+  it('ignores diacritics typed on letters without precomposed variants', () => {
+    expect(matches('q\u0301x', 'qx')).toBe(true)
+    expect(matches('q\u0301x', 'q\u0301x')).toBe(true)
   })
 
   it('keeps the escaped input literal', () => {
@@ -111,55 +151,6 @@ describe('mongooseAccentInsensitive', () => {
       expect(matches(search, text)).toBe(false)
       expect(matches(search, search)).toBe(true)
     }
-  })
-
-  it('matches a partly composed letter typed or stored in any equivalent form', () => {
-    // `ẹ` + U+0302 + U+0301 is canonically `ệ` + U+0301, `ế` + U+0323, and the NFD sequence.
-    const forms = ['ẹ\u0302\u0301', 'ệ\u0301', 'ế\u0323', 'e\u0323\u0302\u0301']
-
-    for (const search of forms) {
-      for (const stored of [...forms, 'e', 'E']) {
-        expect(
-          matches(search, stored),
-          `${JSON.stringify(search)} in ${JSON.stringify(stored)}`,
-        ).toBe(true)
-      }
-    }
-  })
-
-  it('matches every precomposed Latin letter in its composed, decomposed and partial forms', () => {
-    const failures: string[] = []
-
-    for (const [start, end] of [
-      [0x00c0, 0x024f],
-      [0x1e00, 0x1eff],
-    ] as const) {
-      for (let codePoint = start; codePoint <= end; codePoint++) {
-        const char = String.fromCodePoint(codePoint)
-        const [base = '', ...marks] = [...char.normalize('NFD')]
-
-        if (marks.length === 0 || !marks.every((mark) => /[\u0300-\u036f]/.test(mark))) {
-          continue
-        }
-
-        // The base composed with each prefix of the marks, followed by the remaining marks.
-        const forms = marks.map(
-          (_, index) =>
-            (base + marks.slice(0, index + 1).join('')).normalize('NFC') +
-            marks.slice(index + 1).join(''),
-        )
-
-        for (const search of [char, char.normalize('NFD'), ...forms]) {
-          for (const stored of [char, char.normalize('NFD'), ...forms, base]) {
-            if (!matches(search, stored)) {
-              failures.push(`${JSON.stringify(search)} in ${JSON.stringify(stored)}`)
-            }
-          }
-        }
-      }
-    }
-
-    expect(failures).toEqual([])
   })
 
   it('rejects a pattern that an earlier handler changed', () => {
@@ -179,19 +170,29 @@ describe('mongooseAccentInsensitive', () => {
     expect(repeated.test('Cafés')).toBe(false)
   })
 
-  it('keeps the pattern for values longer than 256 characters', () => {
-    const long = 'a'.repeat(257)
+  it('keeps every pattern within 16 KiB, falling back to the default pattern', () => {
+    for (const letter of ['o', 'Ö', 'ω', 'x']) {
+      for (const length of [1, 64, 256, 4096]) {
+        const value = letter.repeat(length)
+        const pattern = transform(value)
 
-    expect(transform(long)).toBe(long)
-    expect(transform('a'.repeat(256))).not.toBe('a'.repeat(256))
+        expect(new TextEncoder().encode(pattern).length).toBeLessThanOrEqual(16_384)
+        expect(new RegExp(pattern, 'iu').test(value)).toBe(true)
+      }
+    }
+    // The largest group takes 184 bytes, so any 89 letters still fit.
+    expect(transform('o'.repeat(89))).not.toBe('o'.repeat(89))
+    expect(transform('o'.repeat(4096))).toBe('o'.repeat(4096))
   })
 
   it('matches in linear time on adversarial input', () => {
-    const regex = new RegExp(transform('a'.repeat(256)), 'iu')
+    const value = 'a'.repeat(80)
+    const pattern = transform(value)
     const text = `${'a\u0301'.repeat(20_000)}!`
     const started = performance.now()
 
-    regex.test(text)
+    expect(pattern).not.toBe(value)
+    new RegExp(pattern, 'iu').test(text)
 
     expect(performance.now() - started).toBeLessThan(1000)
   })

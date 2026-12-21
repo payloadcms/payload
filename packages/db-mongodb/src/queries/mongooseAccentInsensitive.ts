@@ -4,38 +4,36 @@ import type { MongooseOperatorHandler } from '../types.js'
 
 const HANDLER_NAME = 'mongoose-accent-insensitive'
 
-/** Combining diacritical marks, which follow the base letter in decomposed (NFD) text. */
+/** Combining Diacritical Marks block, the diacritics this preset ignores. */
 const COMBINING_MARK = /^[\u0300-\u036f]$/
+const COMBINING_MARKS = /[\u0300-\u036f]/g
+const OPTIONAL_MARKS = '[\u0300-\u036f]*'
 const LETTER = /^\p{L}$/u
 
 /**
- * Accented variants of each base letter. Every variant decomposes (NFD) to the base letter followed
- * by combining marks, except `ø`, which has no decomposition and is listed so `o` matches it.
+ * Longest pattern the preset builds, in UTF-8 bytes. MongoDB rejects regular expressions longer than
+ * 32,764 bytes; the margin leaves room for handlers listed after this one. Longer searches keep the
+ * default pattern.
  */
-export const VARIANTS: Readonly<Record<string, string>> = {
-  a: 'aàáâãäåāăąǎ',
-  c: 'cçćĉċč',
-  d: 'dď',
-  e: 'eèéêëēĕėęě',
-  g: 'gĝğġģ',
-  h: 'hĥ',
-  i: 'iìíîïĩīĭįǐ',
-  j: 'jĵ',
-  k: 'kķ',
-  l: 'lĺļľ',
-  n: 'nñńņň',
-  o: 'oòóôõöøōŏőǒ',
-  r: 'rŕŗř',
-  s: 'sśŝşšș',
-  t: 'tţťț',
-  u: 'uùúûüũūŭůűųǔ',
-  w: 'wŵ',
-  y: 'yýÿŷ',
-  z: 'zźżž',
-}
+const MAX_PATTERN_BYTES = 16_384
 
-/** Longer values keep the default pattern, well within MongoDB's regular expression size limit. */
-const MAX_VALUE_LENGTH = 256
+/**
+ * Base letter of a letter, optionally followed by combining marks: its canonical decomposition without
+ * diacritics, lowercase. `undefined` when that is not a single letter, such as for Hangul syllables or
+ * kana with a voicing mark, whose decompositions use characters outside the Combining Diacritical
+ * Marks block.
+ */
+export const baseLetter = (text: string): string | undefined => {
+  const base = text.normalize('NFD').replace(COMBINING_MARKS, '')
+
+  if (!LETTER.test(base)) {
+    return undefined
+  }
+
+  const lower = base.toLowerCase()
+
+  return LETTER.test(lower) ? lower : base
+}
 
 /** Adds a letter and its single-code-point case variants to a character class. */
 const addCaseVariants = (members: Set<string>, letter: string): void => {
@@ -46,101 +44,140 @@ const addCaseVariants = (members: Set<string>, letter: string): void => {
   }
 }
 
-/** Most combining marks of one letter whose combinations are listed, enough for stacked diacritics. */
-const MAX_MARKS = 4
+/**
+ * Group matching any of the letters, each optionally followed by combining marks. The class holds
+ * letters only, which are literal inside a character class, and is disjoint from the combining-mark
+ * class after it, so matching stays linear. The non-capturing group makes a quantifier added by a
+ * later handler apply to the whole letter.
+ */
+const letterGroup = (members: Set<string>): string =>
+  `(?:[${[...members].join('')}]${OPTIONAL_MARKS})`
+
+let groupsByBase: Map<string, string> | undefined
 
 /**
- * Pattern for a typed letter and the combining marks typed after it, or `undefined` when they stay as
- * typed: an unaccented letter without variants, or a letter that does not decompose to a base letter
- * plus combining marks (such as `ß` or Hangul).
- *
- * The group matches the typed letter, the base letter, its listed variants, and every precomposed
- * letter formed by the base and a subset of the marks, such as `ẹ`, `ê` and `ệ` for `e` + U+0323 +
- * U+0302, so stored text matches in any canonically equivalent form. Combining marks may follow. The
- * class holds letters only, which are literal inside a character class, and is disjoint from the
- * combining-mark class after it, so matching stays linear. The non-capturing group makes a quantifier
- * added by a later handler apply to the whole letter.
+ * Letter groups by base letter, built once from the runtime's Unicode data (about 50 ms), when the
+ * preset is created, so no search pays for it:
+ * every letter whose canonical decomposition differs from itself joins the group of its base letter,
+ * together with the base letter and the case variants of both. Deriving the groups from Unicode,
+ * rather than from a hand-written table, makes every letter with the same base match every other,
+ * including singleton equivalents such as `Ω` (U+2126) and `Ω` (U+03A9).
  */
-const letterPattern = (char: string, typedMarks: string): string | undefined => {
-  if (!LETTER.test(char)) {
-    return undefined
+const getGroupsByBase = (): Map<string, string> => {
+  if (groupsByBase) {
+    return groupsByBase
   }
 
-  const [base = '', ...marks] = [...(char + typedMarks).normalize('NFD')]
+  const membersByBase = new Map<string, Set<string>>()
 
-  if (!LETTER.test(base) || !marks.every((mark) => COMBINING_MARK.test(mark))) {
-    return undefined
-  }
-
-  const composedForms: string[] = []
-  const combinable = marks.slice(0, MAX_MARKS)
-
-  for (let subset = 1; subset < 1 << combinable.length; subset++) {
-    const selected = combinable.filter((_, index) => subset & (1 << index)).join('')
-    const composed = (base + selected).normalize('NFC')
-
-    if ([...composed].length === 1) {
-      composedForms.push(composed)
+  for (let codePoint = 0; codePoint <= 0x10ffff; codePoint++) {
+    if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
+      continue
     }
+
+    const char = String.fromCodePoint(codePoint)
+
+    if (!LETTER.test(char) || char.normalize('NFD') === char) {
+      continue
+    }
+
+    const base = baseLetter(char)
+
+    if (!base) {
+      continue
+    }
+
+    let members = membersByBase.get(base)
+
+    if (!members) {
+      members = new Set()
+      addCaseVariants(members, base)
+      membersByBase.set(base, members)
+    }
+
+    addCaseVariants(members, char)
   }
 
-  const variants = VARIANTS[base.toLowerCase()]
+  groupsByBase = new Map([...membersByBase].map(([base, members]) => [base, letterGroup(members)]))
 
-  if (!variants && composedForms.length === 0) {
-    return undefined
+  return groupsByBase
+}
+
+/** Pattern for a typed letter and the combining marks typed after it. */
+const letterPattern = (char: string, marks: string): string => {
+  const base = baseLetter(char + marks)
+
+  if (!base) {
+    return escapeRegExp(char + marks)
   }
 
+  const group = getGroupsByBase().get(base)
+
+  if (group) {
+    return group
+  }
+
+  if (!marks) {
+    return char
+  }
+
+  // A letter without precomposed variants, typed with diacritics, such as `q` + U+0301.
   const members = new Set<string>()
+  addCaseVariants(members, base)
+  addCaseVariants(members, char)
 
-  for (const letter of [...(variants ?? base), ...composedForms, char]) {
-    addCaseVariants(members, letter)
-  }
-
-  return `(?:[${[...members].join('')}][\u0300-\u036f]*)`
+  return letterGroup(members)
 }
 
 /**
  * Makes MongoDB `contains`, `like`, and `not_like` comparisons accent-insensitive for `text` and
- * `textarea` fields, so `cafe` matches `Café` and `CAFÉ`, and text stored decomposed (NFD).
+ * `textarea` fields: letters match when they have the same base letter once canonically decomposed
+ * and stripped of combining diacritical marks (U+0300–U+036F), in any case, whether stored composed
+ * or decomposed. So `cafe` matches `Café` and `CAFÉ`, and `ệ` matches `e`, `é` and `ẹ` + U+0302.
  *
  * The pattern is built from the search value, never by parsing a regular expression: each letter
  * becomes a group and every other character is escaped, so the input stays literal and every
  * character still matches itself. List this handler before any handler that changes the pattern;
  * handlers after it can add regular expression syntax around its letter groups.
  */
-export const mongooseAccentInsensitive = (): MongooseOperatorHandler => ({
-  name: HANDLER_NAME,
-  fieldTypes: ['text', 'textarea'],
-  operators: ['contains', 'like', 'not_like'],
-  transformRegex: ({ pattern, value }) => {
-    if (pattern !== escapeRegExp(value)) {
-      throw new APIError(
-        `Operator handler "${HANDLER_NAME}" must be listed before handlers that change the pattern.`,
-      )
-    }
+export const mongooseAccentInsensitive = (): MongooseOperatorHandler => {
+  getGroupsByBase()
 
-    if (value.length > MAX_VALUE_LENGTH) {
-      return pattern
-    }
-
-    const chars = [...value]
-    let result = ''
-    let index = 0
-
-    while (index < chars.length) {
-      const char = chars[index]!
-      let marks = ''
-      let next = index + 1
-
-      while (next < chars.length && COMBINING_MARK.test(chars[next]!)) {
-        marks += chars[next]
-        next++
+  return {
+    name: HANDLER_NAME,
+    fieldTypes: ['text', 'textarea'],
+    operators: ['contains', 'like', 'not_like'],
+    transformRegex: ({ pattern, value }) => {
+      if (pattern !== escapeRegExp(value)) {
+        throw new APIError(
+          `Operator handler "${HANDLER_NAME}" must be listed before handlers that change the pattern.`,
+        )
       }
 
-      result += letterPattern(char, marks) ?? escapeRegExp(char + marks)
-      index = next
-    }
+      const chars = [...value]
+      let result = ''
+      let index = 0
 
-    return result
-  },
-})
+      while (index < chars.length) {
+        const char = chars[index]!
+        let marks = ''
+        let next = index + 1
+
+        while (next < chars.length && COMBINING_MARK.test(chars[next]!)) {
+          marks += chars[next]
+          next++
+        }
+
+        result += LETTER.test(char) ? letterPattern(char, marks) : escapeRegExp(char + marks)
+        index = next
+
+        // A UTF-16 code unit takes at least one UTF-8 byte, so this stops early on long values.
+        if (result.length > MAX_PATTERN_BYTES) {
+          return pattern
+        }
+      }
+
+      return new TextEncoder().encode(result).length > MAX_PATTERN_BYTES ? pattern : result
+    },
+  }
+}

@@ -87,7 +87,7 @@ The MongoDB adapter builds `contains`, `like`, and `not_like` as case-insensitiv
 
 ### `mongooseAccentInsensitive()`
 
-The `mongooseAccentInsensitive()` preset makes `contains`, `like`, and `not_like` accent-insensitive for `text` and `textarea` fields. Each letter with accented variants becomes a character class that lists them, so `cafe`, `Café`, and `CAFÉ` match each other, including text stored in decomposed (NFD) form:
+The `mongooseAccentInsensitive()` preset makes `contains`, `like`, and `not_like` accent-insensitive for `text` and `textarea` fields. Two letters match when they have the same base letter once canonically decomposed and stripped of combining diacritical marks (U+0300–U+036F), in any case, whether the text is stored composed or decomposed (NFD). So `cafe`, `Café`, and `CAFÉ` match each other, and so do `e`, `é`, and `ệ`:
 
 ```ts
 import {
@@ -129,8 +129,8 @@ List `mongooseAccentInsensitive()` before handlers that change the pattern. It b
 ### Limitations
 
 - Handlers only apply where the adapter builds a `$regex`: `contains`, `like`, and `not_like`. A handler without `fieldTypes` also runs for these operators on other field types, including JSON and rich text; the accent-insensitive preset is limited to `text` and `textarea`.
-- With `mongooseAccentInsensitive()`, an unaccented search letter matches the Latin letters with diacritics it lists (for example `á`, `ç`, `ñ`, `š`, `ü`). An accented search letter matches itself and its base letter, in composed or decomposed form, even when it is not listed, such as `ệ`. Letters that are not a base letter plus a diacritic, such as `ß` or `æ`, match only as typed.
-- Values longer than 256 characters keep the default pattern, to stay well within MongoDB's regular expression size limit.
+- `mongooseAccentInsensitive()` derives its letter groups from the Unicode data of the Node.js runtime when the adapter is configured, which takes about 50 ms once. Letters that are not a base letter plus diacritics keep their identity: `ø` matches `ǿ` but not `o`, and `ß` or Hangul match only as typed. Marks outside U+0300–U+036F, such as the Japanese voicing mark, are not ignored.
+- A search whose pattern would exceed 16 KiB keeps the default pattern. MongoDB rejects regular expressions longer than 32,764 bytes, and the margin leaves room for handlers listed after the preset. Any `contains` value or `like` word of up to 89 letters fits.
 
 ### Indexing
 
