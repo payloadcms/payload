@@ -70,6 +70,24 @@ test.describe('A11y', () => {
     expect.soft(accessibilityScanResults.violations.length).toEqual(0)
   })
 
+  test('Collection API tab - JSON results have valid list markup', async ({}, testInfo) => {
+    await page.goto(postsUrl.list)
+
+    await page.locator('.cell-title a').first().click()
+
+    await page.locator('.doc-tabs__tabs a', { hasText: 'API' }).click()
+
+    await expect(page.locator('.query-inspector__value').first()).toBeVisible()
+
+    const { violations } = await runAxeScan({
+      include: ['.query-inspector__results-wrapper'],
+      page,
+      testInfo,
+    })
+
+    expect(violations.filter(({ id }) => ['list', 'listitem'].includes(id))).toHaveLength(0)
+  })
+
   test.fixme('Account page', async ({}, testInfo) => {
     await page.goto(postsUrl.account)
 

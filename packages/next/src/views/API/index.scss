@@ -95,7 +95,7 @@
       }
     }
 
-    &__results {
+    ul#{&}__results {
       padding-top: calc(var(--base) * 0.5);
       padding-left: calc(var(--base) * 0.5);
       padding-bottom: calc(var(--base) * 0.5);
