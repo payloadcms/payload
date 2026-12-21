@@ -160,6 +160,93 @@ describe('buildSearchParam', () => {
     expect(multiHop).toMatchObject({ path: '_id', value: { $in: ['book-1'] } })
   })
 
+  it('does not treat a join named after a locale as an explicit locale', async () => {
+    const chapterSelects: unknown[] = []
+    const chapterQueries: unknown[] = []
+    const localization = {
+      defaultLocale: 'en',
+      localeCodes: ['en', 'fr'],
+    }
+    const payload = payloadWithModels(
+      {
+        authors: {
+          fields: [{ name: 'name', type: 'text' }] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            find: () => ({
+              lean: () => ({
+                select: async () => [{ _id: 'author-1' }],
+              }),
+            }),
+          },
+        },
+        books: { customIDType: 'text', fields: [] },
+        chapters: {
+          fields: [
+            { name: 'author', type: 'relationship', relationTo: 'authors' },
+            { name: 'title', type: 'text' },
+            {
+              name: 'group',
+              type: 'group',
+              localized: true,
+              flattenedFields: [{ name: 'book', type: 'relationship', relationTo: 'books' }],
+            },
+          ] as FlattenedField[],
+          model: {
+            buildQuery: async ({ where }: { where: unknown }) => where,
+            distinct: async (path: string, query: unknown) => {
+              chapterQueries.push({ path, query })
+              return ['book-1']
+            },
+            find: () => ({
+              lean: () => ({
+                select: async (select: unknown) => {
+                  chapterSelects.push(select)
+                  return [{ _id: 'chapter-1', group: { en: { book: 'book-en' } } }]
+                },
+              }),
+            }),
+          },
+        },
+      },
+      { localization },
+    )
+
+    const singleHop = await buildSearchParam({
+      collectionSlug: 'books',
+      fields: [
+        { name: 'fr', type: 'join', collection: 'chapters', on: 'group.book' },
+      ] as FlattenedField[],
+      incomingPath: 'fr.title',
+      locale: 'en',
+      operator: 'exists',
+      parentIsLocalized: false,
+      payload,
+      val: true,
+    })
+
+    expect(chapterSelects).toEqual([{ _id: true, 'group.en.book': true }])
+    expect(singleHop).toMatchObject({ path: '_id', value: { $in: ['book-en'] } })
+
+    const multiHop = await buildSearchParam({
+      collectionSlug: 'books',
+      fields: [
+        { name: 'fr', type: 'join', collection: 'chapters', on: 'group.book' },
+      ] as FlattenedField[],
+      incomingPath: 'fr.author.name',
+      locale: 'en',
+      operator: 'exists',
+      parentIsLocalized: false,
+      payload,
+      val: true,
+    })
+
+    expect(chapterQueries).toEqual([
+      { path: 'group.en.book', query: { author: { $in: ['author-1'] } } },
+    ])
+    expect(multiHop).toMatchObject({ path: '_id', value: { $in: ['book-1'] } })
+  })
+
   it('matches nested exists through an array relationship with $in', async () => {
     const authorQueries: unknown[] = []
     const result = await buildSearchParam({
