@@ -6,6 +6,8 @@ import type {
   DrizzleOperatorHandlerContext,
   DrizzleResolvedOperator,
 } from '@payloadcms/drizzle'
+import type { RichTextNodes } from '@payloadcms/richtext-lexical'
+import type { SerializedLexicalNode } from '@payloadcms/richtext-lexical/lexical'
 
 import {
   postgresAdapter,
@@ -16,6 +18,8 @@ import {
   vercelPostgresAdapter,
 } from '@payloadcms/db-vercel-postgres'
 import { describe, expect, test } from 'tstyche'
+
+import type { RelationA } from './payload-types.js'
 
 describe('postgres operator handlers - type tests', () => {
   test('postgresAdapter accepts query.operatorHandlers in its Args', () => {
@@ -115,5 +119,13 @@ describe('postgres operator handlers - type tests', () => {
     }
 
     expect<DrizzleOperatorHandler>().type.toBeAssignableFrom<FullySupportedHandler>()
+  })
+})
+
+// This config has no upload collections, so the default editor's UploadFeature falls back to an
+// untyped upload node.
+describe('lexical nodes of an editor without upload collections', () => {
+  test('fit SerializedLexicalNode', () => {
+    expect<RichTextNodes<RelationA['richText']>>().type.toBeAssignableTo<SerializedLexicalNode>()
   })
 })

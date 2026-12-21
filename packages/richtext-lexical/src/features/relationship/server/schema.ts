@@ -120,6 +120,15 @@ export const createRelationshipNodeJSONSchema =
           version: versionSchema,
         },
         required: ['type'],
+        // Without a tsType, the optional `version` would be emitted as `version?: number`, and the
+        // node would no longer fit Lexical's `SerializedLexicalNode`. Keep it required, like the
+        // per-collection node types.
+        tsType: `{
+  type: 'relationship';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+  [k: string]: unknown;
+}`,
       }
     } else {
       const slugUnion = enabledCollectionSlugs.map((slug) => `'${slug}'`).join(' | ')
