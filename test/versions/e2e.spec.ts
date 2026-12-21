@@ -3625,6 +3625,35 @@ describe('Versions', () => {
       timezoneId: londonTimezone,
     })
 
+    test('names the menu button next to the publish button', async () => {
+      const post = await payload.create({
+        collection: draftCollectionSlug,
+        data: {
+          description: 'new description',
+          title: 'new post',
+        },
+      })
+
+      await page.goto(
+        formatAdminURL({
+          adminRoute,
+          path: `/collections/${draftCollectionSlug}/${post.id}`,
+          serverURL,
+        }),
+      )
+
+      const menuButton = page
+        .locator('.doc-controls__controls')
+        .getByRole('button', { name: 'More options', exact: true })
+      await menuButton.click()
+
+      await expect(
+        page.locator('.popup__content').getByRole('button', { name: 'Schedule Publish' }),
+      ).toBeVisible()
+
+      await payload.delete({ id: post.id, collection: draftCollectionSlug })
+    })
+
     test('correctly sets a UTC date for the chosen timezone', async () => {
       const post = await payload.create({
         collection: draftCollectionSlug,

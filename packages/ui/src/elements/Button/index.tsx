@@ -9,6 +9,7 @@ import { LinkIcon } from '../../icons/Link/index.js'
 import { PlusIcon } from '../../icons/Plus/index.js'
 import { SwapIcon } from '../../icons/Swap/index.js'
 import { XIcon } from '../../icons/X/index.js'
+import { useTranslation } from '../../providers/Translation/index.js'
 import { Link } from '../Link/index.js'
 import { Popup } from '../Popup/index.js'
 import './index.scss'
@@ -76,6 +77,7 @@ export const Button: React.FC<Props> = (props) => {
     url,
   } = props
 
+  const { t } = useTranslation()
   const [showTooltip, setShowTooltip] = React.useState(false)
 
   const classes = [
@@ -185,6 +187,7 @@ export const Button: React.FC<Props> = (props) => {
         {buttonElement}
         <Popup
           button={<ChevronIcon />}
+          buttonAriaLabel={t('general:moreOptions')}
           buttonSize={size}
           className={disabled && !enableSubMenu ? `${baseClass}--popup-disabled` : ''}
           disabled={disabled && !enableSubMenu}

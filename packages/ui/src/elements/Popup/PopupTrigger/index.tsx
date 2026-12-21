@@ -8,6 +8,7 @@ const baseClass = 'popup-button'
 export type PopupTriggerProps = {
   active: boolean
   button: React.ReactNode
+  buttonAriaLabel?: string
   buttonType: 'custom' | 'default' | 'none'
   className?: string
   disabled?: boolean
@@ -17,7 +18,17 @@ export type PopupTriggerProps = {
 }
 
 export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
-  const { active, button, buttonType, className, disabled, noBackground, setActive, size } = props
+  const {
+    active,
+    button,
+    buttonAriaLabel,
+    buttonType,
+    className,
+    disabled,
+    noBackground,
+    setActive,
+    size,
+  } = props
 
   const classes = [
     baseClass,
@@ -48,6 +59,7 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
   if (buttonType === 'custom') {
     return (
       <div
+        aria-label={buttonAriaLabel}
         className={classes}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
@@ -61,6 +73,7 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
 
   return (
     <button
+      aria-label={buttonAriaLabel}
       className={classes}
       disabled={disabled}
       onClick={handleClick}
