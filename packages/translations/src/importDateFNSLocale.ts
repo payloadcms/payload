@@ -12,6 +12,10 @@ export const importDateFNSLocale = async (locale: string): Promise<Locale> => {
       result = (await import('date-fns/locale/az')).az
 
       break
+    case 'be':
+      result = (await import('date-fns/locale/be')).be
+
+      break
     case 'bg':
       result = (await import('date-fns/locale/bg')).bg
 

@@ -5,6 +5,7 @@ export const rtlLanguages = ['ar', 'fa', 'he'] as const
 export const acceptedLanguages = [
   'ar',
   'az',
+  'be',
   'bg',
   'bn-BD',
   'bn-IN',
