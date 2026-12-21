@@ -2,9 +2,10 @@ import type { ConnectOptions } from 'mongoose'
 import type { Connect, Migration } from 'payload'
 
 import mongoose from 'mongoose'
-import { defaultBeginTransaction } from 'payload'
 
 import type { MongooseAdapter } from './index.js'
+
+import { disableTransactionsWithoutReplicaSet } from './transactions/disableTransactionsWithoutReplicaSet.js'
 
 export const connect: Connect = async function connect(
   this: MongooseAdapter,
@@ -76,10 +77,7 @@ export const connect: Connect = async function connect(
       await new Promise((resolve) => setTimeout(resolve, 2000))
     }
 
-    if (!this.connection.getClient().options.replicaSet) {
-      this.transactionOptions = false
-      this.beginTransaction = defaultBeginTransaction()
-    }
+    disableTransactionsWithoutReplicaSet(this)
 
     if (!hotReload) {
       if (process.env.PAYLOAD_DROP_DATABASE === 'true') {
