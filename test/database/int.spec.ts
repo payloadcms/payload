@@ -38,6 +38,7 @@ import type { Global2, Post } from './payload-types.js'
 
 import { sanitizeQueryValue } from '../../packages/db-mongodb/src/queries/sanitizeQueryValue.js'
 import { test } from '../__helpers/int/vitest.js'
+import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { removeFiles } from '../__helpers/shared/removeFiles.js'
 import { devUser } from '../credentials.js'
 import {
@@ -2483,8 +2484,10 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         // the suite doesn't reset between tests, so drop records left by earlier tests
         await payload.delete({ collection: 'payload-migrations', overrideAccess: true, where: {} })
 
-        // connections without transactions (no replica set, cosmosdb) don't create a session
+        // no session without transactions: cosmosdb and firestore use defaultBeginTransaction
+        // (transactionOptions becomes undefined), and connect() sets false without a replica set
         const expectedSession =
+          databaseAdapterSupportsTransactions({ adapter: process.env.PAYLOAD_DATABASE! }) &&
           (payload.db as { transactionOptions?: false | object }).transactionOptions !== false
         const events: string[] = []
         ;(globalThis as { migrationRefreshEvents?: string[] }).migrationRefreshEvents = events
