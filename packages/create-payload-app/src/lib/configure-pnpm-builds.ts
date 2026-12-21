@@ -6,11 +6,12 @@ import type { PackageManager } from '../types.js'
 /*
  * Build scripts pnpm v11 must be allowed to run for the projects create-payload-app scaffolds;
  * otherwise the install fails with ERR_PNPM_IGNORED_BUILDS. esbuild/sharp/unrs-resolver cover the
- * default templates; workerd is required by with-cloudflare-d1.
+ * default templates; workerd is required by with-cloudflare-d1; @parcel/watcher is an optional
+ * dependency of sass.
  * TODO(follow-up): the CI drift guard only verifies the blank template — extend it across every
  * getValidTemplates() entry so this single list can't drift per-template.
  */
-const ALLOWED_BUILDS = ['esbuild', 'sharp', 'unrs-resolver', 'workerd']
+const ALLOWED_BUILDS = ['esbuild', 'sharp', 'unrs-resolver', 'workerd', '@parcel/watcher']
 
 /**
  * pnpm v11 fails installs that have unapproved dependency build scripts, reading approvals only from
@@ -67,15 +68,15 @@ export function upsertBuildApprovals(content: string): string {
       const pattern = new RegExp(`^\\s+'?${escapeRegExp(name)}'?:`)
       const index = allow.lines.findIndex((line) => pattern.test(line))
       if (index >= 0) {
-        allow.lines[index] = `  ${name}: true`
+        allow.lines[index] = `  ${yamlKey(name)}: true`
       } else {
-        allow.lines.push(`  ${name}: true`)
+        allow.lines.push(`  ${yamlKey(name)}: true`)
       }
     }
   } else {
     blocks.push({
       key: 'allowBuilds',
-      lines: ['allowBuilds:', ...ALLOWED_BUILDS.map((name) => `  ${name}: true`)],
+      lines: ['allowBuilds:', ...ALLOWED_BUILDS.map((name) => `  ${yamlKey(name)}: true`)],
     })
   }
 
@@ -102,6 +103,10 @@ function toTopLevelBlocks(content: string): WorkspaceBlock[] {
   return blocks
 }
 
+/** Scoped package names start with @, which a plain YAML key cannot, so they are quoted. */
+function yamlKey(name: string): string {
+  return name.startsWith('@') ? `'${name}'` : name
+}
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
