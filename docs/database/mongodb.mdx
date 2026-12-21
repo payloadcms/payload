@@ -141,6 +141,8 @@ Unanchored, case-insensitive regular expressions cannot use a standard index eff
 
 The pattern is sent to MongoDB as a regular expression. Keep the user's input literal: start from the `pattern` you receive, which is already escaped, rather than from `value`, and avoid constructs that can backtrack heavily, such as nested quantifiers.
 
+Handlers apply to every query the adapter builds, not only to searches typed by users. Payload merges the `where` returned by access control into the query before it reaches the adapter, so a `contains` or `like` access rule on a field a handler covers changes too: with the preset, it ignores accents and can admit documents it excluded before. Use `equals` or `in` in access rules that depend on exact text. Enabling or disabling a handler also changes which documents the same `where` selects, so a bulk update or delete that selects all matching documents runs with the configuration in effect when it executes.
+
 ## Using collation
 
 There are situations where you may want to use language-specific string comparison, for example when sorting strings with accents or in different languages. MongoDB supports this via [collation](https://www.mongodb.com/docs/manual/reference/collation/).
