@@ -17,6 +17,7 @@ type Args = {
   overrideAccess?: boolean
   parentFieldName?: string
   req: PayloadRequest
+  sourceFields?: Set<string>
 }
 export const populateBreadcrumbs = async ({
   breadcrumbsFieldName = 'breadcrumbs',
@@ -28,6 +29,7 @@ export const populateBreadcrumbs = async ({
   overrideAccess,
   parentFieldName = 'parent',
   req,
+  sourceFields,
 }: Args): Promise<Data> => {
   const newData = data
 
@@ -82,6 +84,20 @@ export const populateBreadcrumbs = async ({
   const rowsByDocument = new Map(
     existingRows.map((row) => [getDocumentID({ value: row?.doc }), row]),
   )
+
+  // A custom URL or label can use any field. Protect the inputs it reads
+  // during a shared move without calling the generators a second time.
+  if (sourceFields) {
+    for (const [name, value] of Object.entries(currentDocument)) {
+      Object.defineProperty(currentDocument, name, {
+        get() {
+          sourceFields.add(name)
+          return value
+        },
+      })
+    }
+  }
+
   allParentDocuments.push(currentDocument)
 
   const breadcrumbs = allParentDocuments.map((doc, i) =>

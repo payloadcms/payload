@@ -260,21 +260,23 @@ When a collection shares one parent across locales, moving a document updates th
 localized breadcrumbs on that document and its readable descendants. The plugin refreshes the
 live copy and the latest draft separately. A move does not publish pending edits.
 
-Field and collection `beforeValidate` hooks see the proposed child path, including when you
-rename a parent without moving it. During a shared move, the plugin generates paths from the
-stored values of each translation. Returning a partial object from a collection hook leaves
-the proposed path available to later hooks unless you explicitly replace it.
+During a shared parent move, the plugin builds each path from the stored translation.
+Top-level fields read by the URL and label generators, such as `slug` and `title`, keep
+their stored values even if a collection hook returns replacements. Reading a group protects
+the whole group, so keep computed fields separate from these inputs.
 
-The refresh keeps localized values computed by field `beforeValidate` hooks and passes values
-from collection `beforeChange` hooks to the corresponding localized field hooks. A shared group
-or named tab can contain both a computed field and an unrelated field. The refresh skips the
-unrelated field's change hooks and preserves its stored value. Use a regular document update
-to change a slug or edit other content.
+The refresh runs field hooks on the breadcrumbs and on localized fields with change or
+validation hooks. Their `beforeValidate` hooks see the proposed path. A partial result from
+a collection hook keeps the path available to later hooks unless you replace it explicitly.
+In groups and named tabs, a collection hook can supply a computed field without overwriting
+unrelated siblings. Arrays and blocks other than the breadcrumbs keep their existing rows.
+Use a regular document update to recalculate fields inside those rows.
 
-To preserve locks and version history, the plugin refreshes descendants without starting a
-separate update operation for each one. Child `beforeOperation` hooks do not run. Collection
-`afterChange` hooks receive the refreshed paths and labels without a second `afterRead` pass.
-If you forward those values, apply any necessary redaction before sending them.
+To preserve locks and version history during a shared move, the plugin skips individual
+child updates and their `beforeOperation` hooks. Collection `afterChange` hooks receive the
+refreshed paths and labels without a second `afterRead` pass. Apply any necessary redaction
+before forwarding those values. Renaming a parent without moving it still uses regular
+child updates.
 
 The plugin skips documents and drafts the request cannot read. On readable documents, field
 access can hide the breadcrumbs, title or slug from the editor without preventing the refresh.
@@ -284,11 +286,15 @@ copy them, such as a full title.
 For moves, prefer individual updates with transactions. When a bulk update shares a transaction
 across documents, a per-document error may still leave part of a move committed.
 
-Without a transaction, a failed refresh can leave some paths
-unchanged after the parent has moved. Retrying the same save may not refresh those paths because
-the parent is already set. On SQL databases, a concurrent autosave can also change the same
-revision between the plugin's last check and the write. Avoid moving the same branch concurrently.
-Another move can change an ancestor after the plugin has read it.
+Without a transaction, a failed refresh can leave some paths unchanged after the parent has
+moved. On SQL databases, an interrupted replacement of locale rows can also lose other
+localized values. Retrying the same save may skip the refresh because the parent is already
+set. A concurrent SQL autosave can change the revision between the plugin's last check and
+the write. Avoid moving the same branch concurrently, as another move can change an ancestor
+after the plugin has read it.
+
+On 3.x, renaming a parent without moving it can copy a pending translation into a published
+child during the regular update. Check pending translations before renaming a parent.
 
 On 3.x, a move can refresh the published document while leaving an unreadable pending draft
 unchanged. If the editor can update the published document but not that draft, publishing a

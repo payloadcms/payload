@@ -137,7 +137,28 @@ export interface Page {
   slug: string;
   navigation?: {
     fullTitle?: string | null;
+    note?: string | null;
   };
+  header?: {
+    fullTitle?: string | null;
+    note?: string | null;
+  };
+  sections?:
+    | {
+        fullTitle?: string | null;
+        editCount?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  content?:
+    | {
+        fullTitle?: string | null;
+        editCount?: number | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'textBlock';
+      }[]
+    | null;
   seo?: {
     fullTitle?: string | null;
     editCount?: number | null;
@@ -392,6 +413,32 @@ export interface PagesSelect<T extends boolean = true> {
     | T
     | {
         fullTitle?: T;
+        note?: T;
+      };
+  header?:
+    | T
+    | {
+        fullTitle?: T;
+        note?: T;
+      };
+  sections?:
+    | T
+    | {
+        fullTitle?: T;
+        editCount?: T;
+        id?: T;
+      };
+  content?:
+    | T
+    | {
+        textBlock?:
+          | T
+          | {
+              fullTitle?: T;
+              editCount?: T;
+              id?: T;
+              blockName?: T;
+            };
       };
   seo?:
     | T
