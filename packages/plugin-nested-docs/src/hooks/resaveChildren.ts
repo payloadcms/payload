@@ -172,6 +172,10 @@ export const resaveChildren = ({
               (isVersion || child._status !== 'draft') &&
               needsRefresh({ child, locale: req.locale })
             ) {
+              // Keep draft hooks from overwriting context for the live notification.
+              const copyReq = isolateObjectProperty(refreshReq, 'context')
+              copyReq.context = { ...refreshReq.context }
+
               return refreshBreadcrumbs({
                 afterChange,
                 breadcrumbSlug,
@@ -179,7 +183,7 @@ export const resaveChildren = ({
                 collection,
                 generateBreadcrumbs,
                 isVersion,
-                req: refreshReq,
+                req: copyReq,
               })
             }
           }

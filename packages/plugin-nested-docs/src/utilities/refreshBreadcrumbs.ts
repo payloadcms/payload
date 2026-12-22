@@ -199,7 +199,7 @@ export const refreshBreadcrumbs = async ({
 
     // SQL updateVersion needs an ID for nested arrays. Recheck the latest
     // revision inside the transaction after running the hooks.
-    // FIXME: Without a transaction, SQL cannot guard this write atomically.
+    // FIXME: SQL autosaves can race the write unless the database serializes both operations.
     if (!isMongo && !(await db.findVersions({ ...query, limit: 1, where })).docs.length) {
       throw conflict()
     }
