@@ -850,6 +850,54 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       ])
     })
 
+    test('should isolate hook context between a live child and its draft', async ({ payload }) => {
+      const root = await createPage({ payload, slug: 'root' })
+      const page = await createPage({ payload, slug: 'page' })
+      const leaf = await createPage({ parent: page.id, payload, slug: 'leaf' })
+
+      await payload.update({
+        id: leaf.id,
+        collection: 'pages',
+        data: { _status: 'draft', title: 'Pending' },
+        draft: true,
+        locale: 'de',
+        overrideAccess: true,
+      })
+
+      const { hooks } = payload.collections.pages.config
+      const notify = vi.fn()
+
+      hooks.beforeChange.push(({ context, originalDoc, req }) => {
+        if (originalDoc?.id === leaf.id) {
+          context.previousStatus = originalDoc._status
+          req.context.previousTitle = originalDoc.title
+        }
+      })
+      hooks.afterChange.push(({ context, doc, req }) => {
+        if (doc.id === leaf.id && req.locale === 'de') {
+          notify(doc._status, context.previousStatus, req.context.previousTitle)
+        }
+      })
+
+      try {
+        await payload.update({
+          id: page.id,
+          collection: 'pages',
+          data: { _status: 'published', parent: root.id },
+          locale: 'en',
+          overrideAccess: true,
+        })
+      } finally {
+        hooks.beforeChange.pop()
+        hooks.afterChange.pop()
+      }
+
+      expect(notify.mock.calls).toEqual([
+        ['published', 'published', 'de-leaf'],
+        ['draft', 'draft', 'Pending'],
+      ])
+    })
+
     test('should keep ordinary saves successful when a child hook fails', async ({ payload }) => {
       const page = await createPage({ payload, slug: 'page' })
       const leaf = await createPage({ payload, parent: page.id, slug: 'leaf' })
