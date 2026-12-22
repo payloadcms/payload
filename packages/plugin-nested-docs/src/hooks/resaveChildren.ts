@@ -1,5 +1,6 @@
 import type {
   CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
   JsonObject,
   PaginatedDocs,
   PayloadRequest,
@@ -15,7 +16,13 @@ import { canOverrideBreadcrumbAccess, getRefreshRequest } from '../utilities/bre
 import { getDocumentID } from '../utilities/getParents.js'
 import { refreshBreadcrumbs } from '../utilities/refreshBreadcrumbs.js'
 
-export const resaveChildren = (pluginConfig: NestedDocsPluginConfig): CollectionAfterChangeHook =>
+export const resaveChildren = ({
+  generateBreadcrumbs,
+  pluginConfig,
+}: {
+  generateBreadcrumbs: CollectionBeforeChangeHook
+  pluginConfig: NestedDocsPluginConfig
+}): CollectionAfterChangeHook =>
   async function refreshChildren({
     collection,
     data,
@@ -81,8 +88,10 @@ export const resaveChildren = (pluginConfig: NestedDocsPluginConfig): Collection
       locale: PayloadRequest['locale']
     }) => {
       const trail: JsonObject[] | undefined = child[breadcrumbSlug]
+
       if (!trail?.length) {
-        return false
+        // Field access may hide an existing translation. Check the readable document internally.
+        return !overrideBreadcrumbAccess
       }
 
       if (locale === req.locale || previousDoc._status === 'draft') {
@@ -141,10 +150,11 @@ export const resaveChildren = (pluginConfig: NestedDocsPluginConfig): Collection
               ) {
                 await refreshBreadcrumbs({
                   afterChange,
+                  breadcrumbSlug,
                   child,
                   collection,
+                  generateBreadcrumbs,
                   isVersion,
-                  pluginConfig,
                   req: refreshReq,
                 })
               }
@@ -153,7 +163,14 @@ export const resaveChildren = (pluginConfig: NestedDocsPluginConfig): Collection
                 await req.payload.update({
                   id: child.id,
                   collection: collection.slug,
-                  data: child,
+                  data: await generateBreadcrumbs({
+                    collection,
+                    context: refreshReq.context,
+                    data: child,
+                    operation: 'update',
+                    overrideAccess: overrideBreadcrumbAccess,
+                    req: refreshReq,
+                  }),
                   depth: 0,
                   draft: child._status !== 'published',
                   overrideAccess: true,

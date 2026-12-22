@@ -1,5 +1,6 @@
 import type {
   CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
   JsonObject,
   PayloadRequest,
   SanitizedCollectionConfig,
@@ -12,22 +13,20 @@ import {
   afterChangeTraverseFields,
   APIError,
   beforeChangeTraverseFields,
+  beforeValidateTraverseFields,
   deepCopyObjectSimple,
   traverseFields,
   ValidationError,
 } from 'payload'
 import { fieldAffectsData, flattenTopLevelFields, hasDraftValidationEnabled } from 'payload/shared'
 
-import type { NestedDocsPluginConfig } from '../types.js'
-
-import { populateBreadcrumbsBeforeChange } from '../hooks/populateBreadcrumbsBeforeChange.js'
-
 type Args = {
   afterChange: CollectionAfterChangeHook[]
+  breadcrumbSlug: string
   child: JsonObject
   collection: SanitizedCollectionConfig
+  generateBreadcrumbs: CollectionBeforeChangeHook
   isVersion: boolean
-  pluginConfig: NestedDocsPluginConfig
   req: PayloadRequest
 }
 
@@ -35,10 +34,11 @@ type Args = {
 // normal update would release the editor's lock and add a revision per locale.
 export const refreshBreadcrumbs = async ({
   afterChange,
+  breadcrumbSlug,
   child: selected,
   collection,
+  generateBreadcrumbs,
   isVersion,
-  pluginConfig,
   req,
 }: Args) => {
   const { id } = selected
@@ -59,8 +59,8 @@ export const refreshBreadcrumbs = async ({
     throw conflict()
   }
 
-  // Discovery enforces read access. Only reload the selected copy for internal
-  // hooks when field access may have removed its title or slug.
+  // Discovery enforces document access. Reload only that copy when field
+  // access may have hidden its breadcrumbs, title or slug.
   const child: JsonObject = req.context.nestedDocsEnforceReadAccess
     ? await req.payload.findByID({
         id,
@@ -77,6 +77,10 @@ export const refreshBreadcrumbs = async ({
     throw conflict()
   }
 
+  if (!child[breadcrumbSlug]?.length) {
+    return
+  }
+
   const args = {
     collection,
     context: req.context,
@@ -87,32 +91,49 @@ export const refreshBreadcrumbs = async ({
     req,
   } as const
 
-  // Run the same breadcrumb generator and dependent localized field hooks
-  // (e.g. a computed title) against this copy's own parent and translation.
-  let data = deepCopyObjectSimple(child)
+  // Validate the proposed path before running dependent field hooks.
+  let proposed: JsonObject = await generateBreadcrumbs({
+    ...args,
+    data: deepCopyObjectSimple(child),
+    originalDoc: child,
+  })
 
-  if (collection.hooks.beforeValidate.length) {
-    // As on a regular child resave, validation sees the proposed path.
-    data = await populateBreadcrumbsBeforeChange(pluginConfig)({
-      ...args,
-      data,
-      originalDoc: child,
-    })
+  const breadcrumbs = proposed[breadcrumbSlug]
 
-    for (const hook of collection.hooks.beforeValidate) {
-      data = (await hook({ ...args, data, originalDoc: child })) || data
+  if (isDeepStrictEqual(breadcrumbs, child[breadcrumbSlug])) {
+    return
+  }
+
+  const traversal = {
+    ...args,
+    id,
+    doc: child,
+    parentIndexPath: '',
+    parentIsLocalized: false,
+    parentPath: '',
+    parentSchemaPath: '',
+    siblingDoc: child,
+  }
+
+  await beforeValidateTraverseFields({
+    ...traversal,
+    data: proposed,
+    fields: collection.fields,
+    siblingData: proposed,
+  })
+
+  // The generator already ran against the stored slug and title.
+  for (const hook of [...collection.hooks.beforeValidate, ...collection.hooks.beforeChange]) {
+    if (hook !== generateBreadcrumbs) {
+      proposed = (await hook({ ...args, data: proposed, originalDoc: child })) || proposed
     }
   }
 
-  for (const hook of collection.hooks.beforeChange) {
-    data = (await hook({ ...args, data, originalDoc: child })) || data
-  }
+  // Keep the generated path if a hook returned a partial update. Leave unrelated
+  // changes behind, including siblings of a computed field like seo.fullTitle.
+  const data = deepCopyObjectSimple(child)
 
-  const breadcrumbSlug = pluginConfig.breadcrumbsFieldSlug || 'breadcrumbs'
-
-  if (isDeepStrictEqual(data[breadcrumbSlug], child[breadcrumbSlug])) {
-    return
-  }
+  data[breadcrumbSlug] = proposed[breadcrumbSlug] ?? breadcrumbs
 
   // Keep the container of each localized hook so Payload can traverse nested fields.
   const names = new Set([breadcrumbSlug])
@@ -133,28 +154,19 @@ export const refreshBreadcrumbs = async ({
   const fields = flattenTopLevelFields(collection.fields)
     .filter(fieldAffectsData)
     .filter((field) => field.name && names.has(field.name))
-  const traversal = {
-    ...args,
-    data,
-    fields,
-    parentIndexPath: '',
-    parentIsLocalized: false,
-    parentPath: '',
-    parentSchemaPath: '',
-    siblingData: data,
-  }
+
   const errors: ValidationFieldError[] = []
   const mergeLocaleActions: (() => Promise<void> | void)[] = []
 
   await beforeChangeTraverseFields({
     ...traversal,
-    id,
-    doc: child,
+    data,
     docWithLocales: stored,
     errors,
     fieldLabelPath: '',
+    fields,
     mergeLocaleActions,
-    siblingDoc: child,
+    siblingData: data,
     siblingDocWithLocales: stored,
     skipValidation: args.draft && !hasDraftValidationEnabled(collection),
   })
@@ -228,6 +240,7 @@ export const refreshBreadcrumbs = async ({
     ...traversal,
     data: doc,
     doc,
+    fields,
     previousDoc: child,
     previousSiblingDoc: child,
     siblingData: doc,
