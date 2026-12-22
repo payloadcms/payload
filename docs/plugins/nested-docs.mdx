@@ -256,6 +256,63 @@ This plugin supports localization by default. If the `localization` property is 
 the `breadcrumbs` field is automatically localized. For more details on how localization works in Payload, see
 the [Localization](https://payloadcms.com/docs/configuration/localization) docs.
 
+When a collection shares one parent across locales, moving a document updates the existing
+localized breadcrumbs on that document and its readable descendants. The plugin refreshes the
+live copy and the latest draft separately. A move does not publish pending edits.
+
+If the submitted parent and the update response disagree, the plugin checks the saved parent
+to detect the move. Keep the parent intact when reading ancestors. An `afterRead` hook that
+returns the old parent on every read can still produce stale paths. To change the parent in
+a hook, use `beforeValidate`. A field's `beforeChange` hook runs after the plugin has built
+the path for the active locale.
+
+During a shared parent move, the plugin builds each path from the stored translation.
+Top-level fields read by the URL and label generators, such as `slug` and `title`, keep
+their stored values even if a collection hook returns replacements. Reading a group protects
+the whole group, so keep computed fields separate from these inputs. Generators can assign
+top-level properties on the working copy. For example, lowercasing a slug for the URL leaves
+the stored slug unchanged.
+
+The refresh runs field hooks on the breadcrumbs and on localized fields with change or
+validation hooks. Their `beforeValidate` hooks see the proposed path. A partial result from
+a collection hook keeps the path available to later hooks unless you replace it explicitly.
+In groups and named tabs, a collection hook can supply a computed field without overwriting
+unrelated siblings. Arrays and blocks other than the breadcrumbs keep their existing rows.
+Use a regular document update to recalculate fields inside those rows.
+
+To preserve locks and version history during a shared move, the plugin skips individual
+child updates and their `beforeOperation` hooks. For each child and locale, the plugin finishes
+refreshing the live document and its latest readable version before running field and collection
+`afterChange` hooks. A matching published revision does not trigger a second notification.
+A pending draft gets its own notification. Live and draft hooks each receive a shallow
+copy of the request context. Top-level keys are independent, but nested objects remain
+shared. Renaming a parent without moving it still uses regular child updates.
+
+The refresh reads the child through `afterRead`, but it does not run `afterRead` again on
+the updated document. If a hook redacts fields only on update responses, those fields can
+still reach `afterChange`. Before forwarding the document, check all its fields, including
+values unrelated to breadcrumbs.
+
+The plugin checks read access when it finds descendants. If permissions change during a
+move, a hook can still receive a previously readable document. On readable documents, field
+access can hide the breadcrumbs, title or slug from the editor without preventing the refresh.
+If those values are sensitive, restrict access to the breadcrumbs and any computed fields that
+copy them, such as a full title.
+
+For moves, prefer individual updates with transactions. When a bulk update shares a transaction
+across documents, a per-document error may still leave part of a move committed.
+`afterChange` runs before commit. A rollback cannot undo external effects such as a webhook.
+
+Without a transaction, a failed draft refresh can leave the live path updated without running
+its `afterChange` hooks. If a hook throws, later notifications can also be skipped. Check
+stored paths and downstream caches after a failure. Retrying the same save may skip the
+refresh because the parent is already set. On SQL databases, an interrupted replacement of
+locale rows without a transaction can also lose other localized values.
+
+Avoid concurrent moves and edits on the same branch. Another move can change an ancestor
+after the plugin reads it. Even in a transaction, a SQL autosave can change a revision
+between the final check and the write unless the database serializes those operations.
+
 ## TypeScript
 
 All types can be directly imported:

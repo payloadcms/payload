@@ -1,6 +1,29 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, Field, FieldAccess, FieldHook } from 'payload'
 
-import { populateFullTitle } from './populateFullTitle.js'
+import { createBreadcrumbsField, createParentField } from '@payloadcms/plugin-nested-docs'
+
+import { generateFullTitle, populateFullTitle } from './populateFullTitle.js'
+
+const readSource: FieldAccess = ({ doc, req }) =>
+  req.context.restrictedPage === undefined || doc?.id !== req.context.restrictedPage
+
+const trackEdit: FieldHook = ({ originalDoc, req, value }) => {
+  if (originalDoc?.id === req.context.trackPage && typeof req.context.onEdit === 'function') {
+    req.context.onEdit()
+  }
+
+  return (value ?? 0) + 1
+}
+
+const rowFields = (): Field[] => [
+  {
+    name: 'fullTitle',
+    type: 'text',
+    hooks: { beforeChange: [populateFullTitle] },
+    localized: true,
+  },
+  { name: 'editCount', type: 'number', hooks: { beforeChange: [trackEdit] } },
+]
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
@@ -22,21 +45,105 @@ export const Pages: CollectionConfig = {
   fields: [
     {
       name: 'title',
+      access: { read: readSource },
       label: 'Title',
+      localized: true,
       type: 'text',
       required: true,
     },
     {
       name: 'slug',
+      access: { read: readSource },
+      hooks: { beforeChange: [({ value }) => value?.trim()] },
       label: 'Slug',
+      localized: true,
       type: 'text',
       required: true,
+    },
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          name: 'navigation',
+          fields: [
+            { name: 'fullTitle', type: 'text' },
+            { name: 'note', type: 'text' },
+          ],
+          hooks: {
+            beforeChange: [
+              ({ data, value }) => ({
+                ...value,
+                fullTitle: generateFullTitle(data?.breadcrumbs),
+              }),
+            ],
+          },
+          localized: true,
+        },
+      ],
+    },
+    {
+      name: 'header',
+      type: 'group',
+      fields: [
+        { name: 'fullTitle', type: 'text', hooks: { beforeChange: [populateFullTitle] } },
+        { name: 'note', type: 'text' },
+      ],
+      localized: true,
+    },
+    {
+      name: 'sections',
+      type: 'array',
+      fields: rowFields(),
+    },
+    {
+      name: 'content',
+      type: 'blocks',
+      blocks: [{ slug: 'textBlock', fields: rowFields() }],
+    },
+    {
+      name: 'seo',
+      type: 'group',
+      fields: [
+        {
+          name: 'fullTitle',
+          type: 'text',
+          hooks: { beforeChange: [populateFullTitle] },
+          localized: true,
+        },
+        {
+          name: 'editCount',
+          type: 'number',
+          hooks: { beforeChange: [trackEdit] },
+        },
+        {
+          name: 'path',
+          type: 'text',
+          hooks: { beforeValidate: [({ data }) => data?.breadcrumbs?.at(-1)?.url] },
+          localized: true,
+        },
+        {
+          name: 'canonicalURL',
+          type: 'text',
+          hooks: { beforeChange: [({ value }) => value?.trim()] },
+          localized: true,
+        },
+        { name: 'note', type: 'text', localized: true },
+      ],
     },
     {
       name: 'fullTitle',
       type: 'text',
       localized: true,
       hooks: {
+        afterChange: [
+          ({ originalDoc, req, value }) => {
+            const { onFullTitleChange, trackPage } = req.context
+
+            if (originalDoc?.id === trackPage && typeof onFullTitleChange === 'function') {
+              onFullTitleChange(req.locale, value)
+            }
+          },
+        ],
         beforeChange: [populateFullTitle],
       },
       admin: {
@@ -45,5 +152,24 @@ export const Pages: CollectionConfig = {
         },
       },
     },
+    createParentField('pages', {
+      hooks: {
+        beforeChange: [({ req, value }) => req.context.moveTo ?? value],
+      },
+    }),
+    createBreadcrumbsField('pages', {
+      access: { read: ({ req }) => !req.context.hideBreadcrumbs },
+      hooks: {
+        beforeValidate: [
+          ({ req, value }) => {
+            if (req.context.rejectPath && value?.at(-1)?.url === req.context.rejectPath) {
+              throw new Error('Rejected field path')
+            }
+
+            return value
+          },
+        ],
+      },
+    }),
   ],
 }

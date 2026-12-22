@@ -156,6 +156,29 @@ export interface Page {
   id: string;
   title: string;
   slug: string;
+  navigation?: {
+    fullTitle?: string | null;
+    note?: string | null;
+  };
+  header?: {
+    fullTitle?: string | null;
+    note?: string | null;
+  };
+  sections?:
+    | {
+        fullTitle?: string | null;
+        editCount?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  content?: TextBlock[] | null;
+  seo?: {
+    fullTitle?: string | null;
+    editCount?: number | null;
+    path?: string | null;
+    canonicalURL?: string | null;
+    note?: string | null;
+  };
   fullTitle?: string | null;
   parent?: (string | null) | Page;
   breadcrumbs?:
@@ -177,6 +200,17 @@ export interface Page {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TextBlock".
+ */
+export interface TextBlock {
+  fullTitle?: string | null;
+  editCount?: number | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'textBlock';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -470,6 +504,46 @@ export interface PayloadLlmInstruction {
 export interface PagesSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
+  navigation?:
+    | T
+    | {
+        fullTitle?: T;
+        note?: T;
+      };
+  header?:
+    | T
+    | {
+        fullTitle?: T;
+        note?: T;
+      };
+  sections?:
+    | T
+    | {
+        fullTitle?: T;
+        editCount?: T;
+        id?: T;
+      };
+  content?:
+    | T
+    | {
+        textBlock?:
+          | T
+          | {
+              fullTitle?: T;
+              editCount?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  seo?:
+    | T
+    | {
+        fullTitle?: T;
+        editCount?: T;
+        path?: T;
+        canonicalURL?: T;
+        note?: T;
+      };
   fullTitle?: T;
   parent?: T;
   breadcrumbs?:
