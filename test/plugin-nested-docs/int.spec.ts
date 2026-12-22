@@ -308,6 +308,146 @@ describe('@payloadcms/plugin-nested-docs', () => {
       createdPageIDs.length = 0
     })
 
+    const createPage = async ({ slug, parent }: { parent?: Page['id']; slug: string }) => {
+      const page = await payload.create({
+        collection: 'pages',
+        data: { slug, _status: 'published', parent, title: slug },
+        depth: 0,
+      })
+
+      createdPageIDs.push(page.id)
+
+      return page
+    }
+
+    const createTree = async () => {
+      const parent = await createPage({ slug: 'parent' })
+      const child = await createPage({ slug: 'child', parent: parent.id })
+      const grandchild = await createPage({ slug: 'grandchild', parent: child.id })
+
+      return { child, grandchild, parent }
+    }
+
+    const getPageState = async ({ id }: Page) => {
+      const page = await payload.findByID({ id, collection: 'pages', depth: 0 })
+      const { totalDocs } = await payload.findVersions({
+        collection: 'pages',
+        depth: 0,
+        where: { parent: { equals: id } },
+      })
+
+      return { updatedAt: page.updatedAt, versions: totalDocs }
+    }
+
+    it('should preserve descendant timestamps and versions when breadcrumbs are unchanged', async () => {
+      const { child, grandchild, parent } = await createTree()
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { title: 'Pending edit' },
+        draft: true,
+      })
+
+      const childBefore = await getPageState(child)
+      const grandchildBefore = await getPageState(grandchild)
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published', title: parent.title },
+      })
+
+      expect(await getPageState(child)).toEqual(childBefore)
+      expect(await getPageState(grandchild)).toEqual(grandchildBefore)
+    })
+
+    it('should repair a stale grandchild through an unchanged child and keep its newer draft', async () => {
+      const { child, grandchild, parent } = await createTree()
+
+      // Simulate an import that changed the published slug without running hooks.
+      await payload.db.updateOne({
+        id: grandchild.id,
+        collection: 'pages',
+        data: { slug: 'imported' },
+      })
+
+      await payload.update({
+        id: grandchild.id,
+        collection: 'pages',
+        data: { slug: 'grandchild', title: 'Pending edit' },
+        draft: true,
+      })
+
+      const before = await getPageState(child)
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published' },
+      })
+
+      const published = await payload.findByID({ id: grandchild.id, collection: 'pages', depth: 0 })
+      const pending = await payload.findByID({
+        id: grandchild.id,
+        collection: 'pages',
+        draft: true,
+      })
+
+      expect(await getPageState(child)).toEqual(before)
+      expect(published.breadcrumbs?.at(-1)?.url).toBe('/parent/child/imported')
+      expect(pending).toMatchObject({ _status: 'draft', title: 'Pending edit' })
+    })
+
+    it('should update descendant labels when only the parent title changes', async () => {
+      const { grandchild, parent } = await createTree()
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { title: 'Renamed' },
+      })
+
+      const updated = await payload.findByID({ id: grandchild.id, collection: 'pages', depth: 0 })
+
+      expect(updated.breadcrumbs?.[0]).toMatchObject({ label: 'Renamed', url: '/parent' })
+    })
+
+    it('should update descendant URLs when only the parent slug changes', async () => {
+      const { grandchild, parent } = await createTree()
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { slug: 'renamed' },
+      })
+
+      const updated = await payload.findByID({ id: grandchild.id, collection: 'pages', depth: 0 })
+
+      expect(updated.breadcrumbs?.map((row) => row.url)).toEqual([
+        '/renamed',
+        '/renamed/child',
+        '/renamed/child/grandchild',
+      ])
+    })
+
+    it('should update ancestor IDs after a move even when labels and URLs are identical', async () => {
+      const first = await createPage({ slug: 'section' })
+      const second = await createPage({ slug: 'section' })
+      const parent = await createPage({ slug: 'parent', parent: first.id })
+      const child = await createPage({ slug: 'child', parent: parent.id })
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { parent: second.id },
+      })
+
+      const updated = await payload.findByID({ id: child.id, collection: 'pages', depth: 0 })
+
+      expect(updated.breadcrumbs?.map((row) => row.doc)).toEqual([second.id, parent.id, child.id])
+    })
+
     it('should preserve published version of child when parent is saved and child has unpublished draft', async () => {
       // Step 1: Create parent page and publish it
       const parentDoc = await payload.create({
