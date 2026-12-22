@@ -14,7 +14,9 @@ import { populateBreadcrumbs } from '../utilities/populateBreadcrumbs.js'
 export const resaveChildren =
   (pluginConfig: NestedDocsPluginConfig): CollectionAfterChangeHook =>
   async ({ collection, doc, overrideAccess, req }) => {
-    if (collection?.versions?.drafts && doc._status !== 'published') {
+    const hasDrafts = Boolean(collection.versions?.drafts)
+
+    if (hasDrafts && doc._status !== 'published') {
       // If the parent is a draft, don't resave children
       return
     }
@@ -26,103 +28,142 @@ export const resaveChildren =
       req,
     })
 
-    const findChildren = async ({ parentIDs }: { parentIDs: (number | string)[] }) => {
-      const query = {
-        collection: collection.slug,
-        depth: 0,
-        disableErrors: true,
-        limit: 0,
-        locale: req.locale,
-        overrideAccess: overrideBreadcrumbAccess,
-        req,
-        where: { [parentSlug]: { in: parentIDs } },
-      } as const
-      const drafts = collection.versions?.drafts
-        ? await req.payload.find({ ...query, draft: true })
-        : undefined
-      const draftChildren = drafts?.docs.filter((child) => child._status === 'draft') || []
-      const publishedChildren = await req.payload.find({ ...query, draft: false })
+    const query = {
+      collection: collection.slug,
+      depth: 0,
+      disableErrors: true,
+      limit: 0,
+      locale: req.locale,
+      overrideAccess: overrideBreadcrumbAccess,
+      req,
+    } as const
 
-      const childrenById = [...draftChildren, ...publishedChildren.docs].reduce<
-        Record<string, JsonObject[]>
-      >((acc, child) => {
-        acc[child.id] = acc[child.id] || []
-        acc[child.id]!.push(child)
-        return acc
-      }, {})
-
-      return Object.values(childrenById).flatMap((group) => {
-        return group.sort((a, b) => {
-          if (a.updatedAt !== b.updatedAt) {
-            return a.updatedAt > b.updatedAt ? 1 : -1
-          }
-          return a._status === 'published' ? 1 : -1
-        })
+    const findChildren = async (parentIDs: Set<number | string>) => {
+      const byParent = { [parentSlug]: { in: [...parentIDs] } }
+      const { docs } = await req.payload.find({
+        ...query,
+        draft: false,
+        where: hasDrafts ? { ...byParent, _status: { equals: 'published' } } : byParent,
       })
+      const children = new Map<number | string, { draft?: JsonObject; published?: JsonObject }>()
+
+      for (const child of docs) {
+        children.set(child.id, { published: child })
+      }
+
+      if (hasDrafts) {
+        // A pending move can put the draft under a different parent, even at a different depth.
+        const byParentOrID = children.size
+          ? { or: [byParent, { id: { in: [...children.keys()] } }] }
+          : byParent
+        const { docs: drafts } = await req.payload.find({
+          ...query,
+          draft: true,
+          where: { and: [byParentOrID, { _status: { equals: 'draft' } }] },
+        })
+
+        for (const draft of drafts) {
+          children.set(draft.id, { ...children.get(draft.id), draft })
+        }
+      }
+
+      return children
     }
 
-    let parentIDs: (number | string)[] = [doc.id]
+    const saveChild = async ({ child, force = false }: { child: JsonObject; force?: boolean }) => {
+      // populateBreadcrumbs replaces the array on the supplied child.
+      const previous = child[breadcrumbSlug]
+      const data = await populateBreadcrumbs({
+        breadcrumbsFieldName: breadcrumbSlug,
+        collection,
+        data: child,
+        generateLabel: pluginConfig.generateLabel,
+        generateURL: pluginConfig.generateURL,
+        overrideAccess: overrideBreadcrumbAccess,
+        parentFieldName: parentSlug,
+        req,
+      })
 
-    while (parentIDs.length) {
-      const children = await findChildren({ parentIDs })
-      let lastSavedID: number | string | undefined
+      if (!force && hasSameBreadcrumbs({ next: data[breadcrumbSlug], previous })) {
+        return false
+      }
 
-      parentIDs = []
+      await req.payload.update({
+        id: child.id,
+        collection: collection.slug,
+        data,
+        depth: 0,
+        draft: child._status !== 'published',
+        locale: req.locale,
+        req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
+      })
+
+      return true
+    }
+
+    const handleError = (err: unknown) => {
+      req.payload.logger.error(
+        'Nested Docs plugin encountered an error while re-saving a child document.',
+      )
+      req.payload.logger.error(err)
+
+      if (err instanceof ValidationError && err.data?.errors?.length) {
+        throw new APIError(
+          'Could not publish or save changes: One or more children are invalid.',
+          400,
+        )
+      }
+    }
+
+    const root = new Set<number | string>([doc.id])
+    const pending = [root]
+
+    while (pending.length) {
+      const parentIDs = pending.pop()!
+      let children
 
       try {
-        for (const child of children) {
-          // populateBreadcrumbs replaces the array on the supplied child.
-          const previous = child[breadcrumbSlug]
-          const data = await populateBreadcrumbs({
-            breadcrumbsFieldName: breadcrumbSlug,
-            collection,
-            data: child,
-            generateLabel: pluginConfig.generateLabel,
-            generateURL: pluginConfig.generateURL,
-            overrideAccess: overrideBreadcrumbAccess,
-            parentFieldName: parentSlug,
-            req,
-          })
+        children = await findChildren(parentIDs)
+      } catch (err: unknown) {
+        // Direct child lookups have always been part of the initiating save.
+        if (parentIDs === root) {
+          throw err
+        }
 
-          // Once a version is saved, write the following one too so a newer draft stays latest.
-          if (
-            lastSavedID !== child.id &&
-            hasSameBreadcrumbs({ next: data[breadcrumbSlug], previous })
-          ) {
-            // A custom generator can use an ancestor only in a deeper descendant's trail.
-            if (!collection.versions?.drafts || child._status === 'published') {
-              parentIDs.push(child.id)
-            }
+        handleError(err)
 
-            continue
+        // A single read hook can reject the entire batch. Isolate the affected branch.
+        if (parentIDs.size > 1) {
+          for (const id of parentIDs) {
+            pending.push(new Set([id]))
+          }
+        }
+
+        continue
+      }
+
+      const next = new Set<number | string>()
+
+      for (const { draft, published } of children.values()) {
+        try {
+          const publishedSaved = published && (await saveChild({ child: published }))
+
+          // A saved published child visits its descendants through its own afterChange hook.
+          if (published && !publishedSaved) {
+            next.add(published.id)
           }
 
-          await req.payload.update({
-            id: child.id,
-            collection: collection.slug,
-            data,
-            depth: 0,
-            draft: child._status !== 'published',
-            locale: req.locale,
-            req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
-          })
-
-          lastSavedID = child.id
+          // Only touch a moved draft outside this branch to keep it latest after a repair.
+          if (draft && (publishedSaved || parentIDs.has(draft[parentSlug]))) {
+            await saveChild({ child: draft, force: publishedSaved })
+          }
+        } catch (err: unknown) {
+          handleError(err)
         }
-      } catch (err: unknown) {
-        req.payload.logger.error(
-          `Nested Docs plugin encountered an error while re-saving a child document.`,
-        )
-        req.payload.logger.error(err)
+      }
 
-        if (err instanceof ValidationError && err.data?.errors?.length) {
-          throw new APIError(
-            'Could not publish or save changes: One or more children are invalid.',
-            400,
-          )
-        }
-
-        break
+      if (next.size) {
+        pending.push(next)
       }
     }
 
