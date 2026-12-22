@@ -262,15 +262,29 @@ live copy and the latest draft separately. A move does not publish pending edits
 
 Field and collection `beforeValidate` hooks see the proposed child path, including when you
 rename a parent without moving it. During a shared move, the plugin generates paths from the
-stored values of each translation. It refreshes breadcrumbs and dependent localized fields,
-including named tabs. Use a regular document update to change a slug or other unrelated fields.
+stored values of each translation. Returning a partial object from a collection hook leaves
+the proposed path available to later hooks unless you explicitly replace it.
+
+The refresh keeps localized values computed by field `beforeValidate` hooks and passes values
+from collection `beforeChange` hooks to the corresponding localized field hooks. A shared group
+or named tab can contain both a computed field and an unrelated field. The refresh skips the
+unrelated field's change hooks and preserves its stored value. Use a regular document update
+to change a slug or edit other content.
+
+To preserve locks and version history, the plugin refreshes descendants without starting a
+separate update operation for each one. Child `beforeOperation` hooks do not run. Collection
+`afterChange` hooks receive the refreshed paths and labels without a second `afterRead` pass.
+If you forward those values, apply any necessary redaction before sending them.
 
 The plugin skips documents and drafts the request cannot read. On readable documents, field
 access can hide the breadcrumbs, title or slug from the editor without preventing the refresh.
 If those values are sensitive, restrict access to the breadcrumbs and any computed fields that
 copy them, such as a full title.
 
-Use transactions when possible. Without a transaction, a failed refresh can leave some paths
+For moves, prefer individual updates with transactions. When a bulk update shares a transaction
+across documents, a per-document error may still leave part of a move committed.
+
+Without a transaction, a failed refresh can leave some paths
 unchanged after the parent has moved. Retrying the same save may not refresh those paths because
 the parent is already set. On SQL databases, a concurrent autosave can also change the same
 revision between the plugin's last check and the write. Avoid moving the same branch concurrently.

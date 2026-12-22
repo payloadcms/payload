@@ -71,6 +71,23 @@ export const Pages: CollectionConfig = {
           hooks: { beforeChange: [populateFullTitle] },
           localized: true,
         },
+        {
+          name: 'editCount',
+          type: 'number',
+          hooks: { beforeChange: [({ value }) => (value ?? 0) + 1] },
+        },
+        {
+          name: 'path',
+          type: 'text',
+          hooks: { beforeValidate: [({ data }) => data?.breadcrumbs?.at(-1)?.url] },
+          localized: true,
+        },
+        {
+          name: 'canonicalURL',
+          type: 'text',
+          hooks: { beforeChange: [({ value }) => value?.trim()] },
+          localized: true,
+        },
         { name: 'note', type: 'text', localized: true },
       ],
     },
