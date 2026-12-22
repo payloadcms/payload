@@ -57,7 +57,7 @@ export function upsertBuildApprovals(content: string): string {
       if (index === 0) {
         return true
       }
-      const name = /^\s*-\s*'?([^'\s]+)'?\s*$/.exec(line)?.[1]
+      const name = /^\s*-\s+(['"]?)([^'"\s]+)\1(?:\s+#.*)?\s*$/.exec(line)?.[2]
       return !(name && ALLOWED_BUILDS.includes(name))
     })
   }
@@ -65,10 +65,11 @@ export function upsertBuildApprovals(content: string): string {
   const allow = blocks.find((block) => block.key === 'allowBuilds')
   if (allow) {
     for (const name of ALLOWED_BUILDS) {
-      const pattern = new RegExp(`^\\s+'?${escapeRegExp(name)}'?:`)
+      const pattern = new RegExp(`^\\s+(['"]?)${escapeRegExp(name)}\\1\\s*:`)
       const index = allow.lines.findIndex((line) => pattern.test(line))
       if (index >= 0) {
-        allow.lines[index] = `  ${yamlKey(name)}: true`
+        const comment = allow.lines[index].match(/[ \t]+#.*/)?.[0] ?? ''
+        allow.lines[index] = `  ${yamlKey(name)}: true${comment}`
       } else {
         allow.lines.push(`  ${yamlKey(name)}: true`)
       }
