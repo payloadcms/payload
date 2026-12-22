@@ -8,81 +8,109 @@
 
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload.JsonValue".
+ */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "UploadTransforms".
  */
-export type UploadTransforms = {
-  /**
-   * Time range on the original, in milliseconds. Start inclusive, end exclusive.
-   */
-  clip?: {
-    endMs: number;
-    startMs: number;
-  };
-  /**
-   * Rectangle in original-file pixels, applied before resize and encoding.
-   */
-  crop?: {
-    height: number;
-    width: number;
-    x: number;
-    y: number;
-  };
-  /**
-   * Encoding settings for the output format. Does not select the format.
-   */
-  encoding?: {
-    [k: string]: unknown;
-  };
-  /**
-   * Mirror the image on one or both axes.
-   */
-  flip?: {
-    horizontal?: boolean;
-    vertical?: boolean;
-  };
-  /**
-   * Preferred point as percentages of the original, from 0 to 100.
-   */
-  focalPoint?: {
-    x: number;
-    y: number;
-  };
-  /**
-   * Keep or remove metadata embedded in the output file.
-   */
-  metadataPolicy?: {
-    mode: 'preserve' | 'strip';
-  };
-  /**
-   * One-based, inclusive page range on the original document.
-   */
-  pageRange?: {
-    endPage: number;
-    startPage: number;
-  };
-  /**
-   * Video frame to use as the poster, in milliseconds on the original.
-   */
-  posterFrame?: {
-    timestampMs: number;
-  };
-  /**
-   * Target size for visual media.
-   */
-  resize?: {
-    fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
-    height?: number;
-    width?: number;
-    withoutEnlargement?: boolean;
-  };
-  /**
-   * Clockwise rotation in degrees.
-   */
-  rotate?: {
-    angle: number;
-  };
-  [k: string]: unknown;
-} | null;
+export type UploadTransforms =
+  | ({
+      /**
+       * Time range on the original, in milliseconds. Start inclusive, end exclusive.
+       */
+      clip?: {
+        endMs: number;
+        startMs: number;
+      };
+      /**
+       * Rectangle in original-file pixels, applied before resize and encoding.
+       */
+      crop?: {
+        height: number;
+        width: number;
+        x: number;
+        y: number;
+      };
+      /**
+       * Encoding settings for the output format. Does not select the format.
+       */
+      encoding?: {
+        [k: string]: JsonValue;
+      };
+      /**
+       * Mirror the image on one or both axes.
+       */
+      flip?: {
+        horizontal?: boolean;
+        vertical?: boolean;
+      };
+      /**
+       * Preferred point as percentages of the original, from 0 to 100.
+       */
+      focalPoint?: {
+        x: number;
+        y: number;
+      };
+      /**
+       * Keep or remove metadata embedded in the output file.
+       */
+      metadataPolicy?: {
+        mode: 'preserve' | 'strip';
+      };
+      /**
+       * One-based, inclusive page range on the original document.
+       */
+      pageRange?: {
+        endPage: number;
+        startPage: number;
+      };
+      /**
+       * Video frame to use as the poster, in milliseconds on the original.
+       */
+      posterFrame?: {
+        timestampMs: number;
+      };
+      /**
+       * Target size for visual media.
+       */
+      resize?: {
+        fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
+        height?: number;
+        width?: number;
+        withoutEnlargement?: boolean;
+      };
+      /**
+       * Clockwise rotation in degrees.
+       */
+      rotate?: {
+        angle: number;
+      };
+    } & {
+      [k: string]: JsonValue;
+    })
+  | null;
+/**
+ * JSON-LD schema injected into the page head.
+ */
+export type JsonValue1 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
 /**
  * Supported timezones in IANA format.
  *
@@ -137,6 +165,78 @@ export type SupportedTimezones =
   | 'Pacific/Noumea'
   | 'Pacific/Auckland'
   | 'Pacific/Fiji';
+/**
+ * Enter valid JSON data
+ */
+export type JsonValue2 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * This field is required
+ */
+export type JsonValue3 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * This field is read only
+ */
+export type JsonValue4 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * This field is disabled
+ */
+export type JsonValue5 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * Input data provided to the job
+ */
+export type JsonValue6 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * If hasError is true, this is the error that caused it
+ */
+export type JsonValue7 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_64DBA972".
@@ -828,7 +928,7 @@ export interface User {
         label?: string | null;
         type?: string | null;
         metadata?: {
-          [k: string]: unknown;
+          [k: string]: JsonValue;
         } | null;
       }[]
     | null;
@@ -1138,18 +1238,7 @@ export interface Talk {
   metaDescription?: string | null;
   ogImage?: (string | null) | Upload;
   customCss?: string | null;
-  /**
-   * JSON-LD schema injected into the page head.
-   */
-  customSchema?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  customSchema?: JsonValue1;
   /**
    * Notes visible only to organizers.
    */
@@ -2020,54 +2109,10 @@ export interface JoinPost {
  */
 export interface JsonField {
   id: string;
-  /**
-   * Enter valid JSON data
-   */
-  json?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * This field is required
-   */
-  jsonRequired:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * This field is read only
-   */
-  jsonReadOnly?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * This field is disabled
-   */
-  jsonDisabled?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  json?: JsonValue2;
+  jsonRequired: JsonValue3;
+  jsonReadOnly?: JsonValue4;
+  jsonDisabled?: JsonValue5;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2589,15 +2634,7 @@ export interface VersionsDiff {
     nestedText?: string | null;
     nestedNumber?: number | null;
   };
-  json?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  json?: JsonValue;
   number?: number | null;
   numberMany?: number[] | null;
   /**
@@ -2674,15 +2711,7 @@ export interface DraftVersion {
 export interface PayloadKv {
   id: string;
   key: string;
-  data:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  data: JsonValue;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2690,54 +2719,16 @@ export interface PayloadKv {
  */
 export interface PayloadJob {
   id: string;
-  /**
-   * Input data provided to the job
-   */
-  input?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  taskStatus?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  input?: JsonValue6;
+  taskStatus?: JsonValue;
+  meta?: JsonValue;
   completedAt?: string | null;
   totalTried?: number | null;
   /**
    * If hasError is true this job will not be retried
    */
   hasError?: boolean | null;
-  /**
-   * If hasError is true, this is the error that caused it
-   */
-  error?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  error?: JsonValue7;
   /**
    * Task execution log
    */
@@ -2747,34 +2738,10 @@ export interface PayloadJob {
         completedAt: string;
         taskSlug: 'inline' | 'schedulePublish';
         taskID: string;
-        input:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
-        output?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        input: JsonValue;
+        output?: JsonValue;
         state: 'failed' | 'succeeded';
-        error?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        error?: JsonValue;
         parent?: {
           taskSlug?: ('inline' | 'schedulePublish') | null;
           taskID?: string | null;
@@ -2984,15 +2951,7 @@ export interface PayloadPreference {
     value: string | User;
   };
   key?: string | null;
-  value?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  value?: JsonValue;
   updatedAt: string;
   createdAt: string;
 }
@@ -3015,24 +2974,8 @@ export interface PayloadQueryPreset {
   id: string;
   title: string;
   groupBy?: string | null;
-  columns?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  columns?: JsonValue;
+  where?: JsonValue;
   isShared?: boolean | null;
   access?: {
     read?: {
@@ -4343,15 +4286,7 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
  */
 export interface PayloadJobsStat {
   id: string;
-  stats?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  stats?: JsonValue;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -4434,15 +4369,7 @@ export interface CollectionQueryWidget {
       | 'autosave'
       | 'versions-diff'
       | 'draft-versions';
-    where?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    where?: JsonValue;
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
