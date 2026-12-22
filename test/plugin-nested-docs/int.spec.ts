@@ -791,15 +791,31 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       hooks.beforeChange.push(({ data, originalDoc }) =>
         originalDoc?.id === leaf.id ? { ...data, slug: 'not-persisted' } : data,
       )
-      hooks.afterChange.push(({ doc, previousDoc, req }) => {
-        if (doc.id === leaf.id) {
-          changes.push([
-            req.locale,
-            doc.slug,
-            previousDoc.breadcrumbs.at(-1).url,
-            doc.breadcrumbs.at(-1).url,
-          ])
+      hooks.afterChange.push(async ({ doc, previousDoc, req }) => {
+        if (doc.id !== leaf.id) {
+          return
         }
+
+        const latest = await payload.findByID({
+          id: leaf.id,
+          collection: 'pages',
+          depth: 0,
+          draft: true,
+          fallbackLocale: false,
+          locale: req.locale,
+          overrideAccess: true,
+          req,
+        })
+
+        expect(latest.breadcrumbs?.at(-1)?.url).toBe(doc.breadcrumbs.at(-1).url)
+        expect(latest.fullTitle).toBe(doc.fullTitle)
+
+        changes.push([
+          req.locale,
+          doc.slug,
+          previousDoc.breadcrumbs.at(-1).url,
+          doc.breadcrumbs.at(-1).url,
+        ])
       })
 
       try {
@@ -1271,7 +1287,10 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
         throw new Error('Expected page versions')
       }
       const max = versions.maxPerDoc
+      const onFullTitleChange = vi.fn()
+
       versions.maxPerDoc = 2
+
       hooks.beforeChange.unshift(({ data, originalDoc }) => {
         if (data?._status === 'draft' && originalDoc?.id === leaf.id) {
           throw new Error('Interrupted refresh')
@@ -1283,6 +1302,7 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
           payload.update({
             ...query,
             id: page.id,
+            context: { onFullTitleChange, trackPage: leaf.id },
             data: { _status: 'published', parent: null },
           }),
         ).rejects.toThrow('Interrupted refresh')
@@ -1291,6 +1311,7 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
         versions.maxPerDoc = max
       }
 
+      expect(onFullTitleChange).not.toHaveBeenCalled()
       expect(await payload.findByID(query)).toMatchObject({ _status: 'published', title: 'leaf' })
       expect(await payload.findByID({ ...query, draft: true })).toMatchObject({
         _status: 'draft',

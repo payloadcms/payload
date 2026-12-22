@@ -151,32 +151,59 @@ export const resaveChildren = ({
 
         const refreshReq = getRefreshRequest({ overrideAccess: overrideBreadcrumbAccess, req })
 
+        if (sharedMove) {
+          // A draft can have a different parent or be the only readable copy.
+          const children = new Map<number | string, { live?: JsonObject; version?: JsonObject }>()
+
+          for (const live of docs) {
+            children.set(live.id, { live })
+          }
+
+          for (const version of drafts?.docs || []) {
+            children.set(version.id, { ...children.get(version.id), version })
+          }
+
+          const refresh = ({ child, isVersion }: { child?: JsonObject; isVersion: boolean }) => {
+            if (
+              child &&
+              (isVersion || child._status !== 'draft') &&
+              needsRefresh({ child, locale: req.locale })
+            ) {
+              return refreshBreadcrumbs({
+                afterChange,
+                breadcrumbSlug,
+                child,
+                collection,
+                generateBreadcrumbs,
+                isVersion,
+                req: refreshReq,
+              })
+            }
+          }
+
+          for (const [id, { live, version }] of children) {
+            // Include draft-only branches, even when this translation is missing.
+            if (!visited.has(id)) {
+              parents.add(id)
+            }
+
+            // Hooks can read the latest version, so finish both writes for this child first.
+            const notifyLive = await refresh({ child: live, isVersion: false })
+            const notifyDraft = await refresh({ child: version, isVersion: true })
+
+            await notifyLive?.()
+            await notifyDraft?.()
+          }
+
+          continue
+        }
+
         for (const [isVersion, children] of [
           [false, docs],
           [true, drafts?.docs || []],
         ] as const) {
           for (const child of children) {
-            if (sharedMove) {
-              // Include draft-only branches, even when this translation is missing.
-              if (!visited.has(child.id)) {
-                parents.add(child.id)
-              }
-
-              if (
-                (isVersion || child._status !== 'draft') &&
-                needsRefresh({ child, locale: req.locale })
-              ) {
-                await refreshBreadcrumbs({
-                  afterChange,
-                  breadcrumbSlug,
-                  child,
-                  collection,
-                  generateBreadcrumbs,
-                  isVersion,
-                  req: refreshReq,
-                })
-              }
-            } else if (isVersion === (child._status === 'draft')) {
+            if (isVersion === (child._status === 'draft')) {
               try {
                 await req.payload.update({
                   id: child.id,
