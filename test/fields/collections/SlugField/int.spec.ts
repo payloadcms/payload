@@ -7,6 +7,7 @@ import { expect } from 'vitest'
 import { test } from '../../../__helpers/int/vitest.js'
 import { devUser } from '../../../credentials.js'
 import {
+  slugFieldScopedSlug,
   slugLocalizedRequiredNestedGroupSlug,
   slugLocalizedRequiredNestedTabSlug,
   slugLocalizedRequiredSiblingSlug,
@@ -931,6 +932,110 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
         })
         expect(afterPublish.slug).toBe('draft-one')
       })
+    })
+  })
+
+  test.describe('slug unique within a compound index', () => {
+    const collection = slugFieldScopedSlug
+    const created: (number | string)[] = []
+
+    test.afterEach(async ({ payload }) => {
+      for (const id of created) {
+        await payload.delete({ collection, id, overrideAccess: true })
+      }
+      created.length = 0
+    })
+
+    test('should let two tenants use the same slug', async ({ payload }) => {
+      const generated = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(generated.id)
+      const sameTitle = await payload.create({
+        collection,
+        data: { tenant: 'b', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(sameTitle.id)
+      const explicit = await payload.create({
+        collection,
+        data: { slug: 'local-seo', tenant: 'c', title: 'Other' },
+        overrideAccess: true,
+      })
+      created.push(explicit.id)
+
+      expect(generated.slug).toBe('local-seo')
+      expect(sameTitle.slug).toBe('local-seo')
+      expect(explicit.slug).toBe('local-seo')
+    })
+
+    test('should still dedupe and reject a slug taken in the same tenant', async ({ payload }) => {
+      const first = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(first.id)
+      const second = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(second.id)
+
+      expect(second.slug).toBe('local-seo-1')
+
+      // The update leaves the tenant out, so it has to come from the stored document.
+      await expect(
+        payload.update({
+          collection,
+          id: second.id,
+          data: { slug: 'local-seo' },
+          overrideAccess: true,
+        }),
+      ).rejects.toThrow('slug')
+    })
+
+    test('should scope a localized slug in every locale', async ({ payload }) => {
+      const ids: (number | string)[] = []
+
+      for (const localizedTenant of ['a', 'b']) {
+        const doc = await payload.create({
+          collection,
+          data: { localizedTenant, tenant: localizedTenant, title: 'Shared' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        ids.push(doc.id)
+      }
+
+      const second = await payload.findByID({
+        collection,
+        id: ids[1]!,
+        locale: 'all',
+        overrideAccess: true,
+      })
+
+      // Only `en` has a tenant. In `es` both documents share the empty one, so the slug is deduped.
+      expect(second.localizedSlug).toMatchObject({ en: 'shared', es: 'shared-1' })
+    })
+
+    test('should scope the slug to the tenant on regenerate', async ({ payload }) => {
+      const doc = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(doc.id)
+
+      const req = await createPayloadRequest({ payload, user: user.user })
+      const args = { collectionSlug: collection, path: 'slug', req, valueToSlugify: 'Local SEO' }
+
+      expect(await slugifyHandler({ ...args, data: { tenant: 'b' } })).toBe('local-seo')
+      expect(await slugifyHandler({ ...args, data: { tenant: 'a' } })).toBe('local-seo-1')
     })
   })
 

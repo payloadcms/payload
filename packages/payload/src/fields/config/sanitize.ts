@@ -318,6 +318,7 @@ export const sanitizeField = ({
         name: field.name,
         localized: field.localized,
         slugify: field.slugify,
+        unique: field.unique,
         useAsSlug,
       }),
       ...(field.hooks.beforeChange || []),

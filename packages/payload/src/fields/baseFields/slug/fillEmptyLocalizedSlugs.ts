@@ -8,6 +8,7 @@ import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
 import { slugify as defaultSlugify } from '../../../utilities/slugify.js'
 import { fieldIsVirtual } from '../../config/types.js'
 import { getSlugFallbackValue } from './getSlugFallbackValue.js'
+import { getSlugScope } from './getSlugScope.js'
 import { hasValue } from './hasValue.js'
 
 type Args = {
@@ -81,6 +82,14 @@ export const fillEmptyLocalizedSlugs = async ({
 
       const derived = sourceForLocale ? await slugify(sourceForLocale) : undefined
 
+      const where = getSlugScope({
+        collection,
+        data,
+        dataLocale: locale,
+        field: field.name,
+        unique: field.unique,
+      })
+
       localeValues[locale] = hasValue(derived)
         ? await getUniqueFieldValue({
             collection: collection.slug,
@@ -90,6 +99,7 @@ export const fillEmptyLocalizedSlugs = async ({
             overrideAccess,
             req,
             value: derived as string,
+            where,
           })
         : await getSlugFallbackValue({
             collection,
@@ -98,6 +108,7 @@ export const fillEmptyLocalizedSlugs = async ({
             overrideAccess,
             req,
             slugify,
+            where,
           })
     }
 

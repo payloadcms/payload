@@ -9,12 +9,14 @@ import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
 import { slugify as defaultSlugify } from '../../../utilities/slugify.js'
 import { consumeSlugDuplicateFallback } from './duplicateContext.js'
 import { getSlugFallbackValue } from './getSlugFallbackValue.js'
+import { getSlugScope } from './getSlugScope.js'
 import { hasValue } from './hasValue.js'
 
 type Args = {
   localized?: boolean
   name: string
   slugify?: Slugify
+  unique?: boolean
   useAsSlug?: string
 }
 
@@ -28,11 +30,12 @@ type Args = {
  *   - an already-set slug is preserved as-is
  *
  * Generated values dedupe against existing slugs; a localized slug is unique per-locale, so its
- * dedupe and fallback are scoped to the locale being written. Globals have no collection to dedupe
- * against, so their slug is left as-is.
+ * dedupe and fallback are scoped to the locale being written. Likewise, a slug that a unique
+ * compound index makes unique per scope only dedupes within it (see {@link getSlugScope}). Globals
+ * have no collection to dedupe against, so their slug is left as-is.
  */
 export const generateSlug =
-  ({ name, localized, slugify: customSlugify, useAsSlug }: Args): FieldHook =>
+  ({ name, localized, slugify: customSlugify, unique, useAsSlug }: Args): FieldHook =>
   async ({
     collection,
     context,
@@ -52,6 +55,10 @@ export const generateSlug =
     // to the locale being written.
     const locale = localized ? (req.locale ?? undefined) : undefined
 
+    const where = collection
+      ? getSlugScope({ collection, data, field: name, originalDoc, unique })
+      : undefined
+
     // A duplicated document:
     //  - Takes a fresh `<singular>-<N>` fallback — not the original's slug, not a source-derived one
     //  - Skips the explicit-collision check below (see generateSlugBeforeDuplicate).
@@ -63,6 +70,7 @@ export const generateSlug =
         overrideAccess,
         req,
         slugify,
+        where,
       })
     }
 
@@ -96,6 +104,7 @@ export const generateSlug =
             overrideAccess,
             req,
             value: slugified,
+            where,
           }))
         ) {
           throw new ValidationError(
@@ -133,6 +142,7 @@ export const generateSlug =
         overrideAccess,
         req,
         value: derived as string,
+        where,
       })
     }
 
@@ -152,5 +162,6 @@ export const generateSlug =
       overrideAccess,
       req,
       slugify,
+      where,
     })
   }

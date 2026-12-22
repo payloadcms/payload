@@ -4,6 +4,7 @@ import {
   executeAccess,
   getFieldByPath,
   getSlugFallbackValue,
+  getSlugScope,
   getUniqueFieldValue,
   hasDraftsEnabled,
   type ServerFunction,
@@ -83,6 +84,13 @@ export const slugifyHandler: ServerFunction<
   // The current doc is excluded so a regenerate can reuse its own value rather than bump past it.
   const excludeId = typeof id === 'string' || typeof id === 'number' ? id : undefined
 
+  const where = getSlugScope({
+    collection: collectionConfig,
+    data,
+    field: field.name,
+    unique: field.unique,
+  })
+
   // A source resolved to a value: dedupe it the same way the next save would, so the generate button
   // can't hand back a slug that's already taken. With no source, return the `<singular>-N` fallback.
   if (result) {
@@ -95,6 +103,7 @@ export const slugifyHandler: ServerFunction<
       overrideAccess: true,
       req,
       value: result,
+      where,
     })
   }
 
@@ -106,5 +115,6 @@ export const slugifyHandler: ServerFunction<
     overrideAccess: true,
     req,
     slugify,
+    where,
   })
 }

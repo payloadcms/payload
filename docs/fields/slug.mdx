@@ -50,6 +50,7 @@ The slug is static: it fills once while empty and is preserved thereafter, so ed
 - An explicit value always wins and is normalized through [`slugify`](#custom-slugify-function) (e.g. `Hello World` → `hello-world`). It must be unique — a collision is rejected rather than silently changed.
 - Once set, the slug is never regenerated automatically. Editors can unlock the field to edit it directly, or re-generate it on-demand from the Admin Panel.
 - Generated values are deduped against existing documents so two never claim the same slug.
+- With `unique: false` and a unique [compound index](../database/indexes#compound-indexes) that includes the slug, both checks only consider documents with the same values for the other indexed fields. For example, `indexes: [{ fields: ['tenant', 'slug'], unique: true }]` lets two tenants use the same slug.
 
 Because the slug is guaranteed to exist on create, [autosave-enabled](../versions/autosave) documents get a stable slug on the initial draft — before a title is typed — which live preview needs to load the document by its slug.
 
