@@ -423,6 +423,136 @@ describe('@payloadcms/plugin-nested-docs', () => {
       }
     })
 
+    it('should refresh hidden breadcrumbs on readable documents', async () => {
+      const root = await createPage({ slug: 'root' })
+      const page = await createPage({ slug: 'page' })
+      const leaf = await createPage({ slug: 'leaf', parent: page.id })
+      const editor = {
+        collection: 'pages',
+        context: { hideBreadcrumbs: true },
+        locale: 'en',
+        overrideAccess: false,
+        user,
+      } as const
+
+      const restricted = await payload.findByID({ ...editor, id: leaf.id })
+
+      expect(restricted.breadcrumbs?.at(-1)).toBeUndefined()
+
+      await payload.update({
+        ...editor,
+        id: page.id,
+        data: { _status: 'published', parent: root.id },
+      })
+
+      const query = { collection: 'pages', fallbackLocale: false, overrideAccess: true } as const
+      const moved = await payload.findByID({ ...query, id: page.id, locale: 'de' })
+      const child = await payload.findByID({ ...query, id: leaf.id, locale: 'en' })
+      const translated = await payload.findByID({ ...query, id: leaf.id, locale: 'de' })
+      const missing = await payload.findByID({ ...query, id: leaf.id, locale: 'es' })
+
+      expect(moved.breadcrumbs?.at(-1)?.url).toBe('/de-root/de-page')
+      expect(child.breadcrumbs?.at(-1)?.url).toBe('/root/page/leaf')
+      expect(translated.breadcrumbs?.at(-1)?.url).toBe('/de-root/de-page/de-leaf')
+      expect(missing.breadcrumbs?.at(-1)).toBeUndefined()
+    })
+
+    it('should validate the proposed child path when a parent slug changes', async () => {
+      const page = await createPage({ slug: 'page' })
+      const leaf = await createPage({ slug: 'leaf', parent: page.id })
+      const { hooks } = payload.collections.pages.config
+
+      hooks.beforeValidate.push(({ data, originalDoc, req }) => {
+        if (originalDoc?.id === leaf.id && data?.breadcrumbs?.at(-1)?.url === '/renamed/leaf') {
+          throw new ValidationError({
+            collection: 'pages',
+            errors: [{ message: 'Rejected renamed path', path: 'breadcrumbs' }],
+            req,
+          })
+        }
+      })
+
+      try {
+        await expect(
+          payload.update({
+            id: page.id,
+            collection: 'pages',
+            data: { slug: 'renamed', _status: 'published' },
+            locale: 'en',
+            overrideAccess: true,
+          }),
+        ).rejects.toMatchObject({ status: 400 })
+      } finally {
+        hooks.beforeValidate.pop()
+      }
+    })
+
+    it('should let field beforeValidate reject a new descendant path', async () => {
+      const root = await createPage({ slug: 'root' })
+      const page = await createPage({ slug: 'page' })
+
+      await createPage({ slug: 'leaf', parent: page.id })
+
+      await expect(
+        payload.update({
+          id: page.id,
+          collection: 'pages',
+          context: { rejectPath: '/root/page/leaf' },
+          data: { _status: 'published', parent: root.id },
+          locale: 'en',
+          overrideAccess: true,
+        }),
+      ).rejects.toThrow('Rejected field path')
+    })
+
+    it('should generate paths from stored slugs after validation', async () => {
+      const root = await createPage({ slug: 'root' })
+      const page = await createPage({ slug: 'page' })
+      const leaf = await createPage({ slug: 'leaf', parent: page.id })
+      const query = {
+        id: leaf.id,
+        collection: 'pages',
+        locale: 'en',
+        overrideAccess: true,
+      } as const
+      const { hooks } = payload.collections.pages.config
+
+      await payload.update({
+        ...query,
+        data: { slug: 'pending', _status: 'draft' },
+        draft: true,
+      })
+
+      hooks.beforeValidate.push(({ data, originalDoc }) => {
+        if (originalDoc?.id === leaf.id) {
+          // A hook can return a partial update or the whole document.
+          return originalDoc._status === 'draft'
+            ? { slug: 'discarded' }
+            : { ...data, slug: 'discarded' }
+        }
+      })
+
+      try {
+        await payload.update({
+          id: page.id,
+          collection: 'pages',
+          data: { _status: 'published', parent: root.id },
+          locale: 'en',
+          overrideAccess: true,
+        })
+      } finally {
+        hooks.beforeValidate.pop()
+      }
+
+      const live = await payload.findByID(query)
+      const draft = await payload.findByID({ ...query, draft: true })
+
+      expect(live.slug).toBe('leaf')
+      expect(live.breadcrumbs?.at(-1)?.url).toBe('/root/page/leaf')
+      expect(draft.slug).toBe('pending')
+      expect(draft.breadcrumbs?.at(-1)?.url).toBe('/root/page/pending')
+    })
+
     it('should let beforeValidate reject a new descendant path', async () => {
       const root = await createPage({ slug: 'root' })
       const page = await createPage({ slug: 'page' })
@@ -471,13 +601,26 @@ describe('@payloadcms/plugin-nested-docs', () => {
         draft: true,
         locale: 'de',
       })
-      await payload.update({
-        id: page.id,
-        collection: 'pages',
-        data: { _status: 'published', parent: root.id },
-        locale: 'en',
-        overrideAccess: true,
+
+      const { hooks } = payload.collections.pages.config
+
+      hooks.beforeChange.push(({ data, originalDoc }) => {
+        if (originalDoc?.id === leaf.id) {
+          data.seo.note = 'Discarded'
+        }
       })
+
+      try {
+        await payload.update({
+          id: page.id,
+          collection: 'pages',
+          data: { _status: 'published', parent: root.id },
+          locale: 'en',
+          overrideAccess: true,
+        })
+      } finally {
+        hooks.beforeChange.pop()
+      }
 
       const live = await payload.findByID({ ...query, locale: 'en' })
       const pending = await payload.findByID({ ...query, draft: true, locale: 'de' })

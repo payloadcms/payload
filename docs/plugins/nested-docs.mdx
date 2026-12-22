@@ -260,12 +260,15 @@ When a collection shares one parent across locales, moving a document updates th
 localized breadcrumbs on that document and its readable descendants. The plugin refreshes the
 live copy and the latest draft separately. A move does not publish pending edits.
 
-The refresh runs collection `beforeValidate` hooks with the proposed path. It saves only the
-breadcrumbs and fields selected for localized hooks, including named tabs. Changes to unrelated
-fields in collection hooks are discarded. Use a regular document update to save those changes.
+Field and collection `beforeValidate` hooks see the proposed child path, including when you
+rename a parent without moving it. During a shared move, the plugin generates paths from the
+stored values of each translation. It refreshes breadcrumbs and dependent localized fields,
+including named tabs. Use a regular document update to change a slug or other unrelated fields.
 
-The generator can use a readable document's own title and slug even when field access hides those
-values. Restrict access to the breadcrumbs field if its labels or URLs contain sensitive information.
+The plugin skips documents and drafts the request cannot read. On readable documents, field
+access can hide the breadcrumbs, title or slug from the editor without preventing the refresh.
+If those values are sensitive, restrict access to the breadcrumbs and any computed fields that
+copy them, such as a full title.
 
 Use transactions when possible. Without a transaction, a failed refresh can leave some paths
 unchanged after the parent has moved. Retrying the same save may not refresh those paths because
@@ -273,8 +276,9 @@ the parent is already set. On SQL databases, a concurrent autosave can also chan
 revision between the plugin's last check and the write. Avoid moving the same branch concurrently.
 Another move can change an ancestor after the plugin has read it.
 
-On 3.x, if an editor can update the published document but not its pending draft, publishing a
-single locale later can restore older breadcrumbs in other locales from that draft.
+On 3.x, a move can refresh the published document while leaving an unreadable pending draft
+unchanged. If the editor can update the published document but not that draft, publishing a
+single locale later can restore older breadcrumbs in other locales from the draft.
 
 ## TypeScript
 

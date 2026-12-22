@@ -1,5 +1,7 @@
 import type { CollectionConfig, FieldAccess } from 'payload'
 
+import { createBreadcrumbsField, createParentField } from '@payloadcms/plugin-nested-docs'
+
 import { editor, sectionSlug } from '../shared.js'
 import { generateFullTitle, populateFullTitle } from './populateFullTitle.js'
 
@@ -85,6 +87,21 @@ export const Pages: CollectionConfig = {
         },
       },
     },
+    createParentField('pages'),
+    createBreadcrumbsField('pages', {
+      access: { read: ({ req }) => !req.context.hideBreadcrumbs },
+      hooks: {
+        beforeValidate: [
+          ({ req, value }) => {
+            if (req.context.rejectPath && value?.at(-1)?.url === req.context.rejectPath) {
+              throw new Error('Rejected field path')
+            }
+
+            return value
+          },
+        ],
+      },
+    }),
   ],
   hooks: {
     beforeRead: [
