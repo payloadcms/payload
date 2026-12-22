@@ -33,6 +33,7 @@ const MAX_SEQUENTIAL_ATTEMPTS = 50
  * The first suffixes are tried in order. If they are all taken, the step doubles until a free suffix
  * is found, then the range is halved back down to a free suffix that directly follows a taken one.
  * This keeps the number of queries logarithmic, however many documents share the value.
+ * Past the first suffixes, a lower gap can be skipped, so the result is free but not always the lowest.
  */
 export const getUniqueFieldValue = async ({
   id,
@@ -68,17 +69,22 @@ export const getUniqueFieldValue = async ({
   }
 
   let step = 1
-
-  // The safe integer check guards against looping forever if every lookup reports a match.
-  while (Number.isSafeInteger(lastTaken + step) && (await isTaken(lastTaken + step))) {
-    lastTaken += step
-    step *= 2
-  }
-
   let firstFree = lastTaken + step
 
+  while (await isTaken(firstFree)) {
+    lastTaken = firstFree
+    step *= 2
+    firstFree = lastTaken + step
+
+    // Guards against looping forever if every lookup reports a match. The value is taken, so the
+    // unique check on save rejects it.
+    if (!Number.isSafeInteger(firstFree)) {
+      return getCandidate(lastTaken)
+    }
+  }
+
   while (firstFree - lastTaken > 1) {
-    const middle = Math.floor((lastTaken + firstFree) / 2)
+    const middle = lastTaken + Math.floor((firstFree - lastTaken) / 2)
 
     if (await isTaken(middle)) {
       lastTaken = middle
