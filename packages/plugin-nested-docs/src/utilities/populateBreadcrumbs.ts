@@ -88,11 +88,16 @@ export const populateBreadcrumbs = async ({
   // A custom URL or label can use any field. Protect the inputs it reads
   // during a shared move without calling the generators a second time.
   if (sourceFields) {
-    for (const [name, value] of Object.entries(currentDocument)) {
+    for (const [name, initialValue] of Object.entries(currentDocument)) {
+      let value = initialValue
+
       Object.defineProperty(currentDocument, name, {
         get() {
           sourceFields.add(name)
           return value
+        },
+        set(next: unknown) {
+          value = next
         },
       })
     }

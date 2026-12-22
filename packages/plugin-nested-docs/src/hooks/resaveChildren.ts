@@ -5,6 +5,7 @@ import type {
   PaginatedDocs,
   PayloadRequest,
   TypedLocale,
+  TypeWithID,
   Where,
 } from 'payload'
 
@@ -48,16 +49,33 @@ export const resaveChildren = ({
     })
 
     const { localization } = req.payload.config
-    const parentID = getDocumentID({
-      value: parentSlug in doc ? doc[parentSlug] : data[parentSlug],
-    })
-    const hasParentChanged = getDocumentID({ value: previousDoc?.[parentSlug] }) !== parentID
-    const isSharedMove =
+    const hasSharedParent =
       localization &&
       operation === 'update' &&
-      (hasParentChanged || previousDoc._status === 'draft') &&
       !collection.flattenedFields.find((field) => field.name === parentSlug)?.localized &&
       collection.flattenedFields.find((field) => field.name === breadcrumbSlug)?.localized
+
+    const submittedParentID = getDocumentID({ value: data[parentSlug] })
+    let parentID = parentSlug in doc ? getDocumentID({ value: doc[parentSlug] }) : submittedParentID
+
+    // A field hook can change the submitted parent, and afterRead can change the response.
+    if (hasSharedParent && parentSlug in data && parentID !== submittedParentID) {
+      const stored = await req.payload.db.findOne<JsonObject & TypeWithID>({
+        collection: collection.slug,
+        req,
+        select: { [parentSlug]: true },
+        where: { id: { equals: doc.id } },
+      })
+
+      if (!stored) {
+        throw new APIError(req.t('general:documentModified'), 409)
+      }
+
+      parentID = getDocumentID({ value: stored[parentSlug] })
+    }
+
+    const hasParentChanged = getDocumentID({ value: previousDoc?.[parentSlug] }) !== parentID
+    const isSharedMove = hasSharedParent && (hasParentChanged || previousDoc._status === 'draft')
 
     // Descendants can have translations that the moved document does not.
     const locales = [req.locale]

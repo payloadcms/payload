@@ -228,6 +228,11 @@ export const refreshBreadcrumbs = async ({
     }
   }
 
+  // The latest published revision mirrors the live document.
+  if (isVersion && !args.draft) {
+    return
+  }
+
   await afterChangeTraverseFields({
     ...traversal,
     data: doc,
@@ -239,12 +244,9 @@ export const refreshBreadcrumbs = async ({
     siblingDoc: doc,
   })
 
-  // The latest published revision mirrors the live document.
-  if (!isVersion || args.draft) {
-    let result = doc
-    for (const hook of afterChange) {
-      result = (await hook({ ...args, data: doc, doc: result, previousDoc: child })) || result
-    }
+  let result = doc
+  for (const hook of afterChange) {
+    result = (await hook({ ...args, data: doc, doc: result, previousDoc: child })) || result
   }
 }
 

@@ -260,10 +260,18 @@ When a collection shares one parent across locales, moving a document updates th
 localized breadcrumbs on that document and its readable descendants. The plugin refreshes the
 live copy and the latest draft separately. A move does not publish pending edits.
 
+If the submitted parent and the update response disagree, the plugin checks the saved parent
+to detect the move. Keep the parent intact when reading ancestors. An `afterRead` hook that
+returns the old parent on every read can still produce stale paths. To change the parent in
+a hook, use `beforeValidate`. A field's `beforeChange` hook runs after the plugin has built
+the path for the active locale.
+
 During a shared parent move, the plugin builds each path from the stored translation.
 Top-level fields read by the URL and label generators, such as `slug` and `title`, keep
 their stored values even if a collection hook returns replacements. Reading a group protects
-the whole group, so keep computed fields separate from these inputs.
+the whole group, so keep computed fields separate from these inputs. Generators can assign
+top-level properties on the working copy. For example, lowercasing a slug for the URL leaves
+the stored slug unchanged.
 
 The refresh runs field hooks on the breadcrumbs and on localized fields with change or
 validation hooks. Their `beforeValidate` hooks see the proposed path. A partial result from
@@ -273,7 +281,9 @@ unrelated siblings. Arrays and blocks other than the breadcrumbs keep their exis
 Use a regular document update to recalculate fields inside those rows.
 
 To preserve locks and version history during a shared move, the plugin skips individual
-child updates and their `beforeOperation` hooks. Collection `afterChange` hooks receive the
+child updates and their `beforeOperation` hooks. Field and collection `afterChange` hooks run
+once per refreshed live translation and separately for pending drafts. Updating the matching
+published revision does not trigger a second notification. Collection hooks receive the
 refreshed paths and labels without a second `afterRead` pass. Apply any necessary redaction
 before forwarding those values. Renaming a parent without moving it still uses regular
 child updates.

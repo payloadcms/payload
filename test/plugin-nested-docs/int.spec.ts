@@ -701,12 +701,108 @@ describe('@payloadcms/plugin-nested-docs', () => {
       })
     })
 
-    it('should notify collection hooks once per refreshed live translation', async () => {
+    it('should let URL generators normalize a slug without changing the stored translation', async () => {
+      const root = await createPage({ slug: 'root' })
+      const page = await createPage({ slug: 'page' })
+      const leaf = await createPage({ slug: 'Leaf', parent: page.id })
+
+      await payload.update({
+        id: page.id,
+        collection: 'pages',
+        context: { lowercaseURL: true },
+        data: { _status: 'published', parent: root.id },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const moved = await payload.findByID({
+        id: leaf.id,
+        collection: 'pages',
+        fallbackLocale: false,
+        locale: 'de',
+        overrideAccess: true,
+      })
+
+      expect(moved.slug).toBe('de-Leaf')
+      expect(moved.breadcrumbs?.at(-1)?.url).toBe('/de-root/de-page/de-leaf')
+    })
+
+    it('should refresh the saved move when afterRead presents the previous parent', async () => {
+      const a = await createPage({ slug: 'a' })
+      const b = await createPage({ slug: 'b' })
+      const page = await createPage({ slug: 'page', parent: a.id })
+      const leaf = await createPage({ slug: 'leaf', parent: page.id })
+      const { hooks } = payload.collections.pages.config
+
+      // Only change the update response. Ancestor queries still return the saved parent.
+      hooks.afterRead.push(({ doc, query }) =>
+        !query && doc.id === page.id ? { ...doc, parent: a.id } : doc,
+      )
+
+      try {
+        const response = await payload.update({
+          id: page.id,
+          collection: 'pages',
+          data: { _status: 'published', parent: b.id },
+          depth: 0,
+          locale: 'en',
+          overrideAccess: true,
+        })
+
+        expect(response.parent).toBe(a.id)
+      } finally {
+        hooks.afterRead.pop()
+      }
+
+      const query = {
+        collection: 'pages',
+        depth: 0,
+        fallbackLocale: false,
+        locale: 'de',
+        overrideAccess: true,
+      } as const
+      const moved = await payload.findByID({ ...query, id: page.id })
+      const child = await payload.findByID({ ...query, id: leaf.id })
+
+      expect(moved.parent).toBe(b.id)
+      expect(moved.breadcrumbs?.at(-1)?.url).toBe('/de-b/de-page')
+      expect(child.breadcrumbs?.at(-1)?.url).toBe('/de-b/de-page/de-leaf')
+    })
+
+    it('should follow a parent changed by a field hook before saving', async () => {
+      const a = await createPage({ slug: 'a' })
+      const b = await createPage({ slug: 'b' })
+      const page = await createPage({ slug: 'page', parent: a.id })
+
+      await payload.update({
+        id: page.id,
+        collection: 'pages',
+        context: { moveTo: b.id },
+        data: { _status: 'published', parent: a.id },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const moved = await payload.findByID({
+        id: page.id,
+        collection: 'pages',
+        depth: 0,
+        fallbackLocale: false,
+        locale: 'de',
+        overrideAccess: true,
+      })
+
+      expect(moved.parent).toBe(b.id)
+      expect(moved.breadcrumbs?.at(-1)?.url).toBe('/de-b/de-page')
+    })
+
+    it('should notify field and collection hooks once per refreshed live translation', async () => {
       const root = await createPage({ slug: 'root' })
       const page = await createPage({ slug: 'page' })
       const leaf = await createPage({ slug: 'leaf', parent: page.id })
       const { hooks } = payload.collections.pages.config
       const changes: string[][] = []
+      const onFullTitleChange = vi.fn()
 
       hooks.beforeChange.push(({ data, originalDoc }) =>
         originalDoc?.id === leaf.id ? { ...data, slug: 'not-persisted' } : data,
@@ -726,6 +822,7 @@ describe('@payloadcms/plugin-nested-docs', () => {
         await payload.update({
           id: page.id,
           collection: 'pages',
+          context: { onFullTitleChange, trackPage: leaf.id },
           data: { _status: 'published', parent: root.id },
           locale: 'en',
           overrideAccess: true,
@@ -743,6 +840,10 @@ describe('@payloadcms/plugin-nested-docs', () => {
       })
 
       expect(stored.slug).toMatchObject({ de: 'de-leaf', en: 'leaf' })
+      expect(onFullTitleChange.mock.calls).toEqual([
+        ['en', 'root > page > leaf'],
+        ['de', 'de-root > de-page > de-leaf'],
+      ])
       expect(changes).toEqual([
         ['en', 'leaf', '/page/leaf', '/root/page/leaf'],
         ['de', 'de-leaf', '/de-page/de-leaf', '/de-root/de-page/de-leaf'],
@@ -1038,11 +1139,13 @@ describe('@payloadcms/plugin-nested-docs', () => {
           })
         ).docs
       const before = await versions()
+      const onFullTitleChange = vi.fn()
 
       try {
         await payload.update({
           id: page.id,
           collection: 'pages',
+          context: { onFullTitleChange, trackPage: leaf.id },
           data: { _status: 'published', parent: null },
           locale: 'en',
         })
@@ -1062,6 +1165,8 @@ describe('@payloadcms/plugin-nested-docs', () => {
           title: 'Pending',
         })
         expect(pending.breadcrumbs?.at(-1)?.url).toBe('/de-page/de-leaf')
+        expect(onFullTitleChange).toHaveBeenCalledWith('de', 'de-page > de-leaf')
+        expect(onFullTitleChange).toHaveBeenCalledWith('de', 'de-page > Pending')
         expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id))
         expect(after.filter((v) => !v.latest)).toEqual(before.filter((v) => !v.latest))
         expect(
