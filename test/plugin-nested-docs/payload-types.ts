@@ -135,6 +135,9 @@ export interface Page {
   id: string;
   title: string;
   slug: string;
+  navigation?: {
+    fullTitle?: string | null;
+  };
   seo?: {
     fullTitle?: string | null;
     note?: string | null;
@@ -382,6 +385,11 @@ export interface PayloadMigration {
 export interface PagesSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
+  navigation?:
+    | T
+    | {
+        fullTitle?: T;
+      };
   seo?:
     | T
     | {
