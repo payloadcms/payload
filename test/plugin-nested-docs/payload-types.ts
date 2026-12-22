@@ -161,6 +161,9 @@ export interface Page {
   };
   seo?: {
     fullTitle?: string | null;
+    editCount?: number | null;
+    path?: string | null;
+    canonicalURL?: string | null;
     note?: string | null;
   };
   fullTitle?: string | null;
@@ -486,6 +489,9 @@ export interface PagesSelect<T extends boolean = true> {
     | T
     | {
         fullTitle?: T;
+        editCount?: T;
+        path?: T;
+        canonicalURL?: T;
         note?: T;
       };
   fullTitle?: T;

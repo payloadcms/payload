@@ -529,17 +529,20 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       expect(draft.breadcrumbs?.at(-1)?.url).toBe('/root/page/pending')
     })
 
-    test('should let beforeValidate reject a new descendant path', async ({ payload }) => {
+    test('should validate the descendant path after a partial hook result', async ({ payload }) => {
       const root = await createPage({ payload, slug: 'root' })
       const page = await createPage({ payload, slug: 'page' })
       const leaf = await createPage({ payload, slug: 'leaf', parent: page.id })
       const { hooks } = payload.collections.pages.config
 
-      hooks.beforeValidate.push(({ data, originalDoc }) => {
-        if (originalDoc?.id === leaf.id && data?.breadcrumbs?.at(-1)?.url === '/root/page/leaf') {
-          throw new Error('Rejected descendant path')
-        }
-      })
+      hooks.beforeValidate.push(
+        ({ originalDoc }) => (originalDoc?.id === leaf.id ? { slug: 'discarded' } : undefined),
+        ({ data, originalDoc }) => {
+          if (originalDoc?.id === leaf.id && data?.breadcrumbs?.at(-1)?.url === '/root/page/leaf') {
+            throw new Error('Rejected descendant path')
+          }
+        },
+      )
 
       try {
         await expect(
@@ -552,7 +555,7 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
           }),
         ).rejects.toThrow('Rejected descendant path')
       } finally {
-        hooks.beforeValidate.pop()
+        hooks.beforeValidate.splice(-2)
       }
 
       const saved = await payload.findByID({
@@ -563,6 +566,30 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       })
 
       expect(saved.breadcrumbs?.at(-1)?.url).toBe('/page/leaf')
+    })
+
+    test('should skip unrelated sibling hooks during a move', async ({ payload }) => {
+      const root = await createPage({ payload, slug: 'root' })
+      const page = await createPage({ payload, slug: 'page' })
+      const leaf = await createPage({ payload, slug: 'leaf', parent: page.id })
+
+      await payload.update({
+        id: page.id,
+        collection: 'pages',
+        data: { _status: 'published', parent: root.id },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const moved = await payload.findByID({
+        id: leaf.id,
+        collection: 'pages',
+        locale: 'de',
+        overrideAccess: true,
+      })
+
+      expect(moved.breadcrumbs?.at(-1)?.url).toBe('/de-root/de-page/de-leaf')
+      expect(moved.seo?.editCount).toBe(leaf.seo?.editCount)
     })
 
     test('should refresh nested localized hooks without replacing sibling values', async ({
@@ -584,7 +611,9 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
 
       hooks.beforeChange.push(({ data, originalDoc }) => {
         if (originalDoc?.id === leaf.id) {
-          data.seo.note = 'Discarded'
+          return {
+            seo: { canonicalURL: ` ${data.breadcrumbs.at(-1).url} `, note: 'Discarded' },
+          }
         }
       })
 
@@ -603,12 +632,18 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       const live = await payload.findByID({ ...query, locale: 'en' })
       const pending = await payload.findByID({ ...query, draft: true, locale: 'de' })
 
-      expect(live.seo?.fullTitle).toBe('root > page > leaf')
+      expect(live.seo).toMatchObject({
+        canonicalURL: '/root/page/leaf',
+        fullTitle: 'root > page > leaf',
+        path: '/root/page/leaf',
+      })
       expect(live.navigation?.fullTitle).toBe('root > page > leaf')
       expect(pending.navigation?.fullTitle).toBe('de-root > de-page > Pending')
       expect(pending.seo).toMatchObject({
+        canonicalURL: '/de-root/de-page/de-leaf',
         fullTitle: 'de-root > de-page > Pending',
         note: 'Keep me',
+        path: '/de-root/de-page/de-leaf',
       })
     })
 

@@ -1,6 +1,8 @@
 import type {
   CollectionAfterChangeHook,
   CollectionBeforeChangeHook,
+  Field,
+  FieldAffectingData,
   JsonObject,
   PayloadRequest,
   SanitizedCollectionConfig,
@@ -15,6 +17,7 @@ import {
   beforeChangeTraverseFields,
   beforeValidateTraverseFields,
   deepCopyObjectSimple,
+  deepMergeWithSourceArrays,
   traverseFields,
   ValidationError,
 } from 'payload'
@@ -122,38 +125,43 @@ export const refreshBreadcrumbs = async ({
     siblingData: proposed,
   })
 
-  // The generator already ran against the stored slug and title.
+  // The generator already ran against the stored slug and title. A partial
+  // result must not hide the path or earlier computed fields from later hooks.
   for (const hook of [...collection.hooks.beforeValidate, ...collection.hooks.beforeChange]) {
     if (hook !== generateBreadcrumbs) {
-      proposed = (await hook({ ...args, data: proposed, originalDoc: child })) || proposed
+      const result = await hook({ ...args, data: proposed, originalDoc: child })
+      if (result && result !== proposed) {
+        proposed = deepMergeWithSourceArrays(proposed, result)
+      }
     }
   }
 
-  // Keep the generated path if a hook returned a partial update. Leave unrelated
-  // changes behind, including siblings of a computed field like seo.fullTitle.
-  const data = deepCopyObjectSimple(child)
+  // Keep the full paths so a hook on seo.fullTitle cannot select all of seo.
+  const paths = new Set([breadcrumbSlug])
 
-  data[breadcrumbSlug] = proposed[breadcrumbSlug] ?? breadcrumbs
-
-  // Keep the container of each localized hook so Payload can traverse nested fields.
-  const names = new Set([breadcrumbSlug])
   traverseFields({
     callback: ({ field, parentIsLocalized, parentPath }) => {
       if (
         fieldAffectsData(field) &&
         'hooks' in field &&
         (field.localized || parentIsLocalized) &&
-        (field.hooks?.beforeChange?.length || field.hooks?.afterChange?.length)
+        (field.hooks?.beforeValidate?.length ||
+          field.hooks?.beforeChange?.length ||
+          field.hooks?.afterChange?.length)
       ) {
-        names.add(parentPath.split('.')[0] || field.name)
+        paths.add(parentPath + field.name)
       }
     },
     config: req.payload.config,
     fields: collection.fields,
   })
-  const fields = flattenTopLevelFields(collection.fields)
-    .filter(fieldAffectsData)
-    .filter((field) => field.name && names.has(field.name))
+
+  const fields = flattenTopLevelFields(
+    selectRefreshFields({ fields: collection.fields, paths }),
+  ).filter(fieldAffectsData)
+
+  const data = copyRefreshValues({ fields, source: proposed, target: deepCopyObjectSimple(child) })
+  data[breadcrumbSlug] ??= breadcrumbs
 
   const errors: ValidationFieldError[] = []
   const mergeLocaleActions: (() => Promise<void> | void)[] = []
@@ -176,13 +184,7 @@ export const refreshBreadcrumbs = async ({
   }
 
   // Snapshot only the fields we write before the locale merges mutate them.
-  const doc = deepCopyObjectSimple(child)
-
-  for (const { name } of fields) {
-    if (name) {
-      doc[name] = deepCopyObjectSimple(data[name])
-    }
-  }
+  const doc = copyRefreshValues({ fields, source: data, target: child })
 
   for (const merge of mergeLocaleActions) {
     await merge()
@@ -190,11 +192,12 @@ export const refreshBreadcrumbs = async ({
 
   // SQL adapters replace the locale rows. Preserve the other stored columns,
   // never copying unrelated fields from the access-filtered search result.
+  const merged = copyRefreshValues({ fields, source: data, target: stored })
   const changes: JsonObject = {}
 
   for (const { name } of fields) {
     if (name && !isDeepStrictEqual(doc[name], child[name])) {
-      changes[name] = data[name]
+      changes[name] = merged[name]
     }
   }
 
@@ -254,4 +257,75 @@ export const refreshBreadcrumbs = async ({
       result = (await hook({ ...args, data: doc, doc: result, previousDoc: child })) || result
     }
   }
+}
+
+// Shared groups and named tabs provide structure. Their other fields must not
+// run change hooks once per refreshed locale.
+function selectRefreshFields({
+  fields,
+  paths,
+  prefix = '',
+}: {
+  fields: Field[]
+  paths: Set<string>
+  prefix?: string
+}): Field[] {
+  const selected: Field[] = []
+
+  for (const field of flattenTopLevelFields(fields)) {
+    if (!fieldAffectsData(field) || !field.name) {
+      continue
+    }
+
+    const path = prefix + field.name
+    if (paths.has(path)) {
+      selected.push(field.type === 'tab' ? { type: 'tabs', tabs: [field] } : field)
+    } else if (field.type === 'group' || field.type === 'tab') {
+      const nested = selectRefreshFields({ fields: field.fields, paths, prefix: path + '.' })
+      if (nested.length) {
+        const container = { ...field, fields: nested, hooks: undefined }
+        selected.push(container.type === 'tab' ? { type: 'tabs', tabs: [container] } : container)
+      }
+    } else if (
+      (field.type === 'array' || field.type === 'blocks') &&
+      [...paths].some((key) => key.startsWith(path + '.'))
+    ) {
+      selected.push(field)
+    }
+  }
+
+  return selected
+}
+
+// The same selection applies to hook input, the notification and the stored
+// locale maps. Never replace a shared group with a single translation.
+function copyRefreshValues({
+  fields,
+  source,
+  target,
+}: {
+  fields: FieldAffectingData[]
+  source: JsonObject
+  target: JsonObject
+}): JsonObject {
+  const result = { ...target }
+
+  for (const field of fields) {
+    if (!field.name) {
+      continue
+    }
+
+    const { name } = field
+    if ((field.type === 'group' || field.type === 'tab') && !field.localized) {
+      result[name] = copyRefreshValues({
+        fields: flattenTopLevelFields(field.fields).filter(fieldAffectsData),
+        source: source[name] ?? {},
+        target: target[name] ?? {},
+      })
+    } else {
+      result[name] = deepCopyObjectSimple(source[name])
+    }
+  }
+
+  return result
 }
