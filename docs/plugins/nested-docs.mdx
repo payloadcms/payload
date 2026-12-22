@@ -260,13 +260,18 @@ When a collection shares one parent across locales, moving a document updates th
 localized breadcrumbs on that document and its readable descendants. The plugin refreshes the
 live copy and the latest draft separately. A move does not publish pending edits.
 
+The refresh runs collection `beforeValidate` hooks with the proposed path. It saves only the
+breadcrumbs and fields selected for localized hooks, including named tabs. Changes to unrelated
+fields in collection hooks are discarded. Use a regular document update to save those changes.
+
 The generator can use a readable document's own title and slug even when field access hides those
 values. Restrict access to the breadcrumbs field if its labels or URLs contain sensitive information.
 
 Use transactions when possible. Without a transaction, a failed refresh can leave some paths
 unchanged after the parent has moved. Retrying the same save may not refresh those paths because
 the parent is already set. On SQL databases, a concurrent autosave can also change the same
-revision between the plugin's last check and the write.
+revision between the plugin's last check and the write. Avoid moving the same branch concurrently.
+Another move can change an ancestor after the plugin has read it.
 
 ## TypeScript
 

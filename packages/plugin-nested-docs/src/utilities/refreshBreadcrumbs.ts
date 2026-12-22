@@ -18,12 +18,16 @@ import {
 } from 'payload'
 import { fieldAffectsData, flattenTopLevelFields, hasDraftValidationEnabled } from 'payload/shared'
 
+import type { NestedDocsPluginConfig } from '../types.js'
+
+import { populateBreadcrumbsBeforeChange } from '../hooks/populateBreadcrumbsBeforeChange.js'
+
 type Args = {
   afterChange: CollectionAfterChangeHook[]
-  breadcrumbSlug: string
   child: JsonObject
   collection: SanitizedCollectionConfig
   isVersion: boolean
+  pluginConfig: NestedDocsPluginConfig
   req: PayloadRequest
 }
 
@@ -31,10 +35,10 @@ type Args = {
 // normal update would release the editor's lock and add a revision per locale.
 export const refreshBreadcrumbs = async ({
   afterChange,
-  breadcrumbSlug,
   child: selected,
   collection,
   isVersion,
+  pluginConfig,
   req,
 }: Args) => {
   const { id } = selected
@@ -87,9 +91,24 @@ export const refreshBreadcrumbs = async ({
   // (e.g. a computed title) against this copy's own parent and translation.
   let data = deepCopyObjectSimple(child)
 
+  if (collection.hooks.beforeValidate.length) {
+    // As on a regular child resave, validation sees the proposed path.
+    data = await populateBreadcrumbsBeforeChange(pluginConfig)({
+      ...args,
+      data,
+      originalDoc: child,
+    })
+
+    for (const hook of collection.hooks.beforeValidate) {
+      data = (await hook({ ...args, data, originalDoc: child })) || data
+    }
+  }
+
   for (const hook of collection.hooks.beforeChange) {
     data = (await hook({ ...args, data, originalDoc: child })) || data
   }
+
+  const breadcrumbSlug = pluginConfig.breadcrumbsFieldSlug || 'breadcrumbs'
 
   if (isDeepStrictEqual(data[breadcrumbSlug], child[breadcrumbSlug])) {
     return
@@ -100,8 +119,8 @@ export const refreshBreadcrumbs = async ({
   traverseFields({
     callback: ({ field, parentIsLocalized, parentPath }) => {
       if (
-        field.type !== 'tab' &&
         fieldAffectsData(field) &&
+        'hooks' in field &&
         (field.localized || parentIsLocalized) &&
         (field.hooks?.beforeChange?.length || field.hooks?.afterChange?.length)
       ) {
@@ -144,8 +163,14 @@ export const refreshBreadcrumbs = async ({
     throw new ValidationError({ collection: collection.slug, errors, req })
   }
 
-  // Locale merges also mutate nested objects. Hooks need the single-locale copy.
-  const doc = deepCopyObjectSimple(data)
+  // Snapshot only the fields we write before the locale merges mutate them.
+  const doc = deepCopyObjectSimple(child)
+
+  for (const { name } of fields) {
+    if (name) {
+      doc[name] = deepCopyObjectSimple(data[name])
+    }
+  }
 
   for (const merge of mergeLocaleActions) {
     await merge()

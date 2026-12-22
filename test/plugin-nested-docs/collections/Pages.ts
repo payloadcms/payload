@@ -1,6 +1,6 @@
 import type { CollectionConfig, FieldAccess } from 'payload'
 
-import { populateFullTitle } from './populateFullTitle.js'
+import { generateFullTitle, populateFullTitle } from './populateFullTitle.js'
 
 const readSource: FieldAccess = ({ doc, req }) =>
   req.context.restrictedPage === undefined || doc?.id !== req.context.restrictedPage
@@ -38,6 +38,24 @@ export const Pages: CollectionConfig = {
       localized: true,
       type: 'text',
       required: true,
+    },
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          name: 'navigation',
+          fields: [{ name: 'fullTitle', type: 'text' }],
+          hooks: {
+            beforeChange: [
+              ({ data, value }) => ({
+                ...value,
+                fullTitle: generateFullTitle(data?.breadcrumbs),
+              }),
+            ],
+          },
+          localized: true,
+        },
+      ],
     },
     {
       name: 'seo',

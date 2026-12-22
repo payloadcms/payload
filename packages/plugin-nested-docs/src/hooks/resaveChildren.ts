@@ -90,8 +90,10 @@ export const resaveChildren = (pluginConfig: NestedDocsPluginConfig): Collection
       }
 
       // The draft may already have the new parent while the published path is stale.
+      // A previous editor may not have been able to read the moved ancestor.
       const index = trail.findIndex((row) => getDocumentID({ value: row.doc }) === doc.id)
-      return index >= 0 && getDocumentID({ value: trail[index - 1]?.doc }) !== parentID
+
+      return index < 0 || getDocumentID({ value: trail[index - 1]?.doc }) !== parentID
     }
 
     // The traversal already visits each descendant. Do not restart it from its own notification.
@@ -139,10 +141,10 @@ export const resaveChildren = (pluginConfig: NestedDocsPluginConfig): Collection
               ) {
                 await refreshBreadcrumbs({
                   afterChange,
-                  breadcrumbSlug,
                   child,
                   collection,
                   isVersion,
+                  pluginConfig,
                   req: refreshReq,
                 })
               }

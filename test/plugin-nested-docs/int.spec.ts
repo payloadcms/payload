@@ -264,6 +264,47 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       ).rejects.toMatchObject({ name: 'ValidationError' })
     })
 
+    test('should rebuild a translated path when a hidden ancestor becomes readable', async ({
+      payload,
+    }) => {
+      const create = (data: { name: string; owner?: DataFromCollectionSlug<'categories'>['id'] }) =>
+        payload.create({ collection: 'categories', data, overrideAccess: true })
+
+      const root = await create({ name: 'Root' })
+      const archive = await create({ name: 'Archive' })
+      const section = await create({ name: 'Guides', owner: archive.id })
+      const leaf = await create({ name: 'Article', owner: section.id })
+
+      const restricted = await payload.update({
+        id: leaf.id,
+        collection: 'categories',
+        data: { name: 'Article' },
+        locale: 'de',
+        overrideAccess: false,
+        user: await getEditor({ payload }),
+      })
+
+      expect(restricted.categorization?.at(-1)?.url).toBe('/Guides/Article')
+
+      await payload.update({
+        id: archive.id,
+        collection: 'categories',
+        data: { owner: root.id },
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      const moved = await payload.findByID({
+        id: leaf.id,
+        collection: 'categories',
+        fallbackLocale: false,
+        locale: 'de',
+        overrideAccess: true,
+      })
+
+      expect(moved.categorization?.at(-1)?.url).toBe('/Root/Archive/Guides/Article')
+    })
+
     test('should leave unreadable descendants unchanged during an editor refresh', async ({
       payload,
     }) => {
@@ -356,6 +397,42 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       }
     })
 
+    test('should let beforeValidate reject a new descendant path', async ({ payload }) => {
+      const root = await createPage({ payload, slug: 'root' })
+      const page = await createPage({ payload, slug: 'page' })
+      const leaf = await createPage({ payload, slug: 'leaf', parent: page.id })
+      const { hooks } = payload.collections.pages.config
+
+      hooks.beforeValidate.push(({ data, originalDoc }) => {
+        if (originalDoc?.id === leaf.id && data?.breadcrumbs?.at(-1)?.url === '/root/page/leaf') {
+          throw new Error('Rejected descendant path')
+        }
+      })
+
+      try {
+        await expect(
+          payload.update({
+            id: page.id,
+            collection: 'pages',
+            data: { _status: 'published', parent: root.id },
+            locale: 'en',
+            overrideAccess: true,
+          }),
+        ).rejects.toThrow('Rejected descendant path')
+      } finally {
+        hooks.beforeValidate.pop()
+      }
+
+      const saved = await payload.findByID({
+        id: leaf.id,
+        collection: 'pages',
+        locale: 'en',
+        overrideAccess: true,
+      })
+
+      expect(saved.breadcrumbs?.at(-1)?.url).toBe('/page/leaf')
+    })
+
     test('should refresh nested localized hooks without replacing sibling values', async ({
       payload,
     }) => {
@@ -382,6 +459,8 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       const pending = await payload.findByID({ ...query, draft: true, locale: 'de' })
 
       expect(live.seo?.fullTitle).toBe('root > page > leaf')
+      expect(live.navigation?.fullTitle).toBe('root > page > leaf')
+      expect(pending.navigation?.fullTitle).toBe('de-root > de-page > Pending')
       expect(pending.seo).toMatchObject({
         fullTitle: 'de-root > de-page > Pending',
         note: 'Keep me',
@@ -397,9 +476,17 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       const { hooks } = payload.collections.pages.config
       const changes: string[][] = []
 
+      hooks.beforeChange.push(({ data, originalDoc }) =>
+        originalDoc?.id === leaf.id ? { ...data, slug: 'not-persisted' } : data,
+      )
       hooks.afterChange.push(({ doc, previousDoc, req }) => {
         if (doc.id === leaf.id) {
-          changes.push([req.locale, previousDoc.breadcrumbs.at(-1).url, doc.breadcrumbs.at(-1).url])
+          changes.push([
+            req.locale,
+            doc.slug,
+            previousDoc.breadcrumbs.at(-1).url,
+            doc.breadcrumbs.at(-1).url,
+          ])
         }
       })
 
@@ -412,12 +499,21 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
           overrideAccess: true,
         })
       } finally {
+        hooks.beforeChange.pop()
         hooks.afterChange.pop()
       }
 
+      const stored = await payload.findByID({
+        id: leaf.id,
+        collection: 'pages',
+        locale: 'all',
+        overrideAccess: true,
+      })
+
+      expect(stored.slug).toMatchObject({ de: 'de-leaf', en: 'leaf' })
       expect(changes).toEqual([
-        ['en', '/page/leaf', '/root/page/leaf'],
-        ['de', '/de-page/de-leaf', '/de-root/de-page/de-leaf'],
+        ['en', 'leaf', '/page/leaf', '/root/page/leaf'],
+        ['de', 'de-leaf', '/de-page/de-leaf', '/de-root/de-page/de-leaf'],
       ])
     })
 
