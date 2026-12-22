@@ -1988,13 +1988,27 @@ function schemaTitlesFrom(
   return titles
 }
 
+/**
+ * Whether a title is unavailable: taken exactly, or a numbered variant of it
+ * is. The compiler names a described `$ref` alias after the title plus a
+ * number (`JsonValue1`), so a raw declaration of that name would duplicate it
+ * in the output even when the title itself is free.
+ */
+function isJsonValueTitleTaken(takenTitles: Set<string>, title: string): boolean {
+  return [...takenTitles].some(
+    (taken) =>
+      taken === title ||
+      (taken.startsWith(title) && /^\d+$/.test(taken.slice(title.length))),
+  )
+}
+
 /** The shared definition's title, avoiding every name already taken. */
 function chooseJsonValueTitle(takenTitles: Set<string>): string {
-  if (!takenTitles.has('JsonValue')) {
+  if (!isJsonValueTitleTaken(takenTitles, 'JsonValue')) {
     return 'JsonValue'
   }
   let title = 'PayloadJsonValue'
-  for (let suffix = 1; takenTitles.has(title); suffix++) {
+  for (let suffix = 1; isJsonValueTitleTaken(takenTitles, title); suffix++) {
     title = `PayloadJsonValue${suffix}`
   }
   return title
@@ -2015,7 +2029,7 @@ function retitleJsonValueDefinition(
     return
   }
   const taken = new Set(takenTitles)
-  if (!definition.title || taken.has(definition.title)) {
+  if (!definition.title || isJsonValueTitleTaken(taken, definition.title)) {
     definition.title = chooseJsonValueTitle(taken)
   }
 }

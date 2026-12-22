@@ -1773,6 +1773,52 @@ describe('configToJSONSchema', () => {
     expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
   })
 
+  it('should not collide with a raw JsonValue1 when nothing owns JsonValue', async () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'metadata', type: 'json' },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export type JsonValue1 = { editor: true }')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+
+    const { jsonSchema: schema, typeStringDefinitions } = configToJSONSchema(
+      sanitizeConfig(config),
+      'text',
+    )
+    const compiled = await compile(schema, 'Config', {
+      bannerComment: '',
+      style: { singleQuote: true },
+      unreachableDefinitions: true,
+      cwd: process.cwd(),
+    })
+
+    // Nothing owns JsonValue, but the compiler names a described alias
+    // JsonValue1, so keeping the plain title would duplicate the raw
+    // declaration appended after compilation.
+    expect([...typeStringDefinitions]).toContain('export type JsonValue1 = { editor: true }')
+    expect(schema.$defs?.['payload.JsonValue']?.title).toBe('PayloadJsonValue')
+    expect(compiled).toMatch(/metadata\?: PayloadJsonValue;/)
+    expect(compiled).not.toMatch(/JsonValue1/)
+  })
+
   it('should give each generated schema its own copy of the JsonValue definition', () => {
     // @ts-expect-error partial config
     const config: Config = {
