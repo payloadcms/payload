@@ -135,6 +135,15 @@ export const Pages: CollectionConfig = {
       type: 'text',
       localized: true,
       hooks: {
+        afterChange: [
+          ({ originalDoc, req, value }) => {
+            const { onFullTitleChange, trackPage } = req.context
+
+            if (originalDoc?.id === trackPage && typeof onFullTitleChange === 'function') {
+              onFullTitleChange(req.locale, value)
+            }
+          },
+        ],
         beforeChange: [populateFullTitle],
       },
       admin: {
@@ -143,7 +152,11 @@ export const Pages: CollectionConfig = {
         },
       },
     },
-    createParentField('pages'),
+    createParentField('pages', {
+      hooks: {
+        beforeChange: [({ req, value }) => req.context.moveTo ?? value],
+      },
+    }),
     createBreadcrumbsField('pages', {
       access: { read: ({ req }) => !req.context.hideBreadcrumbs },
       hooks: {
