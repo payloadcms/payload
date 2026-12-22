@@ -38,7 +38,13 @@ export default buildConfigWithDefaults({
     nestedDocsPlugin({
       collections: ['pages'],
       generateLabel: (_, doc) => doc.title as string,
-      generateURL: (docs) => docs.reduce((url, doc) => `${url}/${doc.slug}`, ''),
+      generateURL: (docs, doc, _, req) => {
+        if (req.context.lowercaseURL && typeof doc.slug === 'string') {
+          doc.slug = doc.slug.toLowerCase()
+        }
+
+        return docs.reduce((url, page) => `${url}/${page.slug}`, '')
+      },
     }),
     nestedDocsPlugin({
       breadcrumbsFieldSlug: 'categorization',

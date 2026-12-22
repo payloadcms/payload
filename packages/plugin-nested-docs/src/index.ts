@@ -46,20 +46,19 @@ export const nestedDocsPlugin = (pluginConfig: NestedDocsPluginConfig): Plugin =
           fields.push(createBreadcrumbsField(collection.slug))
         }
 
+        const generateBreadcrumbs = populateBreadcrumbsBeforeChange(pluginConfig)
+
         return {
           ...collection,
           fields,
           hooks: {
             ...(collection.hooks || {}),
             afterChange: [
-              resaveChildren(pluginConfig),
+              resaveChildren({ generateBreadcrumbs, pluginConfig }),
               resaveSelfAfterCreate(pluginConfig),
               ...(collection?.hooks?.afterChange || []),
             ],
-            beforeChange: [
-              populateBreadcrumbsBeforeChange(pluginConfig),
-              ...(collection?.hooks?.beforeChange || []),
-            ],
+            beforeChange: [generateBreadcrumbs, ...(collection?.hooks?.beforeChange || [])],
           },
         }
       }
