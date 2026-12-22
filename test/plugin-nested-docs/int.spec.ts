@@ -481,7 +481,7 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       ).rejects.toThrow('Rejected field path')
     })
 
-    test('should generate paths from stored slugs after validation', async ({ payload }) => {
+    test('should preserve stored slugs with a field hook after validation', async ({ payload }) => {
       const root = await createPage({ payload, slug: 'root' })
       const page = await createPage({ payload, slug: 'page' })
       const leaf = await createPage({ payload, slug: 'leaf', parent: page.id })
@@ -572,10 +572,23 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       const root = await createPage({ payload, slug: 'root' })
       const page = await createPage({ payload, slug: 'page' })
       const leaf = await createPage({ payload, slug: 'leaf', parent: page.id })
+      const onEdit = vi.fn()
+      const saved = await payload.update({
+        id: leaf.id,
+        collection: 'pages',
+        context: { onEdit, trackPage: leaf.id },
+        data: { _status: 'published', content: [{ blockType: 'textBlock' }], sections: [{}] },
+        locale: 'de',
+        overrideAccess: true,
+      })
+
+      expect(onEdit).toHaveBeenCalledTimes(3)
+      onEdit.mockClear()
 
       await payload.update({
         id: page.id,
         collection: 'pages',
+        context: { onEdit, trackPage: leaf.id },
         data: { _status: 'published', parent: root.id },
         locale: 'en',
         overrideAccess: true,
@@ -589,7 +602,10 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       })
 
       expect(moved.breadcrumbs?.at(-1)?.url).toBe('/de-root/de-page/de-leaf')
-      expect(moved.seo?.editCount).toBe(leaf.seo?.editCount)
+      expect(onEdit).not.toHaveBeenCalled()
+      expect(moved.seo?.editCount).toBe(saved.seo?.editCount)
+      expect(moved.sections).toEqual(saved.sections)
+      expect(moved.content).toEqual(saved.content)
     })
 
     test('should refresh nested localized hooks without replacing sibling values', async ({
@@ -602,7 +618,13 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
 
       await payload.update({
         ...query,
-        data: { _status: 'draft', seo: { note: 'Keep me' }, title: 'Pending' },
+        data: {
+          _status: 'draft',
+          header: { note: 'Draft header' },
+          navigation: { note: 'Draft navigation' },
+          seo: { note: 'Keep me' },
+          title: 'Pending',
+        },
         draft: true,
         locale: 'de',
       })
@@ -612,6 +634,8 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       hooks.beforeChange.push(({ data, originalDoc }) => {
         if (originalDoc?.id === leaf.id) {
           return {
+            header: { note: 'Discarded' },
+            navigation: { note: 'Discarded' },
             seo: { canonicalURL: ` ${data.breadcrumbs.at(-1).url} `, note: 'Discarded' },
           }
         }
@@ -637,8 +661,16 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
         fullTitle: 'root > page > leaf',
         path: '/root/page/leaf',
       })
+      expect(live.header?.fullTitle).toBe('root > page > leaf')
       expect(live.navigation?.fullTitle).toBe('root > page > leaf')
-      expect(pending.navigation?.fullTitle).toBe('de-root > de-page > Pending')
+      expect(pending.header).toMatchObject({
+        fullTitle: 'de-root > de-page > Pending',
+        note: 'Draft header',
+      })
+      expect(pending.navigation).toMatchObject({
+        fullTitle: 'de-root > de-page > Pending',
+        note: 'Draft navigation',
+      })
       expect(pending.seo).toMatchObject({
         canonicalURL: '/de-root/de-page/de-leaf',
         fullTitle: 'de-root > de-page > Pending',

@@ -158,7 +158,20 @@ export interface Page {
   slug: string;
   navigation?: {
     fullTitle?: string | null;
+    note?: string | null;
   };
+  header?: {
+    fullTitle?: string | null;
+    note?: string | null;
+  };
+  sections?:
+    | {
+        fullTitle?: string | null;
+        editCount?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  content?: TextBlock[] | null;
   seo?: {
     fullTitle?: string | null;
     editCount?: number | null;
@@ -187,6 +200,17 @@ export interface Page {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TextBlock".
+ */
+export interface TextBlock {
+  fullTitle?: string | null;
+  editCount?: number | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'textBlock';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -484,6 +508,32 @@ export interface PagesSelect<T extends boolean = true> {
     | T
     | {
         fullTitle?: T;
+        note?: T;
+      };
+  header?:
+    | T
+    | {
+        fullTitle?: T;
+        note?: T;
+      };
+  sections?:
+    | T
+    | {
+        fullTitle?: T;
+        editCount?: T;
+        id?: T;
+      };
+  content?:
+    | T
+    | {
+        textBlock?:
+          | T
+          | {
+              fullTitle?: T;
+              editCount?: T;
+              id?: T;
+              blockName?: T;
+            };
       };
   seo?:
     | T

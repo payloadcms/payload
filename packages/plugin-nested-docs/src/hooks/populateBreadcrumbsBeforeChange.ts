@@ -4,9 +4,13 @@ import type { NestedDocsPluginConfig } from '../types.js'
 
 import { populateBreadcrumbs } from '../utilities/populateBreadcrumbs.js'
 
+export type GenerateBreadcrumbs = (
+  args: { sourceFields?: Set<string> } & Parameters<CollectionBeforeChangeHook>[0],
+) => ReturnType<CollectionBeforeChangeHook>
+
 export const populateBreadcrumbsBeforeChange =
-  (pluginConfig: NestedDocsPluginConfig): CollectionBeforeChangeHook =>
-  async ({ collection, data, originalDoc, overrideAccess, req }) => {
+  (pluginConfig: NestedDocsPluginConfig): GenerateBreadcrumbs =>
+  async ({ collection, data, originalDoc, overrideAccess, req, sourceFields }) => {
     return populateBreadcrumbs({
       breadcrumbsFieldName: pluginConfig.breadcrumbsFieldSlug,
       collection,
@@ -17,5 +21,6 @@ export const populateBreadcrumbsBeforeChange =
       overrideAccess: pluginConfig.overrideAccess || overrideAccess,
       parentFieldName: pluginConfig.parentFieldSlug,
       req,
+      sourceFields,
     })
   }

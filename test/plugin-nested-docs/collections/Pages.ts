@@ -1,4 +1,4 @@
-import type { CollectionConfig, FieldAccess } from 'payload'
+import type { CollectionConfig, Field, FieldAccess, FieldHook } from 'payload'
 
 import { createBreadcrumbsField, createParentField } from '@payloadcms/plugin-nested-docs'
 
@@ -6,6 +6,24 @@ import { generateFullTitle, populateFullTitle } from './populateFullTitle.js'
 
 const readSource: FieldAccess = ({ doc, req }) =>
   req.context.restrictedPage === undefined || doc?.id !== req.context.restrictedPage
+
+const trackEdit: FieldHook = ({ originalDoc, req, value }) => {
+  if (originalDoc?.id === req.context.trackPage && typeof req.context.onEdit === 'function') {
+    req.context.onEdit()
+  }
+
+  return (value ?? 0) + 1
+}
+
+const rowFields = (): Field[] => [
+  {
+    name: 'fullTitle',
+    type: 'text',
+    hooks: { beforeChange: [populateFullTitle] },
+    localized: true,
+  },
+  { name: 'editCount', type: 'number', hooks: { beforeChange: [trackEdit] } },
+]
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
@@ -36,6 +54,7 @@ export const Pages: CollectionConfig = {
     {
       name: 'slug',
       access: { read: readSource },
+      hooks: { beforeChange: [({ value }) => value?.trim()] },
       label: 'Slug',
       localized: true,
       type: 'text',
@@ -46,7 +65,10 @@ export const Pages: CollectionConfig = {
       tabs: [
         {
           name: 'navigation',
-          fields: [{ name: 'fullTitle', type: 'text' }],
+          fields: [
+            { name: 'fullTitle', type: 'text' },
+            { name: 'note', type: 'text' },
+          ],
           hooks: {
             beforeChange: [
               ({ data, value }) => ({
@@ -58,6 +80,25 @@ export const Pages: CollectionConfig = {
           localized: true,
         },
       ],
+    },
+    {
+      name: 'header',
+      type: 'group',
+      fields: [
+        { name: 'fullTitle', type: 'text', hooks: { beforeChange: [populateFullTitle] } },
+        { name: 'note', type: 'text' },
+      ],
+      localized: true,
+    },
+    {
+      name: 'sections',
+      type: 'array',
+      fields: rowFields(),
+    },
+    {
+      name: 'content',
+      type: 'blocks',
+      blocks: [{ slug: 'textBlock', fields: rowFields() }],
     },
     {
       name: 'seo',
@@ -72,7 +113,7 @@ export const Pages: CollectionConfig = {
         {
           name: 'editCount',
           type: 'number',
-          hooks: { beforeChange: [({ value }) => (value ?? 0) + 1] },
+          hooks: { beforeChange: [trackEdit] },
         },
         {
           name: 'path',
