@@ -123,7 +123,7 @@
     "http-status": "2.1.0",
     "path-to-regexp": "6.3.0",
     "qs-esm": "8.0.1",
-    "sass": "1.77.4",
+    "sass": "1.108.2",
     "uuid": "13.0.2"
   },
   "devDependencies": {
