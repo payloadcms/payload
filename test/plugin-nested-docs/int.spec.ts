@@ -7,6 +7,7 @@ import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import type { GenerateURL } from '../../packages/plugin-nested-docs/src/types.js'
 import type { Page } from './payload-types.js'
 
 import { populateBreadcrumbsBeforeChange } from '../../packages/plugin-nested-docs/src/hooks/populateBreadcrumbsBeforeChange.js'
@@ -331,6 +332,38 @@ describe('@payloadcms/plugin-nested-docs', () => {
       return { child, grandchild, parent }
     }
 
+    const createStaleBranches = async () => {
+      const { grandchild, parent } = await createTree()
+      const sibling = await createPage({ slug: 'sibling', parent: parent.id })
+      const other = await createPage({ slug: 'other', parent: sibling.id })
+
+      for (const { id } of [grandchild, other]) {
+        await payload.db.updateOne({ id, collection: 'pages', data: { slug: 'imported' } })
+      }
+
+      return { grandchild, other, parent }
+    }
+
+    const refreshChildren = async (parent: Page, generateURL: GenerateURL) => {
+      const refresh = resaveChildren({
+        collections: ['pages'],
+        generateLabel: (_, doc) => doc.title as string,
+        generateURL,
+      })
+      const req = await createLocalReq({}, payload)
+
+      await refresh({
+        collection: payload.collections.pages.config,
+        context: req.context,
+        data: {},
+        doc: parent,
+        operation: 'update',
+        overrideAccess: true,
+        previousDoc: parent,
+        req,
+      })
+    }
+
     const getPageState = async ({ id }: Page) => {
       const page = await payload.findByID({ id, collection: 'pages', depth: 0 })
       const { totalDocs } = await payload.findVersions({
@@ -442,42 +475,91 @@ describe('@payloadcms/plugin-nested-docs', () => {
       },
     )
 
+    it('should refresh a moved draft when an afterRead hook populates its parent', async () => {
+      const { child } = await createTree()
+      const destination = await createPage({ slug: 'destination' })
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { parent: destination.id },
+        draft: true,
+      })
+
+      const { afterRead } = payload.collections.pages.config.hooks
+
+      afterRead.push(async ({ doc, req }) => {
+        if (doc.id === child.id && doc._status === 'draft') {
+          doc.parent = await payload.findByID({
+            id: destination.id,
+            collection: 'pages',
+            depth: 0,
+            req,
+          })
+        }
+
+        return doc
+      })
+
+      try {
+        await payload.update({
+          id: destination.id,
+          collection: 'pages',
+          data: { slug: 'moved', _status: 'published' },
+        })
+      } finally {
+        afterRead.pop()
+      }
+
+      const draft = await payload.findByID({ id: child.id, collection: 'pages', draft: true })
+
+      expect(draft.breadcrumbs?.at(-1)?.url).toBe('/moved/child')
+    })
+
+    it('should leave both versions untouched when generating the draft breadcrumb fails', async () => {
+      const { child, parent } = await createTree()
+      const failure = new Error('Could not generate draft URL')
+      const logged = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { title: 'Pending edit' },
+        draft: true,
+      })
+      await payload.db.updateOne({ id: child.id, collection: 'pages', data: { slug: 'imported' } })
+
+      const before = await getPageState(child)
+
+      await refreshChildren(parent, (docs, doc) => {
+        if (doc._status === 'draft') {
+          throw failure
+        }
+
+        return docs.map(({ slug }) => `/${String(slug)}`).join('')
+      })
+
+      const draft = await payload.findByID({ id: child.id, collection: 'pages', draft: true })
+
+      expect(logged).toHaveBeenCalledWith(failure)
+      expect(draft).toMatchObject({ _status: 'draft', title: 'Pending edit' })
+      expect(await getPageState(child)).toEqual(before)
+    })
+
     it('should repair a sibling branch when generating a grandchild breadcrumb fails', async () => {
-      const { grandchild, parent } = await createTree()
-      const sibling = await createPage({ slug: 'sibling', parent: parent.id })
-      const other = await createPage({ slug: 'other', parent: sibling.id })
+      const { grandchild, other, parent } = await createStaleBranches()
       const failure = new Error('Could not generate URL')
       const logged = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
       let failedID: unknown
 
-      for (const { id } of [grandchild, other]) {
-        await payload.db.updateOne({ id, collection: 'pages', data: { slug: 'imported' } })
-      }
+      await refreshChildren(parent, (docs, doc) => {
+        // Fail the first branch regardless of the database's document order.
+        if (docs.length === 3 && !failedID) {
+          failedID = doc.id
+          throw failure
+        }
 
-      const refresh = resaveChildren({
-        collections: ['pages'],
-        generateLabel: (_, doc) => doc.title as string,
-        generateURL: (docs, doc) => {
-          // Fail the first branch regardless of the database's document order.
-          if (docs.length === 3 && !failedID) {
-            failedID = doc.id
-            throw failure
-          }
-
-          return docs.map(({ slug }) => `/${String(slug)}`).join('')
-        },
-      })
-      const req = await createLocalReq({}, payload)
-
-      await refresh({
-        collection: payload.collections.pages.config,
-        context: req.context,
-        data: {},
-        doc: parent,
-        operation: 'update',
-        overrideAccess: true,
-        previousDoc: parent,
-        req,
+        return docs.map(({ slug }) => `/${String(slug)}`).join('')
       })
 
       const repaired = await payload.findByID({
@@ -490,15 +572,11 @@ describe('@payloadcms/plugin-nested-docs', () => {
       expect(repaired.breadcrumbs?.at(-1)?.url).toMatch(/\/imported$/)
     })
 
-    it('should isolate a failed grandchild lookup without rejecting the parent save', async () => {
-      const { grandchild, parent } = await createTree()
-      const sibling = await createPage({ slug: 'sibling', parent: parent.id })
-      const other = await createPage({ slug: 'other', parent: sibling.id })
+    it('should isolate a failed grandchild lookup outside a transaction', async () => {
+      const { grandchild, other, parent } = await createStaleBranches()
       const failure = new Error('Could not look up grandchildren')
       const logged = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
       const { beforeRead } = payload.collections.pages.config.hooks
-
-      await payload.db.updateOne({ id: other.id, collection: 'pages', data: { slug: 'imported' } })
 
       beforeRead.push(({ doc }) => {
         if (doc.id === grandchild.id) {
@@ -513,6 +591,7 @@ describe('@payloadcms/plugin-nested-docs', () => {
           id: parent.id,
           collection: 'pages',
           data: { _status: 'published' },
+          disableTransaction: true,
         })
       } finally {
         beforeRead.pop()
@@ -523,6 +602,105 @@ describe('@payloadcms/plugin-nested-docs', () => {
       expect(logged).toHaveBeenCalledWith(failure)
       expect(repaired.breadcrumbs?.at(-1)?.url).toBe('/parent/sibling/imported')
     })
+
+    it.for(['read', 'write'])(
+      'should stop sibling repairs when a descendant %s rolls back the parent transaction',
+      async (operation, { skip }) => {
+        const { grandchild, other, parent } = await createStaleBranches()
+        const failure = new Error('Descendant operation failed')
+        const { beforeChange, beforeRead } = payload.collections.pages.config.hooks
+        const req = await createLocalReq({}, payload)
+        let failed = false
+
+        vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+
+        const before = [await getPageState(grandchild), await getPageState(other)]
+        const transactionID = await payload.db.beginTransaction()
+
+        if (transactionID == null) {
+          return skip('This adapter has transactions disabled')
+        }
+
+        req.transactionID = transactionID
+
+        beforeRead.push(({ doc }) => {
+          if (operation === 'read' && doc.id === grandchild.id) {
+            throw failure
+          }
+
+          return doc
+        })
+        beforeChange.push(({ data, originalDoc }) => {
+          if (operation === 'write' && originalDoc.id !== parent.id && !failed) {
+            failed = true
+            throw failure
+          }
+
+          return data
+        })
+
+        try {
+          await expect(
+            payload.update({
+              id: parent.id,
+              collection: 'pages',
+              data: { _status: 'published' },
+              req,
+            }),
+          ).rejects.toThrow(failure)
+        } finally {
+          beforeChange.pop()
+          beforeRead.pop()
+
+          if (req.transactionID) {
+            await payload.db.rollbackTransaction(transactionID)
+          }
+        }
+
+        expect([await getPageState(grandchild), await getPageState(other)]).toEqual(before)
+      },
+    )
+
+    it.each(['parent', 'renamed'])(
+      'should report an invalid grandchild even when the parent slug becomes "%s"',
+      async (slug) => {
+        const { grandchild, parent } = await createTree()
+        const { beforeChange } = payload.collections.pages.config.hooks
+
+        vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+        await payload.db.updateOne({
+          id: grandchild.id,
+          collection: 'pages',
+          data: { slug: 'imported' },
+        })
+
+        beforeChange.push(({ data, originalDoc }) => {
+          if (originalDoc.id === grandchild.id) {
+            throw new ValidationError({
+              collection: 'pages',
+              errors: [{ message: 'Invalid title', path: 'title' }],
+            })
+          }
+
+          return data
+        })
+
+        try {
+          await expect(
+            payload.update({
+              id: parent.id,
+              collection: 'pages',
+              data: { slug, _status: 'published' },
+            }),
+          ).rejects.toMatchObject({
+            message: 'Could not publish or save changes: One or more children are invalid.',
+            status: 400,
+          })
+        } finally {
+          beforeChange.pop()
+        }
+      },
+    )
 
     it('should update descendant labels when only the parent title changes', async () => {
       const { grandchild, parent } = await createTree()

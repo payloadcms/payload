@@ -28,6 +28,7 @@ export const resaveChildren =
       req,
     })
 
+    const transactionID = await req.transactionID
     const query = {
       collection: collection.slug,
       depth: 0,
@@ -70,7 +71,13 @@ export const resaveChildren =
       return children
     }
 
-    const saveChild = async ({ child, force = false }: { child: JsonObject; force?: boolean }) => {
+    const prepareChild = async ({
+      child,
+      force = false,
+    }: {
+      child: JsonObject
+      force?: boolean
+    }) => {
       // populateBreadcrumbs replaces the array on the supplied child.
       const previous = child[breadcrumbSlug]
       const data = await populateBreadcrumbs({
@@ -84,34 +91,29 @@ export const resaveChildren =
         req,
       })
 
-      if (!force && hasSameBreadcrumbs({ next: data[breadcrumbSlug], previous })) {
-        return false
+      if (force || !hasSameBreadcrumbs({ next: data[breadcrumbSlug], previous })) {
+        return data
       }
-
-      await req.payload.update({
-        id: child.id,
-        collection: collection.slug,
-        data,
-        depth: 0,
-        draft: child._status !== 'published',
-        locale: req.locale,
-        req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
-      })
-
-      return true
     }
 
     const handleError = (err: unknown) => {
+      // A nested save has already translated the validation error for the caller.
+      if (err instanceof ChildValidationError) {
+        throw err
+      }
+
       req.payload.logger.error(
         'Nested Docs plugin encountered an error while re-saving a child document.',
       )
       req.payload.logger.error(err)
 
       if (err instanceof ValidationError && err.data?.errors?.length) {
-        throw new APIError(
-          'Could not publish or save changes: One or more children are invalid.',
-          400,
-        )
+        throw new ChildValidationError()
+      }
+
+      // Both reads and writes can roll back the shared request. Never resume in a new transaction.
+      if (transactionID != null && req.transactionID !== transactionID) {
+        throw err
       }
     }
 
@@ -146,16 +148,36 @@ export const resaveChildren =
 
       for (const { draft, published } of children.values()) {
         try {
-          const publishedSaved = published && (await saveChild({ child: published }))
+          const publishedUpdate = published && (await prepareChild({ child: published }))
 
           // A saved published child visits its descendants through its own afterChange hook.
-          if (published && !publishedSaved) {
+          if (published && !publishedUpdate) {
             next.add(published.id)
           }
 
-          // Only touch a moved draft outside this branch to keep it latest after a repair.
-          if (draft && (publishedSaved || parentIDs.has(draft[parentSlug]))) {
-            await saveChild({ child: draft, force: publishedSaved })
+          // Prepare both versions before writing either. A failed generator must not hide a draft.
+          const draftParentID = draft && getDocumentID({ value: draft[parentSlug] })
+          const isDraftChild = draftParentID !== undefined && parentIDs.has(draftParentID)
+          const draftUpdate =
+            draft && (publishedUpdate || isDraftChild)
+              ? await prepareChild({ child: draft, force: Boolean(publishedUpdate) })
+              : undefined
+
+          // Keep a pending draft latest, even when it has moved to another parent.
+          for (const data of [publishedUpdate, draftUpdate]) {
+            if (!data) {
+              continue
+            }
+
+            await req.payload.update({
+              id: data.id,
+              collection: collection.slug,
+              data,
+              depth: 0,
+              draft: data._status !== 'published',
+              locale: req.locale,
+              req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
+            })
           }
         } catch (err: unknown) {
           handleError(err)
@@ -169,6 +191,12 @@ export const resaveChildren =
 
     return undefined
   }
+
+class ChildValidationError extends APIError {
+  constructor() {
+    super('Could not publish or save changes: One or more children are invalid.', 400)
+  }
+}
 
 const hasSameBreadcrumbs = ({
   next,
