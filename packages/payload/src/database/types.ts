@@ -468,6 +468,8 @@ export type CreateGlobal = <T extends Record<string, unknown> = any>(
 
 export type UpdateGlobalArgs<T extends Record<string, unknown> = any> = {
   data: T
+  /** A restored snapshot replaces localized values, including locales absent from the version. */
+  isRestoringVersion?: boolean
   /**
    * Additional database adapter specific options to pass to the query
    */
@@ -657,6 +659,8 @@ export type UpdateOneArgs = {
   collection: CollectionSlug
   data: Record<string, unknown>
   draft?: boolean
+  /** A restored snapshot replaces localized values, including locales absent from the version. */
+  isRestoringVersion?: boolean
   joins?: JoinQuery
   locale?: string
   /**

@@ -191,13 +191,16 @@ export const restoreVersionOperation = async <
       )
     }
 
-    if (collectionConfig.upload && !overrideAccess) {
+    // Restoring reads the selected version, so it must also pass read-version access.
+    if (!overrideAccess) {
       await req.payload.findVersionByID({
         id: String(id),
         collection: collectionConfig.slug,
         depth: 0,
         overrideAccess: false,
         req,
+        // Versions saved while the document was trashed keep `deletedAt`; the parent's trash state is checked above.
+        trash: true,
       })
     }
 
@@ -263,6 +266,7 @@ export const restoreVersionOperation = async <
       context: req.context,
       data: deepCopyObjectSimple(prevVersionDoc),
       doc: originalDoc,
+      draft: draftArg,
       global: null,
       operation: 'update',
       overrideAccess,
@@ -280,6 +284,7 @@ export const restoreVersionOperation = async <
             collection: collectionConfig,
             context: req.context,
             data,
+            draft: draftArg,
             operation: 'update',
             originalDoc,
             req: reqWithValidationLocale,
@@ -298,8 +303,10 @@ export const restoreVersionOperation = async <
             collection: collectionConfig,
             context: req.context,
             data,
+            draft: draftArg,
             operation: 'update',
             originalDoc,
+            overrideAccess,
             req: reqWithValidationLocale,
           })) || data
       }
@@ -316,6 +323,7 @@ export const restoreVersionOperation = async <
       data: { ...data, id: parentDocID },
       doc: originalDoc,
       docWithLocales: versionToRestoreWithLocales,
+      draft: draftArg,
       global: null,
       operation: 'update',
       overrideAccess,
@@ -341,6 +349,10 @@ export const restoreVersionOperation = async <
     result.updatedAt = new Date().toISOString()
     // Ensure status respects restoreAsDraft arg
     result._status = draftArg ? 'draft' : result._status
+    // Restoring brings back content only. Trashed documents are rejected above, so keep it out of the trash.
+    if (collectionConfig.trash) {
+      delete result.deletedAt
+    }
     const writeRestoredVersion = async (restored: JsonObject) => {
       if (collectionConfig.upload) {
         result = restoreUploadDataFromDocument(result, restored, { clearMissing: true })
@@ -350,6 +362,7 @@ export const restoreVersionOperation = async <
           id: parentDocID,
           collection: collectionConfig.slug,
           data: result,
+          isRestoringVersion: true,
           req: reqWithValidationLocale,
         })
       }
@@ -426,6 +439,7 @@ export const restoreVersionOperation = async <
       context: req.context,
       data: result,
       doc: result,
+      draft: draftArg,
       global: null,
       operation: 'update',
       previousDoc: prevDocWithLocales,
@@ -444,6 +458,7 @@ export const restoreVersionOperation = async <
             context: req.context,
             data: result,
             doc: result,
+            draft: draftArg,
             operation: 'update',
             overrideAccess,
             previousDoc: prevDocWithLocales,

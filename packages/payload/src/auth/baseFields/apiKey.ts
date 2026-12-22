@@ -74,6 +74,7 @@ export const createAPIKeyFields = ({
     {
       name: 'apiKeyIndex',
       type: 'text',
+      index: true,
       ...apiKeyIndexField,
       access: {
         ...apiKeyIndexField?.access,

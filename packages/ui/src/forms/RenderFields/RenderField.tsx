@@ -34,6 +34,7 @@ import { TextareaField } from '../../fields/Textarea/index.js'
 import { UIField } from '../../fields/UI/index.js'
 import { UploadField } from '../../fields/Upload/index.js'
 import { useFormFields } from '../../forms/Form/index.js'
+import { FieldRendererContext } from './context.js'
 
 type RenderFieldProps = {
   clientFieldConfig: ClientField
@@ -52,6 +53,7 @@ export function RenderField({
   readOnly,
   schemaPath,
 }: RenderFieldProps) {
+  const renderField = React.use(FieldRendererContext)
   const CustomField = useFormFields(([fields]) => fields && fields?.[path]?.customComponents?.Field)
 
   const baseFieldProps: Pick<
@@ -66,6 +68,11 @@ export function RenderField({
 
   if (clientFieldConfig.admin?.hidden) {
     return <HiddenField {...baseFieldProps} path={path} />
+  }
+
+  const renderedField = renderField?.({ field: clientFieldConfig, path, permissions, readOnly })
+  if (renderedField !== undefined) {
+    return renderedField
   }
 
   if (CustomField !== undefined) {

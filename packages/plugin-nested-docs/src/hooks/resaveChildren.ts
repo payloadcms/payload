@@ -4,18 +4,28 @@ import { APIError, ValidationError } from 'payload'
 
 import type { NestedDocsPluginConfig } from '../types.js'
 
+import { canOverrideBreadcrumbAccess, getRefreshRequest } from '../utilities/breadcrumbAccess.js'
 import { populateBreadcrumbs } from '../utilities/populateBreadcrumbs.js'
 
 export const resaveChildren =
   (pluginConfig: NestedDocsPluginConfig): CollectionAfterChangeHook =>
-  async ({ collection, doc, req }) => {
+  async ({ collection, doc, overrideAccess, req }) => {
     if (collection?.versions?.drafts && doc._status !== 'published') {
       // If the parent is a draft, don't resave children
       return
     }
 
     try {
-      await resaveChildrenOf({ collection, parentID: doc.id, pluginConfig, req })
+      await resaveChildrenOf({
+        collection,
+        overrideAccess: canOverrideBreadcrumbAccess({
+          overrideAccess: pluginConfig.overrideAccess || overrideAccess,
+          req,
+        }),
+        parentID: doc.id,
+        pluginConfig,
+        req,
+      })
     } catch (err: unknown) {
       req.payload.logger.error(
         `Nested Docs plugin encountered an error while re-saving a child document.`,
@@ -45,11 +55,14 @@ export const resaveChildren =
  */
 const resaveChildrenOf = async ({
   collection,
+  overrideAccess,
   parentID,
   pluginConfig,
   req,
 }: {
   collection: Parameters<CollectionAfterChangeHook>[0]['collection']
+  /** Whether children and ancestors are read past the access of the user who started the save. */
+  overrideAccess: boolean
   parentID: number | string
   pluginConfig: NestedDocsPluginConfig
   req: PayloadRequest
@@ -59,10 +72,11 @@ const resaveChildrenOf = async ({
   const initialDraftChildren = await req.payload.find({
     collection: collection.slug,
     depth: 0,
+    disableErrors: true,
     draft: true,
     limit: 0,
     locale: req.locale,
-    overrideAccess: true,
+    overrideAccess,
     req,
     where: {
       [parentSlug]: {
@@ -76,10 +90,11 @@ const resaveChildrenOf = async ({
   const publishedChildren = await req.payload.find({
     collection: collection.slug,
     depth: 0,
+    disableErrors: true,
     draft: false,
     limit: 0,
     locale: req.locale,
-    overrideAccess: true,
+    overrideAccess,
     req,
     where: {
       [parentSlug]: {
@@ -121,6 +136,7 @@ const resaveChildrenOf = async ({
       data: child,
       generateLabel: pluginConfig.generateLabel,
       generateURL: pluginConfig.generateURL,
+      overrideAccess,
       parentFieldName: pluginConfig.parentFieldSlug,
       req,
     })
@@ -138,11 +154,17 @@ const resaveChildrenOf = async ({
         draft: isDraft,
         locale: req.locale,
         overrideAccess: true,
-        req,
+        req: getRefreshRequest({ overrideAccess, req }),
       })
     } else if (!collection.versions?.drafts || !isDraft) {
       // The hook does not walk under a draft, so neither does this.
-      await resaveChildrenOf({ collection, parentID: child.id, pluginConfig, req })
+      await resaveChildrenOf({
+        collection,
+        overrideAccess,
+        parentID: child.id,
+        pluginConfig,
+        req,
+      })
     }
   }
 }

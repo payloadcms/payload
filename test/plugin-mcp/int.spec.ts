@@ -2551,6 +2551,109 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(responseText).not.toContain('Updated but should be omitted')
         expect(responseText).not.toContain('"content":')
       })
+      it('should not update a post locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { title: 'Locked Post for Updating' },
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.delete({ id: post.id, collection: 'posts', overrideAccess: true }),
+        )
+        // Another user has the post open in the Admin Panel
+        await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            document: { relationTo: 'posts', value: post.id },
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id, data: { title: 'Updated Through Lock' } },
+          name: 'updateDocument',
+        })
+        expect(lockedResponse.isError).toBe(true)
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+        const unchangedPost = await payload.findByID({
+          id: post.id,
+          collection: 'posts',
+          overrideAccess: true,
+        })
+        expect(unchangedPost.title).toBe('Locked Post for Updating')
+
+        const overrideResponse = await client.callTool({
+          arguments: {
+            slug: 'posts',
+            id: post.id,
+            data: { title: 'Updated Through Lock' },
+            overrideLock: true,
+          },
+          name: 'updateDocument',
+        })
+        expect(overrideResponse.isError).not.toBe(true)
+        const updatedPost = await payload.findByID({
+          id: post.id,
+          collection: 'posts',
+          overrideAccess: true,
+        })
+        expect(updatedPost.title).toBe('Updated Through Lock')
+      })
+      it('should not delete a post locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { title: 'Locked Post for Deleting' },
+          overrideAccess: true,
+        })
+        // Another user has the post open in the Admin Panel
+        await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            document: { relationTo: 'posts', value: post.id },
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id },
+          name: 'deleteDocuments',
+        })
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+        const { totalDocs: remainingPosts } = await payload.count({
+          collection: 'posts',
+          overrideAccess: true,
+          where: { id: { equals: post.id } },
+        })
+        expect(remainingPosts).toBe(1)
+
+        const overrideResponse = await client.callTool({
+          arguments: { slug: 'posts', id: post.id, overrideLock: true },
+          name: 'deleteDocuments',
+        })
+        expect(getToolText(overrideResponse)).toContain('Document deleted successfully')
+        const { totalDocs: postsAfterDelete } = await payload.count({
+          collection: 'posts',
+          overrideAccess: true,
+          where: { id: { equals: post.id } },
+        })
+        expect(postsAfterDelete).toBe(0)
+      })
       it('should call deleteDocuments', async ({ mcp, getApiKey, payload }) => {
         const post = await payload.create({
           collection: 'posts',
@@ -2614,6 +2717,56 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
           )
         } finally {
           deleteSpy.mockRestore()
+        }
+      })
+      it('should set isError when a bulk deleteDocuments result has errors', async ({
+        mcp,
+        getApiKey,
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { content: 'Bulk delete partial', title: 'Bulk Delete Partial' },
+          overrideAccess: true,
+        })
+        const client = await mcp.connect(await getApiKey())
+        // One document deleted, one refused (as a beforeDelete hook or an access rule would refuse it)
+        const deleteSpy = vi.spyOn(payload, 'delete').mockResolvedValueOnce({
+          docs: [{ id: post.id }],
+          errors: [{ id: 'refused-id', message: 'Refused by a beforeDelete hook' }],
+        } as never)
+        try {
+          const callResponse = await client.callTool({
+            arguments: { slug: 'posts', where: { title: { equals: 'Bulk Delete Partial' } } },
+            name: 'deleteDocuments',
+          })
+          expect(callResponse.content[0].text).toContain('Errors: 1')
+          expect(callResponse.isError).toBe(true)
+        } finally {
+          deleteSpy.mockRestore()
+          await payload.delete({ id: post.id, collection: 'posts', overrideAccess: true })
+        }
+      })
+      it('should set isError when deleteDocuments throws', async ({ mcp, getApiKey, payload }) => {
+        const post = await payload.create({
+          collection: 'posts',
+          data: { content: 'Delete throws', title: 'Delete Throws' },
+          overrideAccess: true,
+        })
+        const client = await mcp.connect(await getApiKey())
+        const deleteSpy = vi
+          .spyOn(payload, 'delete')
+          .mockRejectedValueOnce(new Error('Refused by a beforeDelete hook'))
+        try {
+          const callResponse = await client.callTool({
+            arguments: { slug: 'posts', id: post.id },
+            name: 'deleteDocuments',
+          })
+          expect(callResponse.content[0].text).toContain('Error deleting document')
+          expect(callResponse.isError).toBe(true)
+        } finally {
+          deleteSpy.mockRestore()
+          await payload.delete({ id: post.id, collection: 'posts', overrideAccess: true })
         }
       })
       it('should call updateDocument with object where clause', async ({
@@ -3172,6 +3325,57 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(callResponse.content[0].text).toContain(
           'Global "site-settings" updated successfully',
         )
+      })
+      it('should not update a global locked by another user unless overrideLock is true', async ({
+        getApiKey,
+        limitedUserId,
+        mcp,
+        payload,
+      }) => {
+        const { siteName } = await payload.findGlobal({
+          slug: 'site-settings',
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.updateGlobal({ slug: 'site-settings', data: { siteName }, overrideAccess: true }),
+        )
+        // Another user has the global open in the Admin Panel
+        const lock = await payload.create({
+          collection: 'payload-locked-documents',
+          data: {
+            globalSlug: 'site-settings',
+            user: { relationTo: 'users', value: limitedUserId },
+          },
+          overrideAccess: true,
+        })
+        onTestFinished(() =>
+          payload.delete({
+            collection: 'payload-locked-documents',
+            overrideAccess: true,
+            where: { id: { equals: lock.id } },
+          }),
+        )
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+
+        const lockedResponse = await client.callTool({
+          arguments: { slug: 'site-settings', data: { siteName: 'Updated through lock' } },
+          name: 'updateGlobal',
+        })
+        expect(lockedResponse.isError).toBe(true)
+        expect(getToolText(lockedResponse)).toContain('currently locked')
+
+        const overrideResponse = await client.callTool({
+          arguments: {
+            slug: 'site-settings',
+            data: { siteName: 'Updated through lock' },
+            overrideLock: true,
+          },
+          name: 'updateGlobal',
+        })
+        expect(overrideResponse.isError).not.toBe(true)
+        const settings = await payload.findGlobal({ slug: 'site-settings', overrideAccess: true })
+        expect(settings.siteName).toBe('Updated through lock')
       })
       it('should update site-settings global with select', async ({ mcp, getApiKey }) => {
         const apiKey = await getApiKey()
@@ -4841,6 +5045,139 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
           .status,
       ).toBe(200)
       expect(await getUser({ accessToken: tokens.access_token, restClient })).toBeNull()
+    })
+
+    test('should trade tokens from another service for MCP tokens', async ({
+      payload,
+      restClient,
+    }) => {
+      // This app's tokens, which it gives for a token another service issued for the user
+      const tokens = { accessToken: 'exchanged-access-token', refreshToken: 'exchanged-refresh' }
+      const exchangeToken = vi.fn(({ subjectToken }: { subjectToken: string }) =>
+        subjectToken === 'token-from-another-service' ? tokens : null,
+      )
+      enableOAuth(payload, {
+        type: 'builtin',
+        authenticate: async ({ req, token }) => {
+          const {
+            docs: [user],
+          } = await req.payload.find({
+            collection: 'users',
+            overrideAccess: true,
+            where: { email: { equals: devUser.email } },
+          })
+
+          return token === tokens.accessToken && user ? { ...user, collection: 'users' } : null
+        },
+        exchangeToken,
+        issueToken: () => tokens,
+        refreshToken: ({ refreshToken }) => (refreshToken === tokens.refreshToken ? tokens : null),
+      })
+      const discovery = await restClient
+        .GET('/mcp/oauth/.well-known/openid-configuration', { auth: false })
+        .then((res) => res.json())
+      expect(discovery.grant_types_supported).toContain(
+        'urn:ietf:params:oauth:grant-type:token-exchange',
+      )
+
+      const { client_id } = await register(restClient)
+      const exchange = (subjectToken: string, params?: Record<string, string>) =>
+        requestToken({
+          params: {
+            client_id,
+            grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+            subject_token: subjectToken,
+            subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+            ...params,
+          },
+          restClient,
+        })
+
+      const refused = await exchange('unknown-token')
+      expect(refused.status).toBe(400)
+      expect(await refused.json()).toEqual({ error: 'invalid_request' })
+
+      // Nothing validates actor tokens, so delegation is refused even for an accepted subject token
+      const delegated = await exchange('token-from-another-service', {
+        actor_token: 'invalid',
+        actor_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+      })
+      expect(delegated.status).toBe(400)
+      expect(await delegated.json()).toEqual({ error: 'invalid_request' })
+
+      // The tokens only work for this MCP endpoint
+      const elsewhere = await exchange('token-from-another-service', {
+        resource: 'https://other.example.com/api/mcp',
+      })
+      expect(elsewhere.status).toBe(400)
+      expect(await elsewhere.json()).toEqual({ error: 'invalid_target' })
+      const otherAudience = await exchange('token-from-another-service', {
+        audience: 'other-service',
+        resource: `${restClient.serverURL}/api/mcp`,
+      })
+      expect(otherAudience.status).toBe(400)
+      expect(await otherAudience.json()).toEqual({ error: 'invalid_target' })
+
+      // Only access tokens are issued
+      const idToken = await exchange('token-from-another-service', {
+        requested_token_type: 'urn:ietf:params:oauth:token-type:id_token',
+      })
+      expect(idToken.status).toBe(400)
+      expect(await idToken.json()).toEqual({ error: 'invalid_request' })
+
+      // The tokens have no scopes, so the response couldn't report the ones it grants
+      const scoped = await exchange('token-from-another-service', { scope: 'read' })
+      expect(scoped.status).toBe(400)
+      expect(await scoped.json()).toEqual({ error: 'invalid_scope' })
+
+      const exchanged = await exchange('token-from-another-service', {
+        requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+        resource: `${restClient.serverURL}/api/mcp`,
+      }).then((res) => res.json())
+
+      expect(exchangeToken).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          client: { name: 'Test client' },
+          subjectTokenType: 'urn:ietf:params:oauth:token-type:access_token',
+        }),
+      )
+      expect(
+        (await postInitialize({ authorization: `Bearer ${exchanged.access_token}`, restClient }))
+          .status,
+      ).toBe(200)
+
+      // Its refresh token works like one from an Allow click
+      const refreshed = await requestToken({
+        params: { client_id, grant_type: 'refresh_token', refresh_token: exchanged.refresh_token },
+        restClient,
+      })
+      expect(refreshed.status).toBe(200)
+    })
+
+    test('should only offer token exchange when exchangeToken is set', async ({
+      payload,
+      restClient,
+    }) => {
+      enableOAuth(payload, { type: 'builtin' })
+      const { client_id } = await register(restClient)
+      const discovery = await restClient
+        .GET('/mcp/oauth/.well-known/openid-configuration', { auth: false })
+        .then((res) => res.json())
+
+      expect(discovery.grant_types_supported).toEqual(['authorization_code', 'refresh_token'])
+
+      const response = await requestToken({
+        params: {
+          client_id,
+          grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+          subject_token: 'token-from-another-service',
+          subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+        },
+        restClient,
+      })
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: 'unsupported_grant_type' })
     })
 
     test("should only let the browser's login allow MCP clients", async ({

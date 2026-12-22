@@ -139,25 +139,25 @@ export type UploadTransforms = {
 } | null;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_D833A9E1".
+ * via the `definition` "LexicalNodes_0691B1E3".
  */
-export type LexicalNodes_D833A9E1 =
+export type LexicalNodes_0691B1E3 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_D833A9E1>
+  | SerializedParagraphNode<LexicalNodes_0691B1E3>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'documents'>
-  | SerializedQuoteNode<LexicalNodes_D833A9E1>
+  | SerializedQuoteNode<LexicalNodes_0691B1E3>
   | SerializedRelationshipNode<
       'pages' | 'users' | 'payload-kv' | 'payload-locked-documents' | 'payload-preferences' | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_D833A9E1, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_D833A9E1, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_D833A9E1>
-  | SerializedListItemNode<LexicalNodes_D833A9E1>
-  | SerializedHeadingNode<LexicalNodes_D833A9E1>;
+  | SerializedAutoLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_0691B1E3>
+  | SerializedListItemNode<LexicalNodes_0691B1E3>
+  | SerializedHeadingNode<LexicalNodes_0691B1E3>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -287,7 +287,7 @@ export interface Form {
     | null;
   submitButtonLabel?: string | null;
   confirmationType?: ('message' | 'redirect') | null;
-  confirmationMessage?: LexicalRichText<LexicalNodes_D833A9E1>;
+  confirmationMessage?: LexicalRichText<LexicalNodes_0691B1E3>;
   redirect?: {
     type?: ('reference' | 'custom') | null;
     reference?: {
@@ -304,7 +304,7 @@ export interface Form {
         replyTo?: string | null;
         emailFrom?: string | null;
         subject: string;
-        message?: LexicalRichText<LexicalNodes_D833A9E1> | null;
+        message?: LexicalRichText<LexicalNodes_0691B1E3> | null;
         id?: string | null;
       }[]
     | null;
@@ -365,7 +365,7 @@ export interface Email {
  * via the `definition` "Message".
  */
 export interface Message {
-  message?: LexicalRichText<LexicalNodes_D833A9E1> | null;
+  message?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'message';
@@ -1379,6 +1379,7 @@ export type SerializedRelationshipNode<TSlugs extends keyof Config['collections'
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

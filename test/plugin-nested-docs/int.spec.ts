@@ -1,12 +1,27 @@
-import type { ArrayField, RelationshipField } from 'payload'
+import type { ArrayField, DataFromCollectionSlug, Payload, RelationshipField, Where } from 'payload'
 
+import { getParents } from '@payloadcms/plugin-nested-docs'
+import { createPayloadRequest, ValidationError } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
+import { populateBreadcrumbsBeforeChange } from '../../packages/plugin-nested-docs/src/hooks/populateBreadcrumbsBeforeChange.js'
 import { test } from '../__helpers/int/vitest.js'
+import { regularUser } from '../credentials.js'
 
 test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
+  const getEditor = async ({ payload }: { payload: Payload }) => {
+    const {
+      docs: [editor],
+    } = await payload.find({
+      collection: 'users',
+      where: { email: { equals: regularUser.email } },
+      overrideAccess: true,
+    })
+    return { ...editor!, collection: 'users' as const }
+  }
+
   test.describe('seed', () => {
     test('should populate two levels of breadcrumbs', async ({ payload }) => {
       const query = await payload.find({
@@ -388,6 +403,90 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
     })
   })
 
+  test.describe('breadcrumb access', () => {
+    test('should exclude descendants after a restricted save without exposing hidden IDs', async ({
+      payload,
+    }) => {
+      const create = (name: string, owner?: DataFromCollectionSlug<'categories'>['id']) =>
+        payload.create({ collection: 'categories', data: { name, owner }, overrideAccess: true })
+      const root = await create('Archive')
+      const section = await create('Guides', root.id)
+      const article = await create('Article', section.id)
+      const user = await getEditor({ payload })
+      const req = await createPayloadRequest({ payload, user })
+      const saved = await payload.update({
+        collection: 'categories',
+        id: article.id,
+        data: { name: 'Edited' },
+        overrideAccess: false,
+        req,
+      })
+      expect(saved.categorization?.map(({ doc }: { doc?: unknown }) => doc)).toEqual([
+        section.id,
+        article.id,
+      ])
+      const hidden = await create('Archive', article.id)
+      const parent = payload.collections.categories!.config.fields.find(
+        (field) => 'name' in field && field.name === 'owner',
+      ) as RelationshipField
+      if (typeof parent.filterOptions !== 'function') {
+        throw new Error('Expected a parent filter function')
+      }
+      const args = {
+        id: root.id,
+        relationTo: 'categories' as const,
+        req,
+        user,
+        data: {},
+        siblingData: {},
+        blockData: undefined,
+      }
+      const filter = await parent.filterOptions(args)
+      const choices = await payload.find({
+        collection: 'categories',
+        where: filter as Where,
+        overrideAccess: true,
+      })
+      expect(choices.docs.map(({ id }) => id)).not.toContain(article.id)
+      expect(choices.docs.map(({ id }) => id)).not.toContain(section.id)
+      expect((filter as Where).id).toEqual({ not_in: expect.not.arrayContaining([hidden.id]) })
+      await expect(
+        payload.update({
+          collection: 'categories',
+          id: root.id,
+          data: { owner: hidden.id },
+          overrideAccess: true,
+          user,
+        }),
+      ).rejects.toMatchObject({ name: 'ValidationError' })
+    })
+
+    test('should leave unreadable descendants unchanged during an editor refresh', async ({
+      payload,
+    }) => {
+      const create = (name: string, owner?: DataFromCollectionSlug<'categories'>['id']) =>
+        payload.create({ collection: 'categories', data: { name, owner }, overrideAccess: true })
+      const root = await create('Archive')
+      const section = await create('Guides', root.id)
+      const parent = await create('Article', section.id)
+      const hidden = await create('Archive', parent.id)
+      const leaf = await create('Leaf', hidden.id)
+      const read = (id: DataFromCollectionSlug<'categories'>['id']) =>
+        payload.findByID({ collection: 'categories', id, overrideAccess: true })
+      const beforeHidden = await read(hidden.id)
+      const beforeLeaf = await read(leaf.id)
+      await payload.update({
+        collection: 'categories',
+        id: parent.id,
+        data: { name: 'Edited' },
+        overrideAccess: false,
+        user: await getEditor({ payload }),
+      })
+      expect((await read(hidden.id)).categorization).toEqual(beforeHidden.categorization)
+      expect((await read(leaf.id)).categorization).toEqual(beforeLeaf.categorization)
+    })
+  })
+
   test.describe('versions', () => {
     const createdPageIDs: (number | string)[] = []
 
@@ -695,7 +794,7 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       const parent = await payload.create({
         collection: 'categories',
         data: {
-          name: 'parent',
+          name: 'Archive',
         },
         overrideAccess: true,
       })
@@ -717,10 +816,294 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       })
 
       expect(grandchild.categorization[0].doc).toStrictEqual(parent.id)
-      expect(grandchild.categorization[0].label).toStrictEqual('parent')
+      expect(grandchild.categorization[0].label).toStrictEqual('Archive')
       expect(grandchild.categorization[1].doc).toStrictEqual(child.id)
       expect(grandchild.categorization[1].label).toStrictEqual('child')
       expect(grandchild.categorization[2].label).toStrictEqual('grandchild')
+      const req = await createPayloadRequest({ payload, user: await getEditor({ payload }) })
+      const collection = payload.collections.categories!.config
+      const populatedChild = { ...child, owner: parent }
+      const parents = await getParents(req, { parentFieldSlug: 'owner' }, collection, {
+        ...grandchild,
+        owner: populatedChild,
+      })
+      expect.soft(parents).toEqual([parent, populatedChild])
+      const args = {
+        collection,
+        context: req.context,
+        operation: 'update' as const,
+        originalDoc: grandchild,
+        overrideAccess: false,
+        req,
+      }
+      const config = {
+        collections: ['categories' as const],
+        parentFieldSlug: 'owner',
+        breadcrumbsFieldSlug: 'categorization',
+        generateURL: (docs: Record<string, unknown>[]) =>
+          docs.reduce((url, doc) => `${url}/${String(doc.name)}`, ''),
+      }
+      const checked = await populateBreadcrumbsBeforeChange(config)({ ...args, data: {} })
+      const legacy = await populateBreadcrumbsBeforeChange({ ...config, overrideAccess: true })({
+        ...args,
+        data: {},
+      })
+      expect(checked.categorization.map(({ doc }: { doc: unknown }) => doc)).toEqual([
+        child.id,
+        grandchild.id,
+      ])
+      expect(legacy.categorization.map(({ doc }: { doc: unknown }) => doc)).toEqual([
+        parent.id,
+        child.id,
+        grandchild.id,
+      ])
+      expect(legacy.categorization.at(-1).url).toBe('/Archive/child/grandchild')
+    })
+  })
+
+  test.describe('circular parent relationships', () => {
+    // Writes the parent straight to the database, skipping hooks and validation, the way a
+    // migration or a direct adapter write would
+    const setOwnerWithoutHooks = async ({
+      id,
+      ownerID,
+      payload,
+    }: {
+      id: number | string
+      ownerID: null | number | string
+      payload: Payload
+    }) => {
+      await payload.db.updateOne({
+        id,
+        collection: 'categories',
+        data: { owner: ownerID },
+      })
+    }
+
+    // The parent field's own filterOptions also throw a ValidationError, so match the loop message
+    const expectLoopError = async ({
+      operation,
+      path,
+    }: {
+      operation: Promise<unknown>
+      path: string
+    }) => {
+      const error = await operation.then(
+        () => undefined,
+        (err: unknown) => err,
+      )
+
+      expect(error).toBeInstanceOf(ValidationError)
+      expect(error).toMatchObject({
+        data: { errors: [{ message: expect.stringContaining('loop'), path }] },
+      })
+    }
+
+    const createLoop = async ({ payload }: { payload: Payload }) => {
+      const first = await payload.create({
+        collection: 'categories',
+        data: { name: 'first' },
+        overrideAccess: true,
+      })
+      const second = await payload.create({
+        collection: 'categories',
+        data: { name: 'second', owner: first.id },
+        overrideAccess: true,
+      })
+
+      await setOwnerWithoutHooks({ id: first.id, ownerID: second.id, payload })
+
+      return { first, second }
+    }
+
+    test('should reject a parent that closes a loop through another locale', async ({
+      payload,
+    }) => {
+      const first = await payload.create({
+        collection: 'categories',
+        data: { name: 'first' },
+        overrideAccess: true,
+      })
+      const second = await payload.create({
+        collection: 'categories',
+        data: { name: 'second', owner: first.id },
+        locale: 'de',
+        overrideAccess: true,
+      })
+
+      await expectLoopError({
+        operation: payload.update({
+          id: first.id,
+          collection: 'categories',
+          data: { owner: second.id },
+          locale: 'en',
+          overrideAccess: true,
+        }),
+        path: 'owner',
+      })
+
+      const storedFirst = await payload.findByID({
+        id: first.id,
+        collection: 'categories',
+        overrideAccess: true,
+      })
+
+      expect(storedFirst.owner).toBeFalsy()
+    })
+
+    test('should reject saving a document that is already part of a stored loop', async ({
+      payload,
+    }) => {
+      const { first } = await createLoop({ payload })
+
+      await expectLoopError({
+        operation: payload.update({
+          id: first.id,
+          collection: 'categories',
+          data: { name: 'first updated' },
+          overrideAccess: true,
+        }),
+        path: 'owner',
+      })
+
+      const storedFirst = await payload.findByID({
+        id: first.id,
+        collection: 'categories',
+        overrideAccess: true,
+      })
+
+      expect(storedFirst.name).toBe('first')
+    })
+
+    test('should stop building breadcrumbs when an ancestor loop is reached', async ({
+      payload,
+    }) => {
+      const { first, second } = await createLoop({ payload })
+
+      const child = await payload.create({
+        collection: 'categories',
+        data: { name: 'child', owner: first.id },
+        overrideAccess: true,
+      })
+
+      const storedChild = await payload.findByID({
+        id: child.id,
+        collection: 'categories',
+        overrideAccess: true,
+      })
+
+      expect(storedChild.categorization.map((crumb) => crumb.doc)).toStrictEqual([
+        second.id,
+        first.id,
+        child.id,
+      ])
+    })
+
+    test('should break a stored loop when the parent is cleared', async ({ payload }) => {
+      const { first, second } = await createLoop({ payload })
+
+      await payload.update({
+        id: first.id,
+        collection: 'categories',
+        data: { owner: null },
+        overrideAccess: true,
+      })
+
+      const storedSecond = await payload.findByID({
+        id: second.id,
+        collection: 'categories',
+        overrideAccess: true,
+      })
+
+      expect(storedSecond.categorization.map((crumb) => crumb.doc)).toStrictEqual([
+        first.id,
+        second.id,
+      ])
+    })
+
+    test('should publish a parent when a child draft points back at it', async ({ payload }) => {
+      const child = await payload.create({
+        collection: 'pages',
+        data: { slug: 'child', _status: 'published', title: 'child' },
+        overrideAccess: true,
+      })
+      const parent = await payload.create({
+        collection: 'pages',
+        data: { slug: 'parent', _status: 'published', title: 'parent' },
+        overrideAccess: true,
+      })
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { _status: 'draft', parent: parent.id },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      const publishedParent = await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published', parent: child.id },
+        overrideAccess: true,
+      })
+
+      expect(publishedParent.parent).toBeTruthy()
+
+      // Publishing the child's draft now would close the loop
+      await expectLoopError({
+        operation: payload.update({
+          id: child.id,
+          collection: 'pages',
+          data: { _status: 'published' },
+          overrideAccess: true,
+        }),
+        path: 'parent',
+      })
+    })
+
+    test('should save a draft whose new parent is still published under it', async ({
+      payload,
+    }) => {
+      const parent = await payload.create({
+        collection: 'pages',
+        data: { slug: 'parent', _status: 'published', title: 'parent' },
+        overrideAccess: true,
+      })
+      const child = await payload.create({
+        collection: 'pages',
+        data: { slug: 'child', _status: 'published', parent: parent.id, title: 'child' },
+        overrideAccess: true,
+      })
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { _status: 'draft', parent: null },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      const draftParent = await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'draft', parent: child.id },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      expect(draftParent.parent).toBeTruthy()
+
+      // The child is still published under the parent, so publishing the parent's draft is a loop
+      await expectLoopError({
+        operation: payload.update({
+          id: parent.id,
+          collection: 'pages',
+          data: { _status: 'published' },
+          overrideAccess: true,
+        }),
+        path: 'parent',
+      })
     })
   })
 })

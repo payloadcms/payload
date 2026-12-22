@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { $convertToMarkdownString } from '@lexical/markdown'
 import { AutoLinkNode } from './nodes/AutoLinkNode.js'
 import { $createLinkNode, LinkNode } from './nodes/LinkNode.js'
-import type { SerializedLinkNode } from './server/schema.js'
 import { PAYLOAD_LINK, createPayloadLinkTransformer } from './markdownTransformer.js'
 
 function createEditor() {
@@ -72,7 +71,7 @@ describe('createPayloadLinkTransformer', () => {
   })
 
   describe('internal links', () => {
-    it('should export an empty href when no internalDocToHref is provided', () => {
+    it('should export an empty href when the link has no frontend URL', () => {
       const markdown = toMarkdown(() => {
         const link = $createLinkNode({
           fields: {
@@ -88,59 +87,20 @@ describe('createPayloadLinkTransformer', () => {
       expect(markdown).toBe('[About]()')
     })
 
-    it('should call internalDocToHref and use the returned url', () => {
-      const transformer = createPayloadLinkTransformer({
-        internalDocToHref: ({ linkNode }) => {
-          const value = linkNode.fields.doc?.value
-          if (value && typeof value === 'object' && 'slug' in value) {
-            return `/${value.slug}`
-          }
-          return '/'
-        },
-      })
-
+    it('should export the frontend URL of internal links', () => {
       const markdown = toMarkdown(() => {
         const link = $createLinkNode({
           fields: {
             linkType: 'internal',
-            doc: { relationTo: 'pages', value: { id: '1', slug: 'about' } },
+            doc: { frontendURL: '/about', relationTo: 'pages', value: { id: '1', slug: 'about' } },
             newTab: false,
           },
         })
         link.append($createTextNode('About'))
         $getRoot().append($createParagraphNode().append(link))
-      }, transformer)
-
-      expect(markdown).toBe('[About](/about)')
-    })
-
-    it('should pass the full serialized link node to internalDocToHref', () => {
-      let capturedLinkNode: SerializedLinkNode | null = null
-
-      const transformer = createPayloadLinkTransformer({
-        internalDocToHref: ({ linkNode }) => {
-          capturedLinkNode = linkNode
-          return '/captured'
-        },
       })
 
-      toMarkdown(() => {
-        const link = $createLinkNode({
-          fields: {
-            linkType: 'internal',
-            doc: { relationTo: 'pages', value: { id: '42', title: 'Home' } },
-            newTab: true,
-          },
-        })
-        link.append($createTextNode('Home'))
-        $getRoot().append($createParagraphNode().append(link))
-      }, transformer)
-
-      expect(capturedLinkNode).not.toBeNull()
-      expect(capturedLinkNode!.fields.linkType).toBe('internal')
-      expect(capturedLinkNode!.fields.doc?.relationTo).toBe('pages')
-      expect(capturedLinkNode!.fields.doc?.value).toMatchObject({ id: '42', title: 'Home' })
-      expect(capturedLinkNode!.fields.newTab).toBe(true)
+      expect(markdown).toBe('[About](/about)')
     })
   })
 

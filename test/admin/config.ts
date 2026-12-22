@@ -99,41 +99,46 @@ export default buildConfigWithDefaults({
           '/components/SettingsMenuItems/Item2.tsx#SettingsMenuItem2',
         ],
         sidebar: {
-          tabs: [
-            {
-              slug: 'custom-tab',
-              components: {
-                Content: {
-                  clientProps: {
-                    content: 'Example folders tab content.',
-                    heading: 'Folders',
+          tabs: {
+            // Collections stays first so other admin e2e suites still see the collection links.
+            // custom-tab is left out on purpose: tabs not in `order` go after the listed ones.
+            order: ['nav', 'custom-tab-2'],
+            items: [
+              {
+                slug: 'custom-tab',
+                components: {
+                  Content: {
+                    clientProps: {
+                      content: 'Example folders tab content.',
+                      heading: 'Folders',
+                    },
+                    path: '/components/CustomTab.js#CustomTab',
                   },
-                  path: '/components/CustomTab.js#CustomTab',
+                  Icon: '@payloadcms/ui#FolderIcon',
                 },
-                Icon: '@payloadcms/ui#FolderIcon',
+                label: 'Folders',
               },
-              label: 'Folders',
-            },
-            {
-              slug: 'custom-tab-2',
-              components: {
-                Content: {
-                  clientProps: {
-                    content: 'Example settings tab content.',
-                    heading: 'Settings',
+              {
+                slug: 'custom-tab-2',
+                components: {
+                  Content: {
+                    clientProps: {
+                      content: 'Example settings tab content.',
+                      heading: 'Settings',
+                    },
+                    path: '/components/CustomTab.js#CustomTab',
                   },
-                  path: '/components/CustomTab.js#CustomTab',
-                },
-                Icon: {
-                  clientProps: {
-                    size: 24,
+                  Icon: {
+                    clientProps: {
+                      size: 24,
+                    },
+                    path: '@payloadcms/ui#GearIcon',
                   },
-                  path: '@payloadcms/ui#GearIcon',
                 },
+                label: 'Settings',
               },
-              label: 'Settings',
-            },
-          ],
+            ],
+          },
         },
         views: {
           // Dashboard: CustomDashboardView,

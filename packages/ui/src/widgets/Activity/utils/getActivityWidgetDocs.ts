@@ -61,17 +61,16 @@ export async function getActivityWidgetDocs({
   }
 
   const key = type === 'pinned' ? PREFERENCE_KEYS.PINNED_DOCUMENTS : PREFERENCE_KEYS.RECENTLY_VIEWED
-  const preference = await req.payload.find({
+  const preference = await req.payload.findOne({
     collection: 'payload-preferences',
     depth: 0,
-    limit: 1,
     overrideAccess: false,
     req,
     user: req.user,
     where: { and: [ownerWhere({ req }), { key: { equals: key } }] },
   })
   const excluded = new Set(type === 'recents' ? excludedCollections : [])
-  const storedReferences = getDocumentReferences({ value: preference.docs[0]?.value }).filter(
+  const storedReferences = getDocumentReferences({ value: preference?.value }).filter(
     ({ collectionSlug }) => {
       const collection = req.payload.collections[collectionSlug]
 

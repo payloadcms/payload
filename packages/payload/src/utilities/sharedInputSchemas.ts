@@ -47,9 +47,13 @@ export const overwriteExistingFilesSchema = z
 export const overrideAccessSchema = z
   ._default(z.boolean(), true)
   .check(z.describe('Bypass access control.'))
+/**
+ * The MCP tools and CLI commands that use these schemas are mostly called by coding agents, so they
+ * respect document locks by default, like REST, instead of overwriting a document someone has open.
+ */
 export const overrideLockSchema = z
-  ._default(z.boolean(), true)
-  .check(z.describe('Override document locks.'))
+  ._default(z.boolean(), false)
+  .check(z.describe('Override document locks held by other users.'))
 export const pageSchema = z.optional(z.int().check(z.minimum(1))).check(z.describe('Result page.'))
 export const paginationSchema = z
   ._default(z.boolean(), true)

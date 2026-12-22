@@ -11,7 +11,7 @@ import type {
   Where,
 } from 'payload'
 
-import { APIError, canAccessAdmin, formatErrors } from 'payload'
+import { APIError, formatErrors } from 'payload'
 import { applyLocaleFiltering, isNumber } from 'payload/shared'
 
 import { getClientConfig } from './getClientConfig.js'
@@ -92,8 +92,6 @@ const buildTableState: ServerFunction<
     },
     tableAppearance,
   } = args
-
-  await canAccessAdmin({ req })
 
   const clientConfig = getClientConfig({
     config,

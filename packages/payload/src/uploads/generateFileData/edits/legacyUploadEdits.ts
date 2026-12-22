@@ -1,12 +1,15 @@
 /**
  * Compatibility with the inputs that predate `_transforms`: the `uploadEdits` query (the admin
  * crop and focal point editor), `focalX`/`focalY`, and the `UploadEdits` that core still reads to
- * decide on rebuilds, crop resets and the crop size for the upload bridge. The general
- * `_transforms` rules are in transformState/transformStateInput.ts.
+ * decide on rebuilds and crop resets. The general `_transforms` rules are in
+ * transformState/transformStateInput.ts.
  */
+import type { TFunction } from '@payloadcms/translations'
+
 import { isDeepStrictEqual } from 'node:util'
 
 import type { Document, PayloadRequest } from '../../../types/index.js'
+import type { PixelCrop } from '../../transformState/cropUnits.js'
 import type { Dimensions, TransformState } from '../../transformState/transformStateInput.js'
 import type { FileData, FocalPoint, OriginalFileData, UploadEdits } from '../../types.js'
 
@@ -135,7 +138,9 @@ export function getFocalPointWrite({
 
 /**
  * Applies the legacy inputs to the next `_transforms` value, in this order:
- * 1. An admin editor crop (percent of the original) sets or removes `crop`.
+ * 1. An admin editor crop (percent of the original) sets or removes `crop`. The request's pixel
+ *    size is the size of the stored file, so it is saved as the crop's size. A crop that covers
+ *    the whole original removes `crop`.
  * 2. A focal point written through `focalX`/`focalY` or the query is saved when it changes. A
  *    submitted `_transforms.focalPoint` wins over it.
  * 3. The first write on a document saved before `_transforms` existed keeps its focal point.
@@ -143,6 +148,7 @@ export function getFocalPointWrite({
  */
 export function applyLegacyEdits({
   adminCrop,
+  adminCropSize,
   currentFocalPoint,
   focalPointWrite,
   isLegacyDocument,
@@ -151,6 +157,12 @@ export function applyLegacyEdits({
   submitted,
 }: {
   adminCrop?: UploadEdits['crop']
+  /**
+   * The pixel size that the request sent with the admin crop (`widthInPixels`, `heightInPixels`).
+   * Only the request's own size: core makes pixel sizes of its own for the pipeline, and those
+   * must not be saved.
+   */
+  adminCropSize?: Dimensions
   currentFocalPoint: FocalPoint
   focalPointWrite?: FocalPoint
   isLegacyDocument: boolean
@@ -163,9 +175,8 @@ export function applyLegacyEdits({
 
   if (adminCrop && original) {
     const { crop: _crop, ...rest } = next ?? {}
-    next = isFullCrop(adminCrop)
-      ? rest
-      : { ...rest, crop: cropToPixels({ crop: adminCrop, original }) }
+    const crop = getAdminCropToSave({ crop: adminCrop, cropSize: adminCropSize, original })
+    next = crop ? { ...rest, crop } : rest
   }
 
   const writtenFocalPoint = submitted?.focalPoint ?? focalPointWrite
@@ -183,6 +194,54 @@ export function applyLegacyEdits({
   }
 
   return next
+}
+
+/** The crop size in the edits, when the edits have a crop and both pixel sizes. */
+export function getQueryCropSize({
+  edits,
+}: {
+  edits: undefined | UploadEdits
+}): Dimensions | undefined {
+  if (!edits?.crop || edits.widthInPixels === undefined || edits.heightInPixels === undefined) {
+    return undefined
+  }
+
+  return { height: Number(edits.heightInPixels), width: Number(edits.widthInPixels) }
+}
+
+/**
+ * An error for an admin crop size larger than the original. Payload does not shrink the crop to
+ * fit: the request asked for a file that the original cannot give.
+ */
+export function getAdminCropSizeError({
+  cropSize,
+  original,
+  t,
+}: {
+  cropSize?: Dimensions
+  original: Dimensions
+  t: TFunction
+}): { message: string; path: string } | undefined {
+  if (!cropSize) {
+    return undefined
+  }
+
+  const width = toWholePixels({ size: cropSize.width })
+  const height = toWholePixels({ size: cropSize.height })
+
+  if (width <= original.width && height <= original.height) {
+    return undefined
+  }
+
+  return {
+    message: t('upload:cropLargerThanImage', {
+      cropHeight: height,
+      cropWidth: width,
+      imageHeight: original.height,
+      imageWidth: original.width,
+    }),
+    path: '_transforms.crop',
+  }
 }
 
 /**
@@ -224,7 +283,7 @@ export function getNextFocalPoint({
  * The edits for the upload pipeline. Without a query crop, the crop comes from the saved state:
  * a changed crop or focal point reprocesses the original, and an unchanged crop does not. A
  * removed crop is sent as a crop of the whole original: the rebuild decision and the crop reset
- * (`getCropResetAndFocalPointChange`) read it that way, and the upload bridge gets its size.
+ * (`getCropResetAndFocalPointChange`) read it that way.
  */
 export function toPipelineEdits({
   hasFocalPointChange,
@@ -347,7 +406,7 @@ export function hasLegacyCropOrFocalPointEdit({
 /**
  * Whether the edits reset the crop of a document that keeps its original, and whether they change
  * the focal point. A crop reset is a crop of the whole original at its own size. With no other
- * change it reuses the retained original, so the upload bridge does not get its crop size.
+ * change it reuses the retained original.
  */
 export function getCropResetAndFocalPointChange({
   currentFileData,
@@ -358,11 +417,6 @@ export function getCropResetAndFocalPointChange({
   retainedOriginal?: OriginalFileData
   uploadEdits: UploadEdits
 }): {
-  /**
-   * The pixel size of the crop in the edits, which a request can send apart from the crop itself.
-   * The upload bridge reads the crop from `_transforms`, so only this size is passed to it.
-   */
-  cropSize?: { height: number; width: number }
   hasFocalPointChange: boolean
   isResettingCrop: boolean
 } {
@@ -376,17 +430,29 @@ export function getCropResetAndFocalPointChange({
     (uploadEdits.heightInPixels === undefined ||
       Number(uploadEdits.heightInPixels) === retainedOriginal.height),
   )
-  const hasFocalPointChange = Boolean(
+
+  return {
+    hasFocalPointChange: isFocalPointEdit({ currentFileData, uploadEdits }),
+    isResettingCrop,
+  }
+}
+
+/**
+ * Whether the edits move the focal point away from the stored one. A focal point that
+ * `toPipelineEdits` copies next to a saved crop is the stored one, so it is not an edit.
+ */
+export function isFocalPointEdit({
+  currentFileData,
+  uploadEdits,
+}: {
+  currentFileData?: FileData
+  uploadEdits: undefined | UploadEdits
+}): boolean {
+  return Boolean(
     uploadEdits?.focalPoint &&
     (Number(uploadEdits.focalPoint.x) !== (currentFileData?.focalX ?? 50) ||
       Number(uploadEdits.focalPoint.y) !== (currentFileData?.focalY ?? 50)),
   )
-
-  return {
-    cropSize: isResettingCrop ? undefined : getCropSize({ edits: uploadEdits }),
-    hasFocalPointChange,
-    isResettingCrop,
-  }
 }
 
 /** A saved crop in pixels as the `uploadEdits` crop: percent, plus its output size in pixels. */
@@ -404,15 +470,36 @@ function toCropEdits({
   }
 }
 
-/** The crop size in the edits, when the edits have a crop and both pixel sizes. */
-function getCropSize({
-  edits,
+/**
+ * The crop to save for an admin editor crop. With a request pixel size, the crop keeps the
+ * position of the percent crop (the top-left corner for a whole-image selection) and takes the
+ * request's width and height, moved left or up so it stays inside the original. A size larger
+ * than the original was rejected before (`getAdminCropSizeError`). `undefined` when the crop
+ * covers the whole original, which means "no crop".
+ */
+function getAdminCropToSave({
+  crop,
+  cropSize,
+  original,
 }: {
-  edits: undefined | UploadEdits
-}): { height: number; width: number } | undefined {
-  if (!edits?.crop || edits.widthInPixels === undefined || edits.heightInPixels === undefined) {
-    return undefined
+  crop: NonNullable<UploadEdits['crop']>
+  cropSize?: Dimensions
+  original: Dimensions
+}): PixelCrop | undefined {
+  const percentCrop = isFullCrop(crop) ? undefined : cropToPixels({ crop, original })
+
+  if (!cropSize) {
+    return percentCrop
   }
 
-  return { height: Number(edits.heightInPixels), width: Number(edits.widthInPixels) }
+  const width = toWholePixels({ size: cropSize.width })
+  const height = toWholePixels({ size: cropSize.height })
+  const x = Math.min(percentCrop?.x ?? 0, original.width - width)
+  const y = Math.min(percentCrop?.y ?? 0, original.height - height)
+  const isWholeImage = x === 0 && y === 0 && width === original.width && height === original.height
+
+  return isWholeImage ? undefined : { height, width, x, y }
 }
+
+/** A whole number of pixels, at least 1. Query values arrive as strings or fractions. */
+const toWholePixels = ({ size }: { size: number }): number => Math.max(1, Math.round(size))

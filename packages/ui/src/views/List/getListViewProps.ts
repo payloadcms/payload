@@ -11,11 +11,13 @@ export async function getListViewProps({
   args,
   collectionPreferences,
   data,
+  documentLayout,
   limit,
 }: {
   args: RenderListViewArgs
   collectionPreferences: CollectionPreferences
   data: PaginatedDocs
+  documentLayout: NonNullable<CollectionPreferences['documentLayout']>
   limit: number
 }) {
   const {
@@ -97,7 +99,7 @@ export async function getListViewProps({
       disableBulkDelete: collectionConfig.disableBulkDelete ?? disableBulkDelete,
       disableBulkEdit: collectionConfig.disableBulkEdit ?? disableBulkEdit,
       disableQueryPresets,
-      documentLayout: collectionPreferences?.documentLayout,
+      documentLayout,
       enableRowSelections,
       listPreferences: collectionPreferences,
     },

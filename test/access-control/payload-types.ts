@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_1671987A".
+ * via the `definition` "LexicalNodes_E2336CF4".
  */
-export type LexicalNodes_1671987A =
+export type LexicalNodes_E2336CF4 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_1671987A>
+  | SerializedParagraphNode<LexicalNodes_E2336CF4>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_1671987A>
+  | SerializedHeadingNode<LexicalNodes_E2336CF4>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_1671987A =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_1671987A>
-  | SerializedListNode<LexicalNodes_1671987A>
-  | SerializedListItemNode<LexicalNodes_1671987A>
-  | SerializedAutoLinkNode<LexicalNodes_1671987A, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_1671987A, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E2336CF4>
+  | SerializedListNode<LexicalNodes_E2336CF4>
+  | SerializedListItemNode<LexicalNodes_E2336CF4>
+  | SerializedAutoLinkNode<LexicalNodes_E2336CF4, LexicalLinkFields_55CDBFD1>
+  | SerializedLinkNode<LexicalNodes_E2336CF4, LexicalLinkFields_55CDBFD1>
   | SerializedRelationshipNode<
       | 'users'
       | 'public-users'
@@ -116,6 +116,7 @@ export type LexicalNodes_1671987A =
       | 'regression2'
       | 'hooks'
       | 'auth-collection'
+      | 'owned-documents'
       | 'read-restricted'
       | 'differentiated-trash'
       | 'restricted-trash'
@@ -133,13 +134,13 @@ export type LexicalNodes_1671987A =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_673AF1AC".
+ * via the `definition` "LexicalNodes_0691B1E3".
  */
-export type LexicalNodes_673AF1AC =
+export type LexicalNodes_0691B1E3 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_673AF1AC>
+  | SerializedParagraphNode<LexicalNodes_0691B1E3>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -150,7 +151,7 @@ export type LexicalNodes_673AF1AC =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_673AF1AC>
+  | SerializedQuoteNode<LexicalNodes_0691B1E3>
   | SerializedRelationshipNode<
       | 'users'
       | 'public-users'
@@ -182,6 +183,7 @@ export type LexicalNodes_673AF1AC =
       | 'regression2'
       | 'hooks'
       | 'auth-collection'
+      | 'owned-documents'
       | 'read-restricted'
       | 'differentiated-trash'
       | 'restricted-trash'
@@ -197,11 +199,84 @@ export type LexicalNodes_673AF1AC =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_673AF1AC, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_673AF1AC, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_673AF1AC>
-  | SerializedListItemNode<LexicalNodes_673AF1AC>
-  | SerializedHeadingNode<LexicalNodes_673AF1AC>;
+  | SerializedAutoLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_0691B1E3>
+  | SerializedListItemNode<LexicalNodes_0691B1E3>
+  | SerializedHeadingNode<LexicalNodes_0691B1E3>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_F929E4F3".
+ */
+export type LexicalNodes_F929E4F3 =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_F929E4F3>
+  | SerializedBlockNode<OwnerNote>
+  | SerializedHorizontalRuleNode
+  | {
+      type: 'upload';
+      /**
+       * @deprecated
+       * Lexical's internal serialization version for this node type.
+       */
+      version?: number;
+      [k: string]: unknown;
+    }
+  | SerializedQuoteNode<LexicalNodes_F929E4F3>
+  | SerializedRelationshipNode<
+      | 'users'
+      | 'public-users'
+      | 'posts'
+      | 'post-references'
+      | 'unrestricted'
+      | 'relation-restricted'
+      | 'sort-default-restricted'
+      | 'fully-restricted'
+      | 'read-only-collection'
+      | 'user-restricted-collection'
+      | 'can-create-not-update-collection'
+      | 'restricted-versions'
+      | 'restricted-versions-admin-panel'
+      | 'sibling-data'
+      | 'rely-on-request-headers'
+      | 'doc-level-access'
+      | 'hidden-fields'
+      | 'hidden-access'
+      | 'hidden-access-count'
+      | 'fields-and-top-access'
+      | 'inherited-read-versions'
+      | 'inherited-read-versions-virtual-related'
+      | 'inherited-read-versions-virtual'
+      | 'blocks-field-access'
+      | 'disabled'
+      | 'rich-text'
+      | 'regression1'
+      | 'regression2'
+      | 'hooks'
+      | 'auth-collection'
+      | 'owned-documents'
+      | 'read-restricted'
+      | 'differentiated-trash'
+      | 'restricted-trash'
+      | 'field-restricted-update-based-on-data'
+      | 'where-cache-same'
+      | 'where-cache-unique'
+      | 'async-parent'
+      | 'access-relation-parent'
+      | 'access-relation-child'
+      | 'self-referential'
+      | 'payload-kv'
+      | 'payload-locked-documents'
+      | 'payload-preferences'
+      | 'payload-migrations'
+    >
+  | SerializedAutoLinkNode<LexicalNodes_F929E4F3, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_F929E4F3, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_F929E4F3>
+  | SerializedListItemNode<LexicalNodes_F929E4F3>
+  | SerializedHeadingNode<LexicalNodes_F929E4F3>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -255,6 +330,7 @@ export interface Config {
     regression2: Regression2;
     hooks: Hook;
     'auth-collection': AuthCollection;
+    'owned-documents': OwnedDocument;
     'read-restricted': ReadRestricted;
     'differentiated-trash': DifferentiatedTrash;
     'restricted-trash': RestrictedTrash;
@@ -316,6 +392,7 @@ export interface Config {
     regression2: Regression2Select<false> | Regression2Select<true>;
     hooks: HooksSelect<false> | HooksSelect<true>;
     'auth-collection': AuthCollectionSelect<false> | AuthCollectionSelect<true>;
+    'owned-documents': OwnedDocumentsSelect<false> | OwnedDocumentsSelect<true>;
     'read-restricted': ReadRestrictedSelect<false> | ReadRestrictedSelect<true>;
     'differentiated-trash': DifferentiatedTrashSelect<false> | DifferentiatedTrashSelect<true>;
     'restricted-trash': RestrictedTrashSelect<false> | RestrictedTrashSelect<true>;
@@ -1506,6 +1583,14 @@ export interface BlocksFieldAccess {
     tabReadOnlyBlocks?: TestBlock3[] | null;
     tabReadOnlyBlockRefs?: Titleblock[] | null;
   };
+  blockTypeRows?: (LockedValueBlock | OpenValueBlock)[] | null;
+  arrayRowsWithBlockType?:
+    | {
+        blockType?: string | null;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?:
     | ({
         relationTo: 'users';
@@ -1608,6 +1693,26 @@ export interface TestBlock3 {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LockedValueBlock".
+ */
+export interface LockedValueBlock {
+  value?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'lockedValueBlock';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "OpenValueBlock".
+ */
+export interface OpenValueBlock {
+  value?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'openValueBlock';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "disabled".
  */
 export interface Disabled {
@@ -1695,7 +1800,7 @@ export interface RichText {
  * via the `definition` "RichText".
  */
 export interface RichText1 {
-  richText?: LexicalRichText<LexicalNodes_1671987A> | null;
+  richText?: LexicalRichText<LexicalNodes_E2336CF4> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'richText';
@@ -1707,24 +1812,24 @@ export interface RichText1 {
 export interface Regression1 {
   id: string;
   group1?: {
-    richText1?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+    richText1?: LexicalRichText<LexicalNodes_0691B1E3> | null;
     text?: string | null;
   };
   tab1?: {
-    richText2?: LexicalRichText<LexicalNodes_673AF1AC> | null;
-    blocks2?: MyBlock_3E63C970[] | null;
+    richText2?: LexicalRichText<LexicalNodes_0691B1E3> | null;
+    blocks2?: MyBlock_40C77A78[] | null;
   };
-  richText4?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+  richText4?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   blocks3?: MyBlock2[] | null;
   array?:
     | {
-        art?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+        art?: LexicalRichText<LexicalNodes_0691B1E3> | null;
         id?: string | null;
       }[]
     | null;
   arrayWithAccessFalse?:
     | {
-        richText6?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+        richText6?: LexicalRichText<LexicalNodes_0691B1E3> | null;
         id?: string | null;
       }[]
     | null;
@@ -1762,10 +1867,10 @@ export interface Regression1 {
  * Multiple blocks resolve to the `MyBlock` interface with different fields, so a content hash is appended to keep the generated types stable and unambiguous. Set a unique `interfaceName` on the block to choose the name yourself. See https://payloadcms.com/docs/typescript/generating-types#block-interface-name-collisions
  *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "MyBlock_3E63C970".
+ * via the `definition` "MyBlock_40C77A78".
  */
-export interface MyBlock_3E63C970 {
-  richText3?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+export interface MyBlock_40C77A78 {
+  richText3?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock';
@@ -1775,7 +1880,7 @@ export interface MyBlock_3E63C970 {
  * via the `definition` "MyBlock2".
  */
 export interface MyBlock2 {
-  richText5?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+  richText5?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock2';
@@ -1785,7 +1890,7 @@ export interface MyBlock2 {
  * via the `definition` "MyBlock3".
  */
 export interface MyBlock3 {
-  richText7?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+  richText7?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'myBlock3';
@@ -1797,12 +1902,12 @@ export interface MyBlock3 {
 export interface Regression2 {
   id: string;
   group?: {
-    richText1?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+    richText1?: LexicalRichText<LexicalNodes_0691B1E3> | null;
     text?: string | null;
   };
   array?:
     | {
-        richText2?: LexicalRichText<LexicalNodes_673AF1AC> | null;
+        richText2?: LexicalRichText<LexicalNodes_0691B1E3> | null;
         id?: string | null;
       }[]
     | null;
@@ -1844,6 +1949,56 @@ export interface Hook {
   cannotMutateRequired: string;
   cannotMutateNotRequired?: string | null;
   canMutate?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null)
+    | ({
+        relationTo: 'public-users';
+        value: string | PublicUser;
+      } | null)
+    | ({
+        relationTo: 'auth-collection';
+        value: string | AuthCollection;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null)
+    | ({
+        relationTo: 'public-users';
+        value: string | PublicUser;
+      } | null)
+    | ({
+        relationTo: 'auth-collection';
+        value: string | AuthCollection;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owned-documents".
+ */
+export interface OwnedDocument {
+  id: string;
+  owner?: string | null;
+  ownerNotes?: string | null;
+  details?: {
+    ownerNotes?: string | null;
+  };
+  content?: LexicalRichText<LexicalNodes_F929E4F3> | null;
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   createdBy?:
     | ({
         relationTo: 'users';
@@ -2451,6 +2606,10 @@ export interface PayloadLockedDocument {
         value: string | AuthCollection;
       } | null)
     | ({
+        relationTo: 'owned-documents';
+        value: string | OwnedDocument;
+      } | null)
+    | ({
         relationTo: 'read-restricted';
         value: string | ReadRestricted;
       } | null)
@@ -3053,6 +3212,31 @@ export interface BlocksFieldAccessSelect<T extends boolean = true> {
             };
         tabReadOnlyBlockRefs?: T | {};
       };
+  blockTypeRows?:
+    | T
+    | {
+        lockedValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+        openValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  arrayRowsWithBlockType?:
+    | T
+    | {
+        blockType?: T;
+        value?: T;
+        id?: T;
+      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -3242,6 +3426,25 @@ export interface AuthCollectionSelect<T extends boolean = true> {
         type?: T;
         metadata?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owned-documents_select".
+ */
+export interface OwnedDocumentsSelect<T extends boolean = true> {
+  owner?: T;
+  ownerNotes?: T;
+  details?:
+    | T
+    | {
+        ownerNotes?: T;
+      };
+  content?: T;
+  metadata?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3902,6 +4105,7 @@ export interface CollectionQueryWidget {
       | 'regression2'
       | 'hooks'
       | 'auth-collection'
+      | 'owned-documents'
       | 'read-restricted'
       | 'differentiated-trash'
       | 'restricted-trash'
@@ -3965,6 +4169,7 @@ export interface ActivityWidget {
           | 'regression2'
           | 'hooks'
           | 'auth-collection'
+          | 'owned-documents'
           | 'read-restricted'
           | 'differentiated-trash'
           | 'restricted-trash'
@@ -3994,12 +4199,13 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "LexicalLinkFields_55CDBFD1".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface LexicalLinkFields_55CDBFD1 {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {
+    frontendURL?: string | null;
     relationTo: string;
     value:
       | string
@@ -4011,6 +4217,16 @@ export interface LexicalLinkFields_0A7E9EC0 {
   } | null;
   newTab: boolean;
   description?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "OwnerNote".
+ */
+export interface OwnerNote {
+  id: string;
+  blockType: 'ownerNote';
+  ownerNotes?: string | null;
+  blockName?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4128,6 +4344,7 @@ export interface SerializedListItemNode<TChildren> extends SerializedLexicalElem
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;
