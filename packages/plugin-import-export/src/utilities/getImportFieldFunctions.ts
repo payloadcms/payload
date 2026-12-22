@@ -58,8 +58,15 @@ const registerImportHandler = (
         return value
       }
       if (typeof value === 'string') {
-        const parsed = parseFloat(value)
-        return isNaN(parsed) ? undefined : parsed
+        if (value.trim() === '') {
+          return undefined
+        }
+        // Number() rejects trailing garbage ("1,250", "12abc") that
+        // parseFloat would silently truncate to 1 / 12. Returning the
+        // original value lets number-field validation fail the row and
+        // surface it as an import issue instead of saving a cut value.
+        const parsed = Number(value)
+        return Number.isFinite(parsed) ? parsed : value
       }
       return value
     })

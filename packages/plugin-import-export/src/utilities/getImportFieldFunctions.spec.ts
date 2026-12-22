@@ -96,6 +96,30 @@ describe('getImportFieldFunctions empty-cell guards', () => {
       const hooks = getImportFieldFunctions({ fields })
       expect(callHook(hooks, 'count', 7)).toBe(7)
     })
+
+    it('should not truncate a thousands-separated value to its first group', () => {
+      const hooks = getImportFieldFunctions({ fields })
+      // Returned unchanged so number-field validation reports the row
+      // as an import issue instead of silently saving 1.
+      expect(callHook(hooks, 'count', '1,250')).toBe('1,250')
+    })
+
+    it('should not truncate a value with trailing characters', () => {
+      const hooks = getImportFieldFunctions({ fields })
+      expect(callHook(hooks, 'count', '12abc')).toBe('12abc')
+    })
+
+    it('should return undefined for a whitespace-only string instead of 0', () => {
+      const hooks = getImportFieldFunctions({ fields })
+      expect(callHook(hooks, 'count', '  ')).toBeUndefined()
+    })
+
+    it('should still parse decimals, negatives and exponent notation', () => {
+      const hooks = getImportFieldFunctions({ fields })
+      expect(callHook(hooks, 'count', '1.5')).toBe(1.5)
+      expect(callHook(hooks, 'count', '-3')).toBe(-3)
+      expect(callHook(hooks, 'count', '1.5e3')).toBe(1500)
+    })
   })
 
   describe('date', () => {
