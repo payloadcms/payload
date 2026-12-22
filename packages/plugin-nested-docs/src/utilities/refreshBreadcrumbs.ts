@@ -233,20 +233,22 @@ export const refreshBreadcrumbs = async ({
     return
   }
 
-  await afterChangeTraverseFields({
-    ...traversal,
-    data: doc,
-    doc,
-    fields,
-    previousDoc: child,
-    previousSiblingDoc: child,
-    siblingData: doc,
-    siblingDoc: doc,
-  })
+  return async () => {
+    await afterChangeTraverseFields({
+      ...traversal,
+      data: doc,
+      doc,
+      fields,
+      previousDoc: child,
+      previousSiblingDoc: child,
+      siblingData: doc,
+      siblingDoc: doc,
+    })
 
-  let result = doc
-  for (const hook of afterChange) {
-    result = (await hook({ ...args, data: doc, doc: result, previousDoc: child })) || result
+    let result = doc
+    for (const hook of afterChange) {
+      result = (await hook({ ...args, data: doc, doc: result, previousDoc: child })) || result
+    }
   }
 }
 

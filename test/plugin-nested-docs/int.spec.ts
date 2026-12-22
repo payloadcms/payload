@@ -807,15 +807,31 @@ describe('@payloadcms/plugin-nested-docs', () => {
       hooks.beforeChange.push(({ data, originalDoc }) =>
         originalDoc?.id === leaf.id ? { ...data, slug: 'not-persisted' } : data,
       )
-      hooks.afterChange.push(({ doc, previousDoc, req }) => {
-        if (doc.id === leaf.id) {
-          changes.push([
-            req.locale,
-            doc.slug,
-            previousDoc.breadcrumbs.at(-1).url,
-            doc.breadcrumbs.at(-1).url,
-          ])
+      hooks.afterChange.push(async ({ doc, previousDoc, req }) => {
+        if (doc.id !== leaf.id) {
+          return
         }
+
+        const latest = await payload.findByID({
+          id: leaf.id,
+          collection: 'pages',
+          depth: 0,
+          draft: true,
+          fallbackLocale: false,
+          locale: req.locale,
+          overrideAccess: true,
+          req,
+        })
+
+        expect(latest.breadcrumbs?.at(-1)?.url).toBe(doc.breadcrumbs.at(-1).url)
+        expect(latest.fullTitle).toBe(doc.fullTitle)
+
+        changes.push([
+          req.locale,
+          doc.slug,
+          previousDoc.breadcrumbs.at(-1).url,
+          doc.breadcrumbs.at(-1).url,
+        ])
       })
 
       try {
@@ -1340,6 +1356,8 @@ describe('@payloadcms/plugin-nested-docs', () => {
 
       const max = versions.maxPerDoc
 
+      const onFullTitleChange = vi.fn()
+
       versions.maxPerDoc = 2
 
       hooks.beforeChange.unshift(({ data, originalDoc }) => {
@@ -1353,6 +1371,7 @@ describe('@payloadcms/plugin-nested-docs', () => {
           payload.update({
             ...query,
             id: page.id,
+            context: { onFullTitleChange, trackPage: leaf.id },
             data: { _status: 'published', parent: null },
           }),
         ).rejects.toThrow('Interrupted refresh')
@@ -1361,6 +1380,7 @@ describe('@payloadcms/plugin-nested-docs', () => {
         versions.maxPerDoc = max
       }
 
+      expect(onFullTitleChange).not.toHaveBeenCalled()
       expect(await payload.findByID(query)).toMatchObject({ _status: 'published', title: 'leaf' })
       expect(await payload.findByID({ ...query, draft: true })).toMatchObject({
         _status: 'draft',

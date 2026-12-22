@@ -281,12 +281,16 @@ unrelated siblings. Arrays and blocks other than the breadcrumbs keep their exis
 Use a regular document update to recalculate fields inside those rows.
 
 To preserve locks and version history during a shared move, the plugin skips individual
-child updates and their `beforeOperation` hooks. Field and collection `afterChange` hooks run
-once per refreshed live translation and separately for pending drafts. Updating the matching
-published revision does not trigger a second notification. Collection hooks receive the
-refreshed paths and labels without a second `afterRead` pass. Apply any necessary redaction
-before forwarding those values. Renaming a parent without moving it still uses regular
-child updates.
+child updates and their `beforeOperation` hooks. For each child and locale, the plugin finishes
+refreshing the live document and its latest readable version before running field and collection
+`afterChange` hooks. A matching published revision does not trigger a second notification.
+A pending draft gets its own notification. Renaming a parent without moving it still uses
+regular child updates.
+
+The refresh reads the child through `afterRead`, but it does not run `afterRead` again on
+the updated document. If a hook redacts fields only on update responses, those fields can
+still reach `afterChange`. Before forwarding the document, check all its fields, including
+values unrelated to breadcrumbs.
 
 The plugin skips documents and drafts the request cannot read. On readable documents, field
 access can hide the breadcrumbs, title or slug from the editor without preventing the refresh.
