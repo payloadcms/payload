@@ -306,14 +306,21 @@ export const Form: React.FC<FormProps> = (props) => {
     [dispatchFields, getDataByPath, setModified],
   )
 
+  const needsRestoreRef = useRef(false)
+
   useEffect(() => {
     isMountedRef.current = true
+    if (needsRestoreRef.current) {
+      needsRestoreRef.current = false
+      restoreRequestState()
+    }
     return () => {
       isMountedRef.current = false
+      needsRestoreRef.current = true
       resetSequenceRef.current += 1
       resetQueue()
     }
-  }, [resetQueue])
+  }, [resetQueue, restoreRequestState])
 
   contextRef.current.submit = submit
   contextRef.current.getFields = getFields
@@ -347,23 +354,33 @@ export const Form: React.FC<FormProps> = (props) => {
     setIsMounted(true)
   }, [])
 
+  const prevInitialStateRef = useRef(initialState)
+
   useEffect(() => {
-    if (initialState) {
-      // Restore after replacing the context, so the submit guard sees the restored disabled state immediately.
-      contextRef.current = {
-        ...initContextState,
-        disabled: contextRef.current.disabled,
-        submitted: contextRef.current.submitted,
-      }
-      resetSequenceRef.current += 1
-      resetQueue()
-      restoreRequestState()
-      dispatchFields({
-        type: 'REPLACE_STATE',
-        optimize: false,
-        state: initialState,
-      })
+    if (prevInitialStateRef.current === initialState) {
+      return
     }
+
+    prevInitialStateRef.current = initialState
+
+    if (!initialState) {
+      return
+    }
+
+    // Restore after replacing the context, so the submit guard sees the restored disabled state immediately.
+    contextRef.current = {
+      ...initContextState,
+      disabled: contextRef.current.disabled,
+      submitted: contextRef.current.submitted,
+    }
+    resetSequenceRef.current += 1
+    resetQueue()
+    restoreRequestState()
+    dispatchFields({
+      type: 'REPLACE_STATE',
+      optimize: false,
+      state: initialState,
+    })
   }, [initialState, dispatchFields, resetQueue, restoreRequestState])
 
   useThrottledEffect(
