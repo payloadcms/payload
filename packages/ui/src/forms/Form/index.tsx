@@ -306,14 +306,21 @@ export const Form: React.FC<FormProps> = (props) => {
     [dispatchFields, getDataByPath, setModified],
   )
 
+  const needsRestoreRef = useRef(false)
+
   useEffect(() => {
     isMountedRef.current = true
+    if (needsRestoreRef.current) {
+      needsRestoreRef.current = false
+      restoreRequestState()
+    }
     return () => {
       isMountedRef.current = false
+      needsRestoreRef.current = true
       resetSequenceRef.current += 1
       resetQueue()
     }
-  }, [resetQueue])
+  }, [resetQueue, restoreRequestState])
 
   contextRef.current.submit = submit
   contextRef.current.getFields = getFields
