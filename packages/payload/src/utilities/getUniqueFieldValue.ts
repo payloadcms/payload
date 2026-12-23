@@ -63,16 +63,18 @@ export const getUniqueFieldValue = async ({
 
   // Every suffix tried is taken. Double the suffix until one is free, then halve the gap between
   // the last taken and the first free suffix: a few checks find a free suffix right after a taken one.
-  let taken = startIndex + MAX_SUFFIX_ATTEMPTS
-  let free = taken * 2
+  // BigInt keeps both halves exact: past 2^53 a number midpoint can stop moving and never finish.
+  // Each doubling needs a document at that exact suffix, so the checks stay bounded by the documents.
+  let taken = BigInt(startIndex + MAX_SUFFIX_ATTEMPTS)
+  let free = taken * 2n
 
   while (await isTaken(`${value}-${free}`)) {
     taken = free
-    free *= 2
+    free *= 2n
   }
 
-  while (free - taken > 1) {
-    const middle = Math.floor((taken + free) / 2)
+  while (free - taken > 1n) {
+    const middle = (taken + free) / 2n
 
     if (await isTaken(`${value}-${middle}`)) {
       taken = middle
