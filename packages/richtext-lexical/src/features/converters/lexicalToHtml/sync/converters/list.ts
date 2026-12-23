@@ -39,8 +39,8 @@ export const ListHTMLConverter: HTMLConverters<SerializedListItemNode | Serializ
           ${
             hasSubLists
               ? children
-              : `<input${node.checked ? ' checked' : ''} id="${uuid}" readOnly="true" type="checkbox" />
-            <label htmlFor="${uuid}">${children}</label>
+              : `<input${node.checked ? ' checked' : ''} disabled id="${uuid}" type="checkbox" />
+            <label for="${uuid}">${children}</label>
             <br />`
           }
         </li>`
