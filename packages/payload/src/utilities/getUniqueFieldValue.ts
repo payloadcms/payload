@@ -71,18 +71,21 @@ export const getUniqueFieldValue = async ({
     overrideAccess,
     req,
     select: { [field]: true },
+    // A `hidden` field is stripped from read results, so the scan would see no holder.
+    showHiddenFields: true,
     where: { [field]: { contains: `${value}-` } },
   })
   const suffixPattern = new RegExp(`^${escapeRegExp(value)}-(\\d+)$`)
-  let highest = startIndex + MAX_SUFFIX_ATTEMPTS
+  // BigInt: a suffix can have more digits than a number holds exactly.
+  let highest = BigInt(startIndex + MAX_SUFFIX_ATTEMPTS)
 
   for (const doc of holders) {
     const match = doc.id !== id && typeof doc[field] === 'string' && suffixPattern.exec(doc[field])
 
-    if (match) {
-      highest = Math.max(highest, Number(match[1]))
+    if (match && BigInt(match[1]!) > highest) {
+      highest = BigInt(match[1]!)
     }
   }
 
-  return `${value}-${highest + 1}`
+  return `${value}-${highest + 1n}`
 }

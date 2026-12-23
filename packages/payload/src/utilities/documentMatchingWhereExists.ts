@@ -43,10 +43,13 @@ export const findDocumentsMatchingWhere = async ({
   req,
   select,
   shouldUseTransaction = false,
+  showHiddenFields,
   where,
 }: {
   limit: number
   select?: SelectType
+  /** Return `hidden` fields too, for a caller that reads the matched values. */
+  showHiddenFields?: boolean
 } & DocumentMatchingWhereExistsArgs): Promise<JsonObject[]> => {
   const queryReq = isolateObjectProperty(req, ['query', 'transactionID'])
   queryReq.query = { ...req.query }
@@ -68,6 +71,7 @@ export const findDocumentsMatchingWhere = async ({
     pagination: false,
     req: queryReq,
     select,
+    showHiddenFields,
     trash: includeTrashed,
     where,
   })

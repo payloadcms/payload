@@ -563,7 +563,7 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
     test('should keep deduping a derived slug past fifty taken suffixes', async ({ payload }) => {
       const slugs: string[] = []
 
-      for (let i = 0; i < 52; i++) {
+      for (let i = 0; i < 53; i++) {
         const doc = await payload.create({
           collection: 'slug-fields',
           data: { title: 'Weekly Update' },
@@ -574,7 +574,19 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       }
 
       expect(slugs.slice(0, 2)).toEqual(['weekly-update', 'weekly-update-1'])
-      expect(slugs.slice(-2)).toEqual(['weekly-update-50', 'weekly-update-51'])
+      expect(slugs.slice(-3)).toEqual(['weekly-update-50', 'weekly-update-51', 'weekly-update-52'])
+
+      // A hidden slug is left out of read results; its holders must still be found.
+      const { docs } = await payload.find({
+        collection: 'slug-fields',
+        limit: 0,
+        overrideAccess: true,
+        showHiddenFields: true,
+        where: { id: { in: created } },
+      })
+      const hiddenSlugs = docs.map((doc) => doc.hiddenSlug)
+      expect(new Set(hiddenSlugs).size).toBe(53)
+      expect(hiddenSlugs).toContain('weekly-update-52')
 
       const gap = await payload.create({
         collection: 'slug-fields',
@@ -592,6 +604,22 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
 
       // Past the suffixes tried one by one, the next slug follows the highest one in use.
       expect(next.slug).toBe('weekly-update-71')
+
+      // A suffix too long for a number to hold exactly is still followed by the next one.
+      const long = await payload.create({
+        collection: 'slug-fields',
+        data: { title: 'Weekly Update', slug: 'weekly-update-9007199254740993' },
+        overrideAccess: true,
+      })
+      created.push(long.id)
+
+      const afterLong = await payload.create({
+        collection: 'slug-fields',
+        data: { title: 'Weekly Update' },
+        overrideAccess: true,
+      })
+      created.push(afterLong.id)
+      expect(afterLong.slug).toBe('weekly-update-9007199254740994')
     })
 
     test.describe('autosave drafts', () => {

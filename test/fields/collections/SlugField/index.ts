@@ -55,6 +55,7 @@ const SlugField: CollectionConfig = {
       type: 'slug',
       required: false,
     },
+    { name: 'hiddenSlug', type: 'slug', hidden: true, useAsSlug: 'title' },
     {
       type: 'text',
       name: 'test',
