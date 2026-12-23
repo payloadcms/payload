@@ -5,7 +5,7 @@ import path from 'path'
 import { createLocalReq, ValidationError } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, assert, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Page } from './payload-types.js'
 
@@ -365,8 +365,9 @@ describe('@payloadcms/plugin-nested-docs', () => {
       expect(await getPageState(grandchild)).toEqual(grandchildBefore)
     })
 
-    it('should repair a stale grandchild through an unchanged child and keep its newer draft', async () => {
+    it('should repair only the stale branch and keep the newer draft', async () => {
       const { child, grandchild, parent } = await createTree()
+      const sibling = await createPage({ slug: 'sibling', parent: parent.id })
 
       // Simulate an import that changed the published slug without running hooks.
       await payload.db.updateOne({
@@ -383,13 +384,17 @@ describe('@payloadcms/plugin-nested-docs', () => {
       })
 
       const before = await getPageState(child)
+      const siblingBefore = await getPageState(sibling)
+      const saveParent = () =>
+        payload.update({
+          id: parent.id,
+          collection: 'pages',
+          data: { _status: 'published' },
+        })
 
-      await payload.update({
-        id: parent.id,
-        collection: 'pages',
-        data: { _status: 'published' },
-      })
+      await saveParent()
 
+      const repaired = await getPageState(child)
       const published = await payload.findByID({ id: grandchild.id, collection: 'pages', depth: 0 })
       const pending = await payload.findByID({
         id: grandchild.id,
@@ -397,16 +402,70 @@ describe('@payloadcms/plugin-nested-docs', () => {
         draft: true,
       })
 
-      expect(await getPageState(child)).toEqual(before)
+      expect(repaired.versions).toBe(before.versions + 1)
       expect(published.breadcrumbs?.at(-1)?.url).toBe('/parent/child/imported')
       expect(pending).toMatchObject({ _status: 'draft', title: 'Pending edit' })
+
+      await saveParent()
+
+      expect(await getPageState(child)).toEqual(repaired)
+      expect(await getPageState(sibling)).toEqual(siblingBefore)
     })
 
-    it('should respect a save veto on the branch containing a stale descendant', async () => {
+    it.each(['beforeOperation', 'beforeValidate', 'beforeChange', 'field beforeChange'] as const)(
+      'should respect a %s veto on the branch containing a stale descendant',
+      async (phase) => {
+        const { child, grandchild, parent } = await createTree()
+        const { fields, hooks } = payload.collections.pages.config
+        const fullTitle = fields.find((field) => 'name' in field && field.name === 'fullTitle')
+        const veto = new Error('Cannot update this branch')
+        const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+
+        await payload.db.updateOne({
+          id: grandchild.id,
+          collection: 'pages',
+          data: { slug: 'imported' },
+        })
+
+        const before = await getPageState(grandchild)
+
+        assert(fullTitle?.type === 'text' && fullTitle.hooks?.beforeChange)
+
+        const activeHooks =
+          phase === 'field beforeChange' ? fullTitle.hooks.beforeChange : hooks[phase]
+
+        activeHooks.push((args) => {
+          if (args.operation !== 'update' || args.req.user?.id !== user.id) {
+            return
+          }
+
+          const target = 'args' in args ? args.args : args.originalDoc
+
+          if (target && 'id' in target && target.id === child.id) {
+            throw veto
+          }
+        })
+
+        try {
+          await payload.update({
+            id: parent.id,
+            collection: 'pages',
+            data: { _status: 'published' },
+            overrideAccess: false,
+            user,
+          })
+        } finally {
+          activeHooks.pop()
+        }
+
+        expect(log).toHaveBeenCalledWith(veto)
+        expect(await getPageState(grandchild)).toEqual(before)
+      },
+    )
+
+    it('should repair a stale trail when only findByID omits the intermediate parent', async () => {
       const { child, grandchild, parent } = await createTree()
-      const { beforeChange } = payload.collections.pages.config.hooks
-      const veto = new Error('Cannot update this branch')
-      const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+      const { afterOperation } = payload.collections.pages.config.hooks
 
       await payload.db.updateOne({
         id: grandchild.id,
@@ -414,14 +473,12 @@ describe('@payloadcms/plugin-nested-docs', () => {
         data: { slug: 'imported' },
       })
 
-      const before = await getPageState(grandchild)
-
-      beforeChange.push(({ data, originalDoc, req }) => {
-        if (originalDoc.id === child.id && req.user?.id === user.id) {
-          throw veto
+      afterOperation.push(({ operation, req, result }) => {
+        if (operation === 'findByID' && req.user?.id === user.id && result?.id === child.id) {
+          delete result.parent
         }
 
-        return data
+        return result
       })
 
       try {
@@ -433,11 +490,12 @@ describe('@payloadcms/plugin-nested-docs', () => {
           user,
         })
       } finally {
-        beforeChange.pop()
+        afterOperation.pop()
       }
 
-      expect(log).toHaveBeenCalledWith(veto)
-      expect(await getPageState(grandchild)).toEqual(before)
+      const leaf = await payload.findByID({ id: grandchild.id, collection: 'pages', depth: 0 })
+
+      expect(leaf.breadcrumbs?.map(({ url }) => url)).toEqual(['/child', '/child/imported'])
     })
 
     it('should roll back an invalid trail when transactions are enabled', async () => {

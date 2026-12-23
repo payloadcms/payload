@@ -28,12 +28,9 @@ export const resaveChildren =
 
     const transactionID = req.transactionID
 
-    // Nested Docs installs the first beforeChange hook. Other hooks can veto a branch.
-    const hasCustomBeforeChange = collection.hooks.beforeChange.length > 1
-
-    // Return true only when a repair must go through the skipped parent's save hooks.
+    // Look ahead without writing. A repair must run through each intermediate save.
     const refreshChildren = async (parent: JsonObject): Promise<boolean> => {
-      const isSkippedParent = parent !== doc
+      const isCheckingBranch = parent !== doc
       const query = {
         collection: collection.slug,
         depth: 0,
@@ -74,7 +71,7 @@ export const resaveChildren =
           for (const child of versions) {
             // populateBreadcrumbs replaces the array on the supplied child.
             const previous = child[breadcrumbSlug]
-            const data = await populateBreadcrumbs({
+            let data = await populateBreadcrumbs({
               breadcrumbsFieldName: breadcrumbSlug,
               collection,
               data: child,
@@ -88,32 +85,38 @@ export const resaveChildren =
             })
             const next: Breadcrumb[] = data[breadcrumbSlug]
 
-            // The skipped parent may have moved since discovery. Leave its new branch alone.
-            if (
-              isSkippedParent &&
-              !hasSameBreadcrumbs({ next: next.slice(0, -1), previous: parent[breadcrumbSlug] })
-            ) {
-              continue
-            }
-
             if (!shouldSave && hasSameBreadcrumbs({ next, previous })) {
               if (collection.versions?.drafts && child._status !== 'published') {
                 continue
               }
 
-              const shouldSaveParent = await refreshChildren(child)
+              const needsRepair = await refreshChildren(child)
 
               // A generator error is local to this branch, but a rollback stops all writes.
               if (transactionID && !req.transactionID) {
                 return false
               }
 
-              if (!shouldSaveParent) {
+              if (!needsRepair) {
                 continue
               }
+
+              // The visible trail can vary by read hook. Recheck the actual parent before saving.
+              const { docs } = await req.payload.find({
+                ...query,
+                draft: false,
+                limit: 1,
+                where: { id: { equals: child.id }, ...query.where },
+              })
+
+              if (!docs[0]) {
+                continue
+              }
+
+              data = docs[0]
             }
 
-            if (isSkippedParent && hasCustomBeforeChange) {
+            if (isCheckingBranch) {
               return true
             }
 
@@ -141,7 +144,7 @@ export const resaveChildren =
 
         if (err instanceof ValidationError && err.data?.errors?.length) {
           // A skipped update would have rolled back its transaction on validation failure.
-          if (isSkippedParent) {
+          if (isCheckingBranch) {
             await killTransaction(req)
           }
 
