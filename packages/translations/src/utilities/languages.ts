@@ -151,8 +151,17 @@ function parseAcceptLanguage(acceptLanguageHeader: string): LanguagePreference[]
     .sort((a, b) => b.quality - a.quality) // Sort by quality, highest to lowest
 }
 
-export function extractHeaderLanguage(acceptLanguageHeader: string): AcceptedLanguages | undefined {
+export function extractHeaderLanguage(
+  acceptLanguageHeader: string,
+  supportedLanguages?: readonly AcceptedLanguages[],
+): AcceptedLanguages | undefined {
   const parsedHeader = parseAcceptLanguage(acceptLanguageHeader)
+
+  // Negotiate against the languages the app actually enables, when known.
+  // Otherwise a header like `am-ET,fr` on an app that only enables `en,fr`
+  // would resolve to `am`, get rejected by the caller, and fall back to the
+  // default instead of trying the next preference (`fr`).
+  const candidateLanguages: readonly AcceptedLanguages[] = supportedLanguages ?? acceptedLanguages
 
   let matchedLanguage: AcceptedLanguages | undefined
 
@@ -161,13 +170,13 @@ export function extractHeaderLanguage(acceptLanguageHeader: string): AcceptedLan
       break
     }
 
-    if (acceptedLanguages.includes(language)) {
+    if (candidateLanguages.includes(language)) {
       matchedLanguage = language
       break
     }
 
     const baseLanguage = language.split('-')[0] as AcceptedLanguages
-    if (acceptedLanguages.includes(baseLanguage)) {
+    if (candidateLanguages.includes(baseLanguage)) {
       matchedLanguage = baseLanguage
       break
     }
