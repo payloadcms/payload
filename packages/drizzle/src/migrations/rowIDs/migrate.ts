@@ -124,6 +124,14 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
 
   await assertNoExternalReferences({ db, plan })
 
+  // Compare the actual replacement ACL inside the transaction. Replaying grants
+  // alone could restore default privileges revoked on the original table.
+  if (plan.dialect === 'postgresql') {
+    for (const statement of plan.createStatements) {
+      await db.execute(sql.raw(statement))
+    }
+  }
+
   const sqliteObjects =
     plan.dialect === 'sqlite'
       ? await readSQLiteRows({
@@ -142,7 +150,8 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
       const result = await db.execute(sql`
         SELECT
           EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid = relation.oid AND NOT tgisinternal) AS has_triggers,
-          relation.relacl IS NOT NULL AS has_grants,
+          relation.relowner <> replacement.relowner
+            OR NOT (original_acl @> replacement_acl AND original_acl <@ replacement_acl) AS grants_changed,
           EXISTS(SELECT 1 FROM pg_index idx JOIN pg_class index_relation ON index_relation.oid = idx.indexrelid
             WHERE idx.indrelid = relation.oid AND NOT idx.indisprimary
               AND ${
@@ -154,13 +163,24 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
                   : sql`true`
               }) AS has_indexes
         FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+        JOIN pg_class replacement ON replacement.relnamespace = namespace.oid
+          AND replacement.relname = ${table.temporary}
+        CROSS JOIN LATERAL (
+          SELECT COALESCE(relation.relacl, acldefault('r', relation.relowner)) AS original_acl,
+            COALESCE(replacement.relacl, acldefault('r', replacement.relowner)) AS replacement_acl
+        ) grants
         WHERE namespace.nspname = ${table.schema || 'public'} AND relation.relname = ${table.name}
       `)
       const rows = Array.isArray(result) ? result : result.rows
 
-      if (rows.some((row) => row.has_triggers || row.has_grants || row.has_indexes)) {
+      if (rows.some((row) => row.has_triggers || row.has_indexes)) {
         throw new Error(
-          `Table ${table.name} has custom triggers, grants, or indexes. Write a custom row ID migration to preserve them.`,
+          `Table ${table.name} has custom triggers or indexes. Write a custom row ID migration to preserve them.`,
+        )
+      }
+      if (rows.length !== 1 || rows[0].grants_changed) {
+        throw new Error(
+          `Table ${table.name} would change ownership or grants. Write a custom row ID migration to preserve them.`,
         )
       }
     } else {
@@ -233,7 +253,9 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
     }
   }
 
-  statements.push(...plan.createStatements.map((statement) => sql.raw(statement)))
+  if (plan.dialect === 'sqlite') {
+    statements.push(...plan.createStatements.map((statement) => sql.raw(statement)))
+  }
   for (const table of plan.tables) {
     const expressions = table.columns.map((column) => {
       if (column === 'id' && table.conversion) {
