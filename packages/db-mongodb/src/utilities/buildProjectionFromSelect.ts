@@ -131,6 +131,14 @@ const traverseFields = ({
       case 'blocks': {
         const blocksSelect = select[field.name] as SelectType
 
+        addFieldToProjection({
+          adapter,
+          databaseSchemaPath: fieldDatabaseSchemaPath,
+          field: { name: 'blockType', type: 'text' },
+          parentIsLocalized: Boolean(parentIsLocalized || field.localized),
+          projection,
+        })
+
         for (const _block of field.blockReferences ?? field.blocks) {
           const block = typeof _block === 'string' ? adapter.payload.blocks[_block] : _block
 
@@ -168,7 +176,6 @@ const traverseFields = ({
           if (blockSelectMode === 'include' && typeof blocksSelect[block.slug] === 'object') {
             const blockSelect = blocksSelect[block.slug] as SelectIncludeType
             blockSelect.id = true
-            blockSelect.blockType = true
           }
 
           traverseFields({
