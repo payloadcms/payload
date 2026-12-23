@@ -297,9 +297,18 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
       await payload.db.updateOne({
         id: grandchild.id,
         collection: 'pages',
-        // Breadcrumbs are localized, so they are stored per locale.
+        // Breadcrumbs are localized, so they are stored per locale. SQL adapters need the row id.
         data: {
-          breadcrumbs: { en: [{ doc: parent.id, label: 'old parent', url: '/old-parent' }] },
+          breadcrumbs: {
+            en: [
+              {
+                id: grandchild.breadcrumbs![0]!.id,
+                doc: parent.id,
+                label: 'old parent',
+                url: '/old-parent',
+              },
+            ],
+          },
         },
         returning: false,
       })
@@ -363,7 +372,16 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
         id: child.id,
         collection: 'pages',
         data: {
-          breadcrumbs: { en: [{ doc: parent.id, label: 'old parent', url: '/old-parent' }] },
+          breadcrumbs: {
+            en: [
+              {
+                id: child.breadcrumbs![0]!.id,
+                doc: parent.id,
+                label: 'old parent',
+                url: '/old-parent',
+              },
+            ],
+          },
           // Keep the published child older than its draft, as a real stale snapshot is
           updatedAt: child.updatedAt,
         },
