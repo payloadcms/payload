@@ -10,11 +10,14 @@ keywords: plugins, nested, documents, parent, child, sibling, relationship
 
 This plugin allows you to easily nest the documents of your application inside of one another. It does so by adding a
 new `parent` field onto each of your documents that, when selected, attaches itself to the parent's tree. When you save
-a published parent, the plugin checks the breadcrumbs of its descendants. If the breadcrumb IDs, labels, and
-URLs are unchanged, it skips the save, preserving timestamps and versions without running save hooks.
-When a published document needs a breadcrumb update and has a newer draft, the plugin saves the draft
-last so it remains visible in the editor. This runs the draft's save hooks and updates its timestamp and
-version history even if its own breadcrumbs are unchanged.
+a parent, the plugin checks its descendants' breadcrumbs, including those below an unchanged child.
+If the document IDs, labels, and URLs match in the same order, the plugin skips the child save.
+This preserves its timestamp and version history and avoids running save hooks.
+
+For collections with drafts, saving a draft parent does not update its children. When a child's
+breadcrumbs change, the plugin also saves any later version under the same parent in the usual
+order. A draft whose published copy belongs to a different parent still follows the usual save
+process.
 
 Documents also receive a new `breadcrumbs` field. Once a parent is assigned, these breadcrumbs are populated based on
 each ancestor up the tree. Breadcrumbs allow you to dynamically generate labels and URLs based on the document's

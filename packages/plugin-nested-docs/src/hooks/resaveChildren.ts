@@ -14,189 +14,118 @@ import { populateBreadcrumbs } from '../utilities/populateBreadcrumbs.js'
 export const resaveChildren =
   (pluginConfig: NestedDocsPluginConfig): CollectionAfterChangeHook =>
   async ({ collection, doc, overrideAccess, req }) => {
-    const hasDrafts = Boolean(collection.versions?.drafts)
-
-    if (hasDrafts && doc._status !== 'published') {
+    if (collection?.versions?.drafts && doc._status !== 'published') {
       // If the parent is a draft, don't resave children
       return
     }
 
     const breadcrumbSlug = pluginConfig.breadcrumbsFieldSlug || 'breadcrumbs'
-    const parentSlug = pluginConfig.parentFieldSlug || 'parent'
+    const parentSlug = pluginConfig?.parentFieldSlug || 'parent'
     const overrideBreadcrumbAccess = canOverrideBreadcrumbAccess({
       overrideAccess: pluginConfig.overrideAccess || overrideAccess,
       req,
     })
 
-    const transactionID = await req.transactionID
-    const query = {
-      collection: collection.slug,
-      depth: 0,
-      disableErrors: true,
-      limit: 0,
-      locale: req.locale,
-      overrideAccess: overrideBreadcrumbAccess,
-      req,
-    } as const
-
-    const findChildren = async (parentIDs: Set<number | string>) => {
-      const byParent = { [parentSlug]: { in: [...parentIDs] } }
-      const { docs } = await req.payload.find({
-        ...query,
-        draft: false,
-        where: hasDrafts ? { ...byParent, _status: { equals: 'published' } } : byParent,
-      })
-      const children = new Map<number | string, { draft?: JsonObject; published?: JsonObject }>()
-
-      for (const child of docs) {
-        children.set(child.id, { published: child })
-      }
-
-      if (hasDrafts) {
-        // A pending move can put the draft under a different parent, even at a different depth.
-        const byParentOrID = children.size
-          ? { or: [byParent, { id: { in: [...children.keys()] } }] }
-          : byParent
-        const { docs: drafts } = await req.payload.find({
-          ...query,
-          draft: true,
-          where: { and: [byParentOrID, { _status: { equals: 'draft' } }] },
-        })
-
-        for (const draft of drafts) {
-          children.set(draft.id, { ...children.get(draft.id), draft })
-        }
-      }
-
-      return children
-    }
-
-    const prepareChild = async ({
-      child,
-      force = false,
-    }: {
-      child: JsonObject
-      force?: boolean
-    }) => {
-      // populateBreadcrumbs replaces the array on the supplied child.
-      const previous = child[breadcrumbSlug]
-      const data = await populateBreadcrumbs({
-        breadcrumbsFieldName: breadcrumbSlug,
-        collection,
-        data: child,
-        generateLabel: pluginConfig.generateLabel,
-        generateURL: pluginConfig.generateURL,
+    const refreshChildren = async (parentID: number | string): Promise<boolean> => {
+      const query = {
+        collection: collection.slug,
+        depth: 0,
+        disableErrors: true,
+        limit: 0,
+        locale: req.locale,
         overrideAccess: overrideBreadcrumbAccess,
-        parentFieldName: parentSlug,
         req,
+        where: { [parentSlug]: { equals: parentID } },
+      } as const
+
+      const initialDraftChildren = await req.payload.find({ ...query, draft: true })
+      const draftChildren = initialDraftChildren.docs.filter((child) => child._status === 'draft')
+      const publishedChildren = await req.payload.find({ ...query, draft: false })
+
+      const childrenById = [...draftChildren, ...publishedChildren.docs].reduce<
+        Record<string, JsonObject[]>
+      >((acc, child) => {
+        acc[child.id] = acc[child.id] || []
+        acc[child.id]!.push(child)
+        return acc
+      }, {})
+
+      const sortedChildren = Object.values(childrenById).map((group: JsonObject[]) => {
+        return group.sort((a, b) => {
+          if (a.updatedAt !== b.updatedAt) {
+            return a.updatedAt > b.updatedAt ? 1 : -1
+          }
+          return a._status === 'published' ? 1 : -1
+        })
       })
-
-      if (force || !hasSameBreadcrumbs({ next: data[breadcrumbSlug], previous })) {
-        return data
-      }
-    }
-
-    const handleError = (err: unknown) => {
-      // A nested save has already translated the validation error for the caller.
-      if (err instanceof ChildValidationError) {
-        throw err
-      }
-
-      req.payload.logger.error(
-        'Nested Docs plugin encountered an error while re-saving a child document.',
-      )
-      req.payload.logger.error(err)
-
-      if (err instanceof ValidationError && err.data?.errors?.length) {
-        throw new ChildValidationError()
-      }
-
-      // Both reads and writes can roll back the shared request. Never resume in a new transaction.
-      if (transactionID != null && req.transactionID !== transactionID) {
-        throw err
-      }
-    }
-
-    const root = new Set<number | string>([doc.id])
-    const pending = [root]
-
-    while (pending.length) {
-      const parentIDs = pending.pop()!
-      let children
 
       try {
-        children = await findChildren(parentIDs)
-      } catch (err: unknown) {
-        // Direct child lookups have always been part of the initiating save.
-        if (parentIDs === root) {
-          throw err
-        }
+        for (const versions of sortedChildren) {
+          // A moved draft can have a published copy under another parent.
+          let shouldSave = versions.length === 1 && versions[0]?._status === 'draft'
 
-        handleError(err)
+          for (const child of versions) {
+            // populateBreadcrumbs replaces the array on the supplied child.
+            const previous = child[breadcrumbSlug]
+            const data = await populateBreadcrumbs({
+              breadcrumbsFieldName: breadcrumbSlug,
+              collection,
+              data: child,
+              generateLabel: pluginConfig.generateLabel,
+              generateURL: pluginConfig.generateURL,
+              overrideAccess: overrideBreadcrumbAccess,
+              parentFieldName: pluginConfig.parentFieldSlug,
+              req,
+            })
 
-        // A single read hook can reject the entire batch. Isolate the affected branch.
-        if (parentIDs.size > 1) {
-          for (const id of parentIDs) {
-            pending.push(new Set([id]))
-          }
-        }
+            if (!shouldSave && hasSameBreadcrumbs({ next: data[breadcrumbSlug], previous })) {
+              // Skipping the save also skips afterChange. Check the next level ourselves.
+              const shouldCheckDescendants =
+                !collection.versions?.drafts || child._status === 'published'
+              if (shouldCheckDescendants && !(await refreshChildren(child.id))) {
+                return false
+              }
 
-        continue
-      }
-
-      const next = new Set<number | string>()
-
-      for (const { draft, published } of children.values()) {
-        try {
-          const publishedUpdate = published && (await prepareChild({ child: published }))
-
-          // A saved published child visits its descendants through its own afterChange hook.
-          if (published && !publishedUpdate) {
-            next.add(published.id)
-          }
-
-          // Prepare both versions before writing either. A failed generator must not hide a draft.
-          const draftParentID = draft && getDocumentID({ value: draft[parentSlug] })
-          const isDraftChild = draftParentID !== undefined && parentIDs.has(draftParentID)
-          const draftUpdate =
-            draft && (publishedUpdate || isDraftChild)
-              ? await prepareChild({ child: draft, force: Boolean(publishedUpdate) })
-              : undefined
-
-          // Keep a pending draft latest, even when it has moved to another parent.
-          for (const data of [publishedUpdate, draftUpdate]) {
-            if (!data) {
               continue
             }
 
             await req.payload.update({
-              id: data.id,
+              id: child.id,
               collection: collection.slug,
               data,
               depth: 0,
-              draft: data._status !== 'published',
+              draft: child._status !== 'published',
               locale: req.locale,
               req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
             })
-          }
-        } catch (err: unknown) {
-          handleError(err)
-        }
-      }
 
-      if (next.size) {
-        pending.push(next)
+            // Keep later versions in Payload's save order so the latest version stays current.
+            shouldSave = true
+          }
+        }
+
+        return true
+      } catch (err: unknown) {
+        req.payload.logger.error(
+          `Nested Docs plugin encountered an error while re-saving a child document.`,
+        )
+        req.payload.logger.error(err)
+
+        if (err instanceof ValidationError && err.data?.errors?.length) {
+          throw new APIError(
+            'Could not publish or save changes: One or more children are invalid.',
+            400,
+          )
+        }
+
+        return false
       }
     }
 
+    await refreshChildren(doc.id)
+
     return undefined
   }
-
-class ChildValidationError extends APIError {
-  constructor() {
-    super('Could not publish or save changes: One or more children are invalid.', 400)
-  }
-}
 
 const hasSameBreadcrumbs = ({
   next,
