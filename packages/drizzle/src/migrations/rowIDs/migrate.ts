@@ -154,11 +154,15 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
             OR NOT (original_acl @> replacement_acl AND original_acl <@ replacement_acl)
             OR relation.relrowsecurity <> replacement.relrowsecurity
             OR relation.relforcerowsecurity <> replacement.relforcerowsecurity
-            OR EXISTS(SELECT 1 FROM pg_policy policy
-              WHERE policy.polrelid = relation.oid
-                AND NOT EXISTS(SELECT 1 FROM pg_policy replacement_policy
-                  WHERE replacement_policy.polrelid = replacement.oid
-                    AND replacement_policy.polname = policy.polname))
+            OR ARRAY(
+              SELECT ROW(polname, polcmd, polpermissive, polroles,
+                pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid))
+              FROM pg_policy WHERE polrelid = relation.oid ORDER BY polname
+            ) IS DISTINCT FROM ARRAY(
+              SELECT ROW(polname, polcmd, polpermissive, polroles,
+                pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid))
+              FROM pg_policy WHERE polrelid = replacement.oid ORDER BY polname
+            )
             OR EXISTS(SELECT 1 FROM pg_attribute original_column
               JOIN pg_attribute replacement_column
                 ON replacement_column.attrelid = replacement.oid
@@ -171,9 +175,17 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
               JOIN pg_class original_sequence
                 ON original_sequence.oid = original_sequence_dependency.objid
                 AND original_sequence.relkind = 'S'
+              JOIN pg_attribute original_attribute
+                ON original_attribute.attrelid = relation.oid
+                AND original_attribute.attnum = original_sequence_dependency.refobjsubid
+                AND NOT original_attribute.attisdropped
+              JOIN pg_attribute replacement_attribute
+                ON replacement_attribute.attrelid = replacement.oid
+                AND replacement_attribute.attname = original_attribute.attname
+                AND NOT replacement_attribute.attisdropped
               JOIN pg_depend replacement_sequence_dependency
                 ON replacement_sequence_dependency.refobjid = replacement.oid
-                AND replacement_sequence_dependency.refobjsubid = original_sequence_dependency.refobjsubid
+                AND replacement_sequence_dependency.refobjsubid = replacement_attribute.attnum
                 AND replacement_sequence_dependency.classid = 'pg_class'::regclass
                 AND replacement_sequence_dependency.deptype IN ('a', 'i')
               JOIN pg_class replacement_sequence

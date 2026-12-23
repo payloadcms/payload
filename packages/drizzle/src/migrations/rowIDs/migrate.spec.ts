@@ -1,4 +1,4 @@
-﻿import { PgDialect } from 'drizzle-orm/pg-core'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { RowIDMigrationPlan } from './types.js'
@@ -56,7 +56,12 @@ describe('Postgres row ID migration', () => {
       expect(queries[3]).toContain('pg_policy')
       expect(queries[3]).toContain('attacl IS DISTINCT FROM')
       expect(queries[3]).toContain('relrowsecurity')
+      expect(queries[3]).toContain('pg_get_expr(polwithcheck, polrelid)')
+      expect(queries[3]).toContain('replacement_attribute.attname = original_attribute.attname')
       expect(queries[3]).toContain('pg_depend')
+      expect(queries[3]).toContain(
+        'replacement_sequence_dependency.refobjsubid = replacement_attribute.attnum',
+      )
       expect(queries.includes('DROP TABLE "items"')).toBe(!changed)
     },
   )
