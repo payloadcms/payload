@@ -180,7 +180,15 @@ type ConnectArgs = {
 
 export type Connect = (args?: ConnectArgs) => Promise<void>
 
-export type Destroy = () => Promise<void>
+type DestroyArgs = {
+  /**
+   * `true` when Payload reconnects the same adapter right after, for example during HMR. Adapters
+   * can keep their client open in that case.
+   */
+  hotReload: boolean
+}
+
+export type Destroy = (args?: DestroyArgs) => Promise<void>
 
 export type CreateMigration = (args: {
   file?: string
