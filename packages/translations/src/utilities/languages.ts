@@ -165,7 +165,13 @@ export function extractHeaderLanguage(
 
   let matchedLanguage: AcceptedLanguages | undefined
 
-  for (const { language } of parsedHeader) {
+  for (const { language, quality } of parsedHeader) {
+    // q=0 means "not acceptable" (RFC 9110), so never match it —
+    // neither exactly nor via its base tag.
+    if (quality <= 0) {
+      continue
+    }
+
     if (matchedLanguage) {
       break
     }

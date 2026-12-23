@@ -57,6 +57,17 @@ describe('extractHeaderLanguage', () => {
     expect(extractHeaderLanguage('zh-TW,fr', ['zh', 'fr'])).toBe('zh')
   })
 
+  it('should skip zero-quality preferences', () => {
+    // q=0 means "not acceptable", for exact and base-tag matches alike
+    expect(extractHeaderLanguage('fr;q=0,de')).toBe('de')
+    expect(extractHeaderLanguage('fr-BE;q=0,de')).toBe('de')
+    expect(extractHeaderLanguage('fr;q=0.0')).toBeUndefined()
+    expect(extractHeaderLanguage('am-ET;q=0,fr', ['en', 'fr'])).toBe('fr')
+    // Positive-quality preferences still match as before
+    expect(extractHeaderLanguage('de,fr;q=0.9', ['en', 'fr'])).toBe('fr')
+    expect(extractHeaderLanguage('fr;q=0.9,de;q=0.8')).toBe('fr')
+  })
+
   it('should handle empty string', () => {
     // empty string produces one entry with empty language, which won't match
     expect(extractHeaderLanguage('')).toBeUndefined()
