@@ -1,13 +1,14 @@
 import type { CollectionAfterChangeHook, JsonObject } from 'payload'
 
-import { APIError, ValidationError } from 'payload'
+import { APIError, killTransaction, ValidationError } from 'payload'
 
-import type { NestedDocsPluginConfig } from '../types.js'
+import type { Breadcrumb, NestedDocsPluginConfig } from '../types.js'
 
 import {
   canOverrideBreadcrumbAccess,
   getMaintenanceRequest,
 } from '../utilities/breadcrumbAccess.js'
+import { getDocumentID } from '../utilities/getParents.js'
 import { populateBreadcrumbs } from '../utilities/populateBreadcrumbs.js'
 
 export const resaveChildren =
@@ -18,87 +19,123 @@ export const resaveChildren =
       return
     }
 
+    const breadcrumbSlug = pluginConfig.breadcrumbsFieldSlug || 'breadcrumbs'
     const parentSlug = pluginConfig?.parentFieldSlug || 'parent'
     const overrideBreadcrumbAccess = canOverrideBreadcrumbAccess({
       overrideAccess: pluginConfig.overrideAccess || overrideAccess,
       req,
     })
 
-    const initialDraftChildren = await req.payload.find({
-      collection: collection.slug,
-      depth: 0,
-      disableErrors: true,
-      draft: true,
-      limit: 0,
-      locale: req.locale,
-      overrideAccess: overrideBreadcrumbAccess,
-      req,
-      where: {
-        [parentSlug]: {
-          equals: doc.id,
-        },
-      },
-    })
+    const transactionID = req.transactionID
 
-    const draftChildren = initialDraftChildren.docs.filter((child) => child._status === 'draft')
+    // Look ahead without writing. A repair must run through each intermediate save.
+    const refreshChildren = async (parent: JsonObject): Promise<boolean> => {
+      const isCheckingBranch = parent !== doc
+      const query = {
+        collection: collection.slug,
+        depth: 0,
+        disableErrors: true,
+        limit: 0,
+        locale: req.locale,
+        overrideAccess: overrideBreadcrumbAccess,
+        req,
+        where: { [parentSlug]: { equals: parent.id } },
+      } as const
 
-    const publishedChildren = await req.payload.find({
-      collection: collection.slug,
-      depth: 0,
-      disableErrors: true,
-      draft: false,
-      limit: 0,
-      locale: req.locale,
-      overrideAccess: overrideBreadcrumbAccess,
-      req,
-      where: {
-        [parentSlug]: {
-          equals: doc.id,
-        },
-      },
-    })
+      const initialDraftChildren = await req.payload.find({ ...query, draft: true })
+      const draftChildren = initialDraftChildren.docs.filter((child) => child._status === 'draft')
+      const publishedChildren = await req.payload.find({ ...query, draft: false })
 
-    const childrenById = [...draftChildren, ...publishedChildren.docs].reduce<
-      Record<string, JsonObject[]>
-    >((acc, child) => {
-      acc[child.id] = acc[child.id] || []
-      acc[child.id]!.push(child)
-      return acc
-    }, {})
+      const childrenById = [...draftChildren, ...publishedChildren.docs].reduce<
+        Record<string, JsonObject[]>
+      >((acc, child) => {
+        acc[child.id] = acc[child.id] || []
+        acc[child.id]!.push(child)
+        return acc
+      }, {})
 
-    const sortedChildren = Object.values(childrenById).flatMap((group: JsonObject[]) => {
-      return group.sort((a, b) => {
-        if (a.updatedAt !== b.updatedAt) {
-          return a.updatedAt > b.updatedAt ? 1 : -1
-        }
-        return a._status === 'published' ? 1 : -1
+      const sortedChildren = Object.values(childrenById).map((group: JsonObject[]) => {
+        return group.sort((a, b) => {
+          if (a.updatedAt !== b.updatedAt) {
+            return a.updatedAt > b.updatedAt ? 1 : -1
+          }
+          return a._status === 'published' ? 1 : -1
+        })
       })
-    })
 
-    if (sortedChildren.length) {
       try {
-        for (const child of sortedChildren) {
-          const isDraft = child._status !== 'published'
+        for (const versions of sortedChildren) {
+          // A moved draft can have a published copy under another parent.
+          let shouldSave = versions.length === 1 && versions[0]?._status === 'draft'
 
-          await req.payload.update({
-            id: child.id,
-            collection: collection.slug,
-            data: await populateBreadcrumbs({
-              breadcrumbsFieldName: pluginConfig.breadcrumbsFieldSlug,
+          for (const child of versions) {
+            // populateBreadcrumbs replaces the array on the supplied child.
+            const previous = child[breadcrumbSlug]
+            let data = await populateBreadcrumbs({
+              breadcrumbsFieldName: breadcrumbSlug,
               collection,
               data: child,
               generateLabel: pluginConfig.generateLabel,
               generateURL: pluginConfig.generateURL,
+              // The parent query still identifies the relationship if afterRead omitted it.
+              originalDoc: { [parentSlug]: parent.id },
               overrideAccess: overrideBreadcrumbAccess,
               parentFieldName: pluginConfig.parentFieldSlug,
               req,
-            }),
-            depth: 0,
-            draft: isDraft,
-            locale: req.locale,
-            req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
-          })
+            })
+            const next: Breadcrumb[] = data[breadcrumbSlug]
+
+            if (!shouldSave && hasSameBreadcrumbs({ next, previous })) {
+              if (collection.versions?.drafts && child._status !== 'published') {
+                continue
+              }
+
+              const needsRepair = await refreshChildren(child)
+
+              // A generator error is local to this branch, but a rollback stops all writes.
+              if (transactionID && !req.transactionID) {
+                return false
+              }
+
+              if (!needsRepair) {
+                continue
+              }
+
+              // The visible trail can vary by read hook. Recheck the actual parent before saving.
+              const { docs } = await req.payload.find({
+                ...query,
+                draft: false,
+                limit: 1,
+                where: { id: { equals: child.id }, ...query.where },
+              })
+
+              if (!docs[0]) {
+                continue
+              }
+
+              data = docs[0]
+            }
+
+            if (isCheckingBranch) {
+              return true
+            }
+
+            await req.payload.update({
+              id: child.id,
+              collection: collection.slug,
+              data,
+              depth: 0,
+              draft: child._status !== 'published',
+              locale: req.locale,
+              req: getMaintenanceRequest({ overrideAccess: overrideBreadcrumbAccess, req }),
+            })
+
+            // Keep later versions in Payload's save order so the latest version stays current.
+            shouldSave = true
+          }
         }
+
+        return false
       } catch (err: unknown) {
         req.payload.logger.error(
           `Nested Docs plugin encountered an error while re-saving a child document.`,
@@ -106,13 +143,40 @@ export const resaveChildren =
         req.payload.logger.error(err)
 
         if (err instanceof ValidationError && err.data?.errors?.length) {
+          // A skipped update would have rolled back its transaction on validation failure.
+          if (isCheckingBranch) {
+            await killTransaction(req)
+          }
+
           throw new APIError(
             'Could not publish or save changes: One or more children are invalid.',
             400,
           )
         }
+
+        return false
       }
     }
 
+    await refreshChildren(doc)
+
     return undefined
   }
+
+const hasSameBreadcrumbs = ({
+  next,
+  previous,
+}: {
+  next: Breadcrumb[]
+  previous?: Breadcrumb[] | null
+}): boolean =>
+  previous?.length === next.length &&
+  next.every((row, index) => {
+    const stored = previous[index]
+
+    return (
+      getDocumentID({ value: stored?.doc }) === row.doc &&
+      stored?.label === row.label &&
+      (stored?.url ?? null) === (row.url ?? null)
+    )
+  })
