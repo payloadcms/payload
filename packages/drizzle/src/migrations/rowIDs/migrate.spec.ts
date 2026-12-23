@@ -26,6 +26,38 @@ const plan: RowIDMigrationPlan = {
 }
 
 describe('Postgres row ID migration', () => {
+  it.each(['id', 'foreign key'])('rejects policies before remapping a %s', async (column) => {
+    const tables = [...plan.tables]
+    if (column === 'foreign key') {
+      tables.unshift({
+        ...plan.tables[0],
+        columns: ['id', 'item_id'],
+        conversion: undefined,
+        foreignKeys: [{ column: 'item_id', target: 'items' }],
+        key: 'children',
+        name: 'children',
+        temporary: 'replacement_children',
+      })
+    }
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce([{ name: 'id' }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ has_remapped_policy: true }])
+    const db = {
+      transaction: (run: (tx: { execute: typeof execute }) => Promise<void>) => run({ execute }),
+    }
+
+    await expect(migrateSQLRowIDs({ db, plan: { ...plan, tables } })).rejects.toThrow(
+      `Table ${tables[0].name} has row-level security policies`,
+    )
+    expect(execute).toHaveBeenCalledTimes(4)
+    const query = new PgDialect().sqlToQuery(execute.mock.calls[3][0])
+    expect(query.sql).toContain('EXISTS(SELECT 1 FROM pg_policy WHERE polrelid = relation.oid)')
+    expect(query.params[0]).toBe(true)
+  })
+
   it.each([false, true])(
     'checks replacement grants before copying rows (changed: %s)',
     async (changed) => {

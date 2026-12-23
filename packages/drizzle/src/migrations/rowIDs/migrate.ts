@@ -147,8 +147,11 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
   // were installed outside the Payload schema/migration snapshot.
   for (const [index, table] of plan.tables.entries()) {
     if (plan.dialect === 'postgresql') {
+      // Whole-row policy expressions can read IDs without a column dependency in pg_depend.
+      const remapsIDs = Boolean(table.conversion || table.foreignKeys.length)
       const result = await db.execute(sql`
         SELECT
+          (${remapsIDs} AND EXISTS(SELECT 1 FROM pg_policy WHERE polrelid = relation.oid)) AS has_remapped_policy,
           EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid = relation.oid AND NOT tgisinternal) AS has_triggers,
           relation.relowner <> replacement.relowner
             OR NOT (original_acl @> replacement_acl AND original_acl <@ replacement_acl)
@@ -226,6 +229,11 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
       if (rows.some((row) => row.has_triggers || row.has_indexes)) {
         throw new Error(
           `Table ${table.name} has custom triggers or indexes. Write a custom row ID migration to preserve them.`,
+        )
+      }
+      if (rows.some((row) => row.has_remapped_policy)) {
+        throw new Error(
+          `Table ${table.name} has row-level security policies that may change meaning when IDs are remapped. Write a custom row ID migration to preserve them.`,
         )
       }
       if (rows.length !== 1 || rows[0].grants_changed) {
