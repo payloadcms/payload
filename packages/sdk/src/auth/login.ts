@@ -3,6 +3,8 @@ import type { AuthCollectionSlug, PayloadTypesShape } from 'payload'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromAuthSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type LoginOptions<T extends PayloadTypesShape, TSlug extends AuthCollectionSlug<T>> = {
   collection: TSlug
   data: {
@@ -27,7 +29,7 @@ export async function login<T extends PayloadTypesShape, TSlug extends AuthColle
     init,
     json: options.data,
     method: 'POST',
-    path: `/${options.collection}/login`,
+    path: `/${encodePathSegment({ segment: options.collection })}/login`,
   })
 
   return response.json()

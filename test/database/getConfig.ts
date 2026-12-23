@@ -8,6 +8,7 @@ import path from 'path'
 import { WriteInput } from './collections/WriteInput/index.js'
 import { seed } from './seed.js'
 import {
+  customGlobalSlug,
   customIDsSlug,
   customSchemaSlug,
   defaultValuesSlug,
@@ -210,6 +211,8 @@ export const getConfig: () => Partial<Config> = () => ({
             },
           ],
         },
+        // Same name as the posts array to exercise join paths that cross collection boundaries.
+        { name: 'arrayWithIDs', type: 'join', collection: postsSlug, on: 'category' },
       ],
       versions: { drafts: true },
     },
@@ -294,6 +297,12 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'category',
           type: 'relationship',
           relationTo: 'categories',
+        },
+        {
+          name: 'linkedCategories',
+          type: 'join',
+          collection: 'categories',
+          on: 'hideout.camera1.time1Image',
         },
         {
           name: 'categoryID',
@@ -533,6 +542,12 @@ export const getConfig: () => Partial<Config> = () => ({
             {
               name: 'textLocalized',
               type: 'text',
+              localized: true,
+            },
+            {
+              name: 'details',
+              type: 'group',
+              fields: [{ name: 'title', type: 'text' }],
               localized: true,
             },
           ],
@@ -784,6 +799,51 @@ export const getConfig: () => Partial<Config> = () => ({
           type: 'relationship',
           hasMany: true,
           relationTo: 'relation-a',
+        },
+        {
+          name: 'localizedRelationship',
+          type: 'relationship',
+          hasMany: true,
+          localized: true,
+          relationTo: relationASlug,
+        },
+        {
+          name: 'metadata',
+          type: 'group',
+          fields: [
+            {
+              name: 'tags',
+              type: 'select',
+              hasMany: true,
+              options: ['a', 'b', 'c'],
+            },
+            {
+              name: 'related',
+              type: 'relationship',
+              hasMany: true,
+              relationTo: relationASlug,
+            },
+          ],
+          localized: true,
+        },
+        {
+          name: 'localizedTexts',
+          type: 'text',
+          hasMany: true,
+          localized: true,
+        },
+        {
+          name: 'localizedNumbers',
+          type: 'number',
+          hasMany: true,
+          localized: true,
+        },
+        {
+          name: 'localizedSelect',
+          type: 'select',
+          hasMany: true,
+          localized: true,
+          options: ['a', 'b', 'c'],
         },
         {
           name: 'select',
@@ -1478,9 +1538,21 @@ export const getConfig: () => Partial<Config> = () => ({
       versions: false,
     },
     {
-      slug: 'global',
+      slug: customGlobalSlug,
       dbName: 'customGlobal',
       fields: [
+        {
+          name: 'choices',
+          type: 'select',
+          hasMany: true,
+          localized: true,
+          options: ['a', 'b'],
+        },
+        {
+          name: 'layout',
+          type: 'blocks',
+          blocks: [blockFirst],
+        },
         {
           name: 'text',
           type: 'text',

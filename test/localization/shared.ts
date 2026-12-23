@@ -29,6 +29,7 @@ export const publicationHookSlug = 'publication-hook'
 export const publicationHookGlobalSlug = 'publication-hook-global'
 
 export const localizedDraftsSlug = 'localized-drafts'
+export const localizedFieldAccessSlug = 'localized-field-access'
 export const localizedQueryTargetsSlug = 'localized-query-targets'
 export const localizedQueryReferencesSlug = 'localized-query-references'
 export const usersSlug = 'users'

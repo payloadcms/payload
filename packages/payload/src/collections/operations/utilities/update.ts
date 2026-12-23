@@ -288,6 +288,7 @@ export const updateDocument = async <
           operation: 'update',
           originalDoc: publicationHookDoc,
           overrideAccess,
+          overrideLock,
           req,
         })) || data
     }

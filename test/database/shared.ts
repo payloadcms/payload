@@ -10,6 +10,7 @@ export const relationBSlug = 'relation-b'
 export const pgMigrationSlug = 'pg-migrations'
 
 export const customSchemaSlug = 'custom-schema'
+export const customGlobalSlug = 'global'
 
 export const placesSlug = 'places'
 

@@ -209,6 +209,7 @@ export const deleteOperation = async <
             collection: collectionConfig,
             context: req.context,
             overrideAccess,
+            overrideLock,
             req,
           })
         }

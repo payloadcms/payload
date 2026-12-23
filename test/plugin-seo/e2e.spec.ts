@@ -6,10 +6,11 @@ import { getFileByPath } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
+import type { PayloadTestSDK } from '../__helpers/shared/sdk/index.js'
 import type { Config, Page as PayloadPage } from './payload-types.js'
 
 import { checkFocusIndicators } from '../__helpers/e2e/checkFocusIndicators.js'
-import { switchTab, waitForFormReady } from '../__helpers/e2e/helpers.js'
+import { saveDocAndAssert, switchTab, waitForFormReady } from '../__helpers/e2e/helpers.js'
 import { runAxeScan } from '../__helpers/e2e/runAxeScan.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
@@ -21,20 +22,18 @@ import { mediaSlug } from './shared.js'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-const { beforeAll, beforeEach, describe } = test
+const { afterEach, beforeAll, beforeEach, describe } = test
 
 let url: AdminUrlUtil
 let page: Page
+let payload: PayloadTestSDK<Config>
 let id: string
 let serverURL: string
 
 describe('SEO Plugin', () => {
   beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
-    const { payload, serverURL: serverURLFromInit } = await initPayloadE2ENoConfig<Config>({
-      dirname,
-    })
-    serverURL = serverURLFromInit
+    ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({ dirname }))
     url = new AdminUrlUtil(serverURL, 'pages')
 
     const context = await browser.newContext()
@@ -142,9 +141,45 @@ describe('SEO Plugin', () => {
       await metaDescription.fill('My new amazing SEO description')
 
       const preview = page.locator(previewClass)
-      await expect(preview).toContainText('https://yoursite.com/en/')
+      await expect(preview).toContainText('/en/')
       await expect(preview).toContainText('This is a test meta title')
       await expect(preview).toContainText('My new amazing SEO description')
+    })
+
+    describe('preview URL', () => {
+      const createdPageIDs: string[] = []
+
+      afterEach(async () => {
+        for (const createdPageID of createdPageIDs) {
+          await payload.delete({ id: createdPageID, collection: 'pages', overrideAccess: true })
+        }
+        createdPageIDs.length = 0
+      })
+
+      test('should update the search result preview URL after saving', async () => {
+        const previewPage = await payload.create({
+          collection: 'pages',
+          data: {
+            slug: 'preview-url-page',
+            meta: { title: 'Preview URL page' },
+            title: 'Preview URL page',
+          },
+          overrideAccess: true,
+        })
+        createdPageIDs.push(previewPage.id)
+
+        await page.goto(url.edit(previewPage.id))
+        await waitForFormReady(page)
+        const preview = page.locator('#field-meta > div > div.render-fields > div:nth-child(5)')
+
+        await switchTab(page, '.tabs-field__tab-button:has-text("SEO")')
+        await expect(preview).toContainText(`${serverURL}/en/preview-url-page`)
+
+        await page.locator('#field-slug').fill('updated-slug')
+        await saveDocAndAssert(page)
+
+        await expect(preview).toContainText(`${serverURL}/en/updated-slug`)
+      })
     })
   })
 

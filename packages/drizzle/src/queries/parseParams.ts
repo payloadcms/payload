@@ -123,7 +123,8 @@ export function parseParams({
             where: condition,
           })
           if (builtConditions.length > 0) {
-            result = conditionOperator(...builtConditions)
+            // A where object can hold both `and` and `or` groups, so every group must constrain the result
+            constraints.push(conditionOperator(...builtConditions))
           }
         } else {
           // It's a path - and there can be multiple comparisons on a single path.
@@ -702,14 +703,7 @@ export function parseParams({
     }
   }
   if (constraints.length > 0) {
-    if (result) {
-      result = and(result, ...constraints)
-    } else {
-      result = and(...constraints)
-    }
-  }
-  if (constraints.length === 1 && !result) {
-    ;[result] = constraints
+    result = and(...constraints)
   }
 
   return result
@@ -1238,6 +1232,7 @@ function buildAllCondition({
   joins,
   locale,
   parentIsLocalized,
+  parentQueryPath,
   relationOrPath,
   tableName,
   value,
@@ -1249,6 +1244,7 @@ function buildAllCondition({
   joins: BuildQueryJoinAliases
   locale?: string
   parentIsLocalized: boolean
+  parentQueryPath?: string
   relationOrPath: string
   tableName: string
   value: unknown
@@ -1295,6 +1291,7 @@ function buildAllCondition({
       joins,
       locale,
       parentIsLocalized,
+      parentQueryPath,
       tableName,
       values,
     })
@@ -1670,6 +1667,7 @@ function buildJoinedDocumentsAllCondition({
   joins,
   locale,
   parentIsLocalized,
+  parentQueryPath,
   relatedPath,
   relationshipPath,
   relationTo,
@@ -1684,6 +1682,7 @@ function buildJoinedDocumentsAllCondition({
   joins: BuildQueryJoinAliases
   locale?: string
   parentIsLocalized: boolean
+  parentQueryPath?: string
   relatedPath: string
   relationshipPath: string
   relationTo: string
@@ -1691,6 +1690,9 @@ function buildJoinedDocumentsAllCondition({
   values: unknown[]
 }): SQL {
   const joinPath = joinLocale ? `${relationshipPath}.${joinLocale}` : relationshipPath
+
+  // Nested joins share the outer join list, so both resolution and lookup need the full path.
+  const queryPath = parentQueryPath ? `${parentQueryPath}.${joinPath}` : joinPath
 
   // Resolve the whole path against a copy of the outer joins, which reuses a join that a sibling
   // condition already added, then keep only the joins that reach the joined documents.
@@ -1704,15 +1706,14 @@ function buildJoinedDocumentsAllCondition({
     joins: pathJoins,
     locale,
     parentIsLocalized,
+    parentQueryPath,
     pathSegments: `${joinPath}.${relatedPath}`.split('.'),
     selectFields: {},
     tableName,
     value: undefined,
   })
 
-  const joinedDocumentsIndex = pathJoins.findIndex(
-    ({ queryPath }) => queryPath === relationshipPath,
-  )
+  const joinedDocumentsIndex = pathJoins.findIndex((join) => join.queryPath === queryPath)
 
   // The `id` of a join through a hasMany `on` field is read off the relationship rows, without
   // reaching the joined documents. `equals` or `in` query it instead.
@@ -1735,6 +1736,7 @@ function buildJoinedDocumentsAllCondition({
     locale: joinLocale ?? locale,
     // A join reads from a different collection, so localization does not carry over
     parentIsLocalized: false,
+    parentQueryPath: queryPath,
     relationOrPath: relatedPath,
     tableName: adapter.tableNameMap.get(toSnakeCase(joinedCollection.config.slug)),
     value: values,
