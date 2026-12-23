@@ -46,6 +46,37 @@ export const getConfig: () => Partial<Config> = () => ({
       fields: [{ type: 'text', name: 'text' }],
     },
     {
+      slug: 'nested-blocks',
+      fields: [
+        {
+          name: 'layout',
+          type: 'blocks',
+          blocks: [
+            {
+              slug: 'section',
+              fields: [
+                {
+                  name: 'cards',
+                  type: 'blocks',
+                  blocks: [
+                    {
+                      slug: 'card',
+                      fields: [
+                        {
+                          name: 'title',
+                          type: 'text',
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
       slug: 'relationships-blocks',
       fields: [
         {
@@ -114,6 +145,26 @@ export const getConfig: () => Partial<Config> = () => ({
         {
           name: 'number',
           type: 'number',
+        },
+      ],
+    },
+    {
+      slug: 'blocks-global',
+      fields: [
+        {
+          name: 'cards',
+          type: 'blocks',
+          blocks: [
+            {
+              slug: 'card',
+              fields: [
+                {
+                  name: 'title',
+                  type: 'text',
+                },
+              ],
+            },
+          ],
         },
       ],
     },

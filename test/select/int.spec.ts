@@ -2673,6 +2673,129 @@ describe('Select', () => {
     expect(result.blocks[0]?.hasOne.text).toBe('rel-1')
     expect(result.blocks[0]?.hasMany[0].text).toBe('rel-1')
   })
+
+  describe('Select blocks inside blocks and globals', () => {
+    it('should select a block slug inside a nested blocks field', async () => {
+      const doc = await payload.create({
+        collection: 'nested-blocks',
+        data: {
+          layout: [
+            {
+              blockType: 'section',
+              cards: [{ blockType: 'card', title: 'Hello' }],
+            },
+          ],
+        },
+      })
+
+      const res = await payload.findByID({
+        collection: 'nested-blocks',
+        depth: 0,
+        id: doc.id,
+        select: {
+          layout: {
+            section: {
+              cards: {
+                card: { title: true },
+              },
+            },
+          },
+        },
+      })
+
+      expect(res).toStrictEqual({
+        id: doc.id,
+        layout: [
+          {
+            id: doc.layout?.[0]?.id,
+            blockType: 'section',
+            cards: [
+              {
+                id: doc.layout?.[0]?.cards?.[0]?.id,
+                blockType: 'card',
+                title: 'Hello',
+              },
+            ],
+          },
+        ],
+      })
+    })
+
+    it('should select all fields of a block inside a nested blocks field', async () => {
+      const doc = await payload.create({
+        collection: 'nested-blocks',
+        data: {
+          layout: [
+            {
+              blockType: 'section',
+              cards: [{ blockType: 'card', title: 'Hello' }],
+            },
+          ],
+        },
+      })
+
+      const res = await payload.findByID({
+        collection: 'nested-blocks',
+        depth: 0,
+        id: doc.id,
+        select: {
+          layout: {
+            section: {
+              cards: {
+                card: true,
+              },
+            },
+          },
+        },
+      })
+
+      expect(res).toStrictEqual({
+        id: doc.id,
+        layout: [
+          {
+            id: doc.layout?.[0]?.id,
+            blockType: 'section',
+            cards: [
+              {
+                id: doc.layout?.[0]?.cards?.[0]?.id,
+                blockType: 'card',
+                title: 'Hello',
+              },
+            ],
+          },
+        ],
+      })
+    })
+
+    it('should select a block slug in a global blocks field', async () => {
+      const globalDoc = await payload.updateGlobal({
+        slug: 'blocks-global',
+        data: {
+          cards: [{ blockType: 'card', title: 'Hello' }],
+        },
+      })
+
+      const res = await payload.findGlobal({
+        slug: 'blocks-global',
+        select: {
+          cards: {
+            card: { title: true },
+          },
+        },
+      })
+
+      expect(res).toStrictEqual({
+        id: globalDoc.id,
+        cards: [
+          {
+            id: globalDoc.cards?.[0]?.id,
+            blockType: 'card',
+            title: 'Hello',
+          },
+        ],
+      })
+    })
+  })
 })
 
 async function createPost() {

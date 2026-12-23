@@ -76,6 +76,7 @@ export interface Config {
     'force-select': ForceSelect;
     upload: Upload;
     rels: Rel;
+    'nested-blocks': NestedBlock;
     'relationships-blocks': RelationshipsBlock;
     'select-documents': SelectDocument;
     'custom-ids': CustomId;
@@ -96,6 +97,7 @@ export interface Config {
     'force-select': ForceSelectSelect<false> | ForceSelectSelect<true>;
     upload: UploadSelect<false> | UploadSelect<true>;
     rels: RelsSelect<false> | RelsSelect<true>;
+    'nested-blocks': NestedBlocksSelect<false> | NestedBlocksSelect<true>;
     'relationships-blocks': RelationshipsBlocksSelect<false> | RelationshipsBlocksSelect<true>;
     'select-documents': SelectDocumentsSelect<false> | SelectDocumentsSelect<true>;
     'custom-ids': CustomIdsSelect<false> | CustomIdsSelect<true>;
@@ -111,10 +113,12 @@ export interface Config {
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'de') | ('en' | 'de')[];
   globals: {
     'global-post': GlobalPost;
+    'blocks-global': BlocksGlobal;
     'force-select-global': ForceSelectGlobal;
   };
   globalsSelect: {
     'global-post': GlobalPostSelect<false> | GlobalPostSelect<true>;
+    'blocks-global': BlocksGlobalSelect<false> | BlocksGlobalSelect<true>;
     'force-select-global': ForceSelectGlobalSelect<false> | ForceSelectGlobalSelect<true>;
   };
   locale: 'en' | 'de';
@@ -479,6 +483,30 @@ export interface ForceSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-blocks".
+ */
+export interface NestedBlock {
+  id: string;
+  layout?:
+    | {
+        cards?:
+          | {
+              title?: string | null;
+              id?: string | null;
+              blockName?: string | null;
+              blockType: 'card';
+            }[]
+          | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'section';
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "relationships-blocks".
  */
 export interface RelationshipsBlock {
@@ -613,6 +641,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'rels';
         value: string | Rel;
+      } | null)
+    | ({
+        relationTo: 'nested-blocks';
+        value: string | NestedBlock;
       } | null)
     | ({
         relationTo: 'relationships-blocks';
@@ -991,6 +1023,35 @@ export interface RelsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "nested-blocks_select".
+ */
+export interface NestedBlocksSelect<T extends boolean = true> {
+  layout?:
+    | T
+    | {
+        section?:
+          | T
+          | {
+              cards?:
+                | T
+                | {
+                    card?:
+                      | T
+                      | {
+                          title?: T;
+                          id?: T;
+                          blockName?: T;
+                        };
+                  };
+              id?: T;
+              blockName?: T;
+            };
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "relationships-blocks_select".
  */
 export interface RelationshipsBlocksSelect<T extends boolean = true> {
@@ -1120,6 +1181,23 @@ export interface GlobalPost {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks-global".
+ */
+export interface BlocksGlobal {
+  id: string;
+  cards?:
+    | {
+        title?: string | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'card';
+      }[]
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "force-select-global".
  */
 export interface ForceSelectGlobal {
@@ -1142,6 +1220,26 @@ export interface ForceSelectGlobal {
 export interface GlobalPostSelect<T extends boolean = true> {
   text?: T;
   number?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks-global_select".
+ */
+export interface BlocksGlobalSelect<T extends boolean = true> {
+  cards?:
+    | T
+    | {
+        card?:
+          | T
+          | {
+              title?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
