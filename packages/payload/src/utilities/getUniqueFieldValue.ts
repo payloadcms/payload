@@ -1,6 +1,8 @@
 import type { DefaultDocumentIDType, Locale } from '../index.js'
 import type { PayloadRequest } from '../types/index.js'
 
+import { findDocumentsMatchingWhere } from './documentMatchingWhereExists.js'
+import { escapeRegExp } from './escapeRegExp.js'
 import { fieldValueExists } from './fieldValueExists.js'
 
 type Args = {
@@ -23,7 +25,7 @@ type Args = {
   value: string
 }
 
-// Bounded so a pathological run of taken suffixes can't loop forever; the check below is the guard.
+// Suffixes tried one query at a time. Past them, one query finds the highest suffix in use.
 const MAX_SUFFIX_ATTEMPTS = 50
 
 /**
@@ -60,5 +62,27 @@ export const getUniqueFieldValue = async ({
     }
   }
 
-  return `${value}-${startIndex + MAX_SUFFIX_ATTEMPTS}`
+  // Every suffix tried is taken: continue after the highest suffix any document holds.
+  const holders = await findDocumentsMatchingWhere({
+    collection,
+    draftsEnabled,
+    limit: 0,
+    locale,
+    overrideAccess,
+    req,
+    select: { [field]: true },
+    where: { [field]: { contains: `${value}-` } },
+  })
+  const suffixPattern = new RegExp(`^${escapeRegExp(value)}-(\\d+)$`)
+  let highest = startIndex + MAX_SUFFIX_ATTEMPTS
+
+  for (const doc of holders) {
+    const match = doc.id !== id && typeof doc[field] === 'string' && suffixPattern.exec(doc[field])
+
+    if (match) {
+      highest = Math.max(highest, Number(match[1]))
+    }
+  }
+
+  return `${value}-${highest + 1}`
 }

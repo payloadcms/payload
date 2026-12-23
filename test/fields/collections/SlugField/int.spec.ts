@@ -560,6 +560,40 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       expect(regenerated).toBe('own-slug')
     })
 
+    test('should keep deduping a derived slug past fifty taken suffixes', async ({ payload }) => {
+      const slugs: string[] = []
+
+      for (let i = 0; i < 52; i++) {
+        const doc = await payload.create({
+          collection: 'slug-fields',
+          data: { title: 'Weekly Update' },
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        slugs.push(doc.slug)
+      }
+
+      expect(slugs.slice(0, 2)).toEqual(['weekly-update', 'weekly-update-1'])
+      expect(slugs.slice(-2)).toEqual(['weekly-update-50', 'weekly-update-51'])
+
+      const gap = await payload.create({
+        collection: 'slug-fields',
+        data: { title: 'Weekly Update', slug: 'weekly-update-70' },
+        overrideAccess: true,
+      })
+      created.push(gap.id)
+
+      const next = await payload.create({
+        collection: 'slug-fields',
+        data: { title: 'Weekly Update' },
+        overrideAccess: true,
+      })
+      created.push(next.id)
+
+      // Past the suffixes tried one by one, the next slug follows the highest one in use.
+      expect(next.slug).toBe('weekly-update-71')
+    })
+
     test.describe('autosave drafts', () => {
       const created: (number | string)[] = []
 
