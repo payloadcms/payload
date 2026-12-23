@@ -1,4 +1,4 @@
-import { PgDialect } from 'drizzle-orm/pg-core'
+﻿import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { RowIDMigrationPlan } from './types.js'
@@ -41,7 +41,7 @@ describe('Postgres row ID migration', () => {
       const migration = migrateSQLRowIDs({ db, plan })
 
       if (changed) {
-        await expect(migration).rejects.toThrow('would change ownership or grants')
+        await expect(migration).rejects.toThrow('would change ownership, grants')
         expect(execute).toHaveBeenCalledTimes(4)
       } else {
         await migration
@@ -53,6 +53,10 @@ describe('Postgres row ID migration', () => {
       expect(queries[3]).toContain(
         'original_acl @> replacement_acl AND original_acl <@ replacement_acl',
       )
+      expect(queries[3]).toContain('pg_policy')
+      expect(queries[3]).toContain('attacl IS DISTINCT FROM')
+      expect(queries[3]).toContain('relrowsecurity')
+      expect(queries[3]).toContain('pg_depend')
       expect(queries.includes('DROP TABLE "items"')).toBe(!changed)
     },
   )

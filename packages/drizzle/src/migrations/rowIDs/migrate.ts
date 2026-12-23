@@ -151,7 +151,45 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
         SELECT
           EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid = relation.oid AND NOT tgisinternal) AS has_triggers,
           relation.relowner <> replacement.relowner
-            OR NOT (original_acl @> replacement_acl AND original_acl <@ replacement_acl) AS grants_changed,
+            OR NOT (original_acl @> replacement_acl AND original_acl <@ replacement_acl)
+            OR relation.relrowsecurity <> replacement.relrowsecurity
+            OR relation.relforcerowsecurity <> replacement.relforcerowsecurity
+            OR EXISTS(SELECT 1 FROM pg_policy policy
+              WHERE policy.polrelid = relation.oid
+                AND NOT EXISTS(SELECT 1 FROM pg_policy replacement_policy
+                  WHERE replacement_policy.polrelid = replacement.oid
+                    AND replacement_policy.polname = policy.polname))
+            OR EXISTS(SELECT 1 FROM pg_attribute original_column
+              JOIN pg_attribute replacement_column
+                ON replacement_column.attrelid = replacement.oid
+                AND replacement_column.attname = original_column.attname
+              WHERE original_column.attrelid = relation.oid AND original_column.attnum > 0
+                AND NOT original_column.attisdropped
+                AND original_column.attacl IS DISTINCT FROM replacement_column.attacl)
+            OR EXISTS(SELECT 1
+              FROM pg_depend original_sequence_dependency
+              JOIN pg_class original_sequence
+                ON original_sequence.oid = original_sequence_dependency.objid
+                AND original_sequence.relkind = 'S'
+              JOIN pg_depend replacement_sequence_dependency
+                ON replacement_sequence_dependency.refobjid = replacement.oid
+                AND replacement_sequence_dependency.refobjsubid = original_sequence_dependency.refobjsubid
+                AND replacement_sequence_dependency.classid = 'pg_class'::regclass
+                AND replacement_sequence_dependency.deptype IN ('a', 'i')
+              JOIN pg_class replacement_sequence
+                ON replacement_sequence.oid = replacement_sequence_dependency.objid
+                AND replacement_sequence.relkind = 'S'
+              WHERE original_sequence_dependency.refobjid = relation.oid
+                AND original_sequence_dependency.refobjsubid > 0
+                AND original_sequence_dependency.classid = 'pg_class'::regclass
+                AND original_sequence_dependency.deptype IN ('a', 'i')
+                AND (original_sequence.relowner <> replacement_sequence.relowner
+                  OR NOT (
+                    COALESCE(original_sequence.relacl, acldefault('s', original_sequence.relowner))
+                      @> COALESCE(replacement_sequence.relacl, acldefault('s', replacement_sequence.relowner))
+                    AND COALESCE(original_sequence.relacl, acldefault('s', original_sequence.relowner))
+                      <@ COALESCE(replacement_sequence.relacl, acldefault('s', replacement_sequence.relowner))
+                  ))) AS grants_changed,
           EXISTS(SELECT 1 FROM pg_index idx JOIN pg_class index_relation ON index_relation.oid = idx.indexrelid
             WHERE idx.indrelid = relation.oid AND NOT idx.indisprimary
               AND ${
@@ -180,7 +218,7 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
       }
       if (rows.length !== 1 || rows[0].grants_changed) {
         throw new Error(
-          `Table ${table.name} would change ownership or grants. Write a custom row ID migration to preserve them.`,
+          `Table ${table.name} would change ownership, grants, column privileges, row-level security or serial sequences. Write a custom row ID migration to preserve them.`,
         )
       }
     } else {
