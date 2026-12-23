@@ -2520,6 +2520,26 @@ On Postgres and SQLite, `_stored` adds columns for file entries in each upload c
 + import type { FileSize } from 'payload'
 ```
 
+### Field admin disable options have been consolidated ([#16504](https://github.com/payloadcms/payload/pull/16504))
+
+The `disableBulkEdit`, `disableGroupBy`, `disableListColumn`, and `disableListFilter` properties under a field's `admin` have been removed. Use `admin.disabled` instead, which now also accepts an object with `field`, `column`, `filter`, `groupBy`, and `bulkEdit` keys. As before, `disabled: true` disables the field everywhere. See [Disabled](../fields/overview#disabled) for what each key controls.
+
+```diff
+  {
+    name: 'internalRef',
+    type: 'text',
+    admin: {
+-     disableListColumn: true,
+-     disableListFilter: true,
++     disabled: { column: true, filter: true },
+    },
+  }
+```
+
+Run `npx @payloadcms/codemod --transform migrate-disabled-fields` to migrate automatically. It only rewrites `admin` objects written inline in the field, so update shared ones (`admin: sharedAdmin`) manually.
+
+UI fields are still excluded from bulk edit by default. If you opted one in with `disableBulkEdit: false`, set `bulkEdit: false` in its `admin.disabled` manually, because the codemod drops `false` values.
+
 ### Image size admin controls have been consolidated ([#16593](https://github.com/payloadcms/payload/pull/16593))
 
 The `disableListColumn`, `disableListFilter`, and `disableGroupBy` properties under `ImageSize.admin` have been replaced with a single `disabled` object, consistent with the shape used by all other fields.
