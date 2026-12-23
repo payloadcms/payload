@@ -173,38 +173,30 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
               WHERE original_column.attrelid = relation.oid AND original_column.attnum > 0
                 AND NOT original_column.attisdropped
                 AND original_column.attacl IS DISTINCT FROM replacement_column.attacl)
-            OR EXISTS(SELECT 1
-              FROM pg_depend original_sequence_dependency
-              JOIN pg_class original_sequence
-                ON original_sequence.oid = original_sequence_dependency.objid
-                AND original_sequence.relkind = 'S'
-              JOIN pg_attribute original_attribute
-                ON original_attribute.attrelid = relation.oid
-                AND original_attribute.attnum = original_sequence_dependency.refobjsubid
-                AND NOT original_attribute.attisdropped
-              JOIN pg_attribute replacement_attribute
-                ON replacement_attribute.attrelid = replacement.oid
-                AND replacement_attribute.attname = original_attribute.attname
-                AND NOT replacement_attribute.attisdropped
-              JOIN pg_depend replacement_sequence_dependency
-                ON replacement_sequence_dependency.refobjid = replacement.oid
-                AND replacement_sequence_dependency.refobjsubid = replacement_attribute.attnum
-                AND replacement_sequence_dependency.classid = 'pg_class'::regclass
-                AND replacement_sequence_dependency.deptype IN ('a', 'i')
-              JOIN pg_class replacement_sequence
-                ON replacement_sequence.oid = replacement_sequence_dependency.objid
-                AND replacement_sequence.relkind = 'S'
-              WHERE original_sequence_dependency.refobjid = relation.oid
-                AND original_sequence_dependency.refobjsubid > 0
-                AND original_sequence_dependency.classid = 'pg_class'::regclass
-                AND original_sequence_dependency.deptype IN ('a', 'i')
-                AND (original_sequence.relowner <> replacement_sequence.relowner
-                  OR NOT (
-                    COALESCE(original_sequence.relacl, acldefault('s', original_sequence.relowner))
-                      @> COALESCE(replacement_sequence.relacl, acldefault('s', replacement_sequence.relowner))
-                    AND COALESCE(original_sequence.relacl, acldefault('s', original_sequence.relowner))
-                      <@ COALESCE(replacement_sequence.relacl, acldefault('s', replacement_sequence.relowner))
-                  ))) AS grants_changed,
+            OR EXISTS(
+              WITH owned AS (
+                SELECT attribute.attrelid, attribute.attname, seq.relowner,
+                  COALESCE(seq.relacl, acldefault('s', seq.relowner)) AS acl
+                FROM pg_depend dep
+                JOIN pg_class seq ON seq.oid = dep.objid AND seq.relkind = 'S'
+                JOIN pg_attribute attribute ON attribute.attrelid = dep.refobjid
+                  AND attribute.attnum = dep.refobjsubid AND NOT attribute.attisdropped
+                WHERE dep.refobjid IN (relation.oid, replacement.oid)
+                  AND dep.classid = 'pg_class'::regclass AND dep.refclassid = 'pg_class'::regclass
+                  AND dep.deptype IN ('a', 'i') AND dep.refobjsubid > 0
+              )
+              SELECT 1 FROM (SELECT * FROM owned WHERE attrelid = relation.oid) old_seq
+              FULL JOIN (SELECT * FROM owned WHERE attrelid = replacement.oid) new_seq USING (attname)
+              WHERE CASE
+                WHEN new_seq.attrelid IS NULL THEN NOT (${Boolean(table.conversion && !table.serialColumns.includes('id'))} AND old_seq.attname = 'id')
+                WHEN old_seq.attrelid IS NULL THEN
+                  NOT (${Boolean(table.conversion && table.serialColumns.includes('id'))} AND new_seq.attname = 'id')
+                  OR new_seq.relowner <> replacement.relowner
+                  OR EXISTS(SELECT 1 FROM aclexplode(new_seq.acl) WHERE grantee <> new_seq.relowner)
+                ELSE old_seq.relowner <> new_seq.relowner
+                  OR NOT (old_seq.acl @> new_seq.acl AND old_seq.acl <@ new_seq.acl)
+              END
+            ) AS grants_changed,
           EXISTS(SELECT 1 FROM pg_index idx JOIN pg_class index_relation ON index_relation.oid = idx.indexrelid
             WHERE idx.indrelid = relation.oid AND NOT idx.indisprimary
               AND ${

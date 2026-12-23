@@ -89,11 +89,9 @@ describe('Postgres row ID migration', () => {
       expect(queries[3]).toContain('attacl IS DISTINCT FROM')
       expect(queries[3]).toContain('relrowsecurity')
       expect(queries[3]).toContain('pg_get_expr(polwithcheck, polrelid)')
-      expect(queries[3]).toContain('replacement_attribute.attname = original_attribute.attname')
+      expect(queries[3]).toContain('new_seq USING (attname)')
       expect(queries[3]).toContain('pg_depend')
-      expect(queries[3]).toContain(
-        'replacement_sequence_dependency.refobjsubid = replacement_attribute.attnum',
-      )
+      expect(queries[3]).toContain('attribute.attnum = dep.refobjsubid')
       expect(queries.includes('DROP TABLE "items"')).toBe(!changed)
     },
   )
