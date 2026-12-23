@@ -33,6 +33,45 @@ const defaultValueField: TextField = {
   defaultValue: 'default value from database',
 }
 
+// One block reused by two fields in the same collection, so the drizzle adapters store both
+// fields' rows in one table told apart by `_path`. A localized field is included so a query at the
+// default locale joins the shared locales table once per field — each must stay bound to its own
+// block's row rather than collapsing onto a single join. The array and hasMany select are shared
+// too, so their joins must also be aliased per field.
+const sharedCalloutBlock: Block = {
+  slug: 'sharedCallout',
+  fields: [
+    { name: 'text', type: 'text' },
+    { name: 'localizedText', type: 'text', localized: true },
+    { name: 'items', type: 'array', fields: [{ name: 'title', type: 'text' }] },
+    { name: 'colors', type: 'select', hasMany: true, options: ['red', 'blue'] },
+    // The target's localized, hasMany and join fields must stay bound to this field's target too.
+    { name: 'target', type: 'relationship', relationTo: 'blocks-same-table' },
+  ],
+}
+
+// A second block, used by a single field, nesting a localized group and an array of a hasMany
+// field. Its sub-tables (locales, array and `_texts`) are reached through the per-field block
+// alias, so each join must bind to that alias and keep hasMany rows owned by the document.
+const nestedCalloutBlock: Block = {
+  slug: 'nestedCallout',
+  fields: [
+    {
+      name: 'details',
+      type: 'group',
+      fields: [{ name: 'label', type: 'text' }],
+      localized: true,
+    },
+    {
+      name: 'items',
+      type: 'array',
+      fields: [{ name: 'tags', type: 'text', hasMany: true }],
+    },
+    // Queries through this hop resolve the target's own blocks fields inside this block.
+    { name: 'target', type: 'relationship', relationTo: 'blocks-same-table' },
+  ],
+}
+
 function richTextWithBlock({
   block,
   name = 'content',
@@ -1220,6 +1259,43 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'slugField',
           type: 'text',
           unique: true,
+        },
+      ],
+      versions: false,
+    },
+    {
+      slug: 'blocks-same-table',
+      fields: [
+        {
+          name: 'title',
+          type: 'text',
+        },
+        { name: 'label', type: 'text', localized: true },
+        { name: 'tags', type: 'text', hasMany: true },
+        { name: 'friends', type: 'relationship', hasMany: true, relationTo: 'blocks-same-table' },
+        { name: 'partner', type: 'relationship', relationTo: 'blocks-same-table' },
+        { name: 'friendOf', type: 'join', collection: 'blocks-same-table', on: 'friends' },
+        { name: 'partnerOf', type: 'join', collection: 'blocks-same-table', on: 'partner' },
+        {
+          name: 'blocksAbove',
+          type: 'blocks',
+          blocks: [sharedCalloutBlock],
+        },
+        {
+          name: 'blocksBelow',
+          type: 'blocks',
+          blocks: [sharedCalloutBlock],
+        },
+        {
+          name: 'nested',
+          type: 'blocks',
+          blocks: [nestedCalloutBlock],
+        },
+        {
+          name: 'localizedBlocks',
+          type: 'blocks',
+          blocks: [{ slug: 'localizedCallout', fields: [{ name: 'text', type: 'text' }] }],
+          localized: true,
         },
       ],
       versions: false,

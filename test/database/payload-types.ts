@@ -143,6 +143,7 @@ export type LexicalNodes_E2336CF4 =
       | 'aliases'
       | 'blocks-docs'
       | 'unique-fields'
+      | 'blocks-same-table'
       | 'select-has-many'
       | 'reserved-field-names'
       | 'reserved-field-name-clashes'
@@ -201,6 +202,7 @@ export interface Config {
     aliases: Alias;
     'blocks-docs': BlocksDoc;
     'unique-fields': UniqueField;
+    'blocks-same-table': BlocksSameTable;
     'select-has-many': SelectHasMany;
     'reserved-field-names': ReservedFieldName;
     'reserved-field-name-clashes': ReservedFieldNameClash;
@@ -215,6 +217,10 @@ export interface Config {
     'payload-llm-instructions': PayloadLlmInstruction;
   };
   collectionsJoins: {
+    'blocks-same-table': {
+      friendOf: 'blocks-same-table';
+      partnerOf: 'blocks-same-table';
+    };
     categories: {
       arrayWithIDs: 'posts';
     };
@@ -253,6 +259,7 @@ export interface Config {
     aliases: AliasesSelect<false> | AliasesSelect<true>;
     'blocks-docs': BlocksDocsSelect<false> | BlocksDocsSelect<true>;
     'unique-fields': UniqueFieldsSelect<false> | UniqueFieldsSelect<true>;
+    'blocks-same-table': BlocksSameTableSelect<false> | BlocksSameTableSelect<true>;
     'select-has-many': SelectHasManySelect<false> | SelectHasManySelect<true>;
     'reserved-field-names': ReservedFieldNamesSelect<false> | ReservedFieldNamesSelect<true>;
     'reserved-field-name-clashes': ReservedFieldNameClashesSelect<false> | ReservedFieldNameClashesSelect<true>;
@@ -1278,6 +1285,90 @@ export interface UniqueField {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks-same-table".
+ */
+export interface BlocksSameTable {
+  id: string;
+  title?: string | null;
+  label?: string | null;
+  tags?: string[] | null;
+  friends?: (string | BlocksSameTable)[] | null;
+  partner?: (string | null) | BlocksSameTable;
+  friendOf?: {
+    docs?: (string | BlocksSameTable)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  partnerOf?: {
+    docs?: (string | BlocksSameTable)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  blocksAbove?: SharedCallout[] | null;
+  blocksBelow?: SharedCallout[] | null;
+  nested?: NestedCallout[] | null;
+  localizedBlocks?: LocalizedCallout[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SharedCallout".
+ */
+export interface SharedCallout {
+  text?: string | null;
+  localizedText?: string | null;
+  items?:
+    | {
+        title?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  colors?: ('red' | 'blue')[] | null;
+  target?: (string | null) | BlocksSameTable;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sharedCallout';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "NestedCallout".
+ */
+export interface NestedCallout {
+  details?: {
+    label?: string | null;
+  };
+  items?:
+    | {
+        tags?: string[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  target?: (string | null) | BlocksSameTable;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'nestedCallout';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LocalizedCallout".
+ */
+export interface LocalizedCallout {
+  text?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'localizedCallout';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "select-has-many".
  */
 export interface SelectHasMany {
@@ -1577,6 +1668,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'unique-fields';
         value: string | UniqueField;
+      } | null)
+    | ({
+        relationTo: 'blocks-same-table';
+        value: string | BlocksSameTable;
       } | null)
     | ({
         relationTo: 'select-has-many';
@@ -2397,6 +2492,96 @@ export interface UniqueFieldsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks-same-table_select".
+ */
+export interface BlocksSameTableSelect<T extends boolean = true> {
+  title?: T;
+  label?: T;
+  tags?: T;
+  friends?: T;
+  partner?: T;
+  friendOf?: T;
+  partnerOf?: T;
+  blocksAbove?:
+    | T
+    | {
+        sharedCallout?:
+          | T
+          | {
+              text?: T;
+              localizedText?: T;
+              items?:
+                | T
+                | {
+                    title?: T;
+                    id?: T;
+                  };
+              colors?: T;
+              target?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  blocksBelow?:
+    | T
+    | {
+        sharedCallout?:
+          | T
+          | {
+              text?: T;
+              localizedText?: T;
+              items?:
+                | T
+                | {
+                    title?: T;
+                    id?: T;
+                  };
+              colors?: T;
+              target?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  nested?:
+    | T
+    | {
+        nestedCallout?:
+          | T
+          | {
+              details?:
+                | T
+                | {
+                    label?: T;
+                  };
+              items?:
+                | T
+                | {
+                    tags?: T;
+                    id?: T;
+                  };
+              target?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  localizedBlocks?:
+    | T
+    | {
+        localizedCallout?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "select-has-many_select".
  */
 export interface SelectHasManySelect<T extends boolean = true> {
@@ -3001,6 +3186,7 @@ export interface CollectionQueryWidget {
       | 'aliases'
       | 'blocks-docs'
       | 'unique-fields'
+      | 'blocks-same-table'
       | 'select-has-many'
       | 'reserved-field-names'
       | 'reserved-field-name-clashes'
@@ -3058,6 +3244,7 @@ export interface ActivityWidget {
           | 'aliases'
           | 'blocks-docs'
           | 'unique-fields'
+          | 'blocks-same-table'
           | 'select-has-many'
           | 'reserved-field-names'
           | 'reserved-field-name-clashes'
