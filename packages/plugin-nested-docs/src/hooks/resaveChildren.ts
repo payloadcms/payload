@@ -39,8 +39,9 @@ export const resaveChildren =
         )
       }
 
-      // The parent's change and the children already saved would be kept with the rest
-      // missing their new breadcrumbs, so the save fails as a whole.
+      // Some children are missing their new breadcrumbs, so the caller has to know. A transaction
+      // undoes the whole save; without one the parent's change and the children already saved stay,
+      // and saving the parent again fixes the rest.
       throw err
     }
 
@@ -125,47 +126,71 @@ const resaveChildrenOf = async ({
   // A child's snapshots come oldest first. Once one is written it becomes the latest version, so
   // every newer one (a pending draft) is written again after it to stay the latest.
   const writtenChildIDs = new Set<string>()
+  // Read before the first write, as a failed operation removes the transaction from the request.
+  const hasTransaction = Boolean(await req.transactionID)
+  let failure: { childID: string; error: unknown } | undefined
 
   for (const child of sortedChildren) {
-    const isDraft = child._status !== 'published'
-    const storedBreadcrumbs = comparableBreadcrumbs(child[breadcrumbsFieldName])
+    const childID = String(child.id)
 
-    const data = await populateBreadcrumbs({
-      breadcrumbsFieldName,
-      collection,
-      data: child,
-      generateLabel: pluginConfig.generateLabel,
-      generateURL: pluginConfig.generateURL,
-      overrideAccess,
-      parentFieldName: pluginConfig.parentFieldSlug,
-      req,
-    })
+    if (failure && failure.childID !== childID) {
+      break
+    }
 
-    if (
-      writtenChildIDs.has(String(child.id)) ||
-      storedBreadcrumbs !== comparableBreadcrumbs(data[breadcrumbsFieldName])
-    ) {
-      writtenChildIDs.add(String(child.id))
-      await req.payload.update({
-        id: child.id,
-        collection: collection.slug,
-        data,
-        depth: 0,
-        draft: isDraft,
-        locale: req.locale,
-        overrideAccess: true,
-        req: getRefreshRequest({ overrideAccess, req }),
-      })
-    } else if (!collection.versions?.drafts || !isDraft) {
-      // The hook does not walk under a draft, so neither does this.
-      await resaveChildrenOf({
+    try {
+      const isDraft = child._status !== 'published'
+      const storedBreadcrumbs = comparableBreadcrumbs(child[breadcrumbsFieldName])
+
+      const data = await populateBreadcrumbs({
+        breadcrumbsFieldName,
         collection,
+        data: child,
+        generateLabel: pluginConfig.generateLabel,
+        generateURL: pluginConfig.generateURL,
         overrideAccess,
-        parentID: child.id,
-        pluginConfig,
+        parentFieldName: pluginConfig.parentFieldSlug,
         req,
       })
+
+      if (
+        writtenChildIDs.has(childID) ||
+        storedBreadcrumbs !== comparableBreadcrumbs(data[breadcrumbsFieldName])
+      ) {
+        writtenChildIDs.add(childID)
+        await req.payload.update({
+          id: child.id,
+          collection: collection.slug,
+          data,
+          depth: 0,
+          draft: isDraft,
+          locale: req.locale,
+          overrideAccess: true,
+          req: getRefreshRequest({ overrideAccess, req }),
+        })
+      } else if (!collection.versions?.drafts || !isDraft) {
+        // The hook does not walk under a draft, so neither does this.
+        await resaveChildrenOf({
+          collection,
+          overrideAccess,
+          parentID: child.id,
+          pluginConfig,
+          req,
+        })
+      }
+    } catch (error: unknown) {
+      // Without a transaction the child may be written although its own children failed, so its
+      // pending draft is still written after it. With one everything is undone, and another write
+      // would land outside of it.
+      if (hasTransaction || !writtenChildIDs.has(childID)) {
+        throw error
+      }
+
+      failure ??= { childID, error }
     }
+  }
+
+  if (failure) {
+    throw failure.error
   }
 }
 

@@ -419,6 +419,93 @@ test.suite('@payloadcms/plugin-nested-docs', { config: './config.ts' }, () => {
         await payload.delete({ id, collection: 'pages', overrideAccess: true })
       }
     })
+
+    test('should keep the pending draft of a child latest when its grandchild fails without transactions', async ({
+      payload,
+    }) => {
+      const parent = await payload.create({
+        collection: 'pages',
+        data: { _status: 'published', slug: 'failing-parent', title: 'failing parent' },
+        overrideAccess: true,
+      })
+      const child = await payload.create({
+        collection: 'pages',
+        data: {
+          _status: 'published',
+          parent: parent.id,
+          slug: 'failing-child',
+          title: 'published child',
+        },
+        overrideAccess: true,
+      })
+      const grandchild = await payload.create({
+        collection: 'pages',
+        data: {
+          _status: 'published',
+          parent: child.id,
+          slug: 'failing-grandchild',
+          title: 'failing grandchild',
+        },
+        overrideAccess: true,
+      })
+
+      await payload.update({
+        id: child.id,
+        collection: 'pages',
+        data: { title: 'pending child' },
+        draft: true,
+        overrideAccess: true,
+      })
+
+      const { beginTransaction } = payload.db
+      const { hooks } = payload.collections.pages.config
+      const { beforeChange } = hooks
+
+      // As on a database without transactions, where nothing written before the failure is undone.
+      payload.db.beginTransaction = () => Promise.resolve(null)
+      hooks.beforeChange = [
+        ...beforeChange,
+        ({ data, originalDoc }) => {
+          if (originalDoc?.id === grandchild.id) {
+            throw new Error('grandchild failed')
+          }
+
+          return data
+        },
+      ]
+
+      try {
+        await expect(
+          payload.update({
+            id: parent.id,
+            collection: 'pages',
+            data: { _status: 'published', slug: 'failing-parent-moved' },
+            overrideAccess: true,
+          }),
+        ).rejects.toThrow('grandchild failed')
+      } finally {
+        payload.db.beginTransaction = beginTransaction
+        hooks.beforeChange = beforeChange
+      }
+
+      const latest = await payload.findByID({
+        id: child.id,
+        collection: 'pages',
+        depth: 0,
+        draft: true,
+        overrideAccess: true,
+      })
+
+      expect(latest.title).toBe('pending child')
+      expect(latest.breadcrumbs?.map(({ url }) => url)).toEqual([
+        '/failing-parent-moved',
+        '/failing-parent-moved/failing-child',
+      ])
+
+      for (const id of [grandchild.id, child.id, parent.id]) {
+        await payload.delete({ id, collection: 'pages', overrideAccess: true })
+      }
+    })
   })
 
   test.describe('breadcrumb access', () => {
