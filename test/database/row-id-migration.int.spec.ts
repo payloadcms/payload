@@ -426,7 +426,13 @@ test.suite(
             migrate(create.replace('counter serial', 'counter integer'), read),
           ).rejects.toThrow(error)
           await expect(migrate(create, read, usage, update)).rejects.toThrow(error)
-          await migrate(create, read, usage)
+          const insert = `GRANT INSERT ON ${schema}.replacement TO PUBLIC`
+          const generate = `GRANT USAGE ON SEQUENCE ${schema}.replacement_id_seq TO PUBLIC`
+          await expect(migrate(create, read, usage, generate)).rejects.toThrow(error)
+          await db.execute(sql`GRANT INSERT ON row_id_migration_references.items TO PUBLIC`)
+          await expect(migrate(create, read, usage, insert)).rejects.toThrow(error)
+          await expect(migrate(create, read, usage, insert, update)).rejects.toThrow(error)
+          await migrate(create, read, usage, insert, generate)
         })
 
         test('should preserve cross-schema references to public row tables when removing array localization', async ({

@@ -192,7 +192,20 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
                 WHEN old_seq.attrelid IS NULL THEN
                   NOT (${Boolean(table.conversion && table.serialColumns.includes('id'))} AND new_seq.attname = 'id')
                   OR new_seq.relowner <> replacement.relowner
-                  OR EXISTS(SELECT 1 FROM aclexplode(new_seq.acl) WHERE grantee <> new_seq.relowner)
+                  OR EXISTS(SELECT 1 FROM aclexplode(new_seq.acl)
+                    WHERE grantee <> new_seq.relowner AND (privilege_type <> 'USAGE' OR is_grantable))
+                  OR ARRAY(
+                    SELECT grantee FROM aclexplode(replacement_acl)
+                    WHERE privilege_type = 'INSERT' AND grantee <> replacement.relowner
+                    UNION
+                    SELECT grantee FROM pg_attribute col CROSS JOIN LATERAL aclexplode(col.attacl)
+                    WHERE col.attrelid = replacement.oid AND NOT col.attisdropped
+                      AND privilege_type = 'INSERT' AND grantee <> replacement.relowner
+                    ORDER BY 1
+                  ) IS DISTINCT FROM ARRAY(
+                    SELECT DISTINCT grantee FROM aclexplode(new_seq.acl)
+                    WHERE grantee <> new_seq.relowner ORDER BY 1
+                  )
                 ELSE old_seq.relowner <> new_seq.relowner
                   OR NOT (old_seq.acl @> new_seq.acl AND old_seq.acl <@ new_seq.acl)
               END
