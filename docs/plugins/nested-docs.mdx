@@ -11,8 +11,9 @@ keywords: plugins, nested, documents, parent, child, sibling, relationship
 This plugin allows you to easily nest the documents of your application inside of one another. It does so by adding a
 new `parent` field onto each of your documents that, when selected, attaches itself to the parent's tree. When you save
 a parent, the plugin checks its descendants' breadcrumbs, including those below an unchanged child.
-If the document IDs, labels, and URLs match in the same order, the plugin skips the child save.
-This preserves its timestamp and version history and avoids running save hooks.
+When the document IDs, labels, and URLs match in the same order, the plugin can skip the child
+save to preserve its timestamp and version history. If a deeper repair is needed and the collection
+has its own `beforeChange` hooks, the plugin saves the intermediate page so those hooks can run.
 
 For collections with drafts, saving a draft parent does not update its children. When a child's
 breadcrumbs change, the plugin also saves any later version under the same parent in the usual

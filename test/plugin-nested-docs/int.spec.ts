@@ -5,13 +5,14 @@ import path from 'path'
 import { createLocalReq, ValidationError } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Page } from './payload-types.js'
 
 import { populateBreadcrumbsBeforeChange } from '../../packages/plugin-nested-docs/src/hooks/populateBreadcrumbsBeforeChange.js'
+import * as breadcrumbs from '../../packages/plugin-nested-docs/src/utilities/populateBreadcrumbs.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
-import { editor } from './shared.js'
+import { editor, sectionSlug } from './shared.js'
 
 let payload: Payload
 
@@ -301,6 +302,8 @@ describe('@payloadcms/plugin-nested-docs', () => {
     const createdPageIDs: (number | string)[] = []
 
     afterEach(async () => {
+      vi.restoreAllMocks()
+
       // Clean up in reverse order (children before parents)
       for (const id of [...createdPageIDs].reverse()) {
         await payload.delete({ collection: 'pages', id })
@@ -397,6 +400,202 @@ describe('@payloadcms/plugin-nested-docs', () => {
       expect(await getPageState(child)).toEqual(before)
       expect(published.breadcrumbs?.at(-1)?.url).toBe('/parent/child/imported')
       expect(pending).toMatchObject({ _status: 'draft', title: 'Pending edit' })
+    })
+
+    it('should respect a save veto on the branch containing a stale descendant', async () => {
+      const { child, grandchild, parent } = await createTree()
+      const { beforeChange } = payload.collections.pages.config.hooks
+      const veto = new Error('Cannot update this branch')
+      const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+
+      await payload.db.updateOne({
+        id: grandchild.id,
+        collection: 'pages',
+        data: { slug: 'imported' },
+      })
+
+      const before = await getPageState(grandchild)
+
+      beforeChange.push(({ data, originalDoc, req }) => {
+        if (originalDoc.id === child.id && req.user?.id === user.id) {
+          throw veto
+        }
+
+        return data
+      })
+
+      try {
+        await payload.update({
+          id: parent.id,
+          collection: 'pages',
+          data: { _status: 'published' },
+          overrideAccess: false,
+          user,
+        })
+      } finally {
+        beforeChange.pop()
+      }
+
+      expect(log).toHaveBeenCalledWith(veto)
+      expect(await getPageState(grandchild)).toEqual(before)
+    })
+
+    it('should roll back an invalid trail when transactions are enabled', async () => {
+      const { grandchild, parent } = await createTree()
+      const before = await getPageState(parent)
+      const failure = new ValidationError({
+        collection: 'pages',
+        errors: [{ message: 'Invalid trail', path: 'breadcrumbs' }],
+      })
+      const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+      const generate = breadcrumbs.populateBreadcrumbs
+      let hasTransaction = false
+
+      vi.spyOn(breadcrumbs, 'populateBreadcrumbs').mockImplementation(async (args) => {
+        if (args.data.id === grandchild.id) {
+          hasTransaction = Boolean(await args.req.transactionID)
+          throw failure
+        }
+
+        return generate(args)
+      })
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published' },
+      })
+
+      const after = await getPageState(parent)
+
+      expect(log).toHaveBeenCalledWith(failure)
+      expect(after.versions).toBe(hasTransaction ? before.versions : before.versions + 1)
+    })
+
+    it('should repair a sibling branch after a breadcrumb generator fails', async () => {
+      const { grandchild, parent } = await createTree()
+      const sibling = await createPage({ slug: 'sibling', parent: parent.id })
+      const other = await createPage({ slug: 'other', parent: sibling.id })
+      const generate = breadcrumbs.populateBreadcrumbs
+      const failure = new Error('Cannot generate label')
+      const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+      let failedID: Page['id'] | undefined
+
+      for (const { id } of [grandchild, other]) {
+        await payload.db.updateOne({ id, collection: 'pages', data: { slug: 'imported' } })
+      }
+
+      // Database adapters can return the two branches in either order.
+      vi.spyOn(breadcrumbs, 'populateBreadcrumbs').mockImplementation((args) => {
+        if (failedID === undefined && args.data.slug === 'imported') {
+          failedID = args.data.id
+          throw failure
+        }
+
+        return generate(args)
+      })
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published' },
+        disableTransaction: true,
+      })
+
+      const repaired = await payload.findByID({
+        id: failedID === other.id ? grandchild.id : other.id,
+        collection: 'pages',
+        depth: 0,
+      })
+
+      expect(log).toHaveBeenCalledWith(failure)
+      expect(repaired.breadcrumbs?.at(-1)?.url).toMatch(/\/imported$/)
+    })
+
+    it('should repair a stale draft when afterRead omits its parent', async () => {
+      const { child, parent } = await createTree()
+      const { afterRead, beforeChange } = payload.collections.pages.config.hooks
+
+      // Simulate a stored draft with only its own breadcrumb.
+      beforeChange.push(({ data }) => ({
+        ...data,
+        breadcrumbs: [{ doc: child.id, label: 'Pending', url: '/child' }],
+      }))
+
+      try {
+        await payload.update({
+          id: child.id,
+          collection: 'pages',
+          data: { title: 'Pending' },
+          draft: true,
+        })
+      } finally {
+        beforeChange.pop()
+      }
+
+      afterRead.push(({ doc }) => {
+        if (doc.id === child.id && doc._status === 'draft') {
+          delete doc.parent
+        }
+
+        return doc
+      })
+
+      try {
+        await payload.update({
+          id: parent.id,
+          collection: 'pages',
+          data: { _status: 'published' },
+        })
+      } finally {
+        afterRead.pop()
+      }
+
+      const draft = await payload.findByID({
+        id: child.id,
+        collection: 'pages',
+        depth: 0,
+        draft: true,
+      })
+
+      expect(draft._status).toBe('draft')
+      expect(draft.breadcrumbs?.map(({ doc }) => doc)).toEqual([parent.id, child.id])
+    })
+
+    it('should leave a branch moved after discovery to its new parent', async () => {
+      const destination = await createPage({ slug: sectionSlug })
+      const { child, grandchild, parent } = await createTree()
+      const generate = breadcrumbs.populateBreadcrumbs
+      let hasMoved = false
+
+      // Move the branch after the editor has read it, before traversing its children.
+      vi.spyOn(breadcrumbs, 'populateBreadcrumbs').mockImplementation(async (args) => {
+        const data = await generate(args)
+
+        if (!hasMoved && args.data.id === child.id && args.req.user?.id === user.id) {
+          hasMoved = true
+          await payload.update({
+            id: child.id,
+            collection: 'pages',
+            data: { _status: 'published', parent: destination.id },
+          })
+        }
+
+        return data
+      })
+
+      await payload.update({
+        id: parent.id,
+        collection: 'pages',
+        data: { _status: 'published' },
+        disableTransaction: true,
+        overrideAccess: false,
+        user,
+      })
+
+      const leaf = await payload.findByID({ id: grandchild.id, collection: 'pages', depth: 0 })
+
+      expect(leaf.breadcrumbs?.map(({ doc }) => doc)).toEqual([destination.id, child.id, leaf.id])
     })
 
     it('should update descendant labels when only the parent title changes', async () => {

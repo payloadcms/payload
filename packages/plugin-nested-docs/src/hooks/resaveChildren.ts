@@ -1,6 +1,6 @@
 import type { CollectionAfterChangeHook, JsonObject } from 'payload'
 
-import { APIError, ValidationError } from 'payload'
+import { APIError, killTransaction, ValidationError } from 'payload'
 
 import type { Breadcrumb, NestedDocsPluginConfig } from '../types.js'
 
@@ -26,7 +26,14 @@ export const resaveChildren =
       req,
     })
 
-    const refreshChildren = async (parentID: number | string): Promise<boolean> => {
+    const transactionID = req.transactionID
+
+    // Nested Docs installs the first beforeChange hook. Other hooks can veto a branch.
+    const hasCustomBeforeChange = collection.hooks.beforeChange.length > 1
+
+    // Return true only when a repair must go through the skipped parent's save hooks.
+    const refreshChildren = async (parent: JsonObject): Promise<boolean> => {
+      const isSkippedParent = parent !== doc
       const query = {
         collection: collection.slug,
         depth: 0,
@@ -35,7 +42,7 @@ export const resaveChildren =
         locale: req.locale,
         overrideAccess: overrideBreadcrumbAccess,
         req,
-        where: { [parentSlug]: { equals: parentID } },
+        where: { [parentSlug]: { equals: parent.id } },
       } as const
 
       const initialDraftChildren = await req.payload.find({ ...query, draft: true })
@@ -73,20 +80,41 @@ export const resaveChildren =
               data: child,
               generateLabel: pluginConfig.generateLabel,
               generateURL: pluginConfig.generateURL,
+              // The parent query still identifies the relationship if afterRead omitted it.
+              originalDoc: { [parentSlug]: parent.id },
               overrideAccess: overrideBreadcrumbAccess,
               parentFieldName: pluginConfig.parentFieldSlug,
               req,
             })
+            const next: Breadcrumb[] = data[breadcrumbSlug]
 
-            if (!shouldSave && hasSameBreadcrumbs({ next: data[breadcrumbSlug], previous })) {
-              // Skipping the save also skips afterChange. Check the next level ourselves.
-              const shouldCheckDescendants =
-                !collection.versions?.drafts || child._status === 'published'
-              if (shouldCheckDescendants && !(await refreshChildren(child.id))) {
+            // The skipped parent may have moved since discovery. Leave its new branch alone.
+            if (
+              isSkippedParent &&
+              !hasSameBreadcrumbs({ next: next.slice(0, -1), previous: parent[breadcrumbSlug] })
+            ) {
+              continue
+            }
+
+            if (!shouldSave && hasSameBreadcrumbs({ next, previous })) {
+              if (collection.versions?.drafts && child._status !== 'published') {
+                continue
+              }
+
+              const shouldSaveParent = await refreshChildren(child)
+
+              // A generator error is local to this branch, but a rollback stops all writes.
+              if (transactionID && !req.transactionID) {
                 return false
               }
 
-              continue
+              if (!shouldSaveParent) {
+                continue
+              }
+            }
+
+            if (isSkippedParent && hasCustomBeforeChange) {
+              return true
             }
 
             await req.payload.update({
@@ -104,7 +132,7 @@ export const resaveChildren =
           }
         }
 
-        return true
+        return false
       } catch (err: unknown) {
         req.payload.logger.error(
           `Nested Docs plugin encountered an error while re-saving a child document.`,
@@ -112,6 +140,11 @@ export const resaveChildren =
         req.payload.logger.error(err)
 
         if (err instanceof ValidationError && err.data?.errors?.length) {
+          // A skipped update would have rolled back its transaction on validation failure.
+          if (isSkippedParent) {
+            await killTransaction(req)
+          }
+
           throw new APIError(
             'Could not publish or save changes: One or more children are invalid.',
             400,
@@ -122,7 +155,7 @@ export const resaveChildren =
       }
     }
 
-    await refreshChildren(doc.id)
+    await refreshChildren(doc)
 
     return undefined
   }
