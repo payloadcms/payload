@@ -2536,9 +2536,9 @@ The `disableBulkEdit`, `disableGroupBy`, `disableListColumn`, and `disableListFi
   }
 ```
 
-Run `npx @payloadcms/codemod --transform migrate-disabled-fields` to migrate automatically.
+Run `npx @payloadcms/codemod --transform migrate-disabled-fields` to migrate automatically. It only rewrites `admin` objects written inline in the field, so update shared ones (`admin: sharedAdmin`) manually.
 
-UI fields are still excluded from bulk edit by default. If you opted one in with `disableBulkEdit: false`, set `disabled: { bulkEdit: false }` manually, because the codemod drops `false` values.
+UI fields are still excluded from bulk edit by default. If you opted one in with `disableBulkEdit: false`, set `bulkEdit: false` in its `admin.disabled` manually, because the codemod drops `false` values.
 
 ### Image size admin controls have been consolidated ([#16593](https://github.com/payloadcms/payload/pull/16593))
 
