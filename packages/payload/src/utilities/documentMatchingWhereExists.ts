@@ -1,5 +1,5 @@
 import type { DefaultDocumentIDType, Locale } from '../index.js'
-import type { JsonObject, PayloadRequest, SelectType, Where } from '../types/index.js'
+import type { PayloadRequest, Where } from '../types/index.js'
 
 import { isolateObjectProperty } from './isolateObjectProperty.js'
 
@@ -22,35 +22,16 @@ export type DocumentMatchingWhereExistsArgs = {
 }
 
 /** Whether another document in `collection` matches `where`. */
-export const documentMatchingWhereExists = async (
-  args: DocumentMatchingWhereExistsArgs,
-): Promise<boolean> => {
-  const docs = await findDocumentsMatchingWhere({ ...args, limit: 2 })
-
-  return docs.some((doc) => doc.id !== args.id)
-}
-
-/**
- * The documents in `collection` that match `where`, found the way {@link documentMatchingWhereExists}
- * looks for them. `id` is not excluded here. `limit` of `0` returns every match.
- */
-export const findDocumentsMatchingWhere = async ({
+export const documentMatchingWhereExists = async ({
+  id,
   collection,
   draftsEnabled,
-  limit,
   locale,
   overrideAccess = false,
   req,
-  select,
   shouldUseTransaction = false,
-  showHiddenFields,
   where,
-}: {
-  limit: number
-  select?: SelectType
-  /** Return `hidden` fields too, for a caller that reads the matched values. */
-  showHiddenFields?: boolean
-} & DocumentMatchingWhereExistsArgs): Promise<JsonObject[]> => {
+}: DocumentMatchingWhereExistsArgs): Promise<boolean> => {
   const queryReq = isolateObjectProperty(req, ['query', 'transactionID'])
   queryReq.query = { ...req.query }
 
@@ -65,16 +46,14 @@ export const findDocumentsMatchingWhere = async ({
     depth: 0,
     disableErrors: true,
     draft: Boolean(draftsEnabled),
-    limit,
+    limit: 2,
     locale,
     overrideAccess,
     pagination: false,
     req: queryReq,
-    select,
-    showHiddenFields,
     trash: includeTrashed,
     where,
   })
 
-  return docs
+  return docs.some((doc) => doc.id !== id)
 }

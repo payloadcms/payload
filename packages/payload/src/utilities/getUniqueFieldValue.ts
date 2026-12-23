@@ -1,8 +1,6 @@
 import type { DefaultDocumentIDType, Locale } from '../index.js'
 import type { PayloadRequest } from '../types/index.js'
 
-import { findDocumentsMatchingWhere } from './documentMatchingWhereExists.js'
-import { escapeRegExp } from './escapeRegExp.js'
 import { fieldValueExists } from './fieldValueExists.js'
 
 type Args = {
@@ -25,7 +23,7 @@ type Args = {
   value: string
 }
 
-// Suffixes tried one query at a time. Past them, one query finds the highest suffix in use.
+// Suffixes tried one at a time before the search below takes over.
 const MAX_SUFFIX_ATTEMPTS = 50
 
 /**
@@ -43,10 +41,8 @@ export const getUniqueFieldValue = async ({
   startIndex = 0,
   value,
 }: Args): Promise<string> => {
-  for (let index = startIndex; index <= startIndex + MAX_SUFFIX_ATTEMPTS; index++) {
-    const candidate = index === 0 ? value : `${value}-${index}`
-
-    const taken = await fieldValueExists({
+  const isTaken = (candidate: string) =>
+    fieldValueExists({
       id,
       collection,
       draftsEnabled,
@@ -57,35 +53,33 @@ export const getUniqueFieldValue = async ({
       value: candidate,
     })
 
-    if (!taken) {
+  for (let index = startIndex; index <= startIndex + MAX_SUFFIX_ATTEMPTS; index++) {
+    const candidate = index === 0 ? value : `${value}-${index}`
+
+    if (!(await isTaken(candidate))) {
       return candidate
     }
   }
 
-  // Every suffix tried is taken: continue after the highest suffix any document holds.
-  const holders = await findDocumentsMatchingWhere({
-    collection,
-    draftsEnabled,
-    limit: 0,
-    locale,
-    overrideAccess,
-    req,
-    select: { [field]: true },
-    // A `hidden` field is stripped from read results, so the scan would see no holder.
-    showHiddenFields: true,
-    where: { [field]: { contains: `${value}-` } },
-  })
-  const suffixPattern = new RegExp(`^${escapeRegExp(value)}-(\\d+)$`)
-  // BigInt: a suffix can have more digits than a number holds exactly.
-  let highest = BigInt(startIndex + MAX_SUFFIX_ATTEMPTS)
+  // Every suffix tried is taken. Double the suffix until one is free, then halve the gap between
+  // the last taken and the first free suffix: a few checks find a free suffix right after a taken one.
+  let taken = startIndex + MAX_SUFFIX_ATTEMPTS
+  let free = taken * 2
 
-  for (const doc of holders) {
-    const match = doc.id !== id && typeof doc[field] === 'string' && suffixPattern.exec(doc[field])
+  while (await isTaken(`${value}-${free}`)) {
+    taken = free
+    free *= 2
+  }
 
-    if (match && BigInt(match[1]!) > highest) {
-      highest = BigInt(match[1]!)
+  while (free - taken > 1) {
+    const middle = Math.floor((taken + free) / 2)
+
+    if (await isTaken(`${value}-${middle}`)) {
+      taken = middle
+    } else {
+      free = middle
     }
   }
 
-  return `${value}-${highest + 1n}`
+  return `${value}-${free}`
 }
