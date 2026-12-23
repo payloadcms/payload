@@ -3,6 +3,7 @@ import type { AcceptedLanguages, LanguagePreference } from '../types.js'
 export const rtlLanguages = ['ar', 'fa', 'he'] as const
 
 export const acceptedLanguages = [
+  'am',
   'ar',
   'az',
   'bg',
@@ -54,7 +55,6 @@ export const acceptedLanguages = [
    * Languages not implemented:
    *
    * 'af',
-   * 'am',
    * 'ar-sa',
    * 'as',
    * 'az-latin',
