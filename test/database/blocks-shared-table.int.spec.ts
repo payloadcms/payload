@@ -29,7 +29,13 @@ const seed = async (payload: Payload) => {
 }
 
 const findTitles = async (payload: Payload, where: Where) => {
-  const result = await payload.find({ collection: slug, depth: 0, overrideAccess: true, sort: 'title', where })
+  const result = await payload.find({
+    collection: slug,
+    depth: 0,
+    overrideAccess: true,
+    sort: 'title',
+    where,
+  })
 
   expect(result.totalDocs).toBe(result.docs.length)
 
@@ -383,7 +389,6 @@ test.suite('Blocks fields sharing a table', { config: './config.ts' }, () => {
             { [`blocksBelow.target.${path}`]: { equals: below } },
           ],
         }),
-        path,
       ).resolves.toEqual(['match'])
     }
   })
