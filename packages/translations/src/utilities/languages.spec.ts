@@ -61,6 +61,7 @@ describe('extractHeaderLanguage', () => {
     // q=0 means "not acceptable", for exact and base-tag matches alike
     expect(extractHeaderLanguage('fr;q=0,de')).toBe('de')
     expect(extractHeaderLanguage('fr-BE;q=0,de')).toBe('de')
+    expect(extractHeaderLanguage('fr-BE;q=0', ['fr'])).toBeUndefined()
     expect(extractHeaderLanguage('fr;q=0.0')).toBeUndefined()
     expect(extractHeaderLanguage('am-ET;q=0,fr', ['en', 'fr'])).toBe('fr')
     // Positive-quality preferences still match as before
