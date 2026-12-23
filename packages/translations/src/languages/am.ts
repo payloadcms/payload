@@ -324,7 +324,7 @@ export const amTranslations: DefaultTranslationsObject = {
     creating: 'በመፍጠር ላይ',
     creatingNewLabel: 'አዲስ {{label}} በመፍጠር ላይ',
     currentlyEditing:
-      'ይህን ሰነድ በአሁኑ ጊዜ በማርትዕ ላይ ነው። እርስዎ ከተቆጣጠሩ፣ ማርትዕ መቀጠል አይችሉም፣ ያልተቀመጡ ለውጦችንም ሊያጡ ይችላሉ።',
+      'ይህን ሰነድ በአሁኑ ጊዜ በማርትዕ ላይ ነው። እርስዎ ከተቆጣጠሩ፣ እነሱ ማርትዕ መቀጠል አይችሉም፣ ያልተቀመጡ ለውጦችንም ሊያጡ ይችላሉ።',
     custom: 'ብጁ',
     dark: 'ጨለማ',
     dashboard: 'ዳሽቦርድ',
