@@ -9,7 +9,7 @@ import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
 import { slugify as defaultSlugify } from '../../../utilities/slugify.js'
 import { consumeSlugDuplicateFallback } from './duplicateContext.js'
 import { getSlugFallbackValue } from './getSlugFallbackValue.js'
-import { getSlugScope } from './getSlugScope.js'
+import { getSlugScope, slugScopeHasChanged } from './getSlugScope.js'
 import { hasValue } from './hasValue.js'
 
 type Args = {
@@ -55,9 +55,18 @@ export const generateSlug =
     // to the locale being written.
     const locale = localized ? (req.locale ?? undefined) : undefined
 
-    const where = collection
-      ? getSlugScope({ collection, data, field: name, originalDoc, unique })
-      : undefined
+    const getWhere = () =>
+      collection
+        ? getSlugScope({
+            collection,
+            data,
+            field: name,
+            originalDoc,
+            overrideAccess,
+            req,
+            unique,
+          })
+        : undefined
 
     // A duplicated document:
     //  - Takes a fresh `<singular>-<N>` fallback — not the original's slug, not a source-derived one
@@ -70,7 +79,7 @@ export const generateSlug =
         overrideAccess,
         req,
         slugify,
-        where,
+        where: await getWhere(),
       })
     }
 
@@ -79,47 +88,53 @@ export const generateSlug =
     const storedSlugHasValue = hasValue(storedSlug)
 
     // Explicit value from the client wins — normalized through the field's slugify.
-    // It must be unique: reject a collision rather than silently changing it,
-    // only generated values are automatically deduped.
     // A value that slugifies to nothing (e.g. "!!!") isn't a usable slug,
     // so fall through to the source/fallback rather than store an empty one.
-    if (hasValue(value)) {
-      const slugified = await slugify(value)
-
-      if (hasValue(slugified)) {
-        // Unchanged from what's stored — already unique, so skip the collision query. Autosave
-        // resends the current slug on every tick; without this each tick runs a needless read.
-        if (slugified === storedSlug) {
-          return storedSlug
-        }
-
-        if (
-          collection &&
-          (await fieldValueExists({
-            id: originalDoc?.id,
-            collection: collection.slug,
-            draftsEnabled: hasDraftsEnabled(collection),
-            field: name,
-            locale,
-            overrideAccess,
-            req,
-            value: slugified,
-            where,
-          }))
-        ) {
-          throw new ValidationError(
-            { errors: [{ message: req.t('error:valueMustBeUnique'), path: name }] },
-            req.t,
-          )
-        }
-
-        return slugified
-      }
-    }
+    let slug = hasValue(value) ? await slugify(value) : undefined
 
     // On update, preserve a slug that is already set — only fill it while empty.
-    if (operation !== 'create' && storedSlugHasValue) {
-      return storedSlug
+    if (!hasValue(slug) && operation !== 'create' && storedSlugHasValue) {
+      slug = storedSlug
+    }
+
+    if (hasValue(slug)) {
+      const isUnchanged = slug === storedSlug
+      const where =
+        isUnchanged &&
+        !(collection && slugScopeHasChanged({ collection, data, field: name, originalDoc, unique }))
+          ? undefined
+          : await getWhere()
+
+      // Unchanged from what's stored — already unique, so skip the collision query, unless the
+      // document moves to another scope that is certain. Autosave resends the current slug on every
+      // tick; without this each tick runs a needless read.
+      if (isUnchanged && !where) {
+        return storedSlug
+      }
+
+      // It must be unique: reject a collision rather than silently changing it,
+      // only generated values are automatically deduped.
+      if (
+        collection &&
+        (await fieldValueExists({
+          id: originalDoc?.id,
+          collection: collection.slug,
+          draftsEnabled: hasDraftsEnabled(collection),
+          field: name,
+          locale,
+          overrideAccess,
+          req,
+          value: slug,
+          where,
+        }))
+      ) {
+        throw new ValidationError(
+          { errors: [{ message: req.t('error:valueMustBeUnique'), path: name }] },
+          req.t,
+        )
+      }
+
+      return slug
     }
 
     // Derive an empty slug from its source, when present.
@@ -142,7 +157,7 @@ export const generateSlug =
         overrideAccess,
         req,
         value: derived as string,
-        where,
+        where: await getWhere(),
       })
     }
 
@@ -162,6 +177,6 @@ export const generateSlug =
       overrideAccess,
       req,
       slugify,
-      where,
+      where: await getWhere(),
     })
   }

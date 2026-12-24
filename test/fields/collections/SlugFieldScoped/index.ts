@@ -6,7 +6,11 @@ export const SlugFieldScoped: CollectionConfig = {
   slug: slugFieldScopedSlug,
   fields: [
     { name: 'title', type: 'text' },
-    { name: 'tenant', type: 'text' },
+    {
+      name: 'tenant',
+      type: 'text',
+      access: { read: ({ req }) => !req.context.hideTenant },
+    },
     { name: 'slug', type: 'slug', unique: false, useAsSlug: 'title' },
     { name: 'localizedTenant', type: 'text', localized: true },
     {
@@ -16,10 +20,17 @@ export const SlugFieldScoped: CollectionConfig = {
       unique: false,
       useAsSlug: 'title',
     },
+    {
+      name: 'hookedTenant',
+      type: 'text',
+      hooks: { beforeChange: [({ req, value }) => req.context.hookedTenant ?? value] },
+    },
+    { name: 'hookedSlug', type: 'slug', unique: false, useAsSlug: 'title' },
   ],
   indexes: [
     { fields: ['tenant', 'slug'], unique: true },
     { fields: ['localizedTenant', 'localizedSlug'], unique: true },
+    { fields: ['hookedTenant', 'hookedSlug'], unique: true },
   ],
   versions: false,
 }

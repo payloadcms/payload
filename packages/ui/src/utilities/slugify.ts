@@ -84,10 +84,13 @@ export const slugifyHandler: ServerFunction<
   // The current doc is excluded so a regenerate can reuse its own value rather than bump past it.
   const excludeId = typeof id === 'string' || typeof id === 'number' ? id : undefined
 
-  const where = getSlugScope({
+  const where = await getSlugScope({
     collection: collectionConfig,
     data,
     field: field.name,
+    isFormData: true,
+    overrideAccess: false,
+    req,
     unique: field.unique,
   })
 

@@ -1036,6 +1036,81 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
 
       expect(await slugifyHandler({ ...args, data: { tenant: 'b' } })).toBe('local-seo')
       expect(await slugifyHandler({ ...args, data: { tenant: 'a' } })).toBe('local-seo-1')
+
+      // The scope is unknown when the form leaves the tenant out.
+      expect(await slugifyHandler({ ...args, data: {} })).toBe('local-seo-1')
+
+      // The result must not tell which tenant has the slug to a user who can't read the tenant.
+      req.context.hideTenant = true
+      expect(await slugifyHandler({ ...args, data: { tenant: 'b' } })).toBe('local-seo-1')
+    })
+
+    test('should check the whole collection when the user cannot read the tenant', async ({
+      payload,
+    }) => {
+      const doc = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(doc.id)
+
+      const req = await createPayloadRequest({ payload, user: user.user })
+      req.context.hideTenant = true
+      const args = { collection, overrideAccess: false, req } as const
+
+      const free = await payload.create({ ...args, data: { tenant: 'b', title: 'Other' } })
+      created.push(free.id)
+      const taken = await payload.create({ ...args, data: { tenant: 'b', title: 'Local SEO' } })
+      created.push(taken.id)
+
+      expect(free.slug).toBe('other')
+      expect(taken.slug).toBe('local-seo-1')
+    })
+
+    test('should check the whole collection when a hook can change the tenant', async ({
+      payload,
+    }) => {
+      // The hook puts both documents in tenant `a`, whatever the data says.
+      const args = { collection, context: { hookedTenant: 'a' }, overrideAccess: true } as const
+
+      const doc = await payload.create({
+        ...args,
+        data: { hookedSlug: 'shared', hookedTenant: 'b', title: 'First' },
+      })
+      created.push(doc.id)
+      expect(doc).toMatchObject({ hookedSlug: 'shared', hookedTenant: 'a' })
+
+      const error = await payload
+        .create({ ...args, data: { hookedSlug: 'shared', hookedTenant: 'c', title: 'Second' } })
+        .catch((err) => err)
+      expect(error.data.errors).toMatchObject([{ path: 'hookedSlug' }])
+    })
+
+    test('should check an unchanged slug when the document moves to another tenant', async ({
+      payload,
+    }) => {
+      const ids: (number | string)[] = []
+
+      for (const tenant of ['a', 'b']) {
+        const doc = await payload.create({
+          collection,
+          data: { slug: 'shared', tenant, title: tenant },
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        ids.push(doc.id)
+      }
+
+      const args = { collection, id: ids[1]!, overrideAccess: true } as const
+
+      for (const data of [{ tenant: 'a' }, { slug: 'shared', tenant: 'a' }]) {
+        const error = await payload.update({ ...args, data }).catch((err) => err)
+        expect(error.data.errors).toMatchObject([{ path: 'slug' }])
+      }
+
+      const moved = await payload.update({ ...args, data: { tenant: 'c' } })
+      expect(moved).toMatchObject({ slug: 'shared', tenant: 'c' })
     })
   })
 

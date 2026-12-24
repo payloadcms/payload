@@ -82,11 +82,13 @@ export const fillEmptyLocalizedSlugs = async ({
 
       const derived = sourceForLocale ? await slugify(sourceForLocale) : undefined
 
-      const where = getSlugScope({
+      const where = await getSlugScope({
         collection,
         data,
         dataLocale: locale,
         field: field.name,
+        overrideAccess,
+        req,
         unique: field.unique,
       })
 
