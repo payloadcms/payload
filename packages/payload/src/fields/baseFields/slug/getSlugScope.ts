@@ -141,6 +141,12 @@ export const getSlugScope = async ({
   return where
 }
 
-/** Whether the document moves to another scope, e.g. another tenant, where its slug can be taken. */
+/**
+ * Whether the document moves to another scope, e.g. another tenant, where its slug can be taken. An
+ * index with `requireExists` decides that itself, since it may not cover the document.
+ */
 export const slugScopeHasChanged = ({ data, ...args }: ScopeArgs): boolean =>
-  !isDeepStrictEqual(buildWhere(getScopes({ ...args, data })), buildWhere(getScopes(args)))
+  !args.collection.sanitizedIndexes.some(
+    ({ fields, requireExists }) =>
+      requireExists?.length && fields.some(({ path }) => path === args.field),
+  ) && !isDeepStrictEqual(buildWhere(getScopes({ ...args, data })), buildWhere(getScopes(args)))

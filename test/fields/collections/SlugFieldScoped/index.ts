@@ -37,11 +37,19 @@ export const SlugFieldScoped: CollectionConfig = {
       hooks: { beforeChange: [({ req, value }) => req.context.hookedTenant ?? value] },
     },
     { name: 'hookedSlug', type: 'slug', unique: false, useAsSlug: 'title' },
+    { name: 'partialTenant', type: 'text' },
+    { name: 'partialMarker', type: 'text' },
+    { name: 'partialSlug', type: 'slug', unique: false, useAsSlug: 'title' },
   ],
   indexes: [
     { fields: ['tenant', 'slug'], unique: true },
     { fields: ['localizedTenant', 'localizedSlug'], unique: true },
     { fields: ['hookedTenant', 'hookedSlug'], unique: true },
+    {
+      fields: ['partialTenant', 'partialSlug'],
+      requireExists: ['partialMarker'],
+      unique: true,
+    },
   ],
   versions: false,
 }

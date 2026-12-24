@@ -2350,6 +2350,9 @@ export interface SlugFieldScoped {
   localizedSlug: string;
   hookedTenant?: string | null;
   hookedSlug: string;
+  partialTenant?: string | null;
+  partialMarker?: string | null;
+  partialSlug: string;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -4562,6 +4565,9 @@ export interface SlugFieldScopedSelect<T extends boolean = true> {
   localizedSlug?: T;
   hookedTenant?: T;
   hookedSlug?: T;
+  partialTenant?: T;
+  partialMarker?: T;
+  partialSlug?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

@@ -1132,6 +1132,34 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       const moved = await payload.update({ ...args, data: { tenant: 'c' } })
       expect(moved).toMatchObject({ slug: 'shared', tenant: 'c' })
     })
+
+    // Only MongoDB supports `requireExists`.
+    test.options(
+      'should let a partial index decide when the document moves to another tenant',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const ids: (number | string)[] = []
+
+        for (const partialTenant of ['a', 'b']) {
+          const doc = await payload.create({
+            collection,
+            data: { partialSlug: 'shared', partialTenant, title: partialTenant },
+            overrideAccess: true,
+          })
+          created.push(doc.id)
+          ids.push(doc.id)
+        }
+
+        // Neither document has the marker, so the index doesn't cover them.
+        const moved = await payload.update({
+          collection,
+          id: ids[1]!,
+          data: { partialTenant: 'a' },
+          overrideAccess: true,
+        })
+        expect(moved).toMatchObject({ partialSlug: 'shared', partialTenant: 'a' })
+      },
+    )
   })
 
   test.describe('slug field read access', () => {
