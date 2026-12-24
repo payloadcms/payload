@@ -1120,6 +1120,13 @@ export interface Group {
   };
   groupLocalized?: {
     title?: string | null;
+    links?:
+      | {
+          tags?: string[] | null;
+          posts?: (string | LocalizedPost)[] | null;
+          id?: string | null;
+        }[]
+      | null;
   };
   group?: {
     title?: string | null;
@@ -2253,6 +2260,13 @@ export interface GroupsSelect<T extends boolean = true> {
     | T
     | {
         title?: T;
+        links?:
+          | T
+          | {
+              tags?: T;
+              posts?: T;
+              id?: T;
+            };
       };
   group?:
     | T
