@@ -470,7 +470,13 @@ export const updateOperation = async <
           showHiddenFields: showHiddenFields!,
           unpublishAllLocales,
         } as const
-        const write = () => updateDocument(updateArgs)
+        // Upload transformers and cloud staging run before this and can roll back the shared
+        // transaction, in which case `updateDocument` would snapshot no transaction at all.
+        const write = async () => {
+          await assertSharedTransactionActive(documentReq)
+
+          return updateDocument(updateArgs)
+        }
         let updatedDoc = collectionConfig.upload.fileOperations
           ? await runCloudFileUpdate({
               id,

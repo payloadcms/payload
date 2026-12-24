@@ -19,6 +19,7 @@ const createHarness = ({
   beforeDelete,
   beforeOperation,
   transactional = true,
+  withLocks = false,
 }: {
   afterChange?: NonNullable<NonNullable<Collection['config']['hooks']>['afterChange']>
   afterDelete?: NonNullable<NonNullable<Collection['config']['hooks']>['afterDelete']>
@@ -26,6 +27,7 @@ const createHarness = ({
   beforeDelete?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeDelete']>
   beforeOperation?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeOperation']>
   transactional?: boolean
+  withLocks?: boolean
 } = {}) => {
   let txCounter = 0
   const sessions: Record<string, { db: { name: string } }> = {}
@@ -104,7 +106,7 @@ const createHarness = ({
       beforeOperation: beforeOperation ?? [],
       beforeValidate: [],
     },
-    lockDocuments: false,
+    lockDocuments: withLocks,
     timestamps: false,
     trash: false,
     upload: false,
@@ -119,6 +121,7 @@ const createHarness = ({
   const payload = {
     collections: {
       posts: collection,
+      ...(withLocks ? { 'payload-locked-documents': {} } : {}),
     },
     config: {
       collections: [collectionConfig],
@@ -266,6 +269,65 @@ describe('bulk operations with rolled-back shared transaction', () => {
       // doc-a wrote inside tx-1 (which was rolled back); doc-b never ran at all
       expect(updatedCalls).toEqual([{ id: 'doc-a', transactionID: 'tx-1' }])
       expect(rollbackTransaction).toHaveBeenCalledWith('tx-1')
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run the next beforeChange hook after one swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      const { commitTransaction, collection, req, updatedCalls } = createHarness({
+        beforeChange: [
+          async ({ data, req: hookReq }) => {
+            await killTransaction(hookReq)
+            return data
+          },
+          async ({ data, originalDoc }) => {
+            laterHookCalls.push(String(originalDoc.id))
+            return data
+          },
+        ],
+      })
+
+      await expect(
+        updateOperation({
+          collection,
+          data: { title: 'updated' },
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1 is no longer active.')
+
+      expect(laterHookCalls).toEqual([])
+      expect(updatedCalls).toEqual([])
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run the next afterChange hook after one swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      const { commitTransaction, collection, req } = createHarness({
+        afterChange: [
+          async ({ doc, req: hookReq }) => {
+            await killTransaction(hookReq)
+            return doc
+          },
+          async ({ doc }) => {
+            laterHookCalls.push(String(doc.id))
+            return doc
+          },
+        ],
+      })
+
+      await expect(
+        updateOperation({
+          collection,
+          data: { title: 'updated' },
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1 is no longer active.')
+
+      expect(laterHookCalls).toEqual([])
       expect(commitTransaction).not.toHaveBeenCalled()
     })
 
@@ -567,6 +629,84 @@ describe('bulk operations with rolled-back shared transaction', () => {
       expect(deleteMany).toHaveBeenCalledTimes(1)
       expect(rollbackTransaction).toHaveBeenCalledWith('tx-1')
       expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run the next beforeDelete hook after one swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      const { collection, commitTransaction, deleteMany, req } = createHarness({
+        beforeDelete: [
+          async ({ req: hookReq }) => {
+            await killTransaction(hookReq)
+          },
+          async ({ id }) => {
+            laterHookCalls.push(String(id))
+          },
+        ],
+      })
+
+      await expect(
+        deleteOperation({
+          collection,
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1 was rolled back before the bulk delete completed.')
+
+      expect(laterHookCalls).toEqual([])
+      expect(deleteMany).not.toHaveBeenCalled()
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run the next afterDelete hook after one swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      const { collection, commitTransaction, req } = createHarness({
+        afterDelete: [
+          async ({ doc, req: hookReq }) => {
+            await killTransaction(hookReq)
+            return doc
+          },
+          async ({ doc }) => {
+            laterHookCalls.push(String(doc.id))
+            return doc
+          },
+        ],
+      })
+
+      await expect(
+        deleteOperation({
+          collection,
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1 was rolled back before the bulk delete completed.')
+
+      expect(laterHookCalls).toEqual([])
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not delete document locks when beforeOperation killed the transaction', async () => {
+      const { collection, deleteMany, req } = createHarness({
+        beforeOperation: [
+          async ({ args, req: hookReq }) => {
+            await killTransaction(hookReq)
+            return args
+          },
+        ],
+        withLocks: true,
+      })
+
+      await expect(
+        deleteOperation({
+          collection,
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1 was rolled back before the bulk delete completed.')
+
+      expect(deleteMany).not.toHaveBeenCalled()
     })
 
     it('rolls back only the owned transaction and preserves a replacement transactionID set by a hook', async () => {

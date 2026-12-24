@@ -246,10 +246,10 @@ export const deleteOperation = async <
             overrideLock,
             req,
           })
+
+          await assertSharedTransactionActive(req)
         }
       }
-
-      await assertSharedTransactionActive(req)
 
       if (collectionConfig.upload) {
         deletedFilesByID.set(doc.id, [
@@ -324,6 +324,8 @@ export const deleteOperation = async <
               doc: result,
               req,
             })) || result
+
+          await assertSharedTransactionActive(req)
         }
       }
 
@@ -447,6 +449,8 @@ export const deleteOperation = async <
         unlocked.push({ doc, index })
       })
 
+      await assertSharedTransactionActive(req)
+
       await deleteDocumentLocks({
         collectionSlug: collectionConfig.slug,
         ids: unlocked.map(({ doc }) => doc.id),
@@ -454,8 +458,6 @@ export const deleteOperation = async <
       })
 
       const deletable: { doc: Doc; index: number }[] = []
-
-      await assertSharedTransactionActive(req)
 
       if (hasSharedTransaction) {
         for (const entry of unlocked) {

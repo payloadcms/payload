@@ -118,6 +118,13 @@ export const updateDocument = async <
   unpublishAllLocales: unpublishAllLocalesArg,
 }: SharedUpdateDocumentArgs<TSlug>): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   const transactionSnapshot = await getTransactionSnapshot(req)
+  // A hook can swallow a nested failure that rolled back the transaction; stop before the next
+  // hook writes through `req` outside of it.
+  const assertTransactionActive = async () => {
+    if (!(await isTransactionActive({ ...transactionSnapshot, req }))) {
+      throw new Error(`Transaction ${transactionSnapshot.transactionID} is no longer active.`)
+    }
+  }
   const nextFileData =
     collectionConfig.upload && shouldManageLocalFiles && !collectionConfig.upload.fileOperations
       ? deepCopyObjectSimple(data)
@@ -272,6 +279,8 @@ export const updateDocument = async <
           originalDoc: publicationHookDoc,
           req,
         })) || data
+
+      await assertTransactionActive()
     }
   }
 
@@ -293,6 +302,8 @@ export const updateDocument = async <
           overrideLock,
           req,
         })) || data
+
+      await assertTransactionActive()
     }
   }
 
@@ -331,6 +342,8 @@ export const updateDocument = async <
       statusFieldValue = processedData._status
     },
   })
+
+  await assertTransactionActive()
 
   const shouldApplyAllLocalesStatusChange = canApplyAllLocalesStatusChange({
     canUpdateStatus: statusFieldAccess,
@@ -439,9 +452,7 @@ export const updateDocument = async <
   }
 
   // Abort before file mutations or DB writes if a hook rolled back the active transaction.
-  if (!(await isTransactionActive({ ...transactionSnapshot, req }))) {
-    throw new Error(`Transaction ${transactionSnapshot.transactionID} is no longer active.`)
-  }
+  await assertTransactionActive()
 
   // File deletion and writes must occur after the final publish validation. Validation failures
   // leave both the persisted upload and local files untouched.
@@ -601,6 +612,8 @@ export const updateDocument = async <
 
     if (collectionConfig.hooks?.afterChange?.length) {
       for (const hook of collectionConfig.hooks.afterChange) {
+        await assertTransactionActive()
+
         result =
           (await hook({
             collection: collectionConfig,
