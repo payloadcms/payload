@@ -191,7 +191,11 @@ type ConnectArgs = {
 
 export type Connect = (args?: ConnectArgs) => Promise<void>
 
-export type Destroy = () => Promise<void>
+type DestroyArgs = {
+  hotReload?: boolean
+}
+
+export type Destroy = (args?: DestroyArgs) => Promise<void>
 
 export type BatchProcessingOperation =
   | {
