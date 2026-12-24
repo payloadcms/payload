@@ -7,6 +7,7 @@ import type {
   SelectType,
   TransformCollectionWithSelect,
 } from '../../types/index.js'
+import type { TransactionSnapshot } from '../../utilities/initTransaction.js'
 import type {
   Collection,
   RequiredDataFromCollectionSlug,
@@ -39,8 +40,8 @@ import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
-import { initTransaction } from '../../utilities/initTransaction.js'
-import { killTransaction } from '../../utilities/killTransaction.js'
+import { getTransactionSnapshot, initTransaction } from '../../utilities/initTransaction.js'
+import { killOwnedTransaction } from '../../utilities/killTransaction.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
 import {
@@ -89,8 +90,15 @@ export const updateByIDOperation = async <
 
   assertNoValidationWrite(args.req)
 
+  // A hook can replace the request's transaction; cleanup must only roll back the original one.
+  let operationTransaction: TransactionSnapshot = {
+    hadSession: false,
+    transactionID: undefined,
+  }
+
   try {
     const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
+    operationTransaction = await getTransactionSnapshot(args.req)
 
     if (args.collection.config.upload && !args.overrideAccess) {
       const { objectKey, prefix } = getUploadDestination({ data: args.data, file: args.req.file })
@@ -408,7 +416,7 @@ export const updateByIDOperation = async <
     }).catch((unlinkError) => {
       args.req.payload.logger.error({ err: unlinkError, msg: 'Failed to remove temp file' })
     })
-    await killTransaction(args.req)
+    await killOwnedTransaction({ ...operationTransaction, req: args.req })
     if (hasFileOperationScope) {
       await abortFileOperationScope({ req: args.req })
     }
