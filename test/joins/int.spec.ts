@@ -148,6 +148,28 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
     expect(categoryWithPosts.group.relatedPosts.docs[0].title).toStrictEqual('test 9')
   })
 
+  test('should return every document once across join pages', async ({ payload }) => {
+    const getTitles = async (query: { limit: number; page?: number }) => {
+      const { relatedPosts } = await payload.findByID({
+        id: category.id,
+        collection: categoriesSlug,
+        joins: { relatedPosts: { ...query, sort: 'title' } },
+        overrideAccess: true,
+      })
+
+      return relatedPosts.docs.map(({ title }) => title)
+    }
+
+    const titles = []
+
+    for (const page of [1, 2, 3, 4]) {
+      titles.push(...(await getTitles({ limit: 4, page })))
+    }
+
+    expect(titles).toHaveLength(15)
+    expect(titles).toEqual(await getTitles({ limit: 0 }))
+  })
+
   test('should not populate joins if not selected', async ({ payload }) => {
     const categoryWithPosts = await payload.findByID({
       id: category.id,
@@ -1379,6 +1401,43 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       expect(pageWithLimit.data.Categories.docs[0].relatedPosts.docs[1].id).toStrictEqual(
         unlimited.data.Categories.docs[0].relatedPosts.docs[3].id,
       )
+    })
+
+    test('should return every document once across GraphQL join pages', async ({ restClient }) => {
+      const getJoin = async (args: string) => {
+        const query = `query {
+          Category(id: ${categoryID}) {
+            relatedPosts(sort: "title", ${args}) {
+              docs {
+                title
+              }
+              hasNextPage
+              totalDocs
+            }
+          }
+        }`
+
+        const { data } = await restClient
+          .GRAPHQL_POST({ body: JSON.stringify({ query }) })
+          .then((res) => res.json())
+
+        return data.Category.relatedPosts
+      }
+
+      const all = await getJoin('limit: 0')
+      expect(all.docs).toHaveLength(15)
+
+      for (const count of [false, true]) {
+        const pages = []
+
+        for (const page of [1, 2, 3, 4]) {
+          pages.push(await getJoin(`limit: 4, page: ${page}, count: ${count}`))
+        }
+
+        expect(pages.flatMap(({ docs }) => docs)).toEqual(all.docs)
+        expect(pages.map(({ hasNextPage }) => hasNextPage)).toEqual([true, true, true, false])
+        expect(pages.map(({ totalDocs }) => totalDocs)).toEqual(Array(4).fill(count ? 15 : null))
+      }
     })
 
     test('should have simple paginate with page for joins polymorphic', async ({ restClient }) => {
