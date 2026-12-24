@@ -65,6 +65,7 @@ import {
   autosaveWithDraftButtonGlobal,
   autosaveWithDraftButtonSlug,
   autosaveWithDraftValidateSlug,
+  autosaveWithoutLocalizationGlobalSlug,
   autosaveWithVirtualSlug,
   customIDSlug,
   diffCollectionSlug,
@@ -1794,6 +1795,112 @@ describe('Versions', () => {
       }).toPass({ timeout: POLL_TOPASS_TIMEOUT })
     })
 
+    describe('file comparison', () => {
+      const fileComparison = '.version-file-comparison'
+
+      async function createDocWithTwoVersions({ newFilePath }: { newFilePath?: string }) {
+        const publishedDoc = await payload.create({
+          collection: draftWithUploadCollectionSlug,
+          data: { _status: 'published', alt: 'Original image' },
+          filePath: path.resolve(dirname, './image.jpg'),
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: publishedDoc.id,
+          collection: draftWithUploadCollectionSlug,
+          data: { alt: 'Updated image' },
+          draft: true,
+          filePath: newFilePath,
+          overrideAccess: true,
+        })
+
+        const { docs: versions } = await payload.findVersions({
+          collection: draftWithUploadCollectionSlug,
+          depth: 0,
+          limit: 2,
+          overrideAccess: true,
+          sort: '-updatedAt',
+          where: { parent: { equals: publishedDoc.id } },
+        })
+
+        return {
+          newVersion: versions[0]!,
+          oldVersion: versions[1]!,
+          publishedDoc,
+        }
+      }
+
+      test('should show the previous and current file above the field diffs', async ({}, testInfo) => {
+        const { newVersion, oldVersion, publishedDoc } = await createDocWithTwoVersions({
+          newFilePath: path.resolve(dirname, './image.png'),
+        })
+
+        // File versioning stores each version's file under its own name, so read the names from
+        // the versions rather than from the document.
+        const oldFilename = oldVersion.version.filename!
+        const newFilename = newVersion.version.filename!
+
+        expect(oldFilename).not.toBe(newFilename)
+
+        await _navigateToDiffVersionView({
+          adminRoute,
+          collectionSlug: draftWithUploadCollectionSlug,
+          docID: publishedDoc.id,
+          page,
+          serverURL,
+          versionID: newVersion.id,
+        })
+
+        const comparison = page.locator(fileComparison)
+        const fileFrom = comparison.locator('.version-file-comparison__side--from')
+        const fileTo = comparison.locator('.version-file-comparison__side--to')
+
+        await expect(page.locator('.view-version__diff-wrap > :first-child')).toHaveClass(
+          /version-file-comparison/,
+        )
+        await expect(fileFrom.locator('.file-meta__url a')).toHaveText(oldFilename)
+        await expect(fileTo.locator('.file-meta__url a')).toHaveText(newFilename)
+        await expect(fileFrom.locator('img')).toHaveAttribute(
+          'src',
+          new RegExp(`version=${oldVersion.id}`),
+        )
+        await expect(fileTo.locator('img')).toHaveAttribute(
+          'src',
+          new RegExp(`version=${newVersion.id}`),
+        )
+        await expect
+          .poll(() => fileFrom.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+          .toBeGreaterThan(0)
+        await expect
+          .poll(() => fileTo.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+          .toBeGreaterThan(0)
+
+        const scanResults = await runAxeScan({ include: [fileComparison], page, testInfo })
+
+        expect(scanResults.violations.length).toBe(0)
+      })
+
+      test('should hide the file comparison when the file did not change and only modified fields are shown', async () => {
+        const { newVersion, publishedDoc } = await createDocWithTwoVersions({})
+
+        await _navigateToDiffVersionView({
+          adminRoute,
+          collectionSlug: draftWithUploadCollectionSlug,
+          docID: publishedDoc.id,
+          page,
+          serverURL,
+          versionID: newVersion.id,
+        })
+
+        await expect(page.locator(fileComparison)).toHaveCount(0)
+
+        await page.locator('#modifiedOnly').uncheck()
+
+        await expect(page.locator(fileComparison)).toBeVisible()
+      })
+    })
+
     test('should create a draft when duplicating a published upload document', async () => {
       const publishedDoc = await payload.create({
         collection: draftWithUploadCollectionSlug,
@@ -1934,6 +2041,42 @@ describe('Versions', () => {
       await expect(titleField).toHaveValue('global title')
       await page.goto(url.global(autoSaveGlobalSlug))
       await expect(page.locator('#field-title')).toHaveValue('global title')
+    })
+
+    test('should show changed status and published actions after autosaving and reloading a global', async () => {
+      await payload.updateGlobal({
+        slug: autosaveWithoutLocalizationGlobalSlug,
+        data: { _status: 'published', title: 'published global' },
+      })
+
+      const url = new AdminUrlUtil(serverURL, autosaveWithoutLocalizationGlobalSlug)
+
+      await page.goto(url.global(autosaveWithoutLocalizationGlobalSlug))
+      await waitForFormReady(page)
+      await expect(page.locator('.doc-controls__status .status__value')).toHaveText('Published')
+
+      const autosaved = page.waitForResponse((response) => {
+        const responseURL = new URL(response.url())
+
+        return (
+          response.request().method() === 'POST' &&
+          responseURL.pathname.endsWith(`/globals/${autosaveWithoutLocalizationGlobalSlug}`) &&
+          responseURL.searchParams.get('autosave') === 'true' &&
+          response.ok()
+        )
+      })
+
+      await page.locator('#field-title').fill('autosaved draft')
+      await autosaved
+      await page.reload()
+
+      await expect(page.locator('#field-title')).toHaveValue('autosaved draft')
+      await expect(page.locator('.doc-controls__status .status__value')).toHaveText('Changed')
+      await expect(
+        page.getByRole('button', { name: 'Revert to published', exact: true }),
+      ).toBeVisible()
+      await openDocControls(page)
+      await expect(page.getByRole('menuitem', { name: 'Unpublish', exact: true })).toBeVisible()
     })
 
     test('globals — should hide publish button when access control prevents update', async () => {
@@ -2091,6 +2234,192 @@ describe('Versions', () => {
       autosaveURL = new AdminUrlUtil(serverURL, autosaveCollectionSlug)
     })
 
+    describe('scheduling time bounds in the selected timezone', () => {
+      test.use({ timezoneId: 'UTC' })
+
+      const createdIDs: Config['collections'][typeof draftCollectionSlug]['id'][] = []
+
+      test.afterEach(async () => {
+        for (const id of createdIDs) {
+          await payload.delete({ id, collection: draftCollectionSlug })
+        }
+        createdIDs.length = 0
+      })
+
+      test('should reopen the calendar at the selected scheduling month', async ({
+        page: clockPage,
+      }) => {
+        const post = await payload.create({
+          collection: draftCollectionSlug,
+          data: { description: 'selected scheduling month', title: 'selected scheduling month' },
+        })
+
+        createdIDs.push(post.id)
+        await clockPage.goto(
+          formatAdminURL({
+            adminRoute,
+            path: `/collections/${draftCollectionSlug}/${post.id}`,
+            serverURL,
+          }),
+        )
+        await waitForFormReady(clockPage)
+        // Keep TZDate's native prototype by loading it before installing the clock.
+        await clockPage.clock.setSystemTime(new Date('2030-01-15T12:02:00Z'))
+        await clockPage.locator('#schedule-publish-button').click()
+        await clockPage.locator('.timezone-picker .rs__control').click()
+        await getSelectMenu({ page: clockPage })
+          .locator('.rs__option', { hasText: 'Paris' })
+          .click()
+
+        const input = clockPage.locator('.date-time-picker input')
+        const calendar = clockPage.locator('.react-datepicker-popper')
+
+        await input.fill('Feb 20, 2030 2:00 PM')
+        await clockPage.keyboard.press('Enter')
+        await clockPage
+          .getByRole('heading', {
+            name: 'Schedule publish for selected scheduling month',
+            exact: true,
+          })
+          .click()
+        await expect(calendar).toBeHidden()
+        await input.click()
+        await expect(calendar.locator('.react-datepicker__month-select')).toHaveValue('1')
+        await expect(calendar.locator('.react-datepicker__year-select')).toHaveValue('2030')
+        await expect(
+          calendar.locator('.react-datepicker__day--020.react-datepicker__day--selected'),
+        ).toBeVisible()
+      })
+
+      for (const { day, futureTime, now, pastTime, timezone } of [
+        {
+          day: 15,
+          futureTime: '07:05',
+          now: '2030-01-15T12:02:00Z',
+          pastTime: '07:00',
+          timezone: 'Eastern Time',
+        },
+        {
+          day: 15,
+          futureTime: '13:05',
+          now: '2030-01-15T12:02:00Z',
+          pastTime: '13:00',
+          timezone: 'Paris',
+        },
+        {
+          day: 15,
+          futureTime: '19:05',
+          now: '2030-01-16T00:02:00Z',
+          pastTime: '19:00',
+          timezone: 'Eastern Time',
+        },
+        {
+          day: 16,
+          futureTime: '05:05',
+          now: '2030-01-15T20:02:00Z',
+          pastTime: '05:00',
+          timezone: 'Tokyo',
+        },
+      ]) {
+        test(`should use ${timezone} at ${now} for empty and selected-date time bounds`, async ({
+          page: clockPage,
+        }) => {
+          const post = await payload.create({
+            collection: draftCollectionSlug,
+            data: { description: 'timezone time bounds', title: 'timezone time bounds' },
+          })
+
+          createdIDs.push(post.id)
+          await clockPage.goto(
+            formatAdminURL({
+              adminRoute,
+              path: `/collections/${draftCollectionSlug}/${post.id}`,
+              serverURL,
+            }),
+          )
+          await waitForFormReady(clockPage)
+          // Load the date library before replacing Date so TZDate keeps its native prototype.
+          await clockPage.clock.setSystemTime(new Date(now))
+          await clockPage.locator('#schedule-publish-button').click()
+          await clockPage.locator('.timezone-picker .rs__control').click()
+          await getSelectMenu({ page: clockPage })
+            .locator('.rs__option', { hasText: timezone })
+            .click()
+
+          const input = clockPage.locator('.date-time-picker input')
+          const pastSlot = clockPage
+            .locator('.react-datepicker__time-list-item')
+            .filter({ hasText: new RegExp(`^${pastTime}$`) })
+          const futureSlot = clockPage
+            .locator('.react-datepicker__time-list-item')
+            .filter({ hasText: new RegExp(`^${futureTime}$`) })
+
+          await input.click()
+          await expect(input).toHaveValue('')
+          const selectedDay = clockPage.locator(
+            `.react-datepicker__day--${String(day).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+          )
+          const previousDay = clockPage.locator(
+            `.react-datepicker__day--${String(day - 1).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+          )
+
+          await expect(selectedDay).toHaveClass(/react-datepicker__day--keyboard-selected/)
+          await expect(previousDay).toHaveClass(/react-datepicker__day--disabled/)
+          await expect(pastSlot).toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await expect(futureSlot).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await selectedDay.click()
+          await expect(input).not.toHaveValue('')
+          await input.click()
+          await expect(pastSlot).toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await expect(futureSlot).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+          await clockPage
+            .locator(
+              `.react-datepicker__day--${String(day + 1).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`,
+            )
+            .click()
+          await input.click()
+          await expect(
+            clockPage.locator('.react-datepicker__time-list-item').filter({ hasText: /^08:00$/ }),
+          ).not.toHaveClass(/react-datepicker__time-list-item--disabled/)
+        })
+      }
+    })
+
+    test('should keep a duplicate scheduled event as an error without clearing the date', async () => {
+      await page.goto(url.create)
+      await page.locator('#field-title').fill('duplicate scheduled event')
+      await page.locator('#field-description').fill('duplicate scheduled event description')
+      await saveDocAndAssert(page)
+      await page.locator('#schedule-publish-button').click()
+
+      const input = page.locator('.date-time-picker input')
+      const rows = page.locator('.schedule-publish__upcoming tbody tr')
+      const saveButton = page.locator('#scheduled-publish-save')
+
+      await input.fill('Feb 21, 2050 12:00 AM')
+      await page.keyboard.press('Enter')
+      await saveButton.click()
+      await expect(rows).toHaveCount(1)
+      await expect(input).toHaveValue('')
+      await input.fill('Feb 21, 2050 12:00 AM')
+      await page.keyboard.press('Enter')
+      const selectedDate = await input.inputValue()
+
+      await saveButton.click()
+      await expect(
+        page.getByText(
+          'This event is already scheduled for this time. Choose a different time or delete the existing event.',
+          { exact: true },
+        ),
+      ).toBeVisible()
+      await expect(input).toHaveValue(selectedDate)
+      await expect(saveButton).toBeEnabled()
+      await expect(rows).toHaveCount(1)
+
+      await page.locator('.cell-delete .btn').click()
+      await expect(rows).toHaveCount(0)
+    })
+
     test('should schedule publish', async () => {
       await page.goto(url.create)
       await page.locator('#field-title').fill('scheduled publish')
@@ -2100,11 +2429,13 @@ describe('Versions', () => {
       await expect(page.locator('#schedule-publish-button')).toBeHidden()
 
       // save draft then try to schedule publish
-      await saveDocAndAssert(page)
+      await saveDocAndAssert(page, '#action-save-draft')
+      await page.reload()
       await page.locator('#schedule-publish-button').click()
 
       // drawer should open
       await expect(page.locator('.drawer__header')).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Published', exact: true })).toBeChecked()
       // nothing in scheduled
       await expect(page.locator('.drawer__content')).toContainText('No upcoming events scheduled.')
 
@@ -2121,6 +2452,18 @@ describe('Versions', () => {
       await expect(
         page.locator('.payload-toast-item:has-text("Deleted successfully.")'),
       ).toBeVisible()
+    })
+
+    test('should default to publish when scheduling a published document', async () => {
+      await page.goto(url.create)
+      await page.locator('#field-title').fill('scheduled publish')
+      await page.locator('#field-description').fill('scheduled publish description')
+      await saveDocAndAssert(page)
+      await page.reload()
+      await page.locator('#schedule-publish-button').click()
+
+      await expect(page.locator('.drawer__header')).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Published', exact: true })).toBeChecked()
     })
 
     test('schedule publish config is respected', async () => {
@@ -3037,7 +3380,10 @@ describe('Versions', () => {
 
       const textInArray = page.locator('[data-field-path="array.0.textInArray"]')
 
-      await expect(textInArray.locator('.html-diff__diff-old')).toHaveText('textInArray')
+      await expectDiffContent({
+        locator: textInArray.locator('.html-diff__diff-old'),
+        text: 'textInArray',
+      })
       await expect(textInArray.locator('.html-diff__diff-new')).toHaveText('textInArray2')
     })
 
@@ -3048,7 +3394,10 @@ describe('Versions', () => {
         .locator('[data-field-path="arrayLocalized"][data-locale="en"]')
         .locator('[data-field-path="arrayLocalized.0.textInArrayLocalized"]')
 
-      await expect(textInArray.locator('.html-diff__diff-old')).toHaveText('textInArrayLocalized')
+      await expectDiffContent({
+        locator: textInArray.locator('.html-diff__diff-old'),
+        text: 'textInArrayLocalized',
+      })
       await expect(textInArray.locator('.html-diff__diff-new')).toHaveText('textInArrayLocalized2')
     })
 
@@ -3069,7 +3418,10 @@ describe('Versions', () => {
 
       const textInBlock = page.locator('[data-field-path="blocks.0.textInBlock"]')
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText('textInBlock')
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText('textInBlock2')
     })
 
@@ -3080,9 +3432,10 @@ describe('Versions', () => {
         '[data-field-path="blocks.1.textInCollapsibleInCollapsibleBlock"]',
       )
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText(
-        'textInCollapsibleInCollapsibleBlock',
-      )
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInCollapsibleInCollapsibleBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInCollapsibleInCollapsibleBlock2',
       )
@@ -3093,9 +3446,10 @@ describe('Versions', () => {
 
       const textInBlock = page.locator('[data-field-path="blocks.1.textInRowInCollapsibleBlock"]')
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText(
-        'textInRowInCollapsibleBlock',
-      )
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInRowInCollapsibleBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInRowInCollapsibleBlock2',
       )
@@ -3172,7 +3526,10 @@ describe('Versions', () => {
         '[data-field-path="blocks.2.namedTab1InBlock.textInNamedTab1InBlock"]',
       )
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText('textInNamedTab1InBlock')
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInNamedTab1InBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInNamedTab1InBlock2',
       )
@@ -3183,9 +3540,10 @@ describe('Versions', () => {
 
       const textInBlock = page.locator('[data-field-path="blocks.2.textInUnnamedTab2InBlock"]')
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText(
-        'textInUnnamedTab2InBlock',
-      )
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInUnnamedTab2InBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInUnnamedTab2InBlock2',
       )
@@ -3196,9 +3554,10 @@ describe('Versions', () => {
 
       const textInBlock = page.locator('[data-field-path="blocks.2.textInRowInUnnamedTab2InBlock"]')
 
-      await expect(textInBlock.locator('.html-diff__diff-old')).toHaveText(
-        'textInRowInUnnamedTab2InBlock',
-      )
+      await expectDiffContent({
+        locator: textInBlock.locator('.html-diff__diff-old'),
+        text: 'textInRowInUnnamedTab2InBlock',
+      })
       await expect(textInBlock.locator('.html-diff__diff-new')).toHaveText(
         'textInRowInUnnamedTab2InBlock2',
       )
@@ -3218,7 +3577,7 @@ describe('Versions', () => {
 
       const code = page.locator('[data-field-path="code"]')
 
-      await expect(code.locator('.html-diff__diff-old')).toHaveText('code')
+      await expectDiffContent({ locator: code.locator('.html-diff__diff-old'), text: 'code' })
       await expect(code.locator('.html-diff__diff-new')).toHaveText('code2')
     })
 
@@ -3227,7 +3586,10 @@ describe('Versions', () => {
 
       const collapsible = page.locator('[data-field-path="textInCollapsible"]')
 
-      await expect(collapsible.locator('.html-diff__diff-old')).toHaveText('textInCollapsible')
+      await expectDiffContent({
+        locator: collapsible.locator('.html-diff__diff-old'),
+        text: 'textInCollapsible',
+      })
       await expect(collapsible.locator('.html-diff__diff-new')).toHaveText('textInCollapsible2')
     })
 
@@ -3236,7 +3598,11 @@ describe('Versions', () => {
 
       const date = page.locator('[data-field-path="date"]')
 
-      await expect(date.locator('.html-diff__diff-old')).toContainText(' 2021, ')
+      await expectDiffContent({
+        locator: date.locator('.html-diff__diff-old'),
+        shouldContain: true,
+        text: ' 2021, ',
+      })
       await expect(date.locator('.html-diff__diff-new')).toContainText(' 2023, ')
       // Do not check for exact date, as it may vary based on
       // timezone of the test runner which could cause flakiness
@@ -3247,7 +3613,10 @@ describe('Versions', () => {
 
       const email = page.locator('[data-field-path="email"]')
 
-      await expect(email.locator('.html-diff__diff-old')).toHaveText('email@email.com')
+      await expectDiffContent({
+        locator: email.locator('.html-diff__diff-old'),
+        text: 'email@email.com',
+      })
       await expect(email.locator('.html-diff__diff-new')).toHaveText('email2@email.com')
     })
 
@@ -3260,7 +3629,10 @@ describe('Versions', () => {
 
       const group = page.locator('[data-field-path="group.textInGroup"]')
 
-      await expect(group.locator('.html-diff__diff-old')).toHaveText('textInGroup')
+      await expectDiffContent({
+        locator: group.locator('.html-diff__diff-old'),
+        text: 'textInGroup',
+      })
       await expect(group.locator('.html-diff__diff-new')).toHaveText('textInGroup2')
     })
 
@@ -3273,7 +3645,10 @@ describe('Versions', () => {
 
       const group = page.locator('[data-field-path="textInUnnamedGroup"]')
 
-      await expect(group.locator('.html-diff__diff-old')).toHaveText('textInUnnamedGroup')
+      await expectDiffContent({
+        locator: group.locator('.html-diff__diff-old'),
+        text: 'textInUnnamedGroup',
+      })
       await expect(group.locator('.html-diff__diff-new')).toHaveText('textInUnnamedGroup2')
     })
 
@@ -3286,7 +3661,10 @@ describe('Versions', () => {
 
       const group = page.locator('[data-field-path="textInUnnamedLabeledGroup"]')
 
-      await expect(group.locator('.html-diff__diff-old')).toHaveText('textInUnnamedLabeledGroup')
+      await expectDiffContent({
+        locator: group.locator('.html-diff__diff-old'),
+        text: 'textInUnnamedLabeledGroup',
+      })
       await expect(group.locator('.html-diff__diff-new')).toHaveText('textInUnnamedLabeledGroup2')
     })
 
@@ -3353,6 +3731,29 @@ describe('Versions', () => {
       ).toHaveText('dev@payloadcms.com')
     })
 
+    test('should respect read access for relationship labels', async () => {
+      await navigateToDiffVersionView()
+
+      const {
+        docs: [otherUserDoc],
+      } = await payload.find({
+        collection: 'text',
+        depth: 0,
+        overrideAccess: true,
+        where: { text: { equals: 'Document 3' } },
+      })
+
+      const constrainedRelationship = page.locator('[data-field-path="constrainedRelationship"]')
+
+      await expectDiffContent({
+        locator: constrainedRelationship.locator('.html-diff__diff-old .relationship-diff__info'),
+        text: `Untitled - ID: ${otherUserDoc?.id}`,
+      })
+      await expect(
+        constrainedRelationship.locator('.html-diff__diff-new .relationship-diff__info'),
+      ).toHaveText('Document 2')
+    })
+
     test('correctly renders diff for richtext fields', async () => {
       await navigateToDiffVersionView()
 
@@ -3362,7 +3763,7 @@ describe('Versions', () => {
       const newDiff = richtext.locator('.html-diff__diff-new')
 
       const oldHTML =
-        `Fugiat <del data-match-type="delete"><span class="sr-only">Deleted: </span>essein</del> dolor aleiqua <del data-match-type="delete"><span class="sr-only">Deleted: </span>cillum</del> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <del data-match-type="delete"><span class="sr-only">Deleted: </span>laboredeleteofficia</del> cupidatat amet commodo commodo proident occaecat.
+        `Fugiat <span data-match-type="delete"><span class="sr-only"> Deleted text: </span>essein<span class="sr-only">. End deleted text. </span></span> dolor aleiqua <span data-match-type="delete"><span class="sr-only"> Deleted text: </span>cillum<span class="sr-only">. End deleted text. </span></span> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <span data-match-type="delete"><span class="sr-only"> Deleted text: </span>laboredeleteofficia<span class="sr-only">. End deleted text. </span></span> cupidatat amet commodo commodo proident occaecat.
       `.trim()
       const newHTML =
         `Fugiat <span data-match-type="create">esse new in</span> dolor aleiqua <span data-match-type="create">gillum</span> proident ad cillum excepteur mollit reprehenderit mollit commodo. Pariatur incididunt non exercitation est mollit nisi <span data-match-type="create">labore officia</span> cupidatat amet commodo commodo proident occaecat.`.trim()
@@ -3420,7 +3821,10 @@ describe('Versions', () => {
 
       const textInRow = page.locator('[data-field-path="textInRow"]')
 
-      await expect(textInRow.locator('.html-diff__diff-old')).toHaveText('textInRow')
+      await expectDiffContent({
+        locator: textInRow.locator('.html-diff__diff-old'),
+        text: 'textInRow',
+      })
       await expect(textInRow.locator('.html-diff__diff-new')).toHaveText('textInRow2')
     })
 
@@ -3438,7 +3842,10 @@ describe('Versions', () => {
 
       const textInNamedTab1 = page.locator('[data-field-path="namedTab1.textInNamedTab1"]')
 
-      await expect(textInNamedTab1.locator('.html-diff__diff-old')).toHaveText('textInNamedTab1')
+      await expectDiffContent({
+        locator: textInNamedTab1.locator('.html-diff__diff-old'),
+        text: 'textInNamedTab1',
+      })
       await expect(textInNamedTab1.locator('.html-diff__diff-new')).toHaveText('textInNamedTab12')
     })
 
@@ -3447,7 +3854,10 @@ describe('Versions', () => {
 
       const textInUnamedTab2 = page.locator('[data-field-path="textInUnnamedTab2"]')
 
-      await expect(textInUnamedTab2.locator('.html-diff__diff-old')).toHaveText('textInUnnamedTab2')
+      await expectDiffContent({
+        locator: textInUnamedTab2.locator('.html-diff__diff-old'),
+        text: 'textInUnnamedTab2',
+      })
       await expect(textInUnamedTab2.locator('.html-diff__diff-new')).toHaveText(
         'textInUnnamedTab22',
       )
@@ -3458,7 +3868,7 @@ describe('Versions', () => {
 
       const text = page.locator('[data-field-path="text"]')
 
-      await expect(text.locator('.html-diff__diff-old')).toHaveText('text')
+      await expectDiffContent({ locator: text.locator('.html-diff__diff-old'), text: 'text' })
       await expect(text.locator('.html-diff__diff-new')).toHaveText('text2')
     })
 
@@ -3467,7 +3877,10 @@ describe('Versions', () => {
 
       const textArea = page.locator('[data-field-path="textArea"]')
 
-      await expect(textArea.locator('.html-diff__diff-old')).toHaveText('textArea')
+      await expectDiffContent({
+        locator: textArea.locator('.html-diff__diff-old'),
+        text: 'textArea',
+      })
       await expect(textArea.locator('.html-diff__diff-new')).toHaveText('textArea2')
     })
 
@@ -3525,6 +3938,7 @@ describe('Versions', () => {
       await payload.delete({
         collection: 'draft-posts',
         overrideAccess: true,
+        where: { id: { exists: true } },
       })
 
       await navigateToDiffVersionView()
@@ -3546,6 +3960,7 @@ describe('Versions', () => {
       await payload.delete({
         collection: 'media',
         overrideAccess: true,
+        where: { id: { exists: true } },
       })
 
       await navigateToDiffVersionView()
@@ -3668,11 +4083,14 @@ describe('Versions', () => {
 
       await expect(blocks.locator('.iterable-diff__label')).toHaveCount(1)
 
-      await expect(blocks.locator('.iterable-diff__label')).toHaveText('Item 02')
+      await expect(blocks.locator('.iterable-diff__label')).toHaveText('item 02')
 
       const blockDiff = page.locator('[data-field-path="array.1.textInArray"]')
 
-      await expect(blockDiff.locator('.html-diff__diff-old')).toHaveText('textInArray2')
+      await expectDiffContent({
+        locator: blockDiff.locator('.html-diff__diff-old'),
+        text: 'textInArray2',
+      })
       await expect(blockDiff.locator('.html-diff__diff-new')).toHaveText('textInArray2Modified')
     })
 

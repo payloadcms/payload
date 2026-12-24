@@ -6,9 +6,13 @@ import type { PayloadRequest, Where } from '../../types/index.js'
 import type { UploadInstructions } from '../types.js'
 import type {
   ClientUploadSession,
+  ProviderState,
+  ReconciledSegments,
+  ReservedObject,
   SegmentedUploadCapability,
   UploadSegment,
   UploadSegmentRequest,
+  UploadSessionCommittingResult,
   UploadSessionDoc,
   UploadSessionError,
   UploadSessionOperation,
@@ -36,6 +40,16 @@ const DEFAULT_EXPIRES_IN = 7 * 24 * 60 * 60 * 1000
 const DEFAULT_MAX_ACTIVE = 10
 const LEASE_MS = 10 * 60 * 1000
 const INSTRUCTION_EXPIRES_IN_SECONDS = 15 * 60
+/**
+ * How long after a session ends a segment can still land in staging: its URL lasts
+ * `INSTRUCTION_EXPIRES_IN_SECONDS`, and a send that started just before that can still be arriving.
+ */
+const LATE_SEGMENT_WINDOW_MS = 60 * 60 * 1000
+/**
+ * Late staging cleanups a session gets before core stops retrying. Staged segments it leaves
+ * behind are never read again, so a bucket lifecycle rule can remove them.
+ */
+const MAX_STAGING_CLEANUP_ATTEMPTS = 5
 const MAX_FILENAME_RESERVATION_ATTEMPTS = 3
 const MAX_INTENT_BYTES = 256 * 1024
 const SWEEP_BATCH_SIZE = 10
@@ -98,7 +112,7 @@ export const createUploadSession = async ({
 
   const fileSizeLimit = req.payload.config.upload.limits?.fileSize
 
-  if (fileSizeLimit && fileSizeLimit !== Infinity && file.size > fileSizeLimit) {
+  if (fileSizeLimit && file.size > fileSizeLimit) {
     throw new APIError('Exceeded file size limit.', 400)
   }
 
@@ -110,36 +124,9 @@ export const createUploadSession = async ({
     req,
   })
 
-  await sweepUploadSessions({ req })
-
-  // A session finished through a normal form submit stays active until reconciliation sees the
-  // document that claimed its object, so it must not count as unfinished.
-  const { docs: storageCompleteSessions } = await req.payload.db.find<UploadSessionDoc>({
-    collection: slug,
-    limit: 0,
-    pagination: false,
-    req,
-    where: {
-      and: [
-        ownerWhere(owner),
-        { status: { in: ['pending', 'active'] } },
-        { storageCompletedAt: { exists: true } },
-      ],
-    },
-  })
-
-  for (const storageCompleteSession of storageCompleteSessions) {
-    await reconcileClaimedObject({ req, session: storageCompleteSession })
-  }
-
-  const { totalDocs: activeSessionCount } = await req.payload.db.count({
-    collection: slug,
-    req,
-    where: {
-      and: [ownerWhere(owner), { status: { in: ['pending', 'active'] } }],
-    },
-  })
-
+  // Listing also reconciles sessions finished through a normal form submit, which stay active
+  // until then, so they do not count as unfinished.
+  const { length: activeSessionCount } = await listUploadSessions({ req })
   const maxActive = req.payload.config.upload.sessions?.maxActive ?? DEFAULT_MAX_ACTIVE
 
   if (activeSessionCount >= maxActive) {
@@ -179,14 +166,15 @@ export const createUploadSession = async ({
       status: 'pending',
       storage: { docPrefix, object: null, providerState: null },
       targetID: targetID ?? null,
-      transfer: { concurrency, segments, strategy: 'segmented' },
+      transfer: { concurrency, segments },
       updatedAt: now.toISOString(),
     },
     req,
   })) as UploadSessionDoc
 
+  // The session is new and its ID has not been returned yet, so no other request can hold it.
   try {
-    session = await ensureInitiated({ isLeaseHeld: true, req, segmented, session })
+    session = await initiateWithUniqueFilename({ req, segmented, session })
   } catch (err) {
     const isPermanent = isPermanentError(err)
 
@@ -195,7 +183,7 @@ export const createUploadSession = async ({
     }
 
     session = await recordError({
-      error: toSessionError({ err, retryable: !isPermanent, source: 'adapter' }),
+      error: toSessionError({ err, retryable: !isPermanent }),
       req,
       session,
     })
@@ -281,7 +269,7 @@ export const getUploadSessionInstructions = async ({
   }
 
   const storage = getInitiatedStorage({ session })
-  const reconciled = await segmented.reconcile({ ...storage, req })
+  const reconciled = await reconcileSegments({ ...storage, req, segmented, session })
 
   const missingSegments = getMissingSegments({ reconciled, segments: session.transfer.segments })
   const windowSize = session.transfer.concurrency * 2
@@ -320,7 +308,9 @@ export const completeUploadSessionStorage = async ({
 }: {
   id: string
   req: PayloadRequest
-}): Promise<{ file: UploadInstructions['file']; session: ClientUploadSession }> => {
+}): Promise<
+  { file: UploadInstructions['file']; session: ClientUploadSession } | UploadSessionCommittingResult
+> => {
   let session = await findOwnedSession({ id, req })
 
   assertResumable({ session })
@@ -334,6 +324,10 @@ export const completeUploadSessionStorage = async ({
       session = await commitStorage({ req, session })
     } finally {
       session = await updateSession({ data: { finalizingUntil: null }, req, session })
+    }
+
+    if (!session.storageCompletedAt) {
+      return { committing: true, session: toClientSession({ session }) }
     }
   }
 
@@ -428,7 +422,9 @@ export const completeUploadSession = async ({
   id: string
   options?: UploadSessionSaveOptions
   req: PayloadRequest
-}): Promise<{ doc: Record<string, unknown>; session: ClientUploadSession }> => {
+}): Promise<
+  { doc: Record<string, unknown>; session: ClientUploadSession } | UploadSessionCommittingResult
+> => {
   let session = await findOwnedSession({ id, req })
 
   const { data, draft, options } = dataArg
@@ -456,6 +452,10 @@ export const completeUploadSession = async ({
 
   try {
     session = await commitStorage({ req, session })
+
+    if (!session.storageCompletedAt) {
+      return { committing: true, session: toClientSession({ session }) }
+    }
 
     // A previous attempt may have created the document and crashed before recording it.
     const claimedDocument = await findDocumentByObjectKey({ req, session })
@@ -499,11 +499,7 @@ export const completeUploadSession = async ({
 
     return { doc, session: toClientSession({ session }) }
   } catch (err) {
-    session = await recordError({
-      error: toSessionError({ err, source: 'payload' }),
-      req,
-      session,
-    })
+    session = await recordError({ error: toSessionError({ err }), req, session })
     throw err
   } finally {
     // Release the claim. A `failed` session (e.g. a size mismatch) stays failed.
@@ -541,15 +537,8 @@ export const cancelUploadSession = async ({
   const cancellableSession =
     session.status === 'failed' ? session : await claimLease({ req, session })
 
-  const cancelledSession = await updateSession({
-    data: {
-      cancelledAt: new Date().toISOString(),
-      cancelReason: 'user',
-      finalizingUntil: null,
-      intent: null,
-      reservationKey: getReservationKey(),
-      status: 'cancelled',
-    },
+  const cancelledSession = await endSession({
+    data: { cancelledAt: new Date().toISOString(), cancelReason: 'user', status: 'cancelled' },
     req,
     session: cancellableSession,
   })
@@ -563,19 +552,13 @@ export const cancelUploadSession = async ({
  * Expires overdue sessions and retries unfinished provider cleanup in bounded batches. Runs
  * opportunistically on session create and list so cleanup works without a jobs runner.
  */
-export const sweepUploadSessions = async ({
-  limit = SWEEP_BATCH_SIZE,
-  req,
-}: {
-  limit?: number
-  req: PayloadRequest
-}): Promise<void> => {
+const sweepUploadSessions = async ({ req }: { req: PayloadRequest }): Promise<void> => {
   const now = new Date().toISOString()
 
   // Separate batches, so sessions whose cleanup keeps failing can never crowd out expiry.
   const { docs: expiredSessions } = await req.payload.db.find<UploadSessionDoc>({
     collection: slug,
-    limit,
+    limit: SWEEP_BATCH_SIZE,
     pagination: false,
     req,
     sort: 'expiresAt',
@@ -590,7 +573,7 @@ export const sweepUploadSessions = async ({
   // left out instead of filling the batch.
   const { docs: uncleanedSessions } = await req.payload.db.find<UploadSessionDoc>({
     collection: slug,
-    limit,
+    limit: SWEEP_BATCH_SIZE,
     pagination: false,
     req,
     sort: 'updatedAt',
@@ -609,12 +592,23 @@ export const sweepUploadSessions = async ({
     },
   })
 
-  for (const doc of expiredSessions) {
-    await sweepSession({ now, req, session: doc })
+  // A segment sent just before a session ended can land in staging after its cleanup, so the
+  // adapter cleans staging once more when the session's segment URLs have expired.
+  const { docs: lateStagingSessions } = await req.payload.db.find<UploadSessionDoc>({
+    collection: slug,
+    limit: SWEEP_BATCH_SIZE,
+    pagination: false,
+    req,
+    sort: 'stagingCleanupDueAt',
+    where: { stagingCleanupDueAt: { less_than: now } },
+  })
+
+  for (const doc of [...expiredSessions, ...uncleanedSessions]) {
+    await sweepSession({ req, session: doc })
   }
 
-  for (const doc of uncleanedSessions) {
-    await sweepSession({ now, req, session: doc })
+  for (const doc of lateStagingSessions) {
+    await cleanupLateStaging({ req, session: doc })
   }
 }
 
@@ -628,7 +622,7 @@ const applySaveOptions = ({
 }: {
   options?: UploadSessionSaveOptions
   req: PayloadRequest
-}): PayloadRequest => {
+}): void => {
   if (options?.locale) {
     const { fallbackLocale, locale } = sanitizeLocales({
       fallbackLocale: options.fallbackLocale as never,
@@ -643,8 +637,6 @@ const applySaveOptions = ({
   if (options?.uploadEdits) {
     req.query = { ...req.query, uploadEdits: options.uploadEdits }
   }
-
-  return req
 }
 
 const getOwner = (req: PayloadRequest) => {
@@ -796,27 +788,20 @@ const getInitiatedStorage = ({ session }: { session: UploadSessionDoc }) => {
 }
 
 /**
- * Starts the provider upload once. Unless the caller already holds the session lease, it is taken
- * here so concurrent instruction requests cannot each start a provider upload.
+ * Starts the provider upload once, after an initiation on create failed temporarily. The lease is
+ * taken here so concurrent instruction requests cannot each start a provider upload.
  */
 const ensureInitiated = async ({
-  isLeaseHeld = false,
   req,
   segmented,
   session,
 }: {
-  /** The caller holds the lease, or the session is new and its ID has not been returned yet. */
-  isLeaseHeld?: boolean
   req: PayloadRequest
   segmented: SegmentedUploadCapability
   session: UploadSessionDoc
 }): Promise<UploadSessionDoc> => {
   if (session.storage.object) {
     return session
-  }
-
-  if (isLeaseHeld) {
-    return initiateWithUniqueFilename({ req, segmented, session })
   }
 
   let leasedSession: UploadSessionDoc
@@ -979,50 +964,76 @@ const commitStorage = async ({
   }
 
   const { segmented } = getSegmentedCollection({ collectionSlug: session.collectionSlug, req })
-  const initiatedSession = await ensureInitiated({ isLeaseHeld: true, req, segmented, session })
-  const { object, providerState } = getInitiatedStorage({ session: initiatedSession })
+  // Storage that was never initiated holds no segments yet, so there is nothing to commit.
+  const { object, providerState } = getInitiatedStorage({ session })
 
-  const reconciled = await segmented.reconcile({ object, providerState, req })
-  const missingSegments = getMissingSegments({
-    reconciled,
-    segments: initiatedSession.transfer.segments,
-  })
+  const storedSize = await segmented.getStoredSize?.({ object, providerState, req })
+  let size: number
 
-  if (missingSegments.length) {
-    throw new APIError(
-      `Upload is incomplete: ${missingSegments.length} of ${initiatedSession.transfer.segments.length} segments are missing.`,
-      409,
-    )
+  if (typeof storedSize === 'number') {
+    // An earlier call committed the object but its response was lost. Only staged segments can be
+    // left, so `complete` is not called again. Their cleanup cannot fail the commit, and the late
+    // staging cleanup tries again.
+    await segmented.cleanupStaging?.({ object, providerState, req }).catch((err: unknown) => {
+      req.payload.logger.warn({
+        err,
+        msg: `Could not remove the staged segments of upload session ${session.id}.`,
+      })
+    })
+    size = storedSize
+  } else {
+    const reconciled = await segmented.reconcile({ object, providerState, req })
+    const missingSegments = getMissingSegments({ reconciled, segments: session.transfer.segments })
+
+    if (missingSegments.length) {
+      throw new APIError(
+        `Upload is incomplete: ${missingSegments.length} of ${session.transfer.segments.length} segments are missing.`,
+        409,
+      )
+    }
+
+    const result = await segmented.complete({
+      object,
+      providerState,
+      req,
+      segments: reconciled,
+    })
+
+    // The adapter needs another call to commit. Its progress is kept for that call.
+    if (!('size' in result)) {
+      return updateSession({
+        data: { storage: { ...session.storage, providerState: result.providerState } },
+        req,
+        session,
+      })
+    }
+
+    size = result.size
   }
 
-  const { size } = await segmented.complete({
-    object,
-    providerState,
-    req,
-    segments: reconciled,
-  })
-
-  if (size !== initiatedSession.file.size) {
+  if (size !== session.file.size) {
     await updateSession({
       data: {
         error: toSessionError({
           err: new Error('Stored object size does not match the declared file size.'),
           retryable: false,
-          source: 'provider',
         }),
         reservationKey: getReservationKey(),
         status: 'failed',
       },
       req,
-      session: initiatedSession,
+      session,
     })
     throw new APIError('Stored object size does not match the declared file size.', 400)
   }
 
   return updateSession({
-    data: { storageCompletedAt: new Date().toISOString() },
+    data: {
+      ...scheduleStagingCleanup({ req, session }),
+      storageCompletedAt: new Date().toISOString(),
+    },
     req,
-    session: initiatedSession,
+    session,
   })
 }
 
@@ -1053,6 +1064,7 @@ const createFileReference = ({
         filePrefix: object.prefix,
         req,
         storageFilePath: object.storageFilePath,
+        uploadSessionID: session.id,
       }),
     },
   }
@@ -1121,11 +1133,8 @@ const reconcileClaimedObject = async ({
   req: PayloadRequest
   session: UploadSessionDoc
 }): Promise<UploadSessionDoc> => {
-  if (
-    !session.storageCompletedAt ||
-    session.documentID ||
-    (session.status !== 'pending' && session.status !== 'active' && session.status !== 'cancelled')
-  ) {
+  // A completed session always has a `documentID`.
+  if (!session.storageCompletedAt || session.documentID || session.status === 'failed') {
     return session
   }
 
@@ -1162,26 +1171,32 @@ const markCompleted = ({
   req: PayloadRequest
   session: UploadSessionDoc
 }) =>
+  endSession({
+    data: { completedAt: new Date().toISOString(), documentID, error: null, status: 'completed' },
+    req,
+    session,
+  })
+
+/** Releases the lease, drops the stored intent and frees the reserved filename. */
+const endSession = ({
+  data,
+  req,
+  session,
+}: {
+  data: Record<string, unknown>
+  req: PayloadRequest
+  session: UploadSessionDoc
+}) =>
   updateSession({
-    data: {
-      completedAt: new Date().toISOString(),
-      documentID,
-      error: null,
-      finalizingUntil: null,
-      intent: null,
-      reservationKey: getReservationKey(),
-      status: 'completed',
-    },
+    data: { ...data, finalizingUntil: null, intent: null, reservationKey: getReservationKey() },
     req,
     session,
   })
 
 const sweepSession = async ({
-  now,
   req,
   session: doc,
 }: {
-  now: string
   req: PayloadRequest
   session: UploadSessionDoc
 }): Promise<void> => {
@@ -1202,13 +1217,10 @@ const sweepSession = async ({
         return
       }
 
-      session = await updateSession({
+      session = await endSession({
         data: {
-          cancelledAt: now,
+          cancelledAt: new Date().toISOString(),
           cancelReason: 'expired',
-          finalizingUntil: null,
-          intent: null,
-          reservationKey: getReservationKey(),
           status: 'cancelled',
         },
         req,
@@ -1221,11 +1233,7 @@ const sweepSession = async ({
     req.payload.logger.error({ err, msg: `Failed to clean up upload session ${doc.id}` })
 
     if (session.status === 'cancelled' || session.status === 'failed') {
-      await recordError({
-        error: toSessionError({ err, source: 'adapter' }),
-        req,
-        session,
-      }).catch(() => undefined)
+      await recordError({ error: toSessionError({ err }), req, session }).catch(() => undefined)
     }
   }
 }
@@ -1246,15 +1254,180 @@ const cleanupSessionStorage = async ({
   const segmented =
     req.payload.collections[session.collectionSlug]?.config.upload?.uploadInstructions?.segmented
 
+  let cleanupSession = session
+
   if (segmented && session.storage.object && session.storage.providerState) {
-    await segmented.abort({ ...getInitiatedStorage({ session }), req })
+    const claimedSession = await tryClaimCleanup({ req, session })
+
+    // A save holds the object, or another cleanup is running. A later sweep tries again.
+    if (!claimedSession) {
+      return session
+    }
+
+    cleanupSession = claimedSession
+
+    await segmented.abort({ ...getInitiatedStorage({ session: cleanupSession }), req })
   }
 
   return updateSession({
-    data: { cleanupCompletedAt: new Date().toISOString() },
+    data: {
+      cleanupCompletedAt: new Date().toISOString(),
+      finalizingUntil: null,
+      ...scheduleStagingCleanup({ req, session: cleanupSession }),
+    },
     req,
-    session,
+    session: cleanupSession,
   })
+}
+
+/**
+ * Claims a cancelled or failed session before its stored object is deleted. Fails while file
+ * references are valid, which a save renews with `holdUploadSessionObject` when it checks one, so
+ * the two never both succeed. A claim left by a failed cleanup expires like any other lease.
+ */
+const tryClaimCleanup = async ({
+  req,
+  session,
+}: {
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): Promise<null | UploadSessionDoc> => {
+  const now = new Date()
+
+  const claimedSession = await req.payload.db.updateOne({
+    collection: slug,
+    data: {
+      finalizingUntil: new Date(now.getTime() + LEASE_MS).toISOString(),
+      updatedAt: now.toISOString(),
+    },
+    options: { atomic: true },
+    req,
+    where: {
+      and: [
+        { id: { equals: session.id } },
+        { status: { in: ['cancelled', 'failed'] } },
+        { cleanupCompletedAt: { exists: false } },
+        {
+          or: [
+            { fileReferencesValidUntil: { exists: false } },
+            { fileReferencesValidUntil: { equals: null } },
+            { fileReferencesValidUntil: { less_than: now.toISOString() } },
+          ],
+        },
+        {
+          or: [
+            { finalizingUntil: { exists: false } },
+            { finalizingUntil: { equals: null } },
+            { finalizingUntil: { less_than: now.toISOString() } },
+          ],
+        },
+      ],
+    },
+  })
+
+  return (claimedSession as null | UploadSessionDoc) ?? null
+}
+
+/**
+ * Schedules the late staging cleanup for a session that just completed storage or ended. None is
+ * scheduled when its adapter has no `cleanupStaging` or the session never started a provider upload.
+ */
+const scheduleStagingCleanup = ({
+  req,
+  session,
+}: {
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): Pick<UploadSessionDoc, 'stagingCleanupAttempts' | 'stagingCleanupDueAt'> => {
+  const segmented =
+    req.payload.collections[session.collectionSlug]?.config.upload?.uploadInstructions?.segmented
+
+  if (!segmented?.cleanupStaging || !session.storage.object || !session.storage.providerState) {
+    return { stagingCleanupAttempts: null, stagingCleanupDueAt: null }
+  }
+
+  return {
+    stagingCleanupAttempts: 0,
+    stagingCleanupDueAt: new Date(Date.now() + LATE_SEGMENT_WINDOW_MS).toISOString(),
+  }
+}
+
+/**
+ * Runs the adapter's `cleanupStaging` once its due time passed. The claim moves the due time
+ * forward by a lease, so concurrent sweeps do not both run it and a failed run is retried later,
+ * up to `MAX_STAGING_CLEANUP_ATTEMPTS` times.
+ */
+const cleanupLateStaging = async ({
+  req,
+  session,
+}: {
+  req: PayloadRequest
+  session: UploadSessionDoc
+}): Promise<void> => {
+  const now = new Date()
+  const attempt = (session.stagingCleanupAttempts ?? 0) + 1
+
+  const claimedSession = (await req.payload.db.updateOne({
+    collection: slug,
+    data: {
+      stagingCleanupAttempts: attempt,
+      stagingCleanupDueAt: new Date(now.getTime() + LEASE_MS).toISOString(),
+      updatedAt: now.toISOString(),
+    },
+    options: { atomic: true },
+    req,
+    where: {
+      and: [
+        { id: { equals: session.id } },
+        { stagingCleanupDueAt: { less_than: now.toISOString() } },
+        // Another sweep may have attempted it since this one read the session.
+        typeof session.stagingCleanupAttempts === 'number'
+          ? { stagingCleanupAttempts: { equals: session.stagingCleanupAttempts } }
+          : {
+              or: [
+                { stagingCleanupAttempts: { exists: false } },
+                { stagingCleanupAttempts: { equals: null } },
+              ],
+            },
+      ],
+    },
+  })) as null | UploadSessionDoc
+
+  if (!claimedSession) {
+    return
+  }
+
+  try {
+    const segmented =
+      req.payload.collections[claimedSession.collectionSlug]?.config.upload?.uploadInstructions
+        ?.segmented
+
+    if (
+      segmented?.cleanupStaging &&
+      claimedSession.storage.object &&
+      claimedSession.storage.providerState
+    ) {
+      await segmented.cleanupStaging({ ...getInitiatedStorage({ session: claimedSession }), req })
+    }
+
+    await updateSession({ data: { stagingCleanupDueAt: null }, req, session: claimedSession })
+  } catch (err) {
+    if (attempt < MAX_STAGING_CLEANUP_ATTEMPTS) {
+      req.payload.logger.error({
+        err,
+        msg: `Failed to clean up staged segments of upload session ${claimedSession.id}. A later sweep retries.`,
+      })
+
+      return
+    }
+
+    req.payload.logger.error({
+      err,
+      msg: `Failed to clean up staged segments of upload session ${claimedSession.id} ${attempt} times. Its staged segments stay in storage.`,
+    })
+
+    await updateSession({ data: { stagingCleanupDueAt: null }, req, session: claimedSession })
+  }
 }
 
 const hasValidFileReferences = ({ session }: { session: UploadSessionDoc }): boolean =>
@@ -1262,6 +1435,35 @@ const hasValidFileReferences = ({ session }: { session: UploadSessionDoc }): boo
     session.fileReferencesValidUntil &&
     new Date(session.fileReferencesValidUntil).getTime() > Date.now(),
   )
+
+/**
+ * A committed object holds every segment, even once the provider has forgotten the upload that
+ * confirmed them (S3 lists no parts for a completed multipart upload).
+ */
+const reconcileSegments = async ({
+  object,
+  providerState,
+  req,
+  segmented,
+  session,
+}: {
+  object: ReservedObject
+  providerState: ProviderState
+  req: PayloadRequest
+  segmented: SegmentedUploadCapability
+  session: UploadSessionDoc
+}): Promise<ReconciledSegments> => {
+  const storedSize = await segmented.getStoredSize?.({ object, providerState, req })
+
+  if (typeof storedSize === 'number') {
+    return session.transfer.segments.map(({ end, number, start }) => ({
+      number,
+      size: end - start,
+    }))
+  }
+
+  return segmented.reconcile({ object, providerState, req })
+}
 
 const getMissingSegments = ({
   reconciled,
@@ -1338,22 +1540,17 @@ const recordError = ({
     session,
   })
 
-/** Keeps only a code and message. Provider URLs, credentials and state never reach the record. */
+/** Keeps only a message. Provider URLs, credentials and state never reach the record. */
 const toSessionError = ({
   err,
   retryable = true,
-  source,
 }: {
   err: unknown
   retryable?: boolean
-  source: UploadSessionError['source']
 }): UploadSessionError => ({
   attempts: 1,
-  code: err instanceof Error ? err.name : 'UnknownError',
   message: err instanceof APIError ? err.message : 'The upload could not be completed.',
-  occurredAt: new Date().toISOString(),
   retryable,
-  source,
 })
 
 const toClientSession = ({
@@ -1363,18 +1560,14 @@ const toClientSession = ({
   reconciled?: { number: number; size: number }[]
   session: UploadSessionDoc
 }): ClientUploadSession => {
-  const missingSegmentNumbers = new Set(
-    reconciled
-      ? getMissingSegments({ reconciled, segments: session.transfer.segments }).map(
-          ({ number }) => number,
-        )
-      : [],
+  const { segments } = session.transfer
+  // Without reconciliation, no segment is known to be complete.
+  const missingSegments = new Set(
+    reconciled ? getMissingSegments({ reconciled, segments }) : segments,
   )
-  const completedSegments = reconciled
-    ? session.transfer.segments
-        .map(({ number }) => number)
-        .filter((number) => !missingSegmentNumbers.has(number))
-    : []
+  const completedSegments = segments
+    .filter((segment) => !missingSegments.has(segment))
+    .map(({ number }) => number)
 
   return {
     id: session.id,

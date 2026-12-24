@@ -1,4 +1,4 @@
-import { formatAdminURL } from 'payload/shared'
+import { formatAdminURL, HIERARCHY_CONTENTS_FIELD } from 'payload/shared'
 import * as qs from 'qs-esm'
 
 import type { PathSegment } from '../ColumnBrowser/types.js'
@@ -7,6 +7,7 @@ type FetchAncestorPathArgs = {
   api: string
   collectionSlug: string
   itemId: number | string
+  locale?: string
   parentFieldName: string
   serverURL: string
   useAsTitle: string
@@ -27,6 +28,7 @@ export async function fetchAncestorPath({
   api,
   collectionSlug,
   itemId,
+  locale,
   parentFieldName,
   serverURL,
   useAsTitle,
@@ -34,7 +36,9 @@ export async function fetchAncestorPath({
   const queryString = qs.stringify(
     {
       depth: MAX_HIERARCHY_DEPTH,
+      joins: { [HIERARCHY_CONTENTS_FIELD]: false },
       limit: 1,
+      locale,
       select: { [parentFieldName]: true, [useAsTitle]: true },
       where: { id: { equals: itemId } },
     },

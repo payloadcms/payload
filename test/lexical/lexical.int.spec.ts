@@ -18,9 +18,11 @@ import {
   buildEditorState,
   type DefaultNodeTypes,
   getEnabledNodes,
+  HeadingFeature,
   lexicalEditor,
   type LexicalRichTextAdapter,
   LinkFeature,
+  RelationshipFeature,
   type SerializedBlockNode,
   type SerializedLinkNode,
   type SerializedListItemNode,
@@ -46,6 +48,7 @@ import type { LexicalField, LexicalListsFeature, RichTextField } from './payload
 
 // Sync converters
 import {
+  convertLexicalToHTML,
   HeadingHTMLConverter,
   LinkHTMLConverter,
   ListHTMLConverter,
@@ -85,6 +88,7 @@ import {
   lexicalFullyFeaturedSlug,
   lexicalHeadingFeatureSlug,
   lexicalListsFeatureSlug,
+  lexicalLocalizedFieldsSlug,
   lexicalRelationshipFieldsSlug,
   richTextFieldsSlug,
   textFieldsSlug,
@@ -236,9 +240,21 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       const fields = mergeNodeFields({
         currentFields: {
           rows: [
-            { id: 'a', metadata: { obsolete: true, keep: 'A' }, restricted: 'Secret A' },
-            { id: 'b', metadata: { obsolete: true, keep: 'B' }, restricted: 'Secret B' },
-            { id: 'removed', metadata: { keep: 'Removed' }, restricted: 'Removed secret' },
+            {
+              id: 'a',
+              metadata: { obsolete: true, keep: 'A' },
+              restricted: 'Secret A',
+            },
+            {
+              id: 'b',
+              metadata: { obsolete: true, keep: 'B' },
+              restricted: 'Secret B',
+            },
+            {
+              id: 'removed',
+              metadata: { keep: 'Removed' },
+              restricted: 'Removed secret',
+            },
           ],
         },
         formState,
@@ -506,6 +522,107 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       expect(linkNode.fields.doc.value.text).toStrictEqual(textDoc.text)
     })
 
+    test('should render populated internal links with their frontend URL', async ({ payload }) => {
+      const richTextDoc = await payload.findByID({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        depth: 1,
+        overrideAccess: true,
+      })
+
+      const frontendURL = `/${textFieldsSlug}/${createdTextDocID}`
+      const linkNode = (richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
+        .children[3] as SerializedLinkNode
+
+      expect(linkNode.fields.doc?.frontendURL).toBe(frontendURL)
+      expect(convertLexicalToHTML({ data: richTextDoc.lexicalCustomFields })).toContain(
+        `href="${frontendURL}"`,
+      )
+    })
+
+    test('should add the frontend URL to internal links in GraphQL', async ({ restClient }) => {
+      const { data } = await restClient
+        .GRAPHQL_POST({
+          body: JSON.stringify({
+            query: `query {
+              RichTextField(id: ${JSON.stringify(createdRichTextDocID)}) {
+                lexicalCustomFields(depth: 1)
+              }
+            }`,
+          }),
+        })
+        .then((res) => res.json())
+
+      const linkNode = data.RichTextField.lexicalCustomFields.root.children[1].children[3]
+
+      expect(linkNode.fields.doc.frontendURL).toBe(`/${textFieldsSlug}/${createdTextDocID}`)
+    })
+
+    test('should not save the frontend URL of internal links', async ({ payload }) => {
+      const richTextDoc = await payload.findByID({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const linkNodeToSave = (
+        richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
+      ).children[3] as SerializedLinkNode
+
+      linkNodeToSave.fields.doc!.frontendURL = '/stale-path'
+
+      await payload.update({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        data: { lexicalCustomFields: richTextDoc.lexicalCustomFields },
+        overrideAccess: true,
+      })
+
+      const savedDoc = await payload.findByID({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const linkNode = (savedDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
+        .children[3] as SerializedLinkNode
+
+      expect(linkNode.fields.doc).not.toHaveProperty('frontendURL')
+    })
+
+    test('should not save the frontend URL of internal links when creating a document', async ({
+      payload,
+    }) => {
+      const richTextDoc = await payload.findByID({
+        id: createdRichTextDocID,
+        collection: richTextFieldsSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const linkNodeToSave = (
+        richTextDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode
+      ).children[3] as SerializedLinkNode
+
+      linkNodeToSave.fields.doc!.frontendURL = '/stale-path'
+
+      const createdDoc = await payload.create({
+        collection: richTextFieldsSlug,
+        data: { lexicalCustomFields: richTextDoc.lexicalCustomFields, title: 'copy' },
+        overrideAccess: true,
+      })
+
+      const savedDoc = await payload.findByID({
+        id: createdDoc.id,
+        collection: richTextFieldsSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const linkNode = (savedDoc.lexicalCustomFields.root.children[1] as SerializedParagraphNode)
+        .children[3] as SerializedLinkNode
+
+      expect(linkNode.fields.doc).not.toHaveProperty('frontendURL')
+    })
+
     test('should populate relationship node', async ({ payload }) => {
       const richTextDoc: RichTextField = (
         await payload.find({
@@ -549,7 +666,9 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         value: relatedUser.id,
         version: 2,
       }
-      const richText = buildEditorState<SerializedLexicalNode>({ nodes: [node] })
+      const richText = buildEditorState<SerializedLexicalNode>({
+        nodes: [node],
+      })
 
       payload.collections[usersSlug].config.access.read = () => false
 
@@ -595,7 +714,11 @@ test.suite('Lexical', { config: './config.ts' }, () => {
     })
 
     for (const { type, fieldName, relationTo } of [
-      { type: 'relationship', fieldName: 'richText', relationTo: textFieldsSlug },
+      {
+        type: 'relationship',
+        fieldName: 'richText',
+        relationTo: textFieldsSlug,
+      },
       { type: 'upload', fieldName: 'richText', relationTo: uploads2Slug },
       { type: 'upload', fieldName: 'richText', relationTo: usersSlug },
       { type: 'upload', fieldName: 'richText3', relationTo: uploadsSlug },
@@ -620,7 +743,9 @@ test.suite('Lexical', { config: './config.ts' }, () => {
           value: targetID,
           version: 2,
         }
-        const richText = buildEditorState<SerializedLexicalNode>({ nodes: [node] })
+        const richText = buildEditorState<SerializedLexicalNode>({
+          nodes: [node],
+        })
         const response = await restClient.POST(`/${lexicalRelationshipFieldsSlug}`, {
           body: JSON.stringify({ [fieldName]: richText }),
         })
@@ -757,6 +882,63 @@ test.suite('Lexical', { config: './config.ts' }, () => {
 
     expect(newLexicalDoc.lexicalWithBlocks_markdown).toEqual(
       '[link to payload](https://payloadcms.com)',
+    )
+  })
+
+  test('should encode parentheses in markdown link URLs', async ({ payload }) => {
+    const newLexicalDoc = await payload.create({
+      collection: lexicalFieldsSlug,
+      data: {
+        lexicalWithBlocks: {
+          root: {
+            type: 'root',
+            children: [
+              {
+                type: 'paragraph',
+                children: [
+                  {
+                    type: 'link',
+                    children: [
+                      {
+                        type: 'text',
+                        detail: 0,
+                        format: 0,
+                        mode: 'normal',
+                        style: '',
+                        text: 'wiki',
+                        version: 1,
+                      },
+                    ],
+                    direction: 'ltr',
+                    fields: {
+                      linkType: 'custom',
+                      url: 'https://example.com/wiki/Foo_(bar)',
+                    },
+                    format: '',
+                    indent: 0,
+                    version: 3,
+                  },
+                ],
+                direction: 'ltr',
+                format: '',
+                indent: 0,
+                version: 1,
+              },
+            ],
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            version: 1,
+          },
+        },
+        title: 'Lexical Markdown Parentheses Test',
+      },
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    expect(newLexicalDoc.lexicalWithBlocks_markdown).toEqual(
+      '[wiki](https://example.com/wiki/Foo_%28bar%29)',
     )
   })
 
@@ -1068,10 +1250,33 @@ test.suite('Lexical', { config: './config.ts' }, () => {
   test.describe('Node version', () => {
     test('should not include version in the CLI and MCP input schema', async ({ payload }) => {
       const req = await createPayloadRequest({ payload })
-      const schema = getCollectionInputSchema({ collectionSlug: lexicalFieldsSlug, req })
+      const schema = getCollectionInputSchema({
+        collectionSlug: lexicalFieldsSlug,
+        req,
+      })
 
       expect(schema).not.toBeNull()
       expect(findSchemasWithVersion({ schema })).toEqual([])
+    })
+
+    test('should use discovery by default', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const args = { collectionSlug: lexicalFieldsSlug, req } as const
+
+      expect(getCollectionInputSchema(args)).toEqual(
+        getCollectionInputSchema({ ...args, schemaPurpose: 'discovery' }),
+      )
+    })
+
+    test('should include the node version in the validation schema', async ({ payload }) => {
+      const req = await createPayloadRequest({ payload })
+      const schema = getCollectionInputSchema({
+        collectionSlug: lexicalFieldsSlug,
+        req,
+        schemaPurpose: 'validation',
+      })
+
+      expect(findSchemasWithVersion({ schema }).length).toBeGreaterThan(0)
     })
 
     test('should accept existing rich text that still contains version', async ({ payload }) => {
@@ -1096,7 +1301,9 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         validateCollectionData({
           slug: lexicalFieldsSlug,
           data: {
-            lexicalWithBlocks: createParagraphRichText({ textNode: helloTextNode }),
+            lexicalWithBlocks: createParagraphRichText({
+              textNode: helloTextNode,
+            }),
             title: 'Rich text without version',
           },
           req,
@@ -1140,12 +1347,17 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         root.children.find((node) => node.type === 'block'),
       ) as SerializedBlockNode
 
-      blockNode.fields = { ...blockNode.fields, notAField: true } as typeof blockNode.fields
+      blockNode.fields = {
+        ...blockNode.fields,
+        notAField: true,
+      } as typeof blockNode.fields
 
       expect(() =>
         validateCollectionData({
           slug: lexicalFieldsSlug,
-          data: { lexicalWithBlocks: { root: { ...root, children: [blockNode] } } },
+          data: {
+            lexicalWithBlocks: { root: { ...root, children: [blockNode] } },
+          },
           partial: true,
           req,
         }),
@@ -1166,13 +1378,17 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         (field) => 'name' in field && field.name === 'lexicalWithBlocks',
       ) as { editor: LexicalRichTextAdapter }
       const headlessEditor = createHeadlessEditor({
-        nodes: getEnabledNodes({ editorConfig: lexicalWithBlocksField.editor.editorConfig }),
+        nodes: getEnabledNodes({
+          editorConfig: lexicalWithBlocksField.editor.editorConfig,
+        }),
       })
 
       headlessEditor.update(
         () => {
           headlessEditor.setEditorState(
-            headlessEditor.parseEditorState({ root: { ...root, children: [blockNode] } }),
+            headlessEditor.parseEditorState({
+              root: { ...root, children: [blockNode] },
+            }),
           )
         },
         { discrete: true },
@@ -1253,6 +1469,95 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         (lexicalDocES.lexicalBlocksSubLocalized.root.children[1].fields as any).textLocalized,
       ).toEqual('Spanish text in block')
     })
+
+    test('should generate the frontend URL of internal links in each locale', async ({
+      payload,
+      restClient,
+    }) => {
+      const textCollection = payload.collections[textFieldsSlug].config
+      const { generateFrontendURL } = textCollection
+      textCollection.generateFrontendURL = ({ doc, req }) => {
+        req.clone?.()
+        return `/${req.locale}/${textFieldsSlug}/${doc.id}`
+      }
+
+      const editorStateWithLink = (text: string) => ({
+        root: {
+          type: 'root',
+          children: [
+            {
+              type: 'paragraph',
+              children: [
+                {
+                  type: 'link',
+                  children: [{ type: 'text', text, version: 1 }],
+                  fields: {
+                    doc: { relationTo: textFieldsSlug, value: createdTextDocID },
+                    linkType: 'internal',
+                    newTab: false,
+                  },
+                  version: 2,
+                },
+              ],
+              direction: null,
+              format: '',
+              indent: 0,
+              version: 1,
+            },
+          ],
+          direction: null,
+          format: '',
+          indent: 0,
+          version: 1,
+        },
+      })
+
+      const doc = await payload.create({
+        collection: lexicalLocalizedFieldsSlug,
+        data: { lexicalBlocksLocalized: editorStateWithLink('English link'), title: 'Links' },
+        locale: 'en',
+        overrideAccess: true,
+      })
+      await payload.update({
+        id: doc.id,
+        collection: lexicalLocalizedFieldsSlug,
+        data: { lexicalBlocksLocalized: editorStateWithLink('Spanish link'), title: 'Enlaces' },
+        locale: 'es',
+        overrideAccess: true,
+      })
+
+      try {
+        const docWithAllLocales = await payload.findByID({
+          id: doc.id,
+          collection: lexicalLocalizedFieldsSlug,
+          depth: 1,
+          locale: 'all',
+          overrideAccess: true,
+        })
+        const frontendURL = (locale: string) =>
+          (docWithAllLocales.lexicalBlocksLocalized as any)[locale].root.children[0].children[0]
+            .fields.doc.frontendURL
+
+        expect(frontendURL('en')).toBe(`/en/${textFieldsSlug}/${createdTextDocID}`)
+        expect(frontendURL('es')).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
+
+        const response = await restClient.GET(`/${lexicalLocalizedFieldsSlug}/${doc.id}`, {
+          query: { depth: 1, locale: 'all' },
+        })
+        const restDoc = await response.json()
+
+        expect(
+          restDoc.lexicalBlocksLocalized.es.root.children[0].children[0].fields.doc.frontendURL,
+        ).toBe(`/es/${textFieldsSlug}/${createdTextDocID}`)
+      } finally {
+        textCollection.generateFrontendURL = generateFrontendURL
+        await payload.delete({
+          id: doc.id,
+          collection: lexicalLocalizedFieldsSlug,
+          overrideAccess: true,
+        })
+      }
+    })
   })
 
   test.describe('Hooks', () => {
@@ -1260,7 +1565,9 @@ test.suite('Lexical', { config: './config.ts' }, () => {
       const lexicalDocEN = await payload.create({
         collection: 'lexical-localized-fields',
         data: {
-          lexicalBlocksLocalized: buildEditorState<DefaultNodeTypes>({ text: 'some text' }),
+          lexicalBlocksLocalized: buildEditorState<DefaultNodeTypes>({
+            text: 'some text',
+          }),
           lexicalBlocksSubLocalized: generateLexicalLocalizedRichText(
             'Shared text',
             'English text in block',
@@ -1500,7 +1807,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
             ...converterBaseArgs,
             node: {
               children: [],
-              fields: { newTab: false, url: 'javascript:alert(document.cookie)' },
+              fields: {
+                newTab: false,
+                url: 'javascript:alert(document.cookie)',
+              },
             } as any,
             nodesToHTML: variant.noop as any,
           })
@@ -1558,7 +1868,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
             ...converterBaseArgs,
             node: {
               children: [],
-              fields: { newTab: false, url: 'https://example.com/search?q=hello&lang=en' },
+              fields: {
+                newTab: false,
+                url: 'https://example.com/search?q=hello&lang=en',
+              },
             } as any,
             nodesToHTML: variant.noop as any,
           })
@@ -1702,7 +2015,11 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         test('validates listType against allowlist', async () => {
           const result = await variant.list.list!({
             ...converterBaseArgs,
-            node: { children: [], listType: 'evil"><script>', tag: 'ul' } as any,
+            node: {
+              children: [],
+              listType: 'evil"><script>',
+              tag: 'ul',
+            } as any,
             nodesToHTML: variant.noop as any,
           })
           expect(result).not.toContain('<script>')
@@ -1786,8 +2103,16 @@ test.suite('Lexical', { config: './config.ts' }, () => {
   }
 
   for (const variant of [
-    { converters: ListHTMLConverter, label: 'Sync', listTypes: ['number', 'check'] },
-    { converters: ListHTMLConverterAsync, label: 'Async', listTypes: ['number', 'check'] },
+    {
+      converters: ListHTMLConverter,
+      label: 'Sync',
+      listTypes: ['number', 'check'],
+    },
+    {
+      converters: ListHTMLConverterAsync,
+      label: 'Async',
+      listTypes: ['number', 'check'],
+    },
     {
       converters: ListItemDiffHTMLConverterAsync,
       label: 'Admin version diff',
@@ -1823,8 +2148,14 @@ test.suite('Lexical', { config: './config.ts' }, () => {
           const args = { nodes: [node], parent }
           const result = (
             variant.label === 'Sync'
-              ? convertLexicalNodesToHTML({ ...args, converters: variant.converters })
-              : await convertLexicalNodesToHTMLAsync({ ...args, converters: variant.converters })
+              ? convertLexicalNodesToHTML({
+                  ...args,
+                  converters: variant.converters,
+                })
+              : await convertLexicalNodesToHTMLAsync({
+                  ...args,
+                  converters: variant.converters,
+                })
           ).join('')
 
           expect(result).toContain('value="List item &quot; &amp; &lt; &gt;"')
@@ -1908,7 +2239,10 @@ test.suite('Lexical', { config: './config.ts' }, () => {
         ...converterBaseArgs,
         node: {
           children: [],
-          fields: { newTab: false, url: 'https://x.com/"onmouseover="alert(1)' },
+          fields: {
+            newTab: false,
+            url: 'https://x.com/"onmouseover="alert(1)',
+          },
         } as any,
         nodesToHTML: noopNodesToHTMLAsync as any,
       })
@@ -1989,8 +2323,16 @@ test.describe('Lexical block interface generation', () => {
         {
           slug: 'collisionTest',
           fields: [
-            { name: 'rt1', type: 'richText', editor: heroEditor('title', 'text') },
-            { name: 'rt2', type: 'richText', editor: heroEditor('subtitle', 'number') },
+            {
+              name: 'rt1',
+              type: 'richText',
+              editor: heroEditor('title', 'text'),
+            },
+            {
+              name: 'rt2',
+              type: 'richText',
+              editor: heroEditor('subtitle', 'number'),
+            },
           ],
         },
       ],
@@ -2074,7 +2416,9 @@ test.describe('Lexical upload node type generation', () => {
               editor: lexicalEditor({
                 features: [
                   UploadFeature({
-                    collections: { media: { fields: [{ name: 'caption', type: 'text' }] } },
+                    collections: {
+                      media: { fields: [{ name: 'caption', type: 'text' }] },
+                    },
                   }),
                 ],
               }),
@@ -2116,7 +2460,12 @@ test.describe('Lexical inline block node type generation', () => {
               editor: lexicalEditor({
                 features: [
                   BlocksFeature({
-                    blocks: [{ slug: 'myBlock', fields: [{ name: 'title', type: 'text' }] }],
+                    blocks: [
+                      {
+                        slug: 'myBlock',
+                        fields: [{ name: 'title', type: 'text' }],
+                      },
+                    ],
                   }),
                 ],
               }),
@@ -2142,6 +2491,554 @@ test.describe('Lexical inline block node type generation', () => {
     // ...but the union must not include an inline-block node
     expect(generatedTypes).not.toMatch(/SerializedInlineBlockNode<\s*\{\s*blockType:/)
   })
+
+  test('generates a named block used in both a blocks field and the editor', () => {
+    const mediaBlock: Block = {
+      slug: 'mediaBlock',
+      interfaceName: 'MediaBlock',
+      fields: [{ name: 'caption', type: 'text' }],
+    }
+    const config = {
+      collections: [
+        {
+          slug: 'pages',
+          fields: [{ name: 'layout', type: 'blocks', blocks: [mediaBlock] }],
+        },
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'content',
+              type: 'richText',
+              editor: lexicalEditor({
+                features: [BlocksFeature({ blocks: [mediaBlock] })],
+              }),
+            },
+          ],
+        },
+      ],
+    } as unknown as Config
+
+    const definitionNames = Object.keys(
+      configToJSONSchema(sanitizeConfig(config), 'text').jsonSchema.$defs!,
+    )
+
+    expect(definitionNames).toContain('MediaBlock')
+    expect(definitionNames.filter((name) => /^MediaBlock_[0-9A-F]{8}$/.test(name))).toHaveLength(1)
+  })
+})
+
+test.describe('Lexical node union naming', () => {
+  const getNodeUnionDefinitions = ({
+    collections,
+  }: {
+    collections: Record<string, unknown>[]
+  }): Record<string, unknown> => {
+    // Only `collections` matters for schema generation, so skip the rest of the config.
+    const config = { collections } as unknown as Config
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    return Object.fromEntries(
+      Object.entries(jsonSchema.$defs!).filter(([name]) => name.startsWith('LexicalNodes_')),
+    )
+  }
+
+  test('keeps the node union name when collections are added', () => {
+    // Sanitizing a config resolves its editors in place, so each config needs its own collections.
+    const articles = () => ({
+      slug: 'articles',
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [RelationshipFeature(), UploadFeature()],
+          }),
+        },
+      ],
+    })
+    const media = () => ({ slug: 'media', fields: [], upload: true })
+
+    const before = getNodeUnionDefinitions({
+      collections: [articles(), media()],
+    })
+    const after = getNodeUnionDefinitions({
+      collections: [
+        articles(),
+        media(),
+        { slug: 'pages', fields: [] },
+        { slug: 'documents', fields: [], upload: true },
+      ],
+    })
+
+    expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort())
+
+    // The union still lists the new collections, only its name stays the same.
+    const afterSchemas = JSON.stringify(after)
+    expect(afterSchemas).toContain("'pages'")
+    expect(afterSchemas).toContain("'documents'")
+  })
+
+  test('keeps the output node union name when the first collections are added', () => {
+    const articles = () => ({
+      slug: 'articles',
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [RelationshipFeature({ disabledCollections: ['articles'] }), UploadFeature()],
+          }),
+        },
+      ],
+    })
+    const getOutputUnionNames = (collections: Record<string, unknown>[]) =>
+      Object.keys(getNodeUnionDefinitions({ collections })).filter(
+        (name) => !name.endsWith('_Input'),
+      )
+
+    const before = getOutputUnionNames([articles()])
+    const after = getOutputUnionNames([
+      articles(),
+      { slug: 'pages', fields: [] },
+      { slug: 'media', fields: [], upload: true },
+    ])
+
+    expect(before).toHaveLength(1)
+    expect(after).toEqual(before)
+  })
+
+  test('gives editors that reference different collections distinct node unions', () => {
+    const definitions = getNodeUnionDefinitions({
+      collections: [
+        {
+          slug: 'articles',
+          fields: [
+            {
+              name: 'allRelationships',
+              type: 'richText',
+              editor: lexicalEditor({ features: [RelationshipFeature()] }),
+            },
+            {
+              name: 'pageRelationships',
+              type: 'richText',
+              editor: lexicalEditor({
+                features: [RelationshipFeature({ enabledCollections: ['pages'] })],
+              }),
+            },
+            {
+              name: 'allUploads',
+              type: 'richText',
+              editor: lexicalEditor({ features: [UploadFeature()] }),
+            },
+            {
+              name: 'otherUploads',
+              type: 'richText',
+              editor: lexicalEditor({
+                features: [UploadFeature({ disabledCollections: ['media'] })],
+              }),
+            },
+            {
+              name: 'captionedUploads',
+              type: 'richText',
+              editor: lexicalEditor({
+                features: [
+                  UploadFeature({
+                    collections: {
+                      media: { fields: [{ name: 'caption', type: 'text' }] },
+                    },
+                  }),
+                ],
+              }),
+            },
+          ],
+        },
+        { slug: 'pages', fields: [] },
+        { slug: 'media', fields: [], upload: true },
+        { slug: 'documents', fields: [], upload: true },
+      ],
+    })
+
+    const outputUnionNames = Object.keys(definitions).filter((name) => !name.endsWith('_Input'))
+    expect(outputUnionNames).toHaveLength(5)
+  })
+})
+
+test.describe('Lexical editor interfaceName', () => {
+  const generateSchema = ({ fields }: { fields: Record<string, unknown>[] }) => {
+    // Only `collections` and `typescript` matter for schema generation, so skip the rest of the config.
+    const config = {
+      collections: [
+        { slug: 'articles', fields },
+        { slug: 'pages', fields: [] },
+      ],
+      typescript: { generateInputTypes: true },
+    } as unknown as Config
+    return configToJSONSchema(sanitizeConfig(config), 'text').jsonSchema
+  }
+
+  test('names the node union after the editor', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [RelationshipFeature()],
+            interfaceName: 'ArticleNodes',
+          }),
+        },
+      ],
+    })
+
+    const definitionNames = Object.keys(jsonSchema.$defs!)
+    expect(definitionNames).toContain('ArticleNodes')
+    expect(definitionNames).toContain('ArticleNodesInput')
+    expect(definitionNames.filter((name) => name.startsWith('LexicalNodes_'))).toEqual([])
+
+    const schemas = JSON.stringify(jsonSchema)
+    expect(schemas).toContain('LexicalRichText<ArticleNodes>')
+    expect(schemas).toContain('LexicalRichText<ArticleNodesInput>')
+  })
+
+  test('shares the name between editors that generate the same type', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'summary',
+          type: 'richText',
+          editor: lexicalEditor({ features: [], interfaceName: 'PlainNodes' }),
+        },
+        {
+          name: 'notes',
+          type: 'richText',
+          editor: lexicalEditor({ features: [], interfaceName: 'PlainNodes' }),
+        },
+      ],
+    })
+
+    const definitionNames = Object.keys(jsonSchema.$defs!)
+    expect(definitionNames).toContain('PlainNodes')
+    // Without relationship or upload nodes, reading and writing use the same type.
+    expect(definitionNames).not.toContain('PlainNodesInput')
+  })
+
+  test('shares the name between editors whose features are in a different order', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'summary',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [LinkFeature(), HeadingFeature()],
+            interfaceName: 'LinkedNodes',
+          }),
+        },
+        {
+          name: 'notes',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [HeadingFeature(), LinkFeature()],
+            interfaceName: 'LinkedNodes',
+          }),
+        },
+      ],
+    })
+
+    const definitionNames = Object.keys(jsonSchema.$defs!)
+    expect(definitionNames).toContain('LinkedNodes')
+    expect(definitionNames).not.toContain('LinkedNodesInput')
+  })
+
+  test('throws when editors with the same name generate different types', () => {
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'summary',
+            type: 'richText',
+            editor: lexicalEditor({
+              features: [],
+              interfaceName: 'SharedNodes',
+            }),
+          },
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({
+              features: [RelationshipFeature()],
+              interfaceName: 'SharedNodes',
+            }),
+          },
+        ],
+      }),
+    ).toThrow('interfaceName "SharedNodes" is used for different shapes')
+  })
+
+  test('throws when the name is also the interface of a collection', () => {
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({ features: [], interfaceName: 'Page' }),
+          },
+        ],
+      }),
+    ).toThrow('interfaceName "Page" is also the interface name of the "pages" collection')
+  })
+
+  test('throws when the input name is also the interface of a collection', () => {
+    expect(() =>
+      configToJSONSchema(
+        sanitizeConfig({
+          collections: [
+            {
+              slug: 'articles',
+              fields: [
+                {
+                  name: 'content',
+                  type: 'richText',
+                  editor: lexicalEditor({
+                    features: [RelationshipFeature()],
+                    interfaceName: 'ArticleNodes',
+                  }),
+                },
+              ],
+            },
+            {
+              slug: 'drafts',
+              fields: [],
+              typescript: { interface: 'ArticleNodesInput' },
+            },
+          ],
+          typescript: { generateInputTypes: true },
+        } as unknown as Config),
+        'text',
+      ),
+    ).toThrow(
+      'interfaceName "ArticleNodesInput" is also the interface name of the "drafts" collection',
+    )
+  })
+
+  test('throws when the name is also the select interface of a group', () => {
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'details',
+            type: 'group',
+            interfaceName: 'Details',
+            fields: [{ name: 'title', type: 'text' }],
+          },
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({
+              features: [],
+              interfaceName: 'Details_select',
+            }),
+          },
+        ],
+      }),
+    ).toThrow('interfaceName "Details_select"')
+  })
+
+  test('keeps $ characters in the name', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        {
+          name: 'content',
+          type: 'richText',
+          editor: lexicalEditor({
+            features: [],
+            interfaceName: 'Article$$Nodes',
+          }),
+        },
+      ],
+    })
+
+    expect(Object.keys(jsonSchema.$defs!)).toContain('Article$$Nodes')
+    expect(JSON.stringify(jsonSchema)).not.toMatch(/Article\$Nodes/)
+  })
+
+  test.each([
+    ['a collection definition', 'articles'],
+    ['a type written as raw TypeScript', 'SerializedTextNode'],
+  ])('throws when the name is also %s', (_, interfaceName) => {
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({ features: [], interfaceName }),
+          },
+        ],
+      }),
+    ).toThrow(`interfaceName "${interfaceName}" is also the name of a type or definition`)
+  })
+
+  test('throws when the name is also the generated name of an unnamed editor', () => {
+    const unnamedEditor = {
+      name: 'related',
+      type: 'richText',
+      editor: lexicalEditor({ features: [RelationshipFeature()] }),
+    }
+    const hashedName = Object.keys(generateSchema({ fields: [unnamedEditor] }).$defs!).find(
+      (name) => name.startsWith('LexicalNodes_') && !name.endsWith('_Input'),
+    )!
+
+    expect(() =>
+      generateSchema({
+        fields: [
+          {
+            name: 'content',
+            type: 'richText',
+            editor: lexicalEditor({ features: [], interfaceName: hashedName }),
+          },
+          unnamedEditor,
+        ],
+      }),
+    ).toThrow(`interfaceName "${hashedName}"`)
+  })
+
+  const namedEditorFields = (
+    features: () => Parameters<typeof lexicalEditor>[0]['features'],
+    names: string[],
+  ) =>
+    names.map((interfaceName) => ({
+      name: `${interfaceName.toLowerCase()}Content`,
+      type: 'richText',
+      editor: lexicalEditor({ features, interfaceName }),
+    }))
+
+  test('makes a second name for the same editor an alias of the first', () => {
+    const jsonSchema = generateSchema({
+      fields: namedEditorFields(() => [RelationshipFeature()], ['PostNodes', 'PageNodes']),
+    })
+
+    const definitions = jsonSchema.$defs!
+    expect(definitions.PostNodes).toHaveProperty('oneOf')
+    expect(definitions.PageNodes).toEqual({ $ref: '#/$defs/PostNodes', tsType: 'PostNodes' })
+    expect(definitions.PageNodesInput).toEqual({
+      $ref: '#/$defs/PostNodesInput',
+      tsType: 'PostNodesInput',
+    })
+    expect(JSON.stringify(jsonSchema)).toContain('LexicalRichText<PageNodes>')
+  })
+
+  test('aliases the shared input name when input and output are the same', () => {
+    const jsonSchema = generateSchema({
+      fields: namedEditorFields(() => [], ['PostNodes', 'PageNodes']),
+    })
+
+    const definitions = jsonSchema.$defs!
+    expect(definitions.PageNodes).toEqual({ $ref: '#/$defs/PostNodes', tsType: 'PostNodes' })
+    expect(definitions).not.toHaveProperty('PageNodesInput')
+  })
+
+  test('keeps separate types for named editors that generate different types', () => {
+    const jsonSchema = generateSchema({
+      fields: [
+        ...namedEditorFields(() => [], ['PostNodes']),
+        ...namedEditorFields(() => [HeadingFeature()], ['PageNodes']),
+      ],
+    })
+
+    expect(jsonSchema.$defs!.PageNodes).toHaveProperty('oneOf')
+  })
+
+  test('keeps separate types for named editors with different custom link fields', () => {
+    const linkFeature = (fieldName: string) => () => [
+      LinkFeature({
+        fields: ({ defaultFields }) => [...defaultFields, { name: fieldName, type: 'text' }],
+      }),
+    ]
+    const jsonSchema = generateSchema({
+      fields: [
+        ...namedEditorFields(linkFeature('rel'), ['PostNodes']),
+        ...namedEditorFields(linkFeature('target'), ['PageNodes']),
+      ],
+    })
+
+    expect(jsonSchema.$defs!.PageNodes).toHaveProperty('oneOf')
+  })
+
+  test('generates the alias as a TypeScript type alias', async () => {
+    const sanitizedConfig = sanitizeConfig({
+      collections: [
+        {
+          slug: 'articles',
+          fields: namedEditorFields(() => [], ['PostNodes', 'PageNodes']),
+        },
+      ],
+    } as unknown as Config)
+    ;(sanitizedConfig as unknown as { db: { defaultIDType: string } }).db = {
+      defaultIDType: 'text',
+    }
+
+    const { types } = await generateTypes(sanitizedConfig, { log: false, returnString: true })
+
+    expect(types).toContain('export type PageNodes = PostNodes')
+    expect(types.match(/export type PostNodes =/g)).toHaveLength(1)
+  })
+
+  test('includes the content of an aliased editor once in the CLI and MCP input schema', () => {
+    const config = sanitizeConfig({
+      collections: [
+        {
+          slug: 'articles',
+          fields: namedEditorFields(() => [HeadingFeature()], ['PostNodes', 'PageNodes']),
+        },
+      ],
+    } as unknown as Config)
+    const req = {
+      payload: {
+        collections: { articles: { config: config.collections[0] } },
+        config,
+        db: { defaultIDType: 'text' },
+      },
+    } as unknown as Parameters<typeof getCollectionInputSchema>[0]['req']
+
+    const schema = getCollectionInputSchema({ collectionSlug: 'articles', req })!
+
+    const headingDefinitions = Object.values(schema.$defs!).filter((definition) =>
+      JSON.stringify(definition).includes('"heading"'),
+    )
+    expect(headingDefinitions).toHaveLength(1)
+  })
+
+  test('generates schemas quickly across many fields using multiple named editors', () => {
+    const body = lexicalEditor({ interfaceName: 'BodyNodes' })
+    const article = lexicalEditor({ interfaceName: 'ArticleNodes' })
+    const note = lexicalEditor({
+      features: ({ defaultFeatures }) => defaultFeatures.filter((f) => f.key !== 'link'),
+      interfaceName: 'NoteNodes',
+    })
+
+    const fieldsOf = (prefix: string, editor: ReturnType<typeof lexicalEditor>) =>
+      Array.from({ length: 300 }, (_, index) => ({
+        name: `${prefix}${index}`,
+        type: 'richText',
+        editor,
+      }))
+
+    const jsonSchema = generateSchema({
+      fields: [
+        ...fieldsOf('body', body),
+        ...fieldsOf('article', article),
+        ...fieldsOf('note', note),
+      ],
+    })
+
+    expect(jsonSchema.$defs?.ArticleNodes).toEqual({
+      $ref: '#/$defs/BodyNodes',
+      tsType: 'BodyNodes',
+    })
+    expect(jsonSchema.$defs?.NoteNodes).toHaveProperty('oneOf')
+  }, 10_000)
 })
 
 async function findSeededLexicalDoc({ payload }: { payload: Payload }): Promise<LexicalField> {

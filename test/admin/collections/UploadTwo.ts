@@ -4,6 +4,9 @@ import { uploadTwoCollectionSlug } from '../slugs.js'
 
 export const UploadTwoCollection: CollectionConfig = {
   slug: uploadTwoCollectionSlug,
+  admin: {
+    defaultDocumentLayout: 'table',
+  },
   fields: [
     {
       name: 'title',

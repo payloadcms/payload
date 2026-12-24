@@ -4,6 +4,7 @@ import { accessJoinArticlesSlug, accessJoinParentsSlug } from '../shared.js'
 
 export const AccessJoinArticles: CollectionConfig = {
   slug: accessJoinArticlesSlug,
+  trash: true,
   access: {
     read: ({ req }) => {
       if (req.context.useNearAccessConstraint) {

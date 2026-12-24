@@ -10,13 +10,7 @@ import {
 } from 'payload'
 import { deepMergeSimple } from 'payload/shared'
 
-import type {
-  GenerateDescription,
-  GenerateImage,
-  GenerateTitle,
-  GenerateURL,
-  SEOPluginConfig,
-} from './types.js'
+import type { GenerateDescription, GenerateImage, GenerateTitle, SEOPluginConfig } from './types.js'
 
 import { MetaDescriptionField } from './fields/MetaDescription/index.js'
 import { MetaImageField } from './fields/MetaImage/index.js'
@@ -44,9 +38,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
             }),
           ]
         : []),
-      PreviewField({
-        hasGenerateFn: typeof pluginConfig?.generateURL === 'function',
-      }),
+      PreviewField({}),
     ]
 
     const seoFields: GroupField[] = [
@@ -334,34 +326,6 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
               req,
             })
 
-            const result = pluginConfig.generateURL
-              ? await pluginConfig.generateURL({
-                  ...data,
-                  collectionConfig,
-                  globalConfig,
-                  req,
-                } satisfies Parameters<GenerateURL>[0])
-              : ''
-            return new Response(JSON.stringify({ result }), { status: 200 })
-          },
-          method: 'post',
-          path: '/plugin-seo/generate-url',
-        },
-        {
-          handler: async (req) => {
-            await authorizeGenerate({ req })
-
-            const data: Omit<
-              Parameters<GenerateTitle>[0],
-              'collectionConfig' | 'globalConfig' | 'req'
-            > = await req.json?.()
-
-            const reqData = data ?? req.data
-            const { collectionConfig, globalConfig } = await authorizeGenerateTarget({
-              data: reqData,
-              req,
-            })
-
             const result = pluginConfig.generateImage
               ? await pluginConfig.generateImage({
                   ...data,
@@ -475,7 +439,6 @@ const seoGenerationComponentProps = {
   '@payloadcms/plugin-seo/client#MetaDescriptionComponent': 'hasGenerateDescriptionFn',
   '@payloadcms/plugin-seo/client#MetaImageComponent': 'hasGenerateImageFn',
   '@payloadcms/plugin-seo/client#MetaTitleComponent': 'hasGenerateTitleFn',
-  '@payloadcms/plugin-seo/client#PreviewComponent': 'hasGenerateURLFn',
 } as const
 
 const authorizeGenerate = async ({ req }: { req: PayloadRequest }): Promise<void> => {

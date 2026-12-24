@@ -20,7 +20,7 @@ test.suite(
   () => {
     test('ensure running jobs uses minimal db calls', async ({ payload }) => {
       await withoutAutoRun(async () => {
-        await payload.jobs.queue({
+        const job = await payload.jobs.queue({
           input: {
             message: 'test',
           },
@@ -33,12 +33,14 @@ test.suite(
 
         const res = await payload.jobs.run({ overrideAccess: true })
 
+        const queryCount = consoleCount.mock.calls.length
+        consoleCount.mockRestore()
         expect(res).toEqual({
-          jobStatus: { '1': { status: 'success' } },
+          jobStatus: { [job.id]: { status: 'success' } },
           remainingJobsFromQueried: 0,
         })
-        expect(consoleCount).toHaveBeenCalledTimes(16)
-        consoleCount.mockRestore()
+        // The task log append uses five of these statements.
+        expect(queryCount).toBe(20)
       })
     })
 

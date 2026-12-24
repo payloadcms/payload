@@ -1,90 +1,74 @@
 'use client'
 
-import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
-import React, { useId, useLayoutEffect, useRef, useState } from 'react'
+import type { ClientConfig, ClientField } from 'payload'
+
+import { fieldIsHiddenOrDisabled } from 'payload/shared'
+import React from 'react'
 
 import { InfoIcon } from '../../../icons/Info/index.js'
+import { useAccessibility } from '../../../providers/Accessibility/index.js'
+import { useConfig } from '../../../providers/Config/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
-import { Button } from '../../Button/index.js'
 import './index.css'
 
-export const RequiredFieldsInfo = () => {
+export const RequiredFieldsInfo = ({ fields }: { fields: ClientField[] }) => {
+  const { shouldShowHelpTooltips } = useAccessibility()
   const { t } = useTranslation()
-  const id = useId()
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const popoverRef = useRef<HTMLDivElement>(null)
-  const [isOpen, setIsOpen] = useState(false)
-  const explanation = t('general:requiredFields')
+  const {
+    config: { blocksMap },
+  } = useConfig()
 
-  useLayoutEffect(() => {
-    const button = buttonRef.current
-    const popover = popoverRef.current
-
-    if (!isOpen || !button || !popover) {
-      return
-    }
-
-    const dismissOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        popover.hidePopover()
-      }
-    }
-
-    // Dismiss this help before Escape reaches a containing drawer.
-    document.addEventListener('keydown', dismissOnEscape, true)
-
-    const cleanup = autoUpdate(button, popover, () => {
-      void computePosition(button, popover, {
-        middleware: [offset(6), flip(), shift({ padding: 8 })],
-        placement: 'bottom-end',
-        strategy: 'fixed',
-      }).then(({ x, y }) => {
-        Object.assign(popover.style, { left: `${x}px`, top: `${y}px` })
-      })
-    })
-
-    return () => {
-      cleanup()
-      document.removeEventListener('keydown', dismissOnEscape, true)
-    }
-  }, [isOpen])
-
-  const open = () => popoverRef.current?.showPopover()
+  if (!shouldShowHelpTooltips || !hasRequiredFields({ blocksMap, fields })) {
+    return null
+  }
 
   return (
-    <div className="required-fields-info">
-      <Button
-        aria-controls={id}
-        aria-expanded={isOpen}
-        aria-label={explanation}
-        buttonStyle="ghost"
-        extraButtonProps={{
-          onBlur: () => popoverRef.current?.hidePopover(),
-          onFocus: open,
-          onPointerEnter: open,
-          title: undefined,
-        }}
-        icon={
-          <span aria-hidden="true">
-            <InfoIcon />
-          </span>
-        }
-        margin={false}
-        onClick={open}
-        ref={buttonRef}
-        type="button"
-      />
-      <div
-        className="required-fields-info__content"
-        id={id}
-        onToggle={(event) => setIsOpen(event.newState === 'open')}
-        popover="auto"
-        ref={popoverRef}
-      >
-        {explanation}
-      </div>
-    </div>
+    <p className="required-fields-info">
+      <span aria-hidden="true" className="required-fields-info__icon">
+        <InfoIcon />
+      </span>
+      <span>{t('general:requiredFields')}</span>
+    </p>
   )
+}
+
+function hasRequiredFields({
+  blocksMap,
+  fields,
+}: {
+  blocksMap: ClientConfig['blocksMap']
+  fields: ClientField[]
+}): boolean {
+  // Block references can be recursive, so only inspect each field list once.
+  const visited = new Set<ClientField[]>()
+  const visit = ({ fields }: { fields: ClientField[] }): boolean => {
+    if (visited.has(fields)) {
+      return false
+    }
+    visited.add(fields)
+
+    return fields.some((field) => {
+      if (fieldIsHiddenOrDisabled(field) || field.admin?.hidden) {
+        return false
+      }
+      if ('required' in field && field.required) {
+        return true
+      }
+      if ('fields' in field) {
+        return visit({ fields: field.fields })
+      }
+      if (field.type === 'tabs') {
+        return field.tabs.some((tab) => visit({ fields: tab.fields }))
+      }
+      if (field.type === 'blocks') {
+        return field.blocks.some((blockOrSlug) => {
+          const block = typeof blockOrSlug === 'string' ? blocksMap[blockOrSlug] : blockOrSlug
+          return block ? visit({ fields: block.fields }) : false
+        })
+      }
+      return false
+    })
+  }
+
+  return visit({ fields })
 }

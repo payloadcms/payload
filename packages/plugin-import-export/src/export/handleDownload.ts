@@ -52,6 +52,7 @@ export const handleDownload = async (req: PayloadRequest, debug = false) => {
 
     const res = await createExport({
       ...body.data,
+      id: undefined,
       debug,
       download: true,
       exportDoc,

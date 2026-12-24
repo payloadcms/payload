@@ -2,7 +2,12 @@
 
 import type { TypeWithID, Where } from 'payload'
 
-import { DEFAULT_HIERARCHY_TREE_LIMIT, formatAdminURL, PREFERENCE_KEYS } from 'payload/shared'
+import {
+  DEFAULT_HIERARCHY_TREE_LIMIT,
+  formatAdminURL,
+  HIERARCHY_CONTENTS_FIELD,
+  PREFERENCE_KEYS,
+} from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { createContext, use, useCallback, useState } from 'react'
 
@@ -299,7 +304,13 @@ export const HierarchyProvider: React.FC<HierarchyProviderProps> = ({ children }
             : { [parentFieldName]: { equals: parentId } }
 
         const queryString = qs.stringify(
-          { limit: treeLimit, page: nextPage, sort: useAsTitle ?? 'id', where },
+          {
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+            limit: treeLimit,
+            page: nextPage,
+            sort: useAsTitle ?? 'id',
+            where,
+          },
           { addQueryPrefix: true },
         )
         const url = formatAdminURL({

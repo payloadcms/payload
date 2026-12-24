@@ -9,6 +9,7 @@ import type { SanitizedConfig } from '../config/types.js'
 import type { FieldAffectingData, FlattenedField, Option } from '../fields/config/types.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 
+import { InvalidConfiguration } from '../errors/InvalidConfiguration.js'
 import { MissingEditorProp } from '../errors/MissingEditorProp.js'
 import { fieldAffectsData, fieldIsVirtual } from '../fields/config/types.js'
 import { generateJobsJSONSchemas } from '../queues/config/generateJobsJSONSchemas.js'
@@ -19,6 +20,9 @@ import { optionsAreEqual } from './optionsAreEqual.js'
 
 /** Read (`output`) vs write (`input`) shape: `input` is what `create`/`update` accept. */
 export type SchemaVariant = 'input' | 'output'
+
+/** Discovery describes what to send. Validation checks submitted data, including existing content. */
+export type SchemaPurpose = 'discovery' | 'validation'
 
 // Virtual fields (computed) and join fields (derived from the inverse relationship) are read-only.
 const fieldIsInputExcluded = (field: FlattenedField): boolean =>
@@ -402,6 +406,8 @@ export type FieldsToJSONSchemaArgs = {
   i18n?: I18n
   /** Allows you to define new top-level interfaces that can be re-used in the output schema. */
   interfaceNameDefinitions: Map<string, JSONSchema4>
+  /** Omitted for general schema and TypeScript generation. */
+  schemaPurpose?: SchemaPurpose
   /**
    * Allows you to append raw TS source to `payload-types.ts`. Identical
    * strings de-dupe naturally, so the same helper written from many fields
@@ -418,6 +424,7 @@ export function fieldsToJSONSchema({
   forceInlineBlocks,
   i18n,
   interfaceNameDefinitions,
+  schemaPurpose,
   typeStringDefinitions,
   variant = 'output',
 }: FieldsToJSONSchemaArgs): {
@@ -439,14 +446,16 @@ export function fieldsToJSONSchema({
 
     if (variant === 'input') {
       const outputDef = interfaceNameDefinitions.get(name)
-      if (outputDef && JSON.stringify(outputDef) === JSON.stringify(withTitle(name))) {
+      if (outputDef && isSameShape(outputDef, withTitle(name))) {
         return name
       }
       const inputName = `${name}Input`
-      interfaceNameDefinitions.set(inputName, withTitle(inputName))
+      claimInterfaceName(interfaceNameDefinitions, inputName, withTitle(inputName), name)
+      markExplicitInterfaceName(interfaceNameDefinitions, inputName)
       return inputName
     }
-    interfaceNameDefinitions.set(name, withTitle(name))
+    claimInterfaceName(interfaceNameDefinitions, name, withTitle(name), name)
+    markExplicitInterfaceName(interfaceNameDefinitions, name)
     return name
   }
 
@@ -487,6 +496,7 @@ export function fieldsToJSONSchema({
                   forceInlineBlocks,
                   i18n,
                   interfaceNameDefinitions,
+                  schemaPurpose,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -528,6 +538,7 @@ export function fieldsToJSONSchema({
                         forceInlineBlocks,
                         i18n,
                         interfaceNameDefinitions,
+                        schemaPurpose,
                         typeStringDefinitions,
                         variant,
                       })
@@ -587,6 +598,7 @@ export function fieldsToJSONSchema({
                   forceInlineBlocks,
                   i18n,
                   interfaceNameDefinitions,
+                  schemaPurpose,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -832,6 +844,7 @@ export function fieldsToJSONSchema({
                   i18n,
                   interfaceNameDefinitions,
                   isRequired,
+                  schemaPurpose,
                   typeStringDefinitions,
                   variant,
                 }),
@@ -914,6 +927,7 @@ export function fieldsToJSONSchema({
                 forceInlineBlocks,
                 i18n,
                 interfaceNameDefinitions,
+                schemaPurpose,
                 typeStringDefinitions,
                 variant,
               }),
@@ -957,6 +971,21 @@ export function fieldsToJSONSchema({
           if (isRequired && !isOptionalOnInput && fieldSchema.required !== false) {
             requiredFieldNames.add(field.name)
           }
+
+          // Let transforms see the original editor schema. Keep nullability on the field
+          // so required and optional JSON fields can share the same definition.
+          if (
+            variant === 'input' &&
+            schemaPurpose !== 'discovery' &&
+            !isRequired &&
+            (field.type === 'json' || field.type === 'richText')
+          ) {
+            const schema = field.type === 'json' ? field.jsonSchema?.schema : fieldSchema
+            if (schema && !schemaIncludesNull({ schema })) {
+              fieldSchema = { anyOf: [fieldSchema, { type: 'null' }] }
+            }
+          }
+
           fieldSchemas.set(field.name, fieldSchema)
         }
 
@@ -978,6 +1007,7 @@ export function entityToJSONSchema(
   i18n?: I18n,
   forceInlineBlocks?: boolean,
   variant: SchemaVariant = 'output',
+  schemaPurpose?: SchemaPurpose,
 ): JSONSchema4 {
   if (!collectionIDFieldTypes) {
     collectionIDFieldTypes = getCollectionIDFieldTypes({ config, defaultIDType })
@@ -1049,6 +1079,7 @@ export function entityToJSONSchema(
     forceInlineBlocks,
     i18n,
     interfaceNameDefinitions,
+    schemaPurpose,
     typeStringDefinitions,
     variant,
   })
@@ -1097,12 +1128,14 @@ export function entityToStandaloneJSONSchema({
   defaultIDType,
   entity,
   i18n,
+  schemaPurpose,
   variant = 'output',
 }: {
   config: SanitizedConfig
   defaultIDType: 'number' | 'text'
   entity: SanitizedCollectionConfig | SanitizedGlobalConfig
   i18n?: I18n
+  schemaPurpose?: SchemaPurpose
   variant?: SchemaVariant
 }): JSONSchema4 {
   const definitions = new Map<string, JSONSchema4>()
@@ -1118,6 +1151,7 @@ export function entityToStandaloneJSONSchema({
     i18n,
     true, // forceInlineBlocks
     variant,
+    schemaPurpose,
   )
 
   // Timezone fields `$ref` supportedTimezones, which lives on the root config schema, so add it here.
@@ -1183,6 +1217,7 @@ export function fieldsToSelectJSONSchema({
         if (field.interfaceName) {
           const definition = `${field.interfaceName}_select`
           interfaceNameDefinitions.set(definition, fieldSchema)
+          markSelectInterfaceName(interfaceNameDefinitions, definition)
 
           fieldSchema = {
             $ref: `#/$defs/${definition}`,
@@ -1222,6 +1257,7 @@ export function fieldsToSelectJSONSchema({
           if (block.interfaceName) {
             const definition = `${block.interfaceName}_select`
             interfaceNameDefinitions.set(definition, blockSchema)
+            markSelectInterfaceName(interfaceNameDefinitions, definition)
             blockSchema = {
               $ref: `#/$defs/${definition}`,
             }
@@ -1404,6 +1440,13 @@ export function authCollectionToOperationsJSONSchema(
 export function timezonesToJSONSchema(
   supportedTimezones: SanitizedConfig['admin']['timezones']['supportedTimezones'],
 ): JSONSchema4 {
+  if (supportedTimezones.length === 0) {
+    return {
+      description: 'Supported timezones in IANA format.',
+      tsType: 'never',
+    }
+  }
+
   return {
     description: 'Supported timezones in IANA format.',
     enum: supportedTimezones.map((timezone) =>
@@ -1436,13 +1479,160 @@ function generateAuthOperationSchemas(collections: SanitizedCollectionConfig[]):
 const hashBlockSchema = (schema: JSONSchema4): string =>
   createHash('sha256').update(JSON.stringify(schema)).digest('hex').slice(0, 8).toUpperCase()
 
+// Arrays whose order doesn't change the generated type.
+const unorderedArrayKeys = new Set(['anyOf', 'enum', 'oneOf', 'required'])
+
+// Objects whose keys are names, not schema keywords.
+const schemaMapKeys = new Set(['$defs', 'definitions', 'patternProperties', 'properties'])
+
+// What decides whether two schemas generate the same type. Descriptions only become comments, and
+// key order and the order of `unorderedArrayKeys` don't matter. Keys inside `schemaMapKeys` are
+// names, so one named `description` is kept, and `enum` and `const` values are data.
+const toShape = (schema: unknown, isProperties = false): unknown => {
+  if (Array.isArray(schema)) {
+    return schema.map((item) => toShape(item))
+  }
+  if (!schema || typeof schema !== 'object') {
+    return schema
+  }
+  const result: Record<string, unknown> = {}
+  for (const key of Object.keys(schema).sort()) {
+    const value = (schema as Record<string, unknown>)[key]
+    if (isProperties) {
+      result[key] = toShape(value)
+    } else if (key === 'description') {
+      continue
+    } else if (key === 'const') {
+      result[key] = value
+    } else if (key === 'enum' && Array.isArray(value)) {
+      result[key] = value.map((item) => JSON.stringify(item)).sort()
+    } else if (unorderedArrayKeys.has(key) && Array.isArray(value)) {
+      result[key] = value.map((item) => JSON.stringify(toShape(item))).sort()
+    } else {
+      result[key] = toShape(value, schemaMapKeys.has(key))
+    }
+  }
+  return result
+}
+
+/** Whether two schemas generate the same type. */
+export const isSameShape = (a: JSONSchema4, b: JSONSchema4): boolean =>
+  JSON.stringify(toShape(a)) === JSON.stringify(toShape(b))
+
+const blockMetadataKeys = new Set(['blockName', 'id'])
+
+const withoutBlockMetadata = (schema: JSONSchema4): JSONSchema4 => ({
+  ...schema,
+  properties: {
+    ...Object.fromEntries(
+      Object.entries(schema.properties ?? {}).filter(([key]) => !blockMetadataKeys.has(key)),
+    ),
+    blockType: { const: (schema.properties?.blockType as JSONSchema4 | undefined)?.const },
+  },
+  required: Array.isArray(schema.required)
+    ? schema.required.filter((key) => !blockMetadataKeys.has(key))
+    : schema.required,
+})
+
+const interfaceNameCollisionError = (interfaceName: string): InvalidConfiguration =>
+  new InvalidConfiguration(
+    `interfaceName "${interfaceName}" is used for different shapes, so one of them would get the wrong type. Give each one a unique interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
+  )
+
+// Names chosen with `interfaceName`, and the `_select` names generated from them, per definitions
+// map, so a generated type with the same name as an explicit one can be reported.
+const explicitInterfaceNames = new WeakMap<Map<string, JSONSchema4>, Set<string>>()
+const selectInterfaceNames = new WeakMap<Map<string, JSONSchema4>, Set<string>>()
+
+const addInterfaceName = (
+  namesByDefinitions: WeakMap<Map<string, JSONSchema4>, Set<string>>,
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  name: string,
+): void => {
+  let names = namesByDefinitions.get(interfaceNameDefinitions)
+  if (!names) {
+    names = new Set()
+    namesByDefinitions.set(interfaceNameDefinitions, names)
+  }
+  names.add(name)
+}
+
+const markExplicitInterfaceName = (
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  name: string,
+): void => addInterfaceName(explicitInterfaceNames, interfaceNameDefinitions, name)
+
+const markSelectInterfaceName = (
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  name: string,
+): void => addInterfaceName(selectInterfaceNames, interfaceNameDefinitions, name)
+
+/**
+ * Registers a named-interface definition. Registering the same shape again keeps the first one,
+ * and registering a different shape under a taken name throws.
+ */
+const claimInterfaceName = (
+  interfaceNameDefinitions: Map<string, JSONSchema4>,
+  name: string,
+  schema: JSONSchema4,
+  interfaceName: string,
+): void => {
+  const existing = interfaceNameDefinitions.get(name)
+  if (!existing) {
+    interfaceNameDefinitions.set(name, schema)
+    return
+  }
+  if (!isSameShape(existing, schema)) {
+    throw interfaceNameCollisionError(interfaceName)
+  }
+}
+
+/**
+ * Registers a top-level definition under an explicit `interfaceName` and returns the name to
+ * `$ref`, with the same rules as a field's `interfaceName`: registering the same shape again reuses
+ * it, and a different shape throws. The `input` variant shares the output definition when they're
+ * identical, and is registered as `<interfaceName>Input` otherwise.
+ *
+ * `getSchema` receives the final name, for schemas that reference themselves.
+ */
+export function registerExplicitInterface({
+  getSchema,
+  interfaceName,
+  interfaceNameDefinitions,
+  variant,
+}: {
+  getSchema: (name: string) => JSONSchema4
+  interfaceName: string
+  interfaceNameDefinitions: Map<string, JSONSchema4>
+  variant: SchemaVariant
+}): string {
+  if (variant === 'input') {
+    const outputDef = interfaceNameDefinitions.get(interfaceName)
+    if (outputDef && isSameShape(outputDef, getSchema(interfaceName))) {
+      return interfaceName
+    }
+    const inputName = `${interfaceName}Input`
+    claimInterfaceName(interfaceNameDefinitions, inputName, getSchema(inputName), interfaceName)
+    markExplicitInterfaceName(interfaceNameDefinitions, inputName)
+    return inputName
+  }
+  claimInterfaceName(
+    interfaceNameDefinitions,
+    interfaceName,
+    getSchema(interfaceName),
+    interfaceName,
+  )
+  markExplicitInterfaceName(interfaceNameDefinitions, interfaceName)
+  return interfaceName
+}
+
 /**
  * Registers a block's schema as a top-level definition and returns its name.
  *
  * The name is the block's `interfaceName`, or a PascalCase form of its slug. If a different block
- * already uses that name - whether it was auto-generated or an explicit `interfaceName` - this one
- * gets a content-hash suffix (`Hero_3F2A1B0C`) so the two don't overwrite each other. Registering
- * the same block shape again reuses its name.
+ * already uses a slug-derived name, this one gets a content-hash suffix (`Hero_3F2A1B0C`) so the
+ * two don't overwrite each other. An explicit `interfaceName` is used as is, so a different shape
+ * under it throws instead. Registering the same block shape again reuses its name.
  *
  * The `input` variant adds an `Input` suffix (`HeroInput`) - unless the read-shaped def is already
  * registered with byte-identical content (a block with nothing that differs between input and
@@ -1466,6 +1656,10 @@ export function registerBlockInterface(
   const baseName = variant === 'input' ? `${rawName}Input` : rawName
   const existing = interfaceNameDefinitions.get(baseName)
 
+  if (block.interfaceName) {
+    markExplicitInterfaceName(interfaceNameDefinitions, baseName)
+  }
+
   // The name is free - claim it.
   if (!existing) {
     interfaceNameDefinitions.set(baseName, blockSchema)
@@ -1477,6 +1671,17 @@ export function registerBlockInterface(
   // The same block shape is already registered under this name, so reuse it.
   if (hashBlockSchema(existing) === hash) {
     return baseName
+  }
+
+  if (block.interfaceName) {
+    if (isSameShape(existing, blockSchema)) {
+      return baseName
+    }
+    // The same block can generate a different `id`, `blockName` and `blockType` type somewhere
+    // else, e.g. in a rich text editor, so only a block with different fields is a collision.
+    if (!isSameShape(withoutBlockMetadata(existing), withoutBlockMetadata(blockSchema))) {
+      throw interfaceNameCollisionError(block.interfaceName)
+    }
   }
 
   // A different block already owns the name. Disambiguate this one with its hash.
@@ -1646,6 +1851,40 @@ export function configToJSONSchema(
     }
   }
 
+  const explicitNames = explicitInterfaceNames.get(interfaceNameDefinitions)
+  for (const { type, entity } of entities) {
+    for (const key of [entity.slug, `${entity.slug}_input`]) {
+      const entityInterfaceName = entityDefinitions[key]?.title
+      if (entityInterfaceName && explicitNames?.has(entityInterfaceName)) {
+        throw new InvalidConfiguration(
+          `interfaceName "${entityInterfaceName}" is also the interface name of the "${entity.slug}" ${type}, so one of them would be renamed. Give the field a different interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
+        )
+      }
+    }
+  }
+
+  // Definitions merged next to the named interfaces would replace them, and types written as raw
+  // TypeScript would be declared twice.
+  const generatedNames = new Set([
+    'Config',
+    'supportedTimezones',
+    ...Object.keys(entityDefinitions),
+    ...Object.keys(widgetSchemas.definitions),
+    ...Object.keys(authOperationDefinitions),
+    ...(jobsSchemas.definitions?.keys() ?? []),
+    ...(selectInterfaceNames.get(interfaceNameDefinitions) ?? []),
+    ...[...typeStringDefinitions].flatMap((source) =>
+      [...source.matchAll(/^export (?:interface|type) ([\w$]+)/gm)].map(([, name]) => name),
+    ),
+  ])
+  for (const name of explicitNames ?? []) {
+    if (generatedNames.has(name)) {
+      throw new InvalidConfiguration(
+        `interfaceName "${name}" is also the name of a type or definition that Payload generates, so one of them would be replaced. Give the field a different interfaceName. See https://payloadcms.com/docs/typescript/generating-types#naming-collisions`,
+      )
+    }
+  }
+
   let jsonSchema: JSONSchema4 = {
     $defs: {
       supportedTimezones: timezoneDefinitions,
@@ -1727,4 +1966,45 @@ export function configToJSONSchema(
   }
 
   return { jsonSchema, typeStringDefinitions }
+}
+
+/**
+ * Skip the null wrapper only for schemas known to accept null. An unresolved branch
+ * could be a second match in a oneOf, so keep it distinct from a definite rejection.
+ */
+const schemaIncludesNull = ({ schema }: { schema: boolean | JSONSchema4 }): boolean | undefined => {
+  if (typeof schema === 'boolean') {
+    return schema
+  }
+
+  const hasNullType =
+    schema.type === 'null' || (Array.isArray(schema.type) && schema.type.includes('null'))
+
+  if (
+    (schema.type && !hasNullType) ||
+    (schema.enum && !schema.enum.includes(null)) ||
+    ('const' in schema && schema.const !== null)
+  ) {
+    return false
+  }
+
+  if (schema.$ref || schema.not || schema.allOf || schema.if !== undefined) {
+    return undefined
+  }
+
+  if (schema.anyOf) {
+    const matches = schema.anyOf.map((child) => schemaIncludesNull({ schema: child }))
+
+    if (!matches.includes(true)) {
+      return matches.includes(undefined) ? undefined : false
+    }
+  }
+
+  if (schema.oneOf) {
+    const matches = schema.oneOf.map((child) => schemaIncludesNull({ schema: child }))
+
+    return matches.includes(undefined) ? undefined : matches.filter(Boolean).length === 1
+  }
+
+  return true
 }

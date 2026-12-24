@@ -59,9 +59,20 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 const stat = promisify(fs.stat)
 
-test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: false }, () => {
+// D1 limits tables to 100 columns, and this config's media collection has more image size columns
+const suiteOptions: Parameters<typeof test.suite>[1] = {
+  config: './config.ts',
+  db: (adapter) => adapter !== 'd1',
+  resetBetweenTests: false,
+}
+
+test.suite('Collections - Uploads', suiteOptions, () => {
+  let token: string
+
   test.beforeAll(async ({ restClientInstance: restClient }) => {
-    await restClient.login({ slug: usersSlug })
+    const result = await restClient.login({ slug: usersSlug })
+
+    token = result.token
   })
 
   test('should inspect temp-file SVG without whole-file reads', async () => {
@@ -150,6 +161,31 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
       ]),
       [],
     ],
+    [
+      'SVG content in an unsupported XML encoding',
+      'reference.svg',
+      'image/svg+xml',
+      '<?xml version="1.0" encoding="ISO-2022-JP"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+      ['image/svg+xml'],
+    ],
+    [
+      'SVG uploads without an SVG root in an unsupported XML encoding',
+      'reference.svg',
+      'image/svg+xml',
+      '<?xml version="1.0" encoding="ISO-2022-JP"?><reference xmlns="urn:example"/>',
+      [],
+    ],
+    [
+      'XML uploads with an SVG root in their declared encoding',
+      'reference.xml',
+      'application/xml',
+      Buffer.concat([
+        Buffer.from('<?xml version="1.0" encoding="ISO-2022-JP"?><s'),
+        Buffer.from([0x1b, 0x28, 0x42]),
+        Buffer.from('vg xmlns="http://www.w3.org/2000/svg"/>'),
+      ]),
+      [],
+    ],
   ] as const) {
     test(`should apply SVG content rules for ${description}`, async () => {
       const svgContent = Buffer.from(content)
@@ -204,6 +240,32 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
         } as unknown as PayloadRequest,
       }),
     ).resolves.toEqual({ ext: 'svg', mime: 'image/svg+xml' })
+  })
+
+  test('should accept non-SVG XML uploads in other declared encodings', async () => {
+    const xmlContent = Buffer.from(
+      '<?xml version="1.0" encoding="Shift_JIS"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Reference</title></feed>',
+    )
+
+    await expect(
+      checkFileRestrictions({
+        collection: {
+          slug: 'media',
+          upload: { staticDir: '/tmp' },
+        } as any,
+        file: {
+          name: 'reference.xml',
+          data: xmlContent,
+          mimetype: 'application/xml',
+          size: xmlContent.length,
+        },
+        req: {
+          payload: {
+            logger: { error: () => {}, warn: () => {} },
+          },
+        } as unknown as PayloadRequest,
+      }),
+    ).resolves.toEqual({ ext: 'xml', mime: 'application/xml' })
   })
 
   test('should accept ordinary non-SVG XML content', async () => {
@@ -2013,8 +2075,12 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
 
           const result = await payload.update({
             collection: mediaSlug,
+            // Sharp's sizes keep their stored files for a crop alone, so the focal point also
+            // changes, and each document builds its own sizes.
             data: {
               alt: observationValue,
+              focalX: 30,
+              focalY: 30,
             },
             disableTransaction: true,
             overrideAccess: true,
@@ -2326,7 +2392,7 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
     })
 
     test.describe('cookie filtering', () => {
-      test('should filter out payload cookies when externalFileHeaderFilter is not defined', async ({
+      test('should not send cookies to an external URL when externalFileHeaderFilter is not defined', async ({
         payload,
       }) => {
         const testCookies = ['payload-token=123', 'other-cookie=456', 'payload-something=789'].join(
@@ -2344,17 +2410,15 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
           overrideAccess: true,
           req: {
             headers: new Headers({
+              authorization: 'JWT 123',
               cookie: testCookies,
             }),
           },
         })
 
         const [[, options]] = fetchSpy.mock.calls
-        const cookieHeader = options.headers.cookie
 
-        expect(cookieHeader).not.toContain('payload-token=123')
-        expect(cookieHeader).not.toContain('payload-something=789')
-        expect(cookieHeader).toContain('other-cookie=456')
+        expect(options.headers).toEqual({})
 
         fetchSpy.mockRestore()
       })
@@ -2455,7 +2519,7 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
             uploadConfig: { skipSafeFetch: true },
           })
 
-          expect(receivedCookies).toEqual(['other-cookie=456'])
+          expect(receivedCookies).toEqual([''])
 
           req.payload.config.csrf = [requestOrigin]
           await downloadFileToBuffer({
@@ -2464,10 +2528,7 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
             uploadConfig: { skipSafeFetch: true },
           })
 
-          expect(receivedCookies).toEqual([
-            'other-cookie=456',
-            'payload-token=123; other-cookie=456',
-          ])
+          expect(receivedCookies).toEqual(['', 'payload-token=123; other-cookie=456'])
         } finally {
           req.payload.config.cors = originalCORS
           req.payload.config.csrf = originalCSRF
@@ -2477,9 +2538,7 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
         }
       })
 
-      test('should filter authentication cookies after a cross-origin redirect', async ({
-        payload,
-      }) => {
+      test('should not send cookies after a cross-origin redirect', async ({ payload }) => {
         const testCookies = ['payload-token=123', 'other-cookie=456', 'payload-something=789'].join(
           '; ',
         )
@@ -2524,9 +2583,7 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
             uploadConfig: { skipSafeFetch: true },
           })
 
-          expect(redirectedCookie).not.toContain('payload-token=123')
-          expect(redirectedCookie).not.toContain('payload-something=789')
-          expect(redirectedCookie).toContain('other-cookie=456')
+          expect(redirectedCookie).toBe('')
           expect(configuredCookies).toHaveLength(2)
           expect(configuredCookies[1]).toContain('payload-token=123')
           expect(configuredCookies[1]).toContain('payload-something=789')
@@ -2542,27 +2599,27 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
       test.for([
         {
           expectedURL: 'http://files.example.com/image.png',
-          receivesPayloadCookies: false,
+          receivesCookies: false,
           url: 'HTTP://files.example.com/image.png',
         },
         {
           expectedURL: 'https://app.example.com/image.png?size=large#preview',
-          receivesPayloadCookies: true,
+          receivesCookies: true,
           url: '/image.png?size=large#preview',
         },
         {
           expectedURL: 'https://app.example.com/assets/image.png',
-          receivesPayloadCookies: true,
+          receivesCookies: true,
           url: 'assets/image.png',
         },
         {
           expectedURL: 'https://files.example.com/image.png',
-          receivesPayloadCookies: false,
+          receivesCookies: false,
           url: '//files.example.com/image.png',
         },
       ])(
         'should normalize supported file URL $url',
-        async ({ expectedURL, receivesPayloadCookies, url }, { payload }) => {
+        async ({ expectedURL, receivesCookies, url }, { payload }) => {
           const fetchSpy = vitest.spyOn(global, 'fetch').mockResolvedValue(
             new Response(JSON.stringify({ ok: true }), {
               headers: { 'Content-Type': 'application/json' },
@@ -2586,10 +2643,10 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
             })
 
             const [[requestedURL, options]] = fetchSpy.mock.calls
-            const cookieHeader = options.headers.cookie
             expect(requestedURL).toBe(expectedURL)
-            expect(cookieHeader.includes('payload-token=123')).toBe(receivesPayloadCookies)
-            expect(cookieHeader).toContain('other-cookie=456')
+            expect(options.headers.cookie).toBe(
+              receivesCookies ? 'payload-token=123; other-cookie=456' : undefined,
+            )
           } finally {
             req.payload.config.serverURL = originalServerURL
             fetchSpy.mockRestore()
@@ -4046,6 +4103,51 @@ test.suite('Collections - Uploads', { config: './config.ts', resetBetweenTests: 
   })
 
   test.describe('paste-url endpoint', () => {
+    test('should accept cookie auth from a same-origin request', async ({ restClient }) => {
+      const sourceServer = createServer((_req, res) => res.end('file contents'))
+
+      await new Promise<void>((resolve) => sourceServer.listen(0, '127.0.0.1', resolve))
+
+      try {
+        const response = await restClient.GET(`/${allowListMediaSlug}/paste-url`, {
+          auth: false,
+          headers: {
+            Cookie: `payload-token=${token}`,
+            'Sec-Fetch-Site': 'same-origin',
+          },
+          query: {
+            src: `http://127.0.0.1:${(sourceServer.address() as AddressInfo).port}/file.txt`,
+          },
+        })
+
+        expect(response.status).toBe(200)
+        expect(await response.text()).toBe('file contents')
+      } finally {
+        await new Promise<void>((resolve, reject) => {
+          sourceServer.close((error) => (error ? reject(error) : resolve()))
+        })
+      }
+    })
+
+    for (const destination of ['document', 'iframe']) {
+      test(`should reject cookie auth from a cross-site ${destination} navigation`, async ({
+        restClient,
+      }) => {
+        const response = await restClient.GET(`/${allowListMediaSlug}/paste-url`, {
+          auth: false,
+          headers: {
+            Cookie: `payload-token=${token}`,
+            'Sec-Fetch-Dest': destination,
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'cross-site',
+          },
+          query: { src: 'http://other.example.com/file.png' },
+        })
+
+        expect(response.status).toBe(403)
+      })
+    }
+
     test('should return 400 when pasteURL is not configured', async ({ restClient }) => {
       const response = await restClient.GET(`/${mediaSlug}/paste-url`, {
         query: { src: 'http://example.com/file.png' },

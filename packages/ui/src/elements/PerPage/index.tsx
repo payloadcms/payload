@@ -51,7 +51,8 @@ export const PerPage: React.FC<PerPageProps> = ({
                   }
                 }}
               >
-                {limitNumber}
+                <span aria-hidden="true">{limitNumber}</span>
+                <span className="sr-only">{t('general:perPage', { limit: limitNumber })}</span>
               </PopupList.RadioGroupItem>
             ))}
           </PopupList.RadioGroup>

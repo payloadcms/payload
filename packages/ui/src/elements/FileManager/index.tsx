@@ -2,7 +2,7 @@
 import type { SanitizedCollectionConfig, UploadEdits } from 'payload'
 
 import { useModal } from '@faceless-ui/modal'
-import { formatFilesize, isImage, validateMimeType } from 'payload/shared'
+import { formatFilesize, isImage } from 'payload/shared'
 import React, { Fragment, useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -17,6 +17,7 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { useUploadControls } from '../../providers/UploadControls/index.js'
 import { useUploadEdits } from '../../providers/UploadEdits/index.js'
 import { useFileFieldUploadSession } from '../../providers/UploadSessions/useFileFieldUploadSession.js'
+import { isFileTypeAccepted } from '../../utilities/isFileTypeAccepted.js'
 import { Button } from '../Button/index.js'
 import { Drawer } from '../Drawer/index.js'
 import { Dropzone } from '../Dropzone/index.js'
@@ -59,6 +60,7 @@ export type FileManagerProps = {
   readonly UploadControls?: React.ReactNode
   readonly uploadEdits?: UploadEdits
   readonly UploadFilePreview?: React.ReactNode
+  readonly UploadToolbarActions?: React.ReactNode
 }
 
 export const FileManager: React.FC<FileManagerProps> = ({
@@ -71,6 +73,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
   UploadControls,
   uploadEdits: uploadEditsFromProps,
   UploadFilePreview,
+  UploadToolbarActions,
 }) => {
   const { openModal } = useModal()
   const { t } = useTranslation()
@@ -86,8 +89,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
       }
       if (
         file instanceof File &&
-        uploadConfig.mimeTypes?.length &&
-        !validateMimeType(file.type, uploadConfig.mimeTypes)
+        !isFileTypeAccepted({ file, mimeTypes: uploadConfig.mimeTypes })
       ) {
         return t('error:invalidFileType')
       }
@@ -156,8 +158,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
     ({ file, isNewFile = true }: { file: File | null; isNewFile?: boolean }) => {
       if (
         file instanceof File &&
-        uploadConfig.mimeTypes?.length &&
-        !validateMimeType(file.type, uploadConfig.mimeTypes)
+        !isFileTypeAccepted({ file, mimeTypes: uploadConfig.mimeTypes })
       ) {
         toast.error(t('error:invalidFileType'))
         return
@@ -377,6 +378,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
       <div className={`${baseClass}__panel`}>
         {data?.filename && !removedFile && (
           <FileToolbar
+            actions={UploadToolbarActions}
             filename={data.filename as string}
             fileSrc={downloadSrc}
             fileUrl={data?.url as string}

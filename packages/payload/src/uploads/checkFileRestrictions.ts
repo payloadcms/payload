@@ -65,6 +65,7 @@ export const checkFileRestrictions = async ({
   checkFileContents = true,
   collection,
   file,
+  hasValidISOBaseMediaBoxes,
   req,
 }: checkFileRestrictionsParams): Promise<{ ext: string; mime: string } | undefined> => {
   const errors: string[] = []
@@ -142,14 +143,9 @@ export const checkFileRestrictions = async ({
     }
   }
 
-  let isSvg = isSvgUpload({ filename: file.name, mimeType: file.mimetype })
-  let svgInspection: Awaited<ReturnType<typeof inspectSvgFile>> | undefined
-
-  const getSvgInspection = async () => {
-    svgInspection ??=
-      isTempFile && tempFilePath ? await inspectSvgFile(tempFilePath) : inspectSvg(file.data)
-    return svgInspection
-  }
+  const isClaimedSvg = isSvgUpload({ filename: file.name, mimeType: file.mimetype })
+  let isSvg = false
+  let isSafeSvg = true
 
   let detected
   try {
@@ -166,14 +162,18 @@ export const checkFileRestrictions = async ({
   }
 
   if (
-    isSvg ||
+    isClaimedSvg ||
     isXmlUpload({ filename: file.name, mimeType: file.mimetype }) ||
     detected?.mime === 'application/xml' ||
     (!detected && isProcessableImage(file.mimetype))
   ) {
-    const inspection = await getSvgInspection()
-    isSvg = inspection.isSvg
-    if (inspection.isSvg) {
+    const inspection =
+      isTempFile && tempFilePath ? await inspectSvgFile(tempFilePath) : inspectSvg(file.data)
+    // An unsupported declared encoding can hide the SVG root from the scanner, so keep SVG rules for
+    // uploads presented as SVG.
+    isSvg = inspection.isSvg || (isClaimedSvg && inspection.hasUnsupportedEncoding)
+    isSafeSvg = inspection.isSafe
+    if (isSvg) {
       detected = { ext: 'svg', mime: 'image/svg+xml' }
     } else if (inspection.isValid && !detected) {
       detected = { ext: 'xml', mime: 'application/xml' }
@@ -183,12 +183,15 @@ export const checkFileRestrictions = async ({
   if (
     detected &&
     isISOBaseMediaMimeType(detected.mime) &&
-    (hasFullFileContents(file) || configMimeTypes.length > 0)
+    (hasValidISOBaseMediaBoxes !== undefined ||
+      hasFullFileContents(file) ||
+      configMimeTypes.length > 0)
   ) {
     const isValidISOBaseMedia =
-      isTempFile && tempFilePath
+      hasValidISOBaseMediaBoxes ??
+      (isTempFile && tempFilePath
         ? await validateISOBaseMediaFile(tempFilePath)
-        : await validateISOBaseMediaBuffer(file.data)
+        : await validateISOBaseMediaBuffer(file.data))
 
     if (!isValidISOBaseMedia) {
       errors.push('Invalid or corrupted ISO base media file.')
@@ -259,11 +262,8 @@ export const checkFileRestrictions = async ({
     }
   }
 
-  if (isSvg) {
-    const isSafeSvg = (await getSvgInspection()).isSafe
-    if (!isSafeSvg) {
-      errors.push('SVG file contains potentially harmful content.')
-    }
+  if (isSvg && !isSafeSvg) {
+    errors.push('SVG file contains potentially harmful content.')
   }
 
   if (errors.length > 0) {

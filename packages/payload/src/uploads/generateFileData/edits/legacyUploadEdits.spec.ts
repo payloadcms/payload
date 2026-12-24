@@ -52,6 +52,15 @@ describe('applyLegacyEdits', () => {
       args: { currentFocalPoint: { x: 30, y: 70 }, state: { crop }, submitted: { crop } },
       expected: { crop },
     },
+    {
+      // 55% of 2000 is 1100, and 1100 + 901 passes the right edge, so the crop moves left by 1.
+      name: 'move the crop left so the request pixel size stays inside the image',
+      args: {
+        adminCrop: { height: 100, unit: '%' as const, width: 45, x: 55, y: 0 },
+        adminCropSize: { height: 1000, width: 901 },
+      },
+      expected: { crop: { height: 1000, width: 901, x: 1099, y: 0 } },
+    },
   ])('should $name', ({ args, expected }) => {
     expect(legacyEdits(args)).toEqual(expected)
   })
