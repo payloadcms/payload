@@ -252,11 +252,13 @@ export interface Config {
   globals: {
     header: Header;
     footer: Footer;
+    'ai-overview': AiOverview;
     'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
+    'ai-overview': AiOverviewSelect<false> | AiOverviewSelect<true>;
     'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
   locale: null;
@@ -1963,6 +1965,34 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
+ * The text that opens /llms.txt, a file AI assistants can read to learn about your site. Links to your published pages and posts are added below it.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-overview".
+ */
+export interface AiOverview {
+  id: string;
+  title: string;
+  /**
+   * One sentence that says what your site is.
+   */
+  summary?: string | null;
+  /**
+   * Anything else an assistant should know. Supports Markdown.
+   */
+  details?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-jobs-stats".
  */
@@ -2024,6 +2054,20 @@ export interface FooterSelect<T extends boolean = true> {
             };
         id?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-overview_select".
+ */
+export interface AiOverviewSelect<T extends boolean = true> {
+  title?: T;
+  summary?: T;
+  details?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

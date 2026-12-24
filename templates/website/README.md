@@ -88,6 +88,10 @@ See the [Globals](https://payloadcms.com/docs/configuration/globals) docs for de
 
   Same as above but for the footer of your site.
 
+- `AI Overview`
+
+  The title, summary and details that open `/llms.txt`. See [SEO](#seo) for more details.
+
 ## Access control
 
 Basic access control is setup to limit access to various content based based on publishing status.
@@ -128,13 +132,15 @@ In addition to draft previews you can also enable live preview to view your end 
 
 ## On-demand Revalidation
 
-We've added hooks to collections and globals so that all of your pages, posts, footer, or header changes will automatically be updated in the frontend via on-demand revalidation supported by Nextjs.
+We've added hooks to collections and globals so that all of your pages, posts, footer, header, or AI overview changes will automatically be updated in the frontend via on-demand revalidation supported by Nextjs.
 
 > Note: if an image has been changed, for example it's been cropped, you will need to republish the page it's used on in order to be able to revalidate the Nextjs image cache.
 
 ## SEO
 
 This template comes pre-configured with the official [Payload SEO Plugin](https://payloadcms.com/docs/plugins/seo) for complete SEO control from the admin panel. All SEO data is fully integrated into the front-end website that comes with this template. See [Website](#website) for more details.
+
+It also serves [`/llms.txt`](https://llmstxt.org), a Markdown file that AI assistants can read to learn about your site. Editors write how it opens in the `AI Overview` global, and links to your published pages and posts are added below. Google Search [ignores this file](https://developers.google.com/search/docs/appearance/ai-features), AI Overviews included, so keep relying on your page content and SEO fields there.
 
 ## Search
 
