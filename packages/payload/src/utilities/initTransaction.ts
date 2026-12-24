@@ -12,12 +12,14 @@ export async function hasActiveTransaction({
   return typeof transactionID === 'number' || typeof transactionID === 'string'
 }
 
-export async function getTransactionSnapshot(
-  req: MarkRequired<Partial<PayloadRequest>, 'payload'>,
-): Promise<{
+export type TransactionSnapshot = {
   hadSession: boolean
   transactionID: number | string | undefined
-}> {
+}
+
+export async function getTransactionSnapshot(
+  req: MarkRequired<Partial<PayloadRequest>, 'payload'>,
+): Promise<TransactionSnapshot> {
   const transactionID = req.transactionID !== undefined ? await req.transactionID : undefined
 
   if (

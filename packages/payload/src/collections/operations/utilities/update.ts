@@ -575,6 +575,8 @@ export const updateDocument = async <
       showHiddenFields,
     })
 
+    await assertTransactionActive()
+
     // /////////////////////////////////////
     // afterRead - Collection
     // /////////////////////////////////////
@@ -589,6 +591,8 @@ export const updateDocument = async <
             overrideAccess,
             req,
           })) || result
+
+        await assertTransactionActive()
       }
     }
 

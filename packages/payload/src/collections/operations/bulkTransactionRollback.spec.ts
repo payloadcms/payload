@@ -6,6 +6,8 @@ import type { Collection } from '../config/types.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
 import { deleteOperation } from './delete.js'
 import { updateOperation } from './update.js'
+import { renameFileOperation } from './renameFile.js'
+import { updateByIDOperation } from './updateByID.js'
 
 type FieldHook = (args: { req: PayloadRequest; value?: unknown }) => unknown
 
@@ -23,7 +25,9 @@ const createHarness = ({
   beforeOperation,
   beforeValidate,
   fieldHooks,
+  storedDoc,
   transactional = true,
+  upload = false,
   withLocks = false,
 }: {
   afterChange?: NonNullable<NonNullable<Collection['config']['hooks']>['afterChange']>
@@ -33,8 +37,12 @@ const createHarness = ({
   beforeDelete?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeDelete']>
   beforeOperation?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeOperation']>
   beforeValidate?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeValidate']>
-  fieldHooks?: { afterRead?: FieldHook[]; beforeValidate?: FieldHook[] }
+  fieldHooks?: { afterChange?: FieldHook[]; afterRead?: FieldHook[]; beforeValidate?: FieldHook[] }
+  storedDoc?: Record<string, unknown>
   transactional?: boolean
+  upload?:
+    | false
+    | { fileOperations: { copy: () => Promise<void>; resolveStorageKey: () => string } }
   withLocks?: boolean
 } = {}) => {
   let txCounter = 0
@@ -109,7 +117,7 @@ const createHarness = ({
     lockDocuments: withLocks,
     timestamps: false,
     trash: false,
-    upload: false,
+    upload,
     versions: false,
   } as unknown as Collection['config']
 
@@ -137,6 +145,7 @@ const createHarness = ({
       commitTransaction,
       deleteMany,
       find,
+      findOne: vi.fn(async () => ({ ...docs[0], ...storedDoc })),
       rollbackTransaction,
       sessions,
       updateOne,
@@ -565,6 +574,204 @@ describe('bulk operations with rolled-back shared transaction', () => {
       expect(result.errors[0]?.id).toBe('doc-a')
       expect(updatedCalls).toEqual([{ id: 'doc-b', transactionID: undefined }])
       expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run a collection afterRead hook after a field afterRead hook swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      let fieldAfterReadCalls = 0
+      const { collection, commitTransaction, req } = createHarness({
+        afterRead: [
+          async ({ doc }) => {
+            laterHookCalls.push(String(doc.id))
+            return doc
+          },
+        ],
+        fieldHooks: {
+          afterRead: [
+            async ({ req: hookReq, value }) => {
+              // The first call reads the stored document, the second one builds the result.
+              fieldAfterReadCalls += 1
+              if (fieldAfterReadCalls === 2) {
+                await killTransaction(hookReq)
+              }
+              return value
+            },
+          ],
+        },
+      })
+
+      await expect(
+        updateOperation({
+          collection,
+          data: { title: 'updated' },
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1')
+
+      expect(laterHookCalls).toEqual([])
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run the next collection afterRead hook after one swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      const { collection, commitTransaction, req } = createHarness({
+        afterRead: [
+          async ({ doc, req: hookReq }) => {
+            await killTransaction(hookReq)
+            return doc
+          },
+          async ({ doc }) => {
+            laterHookCalls.push(String(doc.id))
+            return doc
+          },
+        ],
+      })
+
+      await expect(
+        updateOperation({
+          collection,
+          data: { title: 'updated' },
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1')
+
+      expect(laterHookCalls).toEqual([])
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run a field afterChange hook after a collection afterRead hook swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: unknown[] = []
+      const { collection, commitTransaction, req } = createHarness({
+        afterRead: [
+          async ({ doc, req: hookReq }) => {
+            await killTransaction(hookReq)
+            return doc
+          },
+        ],
+        fieldHooks: {
+          afterChange: [
+            async ({ value }) => {
+              laterHookCalls.push(value)
+              return value
+            },
+          ],
+        },
+      })
+
+      await expect(
+        updateOperation({
+          collection,
+          data: { title: 'updated' },
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1')
+
+      expect(laterHookCalls).toEqual([])
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('updateByIDOperation', () => {
+    it.each(['field beforeValidate', 'collection beforeChange'] as const)(
+      'rolls back only the owned transaction and preserves a replacement transactionID set by a %s hook',
+      async (hookKind) => {
+        let sessionsRef: Record<string, { db: { name: string } }> = {}
+        const install = (hookReq: PayloadRequest) => {
+          sessionsRef['tx-replacement'] = { db: { name: 'tx-replacement' } }
+          hookReq.transactionID = 'tx-replacement'
+        }
+        const harness = createHarness(
+          hookKind === 'field beforeValidate'
+            ? {
+                fieldHooks: {
+                  beforeValidate: [
+                    async ({ req: hookReq, value }) => {
+                      install(hookReq)
+                      return value
+                    },
+                  ],
+                },
+              }
+            : {
+                beforeChange: [
+                  async ({ data, req: hookReq }) => {
+                    install(hookReq)
+                    return data
+                  },
+                ],
+              },
+        )
+        sessionsRef = harness.sessions
+
+        await expect(
+          updateByIDOperation({
+            id: 'doc-a',
+            collection: harness.collection,
+            data: { title: 'updated' },
+            overrideAccess: true,
+            req: harness.req,
+          }),
+        ).rejects.toThrow('Transaction tx-1 is no longer active.')
+
+        expect(harness.rollbackTransaction).toHaveBeenCalledTimes(1)
+        expect(harness.rollbackTransaction).toHaveBeenCalledWith('tx-1')
+        expect(harness.commitTransaction).not.toHaveBeenCalled()
+        expect(harness.sessions).not.toHaveProperty('tx-1')
+        expect(harness.sessions).toHaveProperty('tx-replacement')
+        expect(harness.req.transactionID).toBe('tx-replacement')
+      },
+    )
+  })
+
+  describe('renameFileOperation', () => {
+    it('rolls back only the owned transaction and preserves a replacement transactionID set by a hook', async () => {
+      let sessionsRef: Record<string, { db: { name: string } }> = {}
+      const { collection, commitTransaction, req, rollbackTransaction, sessions } = createHarness({
+        fieldHooks: {
+          beforeValidate: [
+            async ({ req: hookReq, value }) => {
+              sessionsRef['tx-replacement'] = { db: { name: 'tx-replacement' } }
+              hookReq.transactionID = 'tx-replacement'
+              return value
+            },
+          ],
+        },
+        storedDoc: {
+          filename: 'a.png',
+          filesize: 1,
+          mimeType: 'image/png',
+          url: '/api/posts/file/a.png',
+        },
+        upload: {
+          fileOperations: {
+            copy: vi.fn(async () => {}),
+            resolveStorageKey: () => 'a.png',
+          },
+        },
+      })
+      sessionsRef = sessions
+
+      await expect(
+        renameFileOperation({
+          id: 'doc-a',
+          collection,
+          filename: 'b.png',
+          overrideAccess: true,
+          req,
+        }),
+      ).rejects.toThrow('Transaction tx-1 is no longer active.')
+
+      expect(rollbackTransaction).toHaveBeenCalledTimes(1)
+      expect(rollbackTransaction).toHaveBeenCalledWith('tx-1')
+      expect(commitTransaction).not.toHaveBeenCalled()
+      expect(sessions).toHaveProperty('tx-replacement')
+      expect(req.transactionID).toBe('tx-replacement')
     })
   })
 
