@@ -488,6 +488,34 @@ describe('buildProjectionFromSelect', () => {
     })
   })
 
+  it('does not treat Object.prototype keys as ancestor paths during projection pruning', () => {
+    const adapter = createMockAdapter()
+    const protoGroupFields = flattenAllFields({
+      fields: [
+        {
+          name: 'toString',
+          type: 'group',
+          fields: [{ name: 'title', type: 'text' }],
+        },
+      ],
+    })
+
+    const projection = buildProjectionFromSelect({
+      adapter,
+      fields: protoGroupFields,
+      select: {
+        toString: {
+          title: true,
+        },
+      },
+    })
+
+    expect(projection).toEqual({
+      _id: true,
+      'toString.title': true,
+    })
+  })
+
   it('does not leave unexpanded locale placeholders for localized blocks inside a localized parent', () => {
     const adapter = createMockAdapter({ localeCodes: ['en', 'de'] })
     const nestedLocalizedFields = flattenAllFields({

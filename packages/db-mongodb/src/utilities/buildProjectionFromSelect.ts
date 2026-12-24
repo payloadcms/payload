@@ -31,19 +31,8 @@ const addFieldToProjection = ({
   const { config } = adapter.payload
 
   if (parentIsLocalized && config.localization) {
-    let paths = [databaseSchemaPath]
-
-    while (paths[0]?.includes('<locale>')) {
-      const nextPaths: string[] = []
-      for (const path of paths) {
-        for (const locale of config.localization.localeCodes) {
-          nextPaths.push(path.replace('<locale>', locale))
-        }
-      }
-      paths = nextPaths
-    }
-
-    for (const localeDatabaseSchemaPath of paths) {
+    for (const locale of config.localization.localeCodes) {
+      const localeDatabaseSchemaPath = databaseSchemaPath.replace('<locale>', locale)
       projection[`${localeDatabaseSchemaPath}${field.name}`] = true
     }
   } else {
@@ -253,7 +242,7 @@ export const buildProjectionFromSelect = ({
   for (const key of Object.keys(projection)) {
     let dotIndex = key.indexOf('.')
     while (dotIndex !== -1) {
-      if (projection[key.slice(0, dotIndex)]) {
+      if (Object.hasOwn(projection, key.slice(0, dotIndex))) {
         delete projection[key]
         break
       }
