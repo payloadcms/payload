@@ -211,6 +211,26 @@ describe('createTransformVariant', () => {
     },
   )
 
+  // Stored 300x200. With orientation 6 it is displayed as 200x300, which is narrower than the
+  // size, so `withoutEnlargement` keeps it as it is. Without an orientation it is reduced.
+  it.each([
+    { expected: { height: 300, width: 200 }, orientation: 6 },
+    { expected: { height: 160, width: 240 }, orientation: undefined },
+  ])(
+    'should decide withoutEnlargement on the displayed size for EXIF orientation $orientation',
+    async ({ expected, orientation }) => {
+      const image = await makeTwoColorImage({ height: 200, splitAxis: 'x', width: 300 })
+
+      const result = await makeVariant({
+        doc: { _transforms: { focalPoint: { x: 80, y: 50 } } },
+        image: orientation ? await sharp(image).withMetadata({ orientation }).toBuffer() : image,
+        sharpConfig: { variants: [{ name: 'thumb', width: 240, withoutEnlargement: true }] },
+      })
+
+      expect(result).toMatchObject({ ...expected, status: 'complete' })
+    },
+  )
+
   // An upload of an image that Sharp cannot read still succeeds, with the size saved as null.
   it('should skip an original that Sharp cannot read', async () => {
     const result = await makeVariant({

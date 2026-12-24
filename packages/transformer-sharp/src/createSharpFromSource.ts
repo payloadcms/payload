@@ -35,7 +35,11 @@ export async function createSharpFromSource({
   return sharpDependency(await getStreamedSourceBuffer({ source }), options)
 }
 
-/** The source image's size, probed once for each source. `undefined` when Sharp cannot read it. */
+/**
+ * The size the source image is displayed at, probed once for each source. EXIF orientations 5-8
+ * store the image sideways, and sizes are made from the upright image, so those swap the stored
+ * height and width. `undefined` when Sharp cannot read it.
+ */
 export function probeSource({
   sharpDependency,
   source,
@@ -51,7 +55,15 @@ export function probeSource({
 
   const probe = createSharpFromSource({ sharpDependency, source })
     .then((sharpFile) => sharpFile.metadata())
-    .then(({ height, width }) => (height && width ? { height, width } : undefined))
+    .then(({ height, orientation, width }) => {
+      if (!height || !width) {
+        return undefined
+      }
+
+      return [5, 6, 7, 8].includes(orientation!)
+        ? { height: width, width: height }
+        : { height, width }
+    })
     .catch(() => undefined)
   sourceProbes.set(source, probe)
 
