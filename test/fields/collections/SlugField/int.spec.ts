@@ -1040,9 +1040,11 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       // The scope is unknown when the form leaves the tenant out.
       expect(await slugifyHandler({ ...args, data: {} })).toBe('local-seo-1')
 
-      // The result must not tell which tenant has the slug to a user who can't read the tenant.
-      req.context.hideTenant = true
-      expect(await slugifyHandler({ ...args, data: { tenant: 'b' } })).toBe('local-seo-1')
+      // The result must not tell which tenant has the slug to a user who can't read both fields.
+      for (const context of [{ hideTenant: true }, { hideSlug: true }]) {
+        req.context = context
+        expect(await slugifyHandler({ ...args, data: { tenant: 'b' } })).toBe('local-seo-1')
+      }
     })
 
     test('should check the whole collection when the user cannot read the tenant', async ({

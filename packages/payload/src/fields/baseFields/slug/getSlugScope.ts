@@ -91,6 +91,7 @@ const hasBeforeChangeHook = (collection: SanitizedCollectionConfig, path: string
  *   - has a `beforeChange` hook, which can still change its value
  *   - can't be read by the user, who could otherwise find out its value from the outcome
  *   - is missing from the form
+ * or when the user can't read the slug.
  */
 export const getSlugScope = async ({
   isFormData,
@@ -98,7 +99,7 @@ export const getSlugScope = async ({
   req,
   ...args
 }: Args): Promise<undefined | Where> => {
-  const { collection, locale } = args
+  const { collection, field, locale } = args
   const scopes = getScopes(args)
 
   if (
@@ -126,7 +127,8 @@ export const getSlugScope = async ({
         collectionConfig: collection,
         overrideAccess,
         req: queryReq,
-        where,
+        // The slug too: its scope tells more about a taken slug than the whole collection does.
+        where: { and: [{ [field]: { exists: true } }, where] },
       })
     } catch (error) {
       if (error instanceof QueryError) {
