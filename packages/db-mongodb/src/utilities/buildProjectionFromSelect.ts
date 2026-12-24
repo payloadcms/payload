@@ -31,8 +31,19 @@ const addFieldToProjection = ({
   const { config } = adapter.payload
 
   if (parentIsLocalized && config.localization) {
-    for (const locale of config.localization.localeCodes) {
-      const localeDatabaseSchemaPath = databaseSchemaPath.replace('<locale>', locale)
+    let paths = [databaseSchemaPath]
+
+    while (paths[0]?.includes('<locale>')) {
+      const nextPaths: string[] = []
+      for (const path of paths) {
+        for (const locale of config.localization.localeCodes) {
+          nextPaths.push(path.replace('<locale>', locale))
+        }
+      }
+      paths = nextPaths
+    }
+
+    for (const localeDatabaseSchemaPath of paths) {
       projection[`${localeDatabaseSchemaPath}${field.name}`] = true
     }
   } else {
@@ -131,6 +142,14 @@ const traverseFields = ({
       case 'blocks': {
         const blocksSelect = select[field.name] as SelectType
 
+        addFieldToProjection({
+          adapter,
+          databaseSchemaPath: fieldDatabaseSchemaPath,
+          field: { name: 'blockType', type: 'text' },
+          parentIsLocalized: Boolean(parentIsLocalized || field.localized),
+          projection,
+        })
+
         for (const _block of field.blockReferences ?? field.blocks) {
           const block = typeof _block === 'string' ? adapter.payload.blocks[_block] : _block
 
@@ -168,7 +187,6 @@ const traverseFields = ({
           if (blockSelectMode === 'include' && typeof blocksSelect[block.slug] === 'object') {
             const blockSelect = blocksSelect[block.slug] as SelectIncludeType
             blockSelect.id = true
-            blockSelect.blockType = true
           }
 
           traverseFields({
@@ -230,6 +248,18 @@ export const buildProjectionFromSelect = ({
     select: deepCopyObjectSimple(select),
     selectMode: getSelectMode(select),
   })
+
+  // Drop descendant keys already covered by an ancestor key to avoid MongoDB 4.4+ path collisions.
+  for (const key of Object.keys(projection)) {
+    let dotIndex = key.indexOf('.')
+    while (dotIndex !== -1) {
+      if (Object.hasOwn(projection, key.slice(0, dotIndex))) {
+        delete projection[key]
+        break
+      }
+      dotIndex = key.indexOf('.', dotIndex + 1)
+    }
+  }
 
   return projection
 }
