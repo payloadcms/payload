@@ -20,6 +20,7 @@ import {
 } from '../../../../../utilities/hierarchyCollectionRestrictions.js'
 import { getHierarchyListURL } from '../../../../../views/HierarchyList/getHierarchyListURL.js'
 import { Button } from '../../../../Button/index.js'
+import { CollectionIcon } from '../../../../CollectionIcon/index.js'
 import { HierarchyActionsMenu } from '../../../../Hierarchy/ActionsMenu/index.js'
 import { useHierarchyModal } from '../../../../Hierarchy/Modal/useHierarchyModal.js'
 import { useListRelationships } from '../../../RelationshipProvider/index.js'
@@ -33,7 +34,6 @@ export type HierarchyCellProps = DefaultCellComponentProps<RelationshipFieldClie
 export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   cellData: cellDataFromProps,
   collectionSlug,
-  customCellProps,
   field,
   rowData,
 }) => {
@@ -48,7 +48,10 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
   const prevCellDataRef = useRef<typeof cellDataFromProps>(undefined)
   const { i18n, t } = useTranslation()
 
-  const isAboveViewport = canUseDOM ? entry?.boundingClientRect?.top < window.innerHeight : false
+  const isAboveViewport =
+    canUseDOM && entry
+      ? entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight
+      : false
 
   // Get the hierarchy collection config
   const hierarchyCollectionSlug = typeof relationTo === 'string' ? relationTo : undefined
@@ -56,7 +59,6 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
     ? getEntityConfig({ collectionSlug: hierarchyCollectionSlug })
     : undefined
 
-  // Use pre-rendered icon from server if available, otherwise determine on client
   const { hierarchyConfig, relatedCollectionSlugs, typeFieldName } = useMemo(
     () => getHierarchyCollectionRestrictions({ collectionConfig: hierarchyCollectionConfig }),
     [hierarchyCollectionConfig],
@@ -90,31 +92,18 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
     [collectionSlug, hierarchyCollectionSlug, rowData.id],
   )
 
-  // Pre-rendered icons from server (supports custom icons)
-  const preRenderedIcon = customCellProps?.hierarchyIcon as React.ReactNode | undefined
-  const preRenderedSmallIcon = customCellProps?.hierarchySmallIcon as React.ReactNode | undefined
-
-  // Fallback icon for client-side rendering
-  const fallbackIcon = useMemo(() => {
-    if (preRenderedIcon) {
-      return null // Don't need fallback if we have pre-rendered icon
-    }
-    // Default based on allowHasMany: false = folder-like, true = tag-like
-    const IconComponent = hierarchyConfig?.allowHasMany === false ? FolderIcon : TagIcon
-    return <IconComponent />
-  }, [hierarchyConfig, preRenderedIcon])
-
-  // Full icon for modal subheader
-  const drawerIcon = preRenderedIcon || fallbackIcon
-  // Small icon for compact display
-  const displayIcon = preRenderedSmallIcon ?? drawerIcon
+  const IconComponent = hierarchyConfig?.allowHasMany === false ? FolderIcon : TagIcon
+  const Icon = hierarchyCollectionSlug ? (
+    <CollectionIcon collectionSlug={hierarchyCollectionSlug} placement="table-cell" />
+  ) : (
+    <IconComponent />
+  )
 
   // Set up the hierarchy modal
   const [HierarchyModal, , { openModal }] = useHierarchyModal({
     disabledIds,
     filterByCollection,
     hierarchyCollectionSlug: hierarchyCollectionSlug || '',
-    Icon: drawerIcon,
   })
 
   // Lazy-mount the modal so its column browser doesn't eagerly fetch root items
@@ -315,7 +304,7 @@ export const HierarchyCell: React.FC<HierarchyCellProps> = ({
             buttonStyle="secondary"
             className={`${baseClass}__button`}
             extraButtonProps={triggerProps?.extraButtonProps}
-            icon={displayIcon}
+            icon={Icon}
             iconPosition="left"
             margin={false}
             onClick={triggerProps?.onClick ?? handleOpenModal}

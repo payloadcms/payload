@@ -5,7 +5,7 @@ import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin.js'
 import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin.js'
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin.js'
 import { useLexicalEditable } from '@lexical/react/useLexicalEditable'
-import { useTranslation } from '@payloadcms/ui'
+import { useAccessibility, useTranslation } from '@payloadcms/ui'
 import { BLUR_COMMAND, COMMAND_PRIORITY_LOW, FOCUS_COMMAND } from 'lexical'
 import * as React from 'react'
 import { useEffect, useState } from 'react'
@@ -19,6 +19,7 @@ import { ClipboardPlugin } from './plugins/ClipboardPlugin/index.js'
 import { DecoratorPlugin } from './plugins/DecoratorPlugin/index.js'
 import { AddBlockHandlePlugin } from './plugins/handles/AddBlockHandlePlugin/index.js'
 import { DraggableBlockPlugin } from './plugins/handles/DraggableBlockPlugin/index.js'
+import { KeyboardLineControls } from './plugins/handles/KeyboardLineControls/index.js'
 import { InsertParagraphAtEndPlugin } from './plugins/InsertParagraphAtEnd/index.js'
 import { MarkdownShortcutPlugin } from './plugins/MarkdownShortcut/index.js'
 import { NodeViewOverridePlugin } from './plugins/NodeViewOverridePlugin/index.js'
@@ -40,7 +41,9 @@ export const LexicalEditor: React.FC<
   const isEditable = useLexicalEditable()
   const { t } = useTranslation<Record<string, never>, string>()
   const instructionsID = React.useId()
-  const hasTabIndentation = isEditable && editorConfig.features.enabledFeatures.includes('indent')
+  const { shouldShowHelpTooltips } = useAccessibility()
+  const shouldShowKeyboardHint =
+    isEditable && editorConfig.features.enabledFeatures.includes('indent')
 
   const [floatingAnchorElem, setFloatingAnchorElem] = useState<HTMLDivElement | null>(null)
   const onRef = (_floatingAnchorElem: HTMLDivElement) => {
@@ -112,7 +115,7 @@ export const LexicalEditor: React.FC<
               <div className="editor" ref={onRef}>
                 <LexicalContentEditable
                   editorConfig={editorConfig}
-                  instructionsID={hasTabIndentation ? instructionsID : undefined}
+                  instructionsID={shouldShowKeyboardHint ? instructionsID : undefined}
                 />
               </div>
             </div>
@@ -144,6 +147,11 @@ export const LexicalEditor: React.FC<
         )}
         {floatingAnchorElem && (
           <React.Fragment>
+            {isEditable &&
+              (!editorConfig.admin?.hideDraggableBlockElement ||
+                !editorConfig.admin?.hideAddBlockButton) && (
+                <KeyboardLineControls anchorElem={floatingAnchorElem} />
+              )}
             {!isSmallWidthViewport && isEditable && (
               <React.Fragment>
                 {editorConfig.admin?.hideDraggableBlockElement ? null : (
@@ -197,8 +205,12 @@ export const LexicalEditor: React.FC<
           }
         })}
       </div>
-      {hasTabIndentation && (
-        <p className="ContentEditable__keyboard-hint" id={instructionsID}>
+      {shouldShowKeyboardHint && (
+        <p
+          className="ContentEditable__keyboard-hint"
+          hidden={!shouldShowHelpTooltips}
+          id={instructionsID}
+        >
           {t('lexical:indent:keyboardHint')}
         </p>
       )}

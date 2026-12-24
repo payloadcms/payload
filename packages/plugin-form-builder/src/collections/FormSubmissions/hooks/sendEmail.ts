@@ -1,5 +1,7 @@
 import type { CollectionAfterChangeHook } from 'payload'
 
+import { getRequestOrigin } from 'payload'
+
 import type { Email, FormattedEmail, FormBuilderPluginConfig } from '../../../types.js'
 
 import { serializeLexical } from '../../../utilities/lexical/serializeLexical.js'
@@ -26,6 +28,8 @@ export const sendEmail = async (
       const form = await payload.findByID({
         id: formID,
         collection: formOverrides?.slug || 'forms',
+        // Internal links in email messages need their documents populated to get a frontend URL.
+        depth: Math.max(payload.config.defaultDepth, 1),
         locale,
         overrideAccess: true,
         req,
@@ -62,7 +66,11 @@ export const sendEmail = async (
             const from = replaceDoubleCurlys(emailFrom, submissionData)
             const replyTo = replaceDoubleCurlys(emailReplyTo || emailFrom, submissionData)
 
-            const serializedMessage = await serializeLexical(message, submissionData)
+            const serializedMessage = await serializeLexical(
+              message,
+              submissionData,
+              getRequestOrigin({ config: payload.config, req }),
+            )
 
             return {
               bcc,

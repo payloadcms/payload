@@ -83,9 +83,10 @@ export async function startTanstackProdServer({
     }
   }
 
-  // srvx is a transitive dep (no `.bin` entry),
-  // so point at its CLI in the pnpm virtual store, where every package is linked.
-  const srvxBin = path.join(pnpmVirtualStore, 'srvx/bin/srvx.mjs')
+  // srvx is pinned in test/package.json to the template's version, so the prod e2e runs the
+  // same server as `pnpm start`. Don't use the virtual-store hoist: its version depends on
+  // whatever else pulls srvx in.
+  const srvxBin = path.resolve(testNodeModules, 'srvx/bin/srvx.mjs')
 
   return new Promise<DevServerResult>((resolve, reject) => {
     const server = spawn(

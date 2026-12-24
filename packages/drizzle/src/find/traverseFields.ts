@@ -23,6 +23,7 @@ import { buildQuery } from '../queries/buildQuery.js'
 import { getTableAlias } from '../queries/getTableAlias.js'
 import { getArrayRelationName } from '../utilities/getArrayRelationName.js'
 import { getNameFromDrizzleTable } from '../utilities/getNameFromDrizzleTable.js'
+import { hasCompanionRelation } from '../utilities/hasCompanionRelation.js'
 import { jsonAggBuildObject } from '../utilities/json.js'
 import { rawConstraint } from '../utilities/rawConstraint.js'
 import {
@@ -41,6 +42,12 @@ type TraverseFieldArgs = {
   draftsEnabled?: boolean
   fields: FlattenedField[]
   forceWithFields?: boolean
+  /**
+   * Dot-separated path of the enclosing group and named tab fields, ending with a dot. Join fields
+   * look up their query under this prefix, which must match the `joinPath` the query was
+   * validated against.
+   */
+  joinPathPrefix?: string
   joinQuery: JoinQuery
   joins?: BuildQueryJoinAliases
   locale?: string
@@ -70,6 +77,7 @@ export const traverseFields = ({
   draftsEnabled,
   fields,
   forceWithFields,
+  joinPathPrefix = '',
   joinQuery = {},
   joins,
   locale,
@@ -149,9 +157,7 @@ export const traverseFields = ({
           }
         }
 
-        const arrayTableNameWithLocales = `${arrayTableName}${adapter.localesSuffix}`
-
-        if (adapter.tables[arrayTableNameWithLocales]) {
+        if (hasCompanionRelation({ adapter, relation: '_locales', tableName: arrayTableName })) {
           withArray.with._locales = {
             columns:
               typeof arraySelect === 'object'
@@ -289,7 +295,7 @@ export const traverseFields = ({
               }
             }
 
-            if (adapter.tables[`${tableName}${adapter.localesSuffix}`]) {
+            if (hasCompanionRelation({ adapter, relation: '_locales', tableName })) {
               withBlock.with._locales = {
                 with: {},
               }
@@ -354,6 +360,7 @@ export const traverseFields = ({
           draftsEnabled,
           fields: field.flattenedFields,
           forceWithFields,
+          joinPathPrefix: `${joinPathPrefix}${field.name}.`,
           joinQuery,
           joins,
           locale,
@@ -387,7 +394,7 @@ export const traverseFields = ({
           break
         }
 
-        const joinSchemaPath = `${path.replaceAll('_', '.')}${field.name}`
+        const joinSchemaPath = `${joinPathPrefix}${field.name}`
 
         if (joinQuery[joinSchemaPath] === false) {
           break
@@ -411,14 +418,17 @@ export const traverseFields = ({
           const polymorphicJoinQuery = buildPolymorphicJoinQuery({
             adapter,
             currentTableName,
+            draftsEnabled,
             field,
             limit,
             locale,
             page,
             pageSize: limitArg,
+            parentCollectionSlug: collectionSlug,
             path,
             shouldCount,
             sort,
+            versions,
             where,
           })
 

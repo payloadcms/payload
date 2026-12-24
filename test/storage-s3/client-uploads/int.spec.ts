@@ -799,11 +799,14 @@ test.suite('@payloadcms/storage-s3 clientUploads', { config: './config.ts' }, ()
     collection.versions = { ...previousVersions, maxPerDoc: 1 }
 
     try {
+      // Sharp's sizes use only the focal point, so the update moves it to make the sizes again.
+      // A crop alone keeps the stored legacy size, and nothing would be pruned.
       const response = await restClient.PATCH(`/${mediaHeaderOnlyWithSizesSlug}/${created.id}`, {
         body: JSON.stringify({}),
         query: {
           uploadEdits: {
             crop: { height: 50, unit: '%', width: 50, x: 0, y: 0 },
+            focalPoint: { x: 10, y: 10 },
             heightInPixels: 1600,
             widthInPixels: 1600,
           },

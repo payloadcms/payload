@@ -5,7 +5,7 @@ export const sessionsFieldConfig: ArrayField = {
   type: 'array',
   access: {
     read: ({ doc, req: { user } }) => {
-      return user?.id === doc?.id
+      return user?.id != null && user.id === doc?.id
     },
     update: () => false,
   },
@@ -47,6 +47,11 @@ export const sessionsFieldConfig: ArrayField = {
     {
       name: 'metadata',
       type: 'json',
+      jsonSchema: {
+        fileMatch: ['payload://session-metadata'],
+        schema: { type: ['object', 'null'], additionalProperties: true },
+        uri: 'payload://session-metadata',
+      },
     },
   ],
 }

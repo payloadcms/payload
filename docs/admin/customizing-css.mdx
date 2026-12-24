@@ -9,8 +9,8 @@ keywords: admin, css, documentation, Content Management System, cms, headless, j
 Customizing the Payload [Admin Panel](./overview) through CSS alone is one of the easiest and most powerful ways to customize the look and feel of the dashboard. To allow for this level of customization, Payload:
 
 1. Exposes a [root-level stylesheet](#global-css) for you to inject custom selectors
-1. Provides a [CSS library](#css-library) that can be easily overridden or extended
-1. Uses [BEM naming conventions](http://getbem.com) so that class names are globally accessible
+2. Provides a [CSS library](#css-library) that can be easily overridden or extended
+3. Uses [BEM naming conventions](https://www.getbem.com/naming) so that class names are globally accessible
 
 To customize the CSS within the Admin UI, determine scope and change you'd like to make, and then add your own CSS to the configuration as needed.
 
@@ -88,7 +88,7 @@ Values in `rem` use the document's root font size, including inside Shadow DOM. 
 
 ## CSS Library
 
-To make it as easy as possible for you to override default styles, Payload uses [BEM naming conventions](http://getbem.com/) for all CSS within the Admin UI. If you provide your own CSS, you can override any built-in styles easily, including targeting nested components and their various component states.
+To make it as easy as possible for you to override default styles, Payload uses [BEM naming conventions](https://www.getbem.com/naming) for all CSS within the Admin UI. If you provide your own CSS, you can override any built-in styles easily, including targeting nested components and their various component states.
 
 You can also override Payload's built-in [CSS Variables](https://developer.mozilla.org/en-US/docs/Web/CSS/Using_CSS_custom_properties). These variables are widely consumed by the Admin Panel, so modifying them has a significant impact on the look and feel of the Admin UI.
 

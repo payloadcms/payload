@@ -9,6 +9,7 @@ import type {
   PayloadRequest,
   TypeWithID,
   ValidationError,
+  Where,
 } from 'payload'
 
 import {
@@ -40,6 +41,7 @@ import { test } from '../__helpers/int/vitest.js'
 import { removeFiles } from '../__helpers/shared/removeFiles.js'
 import { devUser } from '../credentials.js'
 import {
+  customGlobalSlug,
   customIDsSlug,
   customSchemaSlug,
   defaultValuesSlug,
@@ -101,6 +103,17 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
                 id: '000000000000000000000002',
                 settings: { label: 'Shared label' },
                 translations: { en: { label: 'English' }, es: { label: 'Spanish' } },
+              },
+            ],
+          },
+          {
+            id: '000000000000000000000003',
+            blockType: 'content',
+            items: [
+              {
+                id: '000000000000000000000002',
+                settings: { label: 'Second block' },
+                translations: { en: { label: 'Second' }, es: { label: 'Segundo' } },
               },
             ],
           },
@@ -1006,6 +1019,55 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       expect(keys).not.toContain('password')
       expect(keys).not.toContain('confirm-password')
     })
+
+    test.options(
+      'should not return related documents used for sorting even with allowAdditionalKeys true',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const simple = await payload.create({
+          collection: 'simple',
+          data: { text: 'sorted simple' },
+          overrideAccess: true,
+        })
+
+        const category = await payload.create({
+          collection: 'categories',
+          data: { simple: simple.id, title: 'sorted category' },
+          overrideAccess: true,
+        })
+
+        const post = await payload.create({
+          collection: postsSlug,
+          data: { category: category.id, title: 'sorted post' },
+          overrideAccess: true,
+        })
+
+        const originalAllowAdditionalKeys = payload.db.allowAdditionalKeys
+
+        payload.db.allowAdditionalKeys = true
+
+        try {
+          for (const sort of ['category.title', 'category.simple.text']) {
+            const result = await payload.find({
+              collection: postsSlug,
+              depth: 0,
+              overrideAccess: true,
+              sort,
+              where: { id: { equals: post.id } },
+            })
+
+            expect(result.docs).toHaveLength(1)
+            expect(result.docs[0]).not.toHaveProperty('__category')
+            expect(result.docs[0]).not.toHaveProperty('____category')
+          }
+        } finally {
+          payload.db.allowAdditionalKeys = originalAllowAdditionalKeys
+          await payload.delete({ id: post.id, collection: postsSlug, overrideAccess: true })
+          await payload.delete({ id: category.id, collection: 'categories', overrideAccess: true })
+          await payload.delete({ id: simple.id, collection: 'simple', overrideAccess: true })
+        }
+      },
+    )
   })
 
   test('should query hasMany select field with contains operator', async ({ payload }) => {
@@ -2611,6 +2673,50 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       expect(doc.blocks[0].localizedText).toStrictEqual('goodbye')
     })
 
+    test('should preserve omitted arrays when updating a hasMany relationship', async ({
+      payload,
+    }) => {
+      const relation = await payload.create({
+        collection: relationASlug,
+        data: { title: 'Related document' },
+        overrideAccess: true,
+      })
+      const doc = await payload.create({
+        collection: customSchemaSlug,
+        data: { array: [{ text: 'array row' }] },
+        overrideAccess: true,
+      })
+
+      await payload.db.updateOne({
+        id: doc.id,
+        collection: customSchemaSlug,
+        data: { relationship: [relation.id] },
+        returning: false,
+        select: {},
+      })
+
+      const updated = await payload.findByID({
+        id: doc.id,
+        collection: customSchemaSlug,
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      expect(updated.array).toStrictEqual(doc.array)
+      expect(updated.relationship).toStrictEqual([relation.id])
+
+      await payload.delete({
+        id: doc.id,
+        collection: customSchemaSlug,
+        overrideAccess: true,
+      })
+      await payload.delete({
+        id: relation.id,
+        collection: relationASlug,
+        overrideAccess: true,
+      })
+    })
+
     test('should preserve omitted hasMany selects when updating an array with db.updateOne', async ({
       payload,
     }) => {
@@ -2678,6 +2784,421 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         id: doc.id,
         collection: customSchemaSlug,
         overrideAccess: true,
+      })
+    })
+
+    test.describe('global version restores', () => {
+      const options = { slug: customGlobalSlug, overrideAccess: true } as const
+
+      test.afterEach(async ({ payload }) => {
+        await payload.db.deleteVersions({ globalSlug: customGlobalSlug, where: {} })
+      })
+
+      async function getLatestVersionID({ payload }: { payload: Payload }) {
+        const {
+          docs: [version],
+        } = await payload.findGlobalVersions(options)
+
+        assert(version)
+        return version.id
+      }
+
+      test('should remove selections added after a global version was saved', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({ ...options, data: { choices: [] }, locale: 'en' })
+
+        const id = await getLatestVersionID({ payload })
+        const changed = await payload.updateGlobal({
+          ...options,
+          data: { choices: ['b'] },
+          locale: 'es',
+        })
+
+        expect(changed.choices).toEqual(['b'])
+        await payload.restoreGlobalVersion({ ...options, id })
+
+        const restored = await payload.findGlobal({
+          ...options,
+          fallbackLocale: false,
+          locale: 'es',
+        })
+
+        expect(restored.choices ?? []).toEqual([])
+      })
+
+      test('should remove later blocks when restoring an empty global layout', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({ ...options, data: { choices: ['a'], layout: [] } })
+
+        const id = await getLatestVersionID({ payload })
+        const changed = await payload.updateGlobal({
+          ...options,
+          data: { layout: [{ blockType: 'block-first', text: 'Added later' }] },
+        })
+
+        expect(changed.layout).toHaveLength(1)
+        await payload.restoreGlobalVersion({ ...options, id })
+
+        const restored = await payload.findGlobal(options)
+
+        expect(restored.layout).toEqual([])
+      })
+    })
+
+    test.describe('partial localized updates', () => {
+      const documentIDs: (number | string)[] = []
+      const relationIDs: (number | string)[] = []
+      let english: DataFromCollectionSlug<typeof relationASlug>['id']
+      let spanish: DataFromCollectionSlug<typeof relationASlug>['id']
+      let id: number | string
+
+      async function createDocument({ payload }: { payload: Payload }) {
+        const document = await payload.db.create({
+          collection: customSchemaSlug,
+          data: {
+            blocks: [{ id: '000000000000000000000001', blockType: 'block-second', text: 'Keep' }],
+            localizedNumbers: { en: [1], es: [2] },
+            localizedRelationship: { en: [english], es: [spanish] },
+            localizedSelect: { en: ['a'], es: ['b'] },
+            localizedTexts: { en: ['English'], es: ['Spanish'] },
+            metadata: {
+              en: { related: [english], tags: ['a'] },
+              es: { related: [spanish], tags: ['b'] },
+            },
+            select: ['a', 'b'],
+          },
+        })
+
+        documentIDs.push(document.id)
+        return document.id
+      }
+
+      test.beforeEach(async ({ payload }) => {
+        const first = await payload.create({
+          collection: relationASlug,
+          overrideAccess: true,
+          data: { title: 'English' },
+        })
+
+        english = first.id
+        relationIDs.push(english)
+
+        const second = await payload.create({
+          collection: relationASlug,
+          overrideAccess: true,
+          data: { title: 'Spanish' },
+        })
+
+        spanish = second.id
+        relationIDs.push(spanish)
+        id = await createDocument({ payload })
+      })
+
+      test.afterEach(async ({ payload }) => {
+        await payload.db.deleteVersions({
+          collection: customSchemaSlug,
+          where: { parent: { in: documentIDs } },
+        })
+        await payload.db.deleteMany({
+          collection: customSchemaSlug,
+          where: { id: { in: documentIDs } },
+        })
+        await payload.db.deleteMany({
+          collection: relationASlug,
+          where: { id: { in: relationIDs } },
+        })
+        documentIDs.length = 0
+        relationIDs.length = 0
+      })
+
+      async function updateAndRead({
+        data,
+        payload,
+      }: {
+        data: Record<string, unknown>
+        payload: Payload
+      }) {
+        await payload.db.updateOne({ id, collection: customSchemaSlug, data, returning: false })
+
+        const stored = await payload.db.findOne<Record<string, unknown> & TypeWithID>({
+          collection: customSchemaSlug,
+          where: { id: { equals: id } },
+        })
+
+        assert(stored)
+        return stored
+      }
+
+      test('should remove locales added after a collection version was saved', async ({
+        payload,
+      }) => {
+        const options = { collection: customSchemaSlug, depth: 0, overrideAccess: true } as const
+        const original = await payload.create({
+          ...options,
+          data: {
+            localizedNumbers: [1],
+            localizedRelationship: [english],
+            localizedSelect: ['a'],
+            localizedTexts: ['English'],
+          },
+          locale: 'en',
+        })
+
+        documentIDs.push(original.id)
+        const read = () => payload.findByID({ ...options, id: original.id, locale: 'all' })
+        const snapshot = await read()
+
+        const {
+          docs: [version],
+        } = await payload.findVersions({
+          ...options,
+          where: { parent: { equals: original.id } },
+        })
+
+        assert(version)
+        const changed = await payload.update({
+          ...options,
+          id: original.id,
+          data: {
+            localizedNumbers: [2],
+            localizedRelationship: [spanish],
+            localizedSelect: ['b'],
+            localizedTexts: ['Spanish'],
+          },
+          locale: 'es',
+        })
+
+        expect(changed).toMatchObject({
+          localizedNumbers: [2],
+          localizedRelationship: [spanish],
+          localizedSelect: ['b'],
+          localizedTexts: ['Spanish'],
+        })
+        await payload.restoreVersion({ ...options, id: version.id })
+
+        const restored = await read()
+
+        expect(restored.localizedNumbers).toEqual(snapshot.localizedNumbers)
+        expect(restored.localizedRelationship).toEqual(snapshot.localizedRelationship)
+        expect(restored.localizedSelect).toEqual(snapshot.localizedSelect)
+        expect(restored.localizedTexts).toEqual(snapshot.localizedTexts)
+      })
+
+      test.options(
+        'should clear large locale maps within D1 query limits',
+        { db: (adapter) => adapter === 'd1' },
+        async ({ payload }) => {
+          // Exercise a 100-locale adapter write without expanding the entire suite's locale config.
+          const clears = Object.fromEntries(Array.from({ length: 99 }, (_, i) => [`extra${i}`, []]))
+          clears.en = []
+          const updated = await updateAndRead({
+            payload,
+            data: {
+              localizedNumbers: clears,
+              localizedRelationship: clears,
+              localizedSelect: clears,
+              localizedTexts: clears,
+            },
+          })
+
+          expect(updated.localizedNumbers).toEqual({ es: [2] })
+          expect(updated.localizedRelationship).toEqual({ es: [spanish] })
+          expect(updated.localizedSelect).toEqual({ es: ['b'] })
+          expect(updated.localizedTexts).toEqual({ es: ['Spanish'] })
+        },
+      )
+
+      test('should leave omitted fields intact when clearing a non-localized select with null', async ({
+        payload,
+      }) => {
+        const updated = await updateAndRead({ payload, data: { select: null } })
+
+        expect(updated.select ?? []).toEqual([])
+        expect(updated.blocks).toMatchObject([{ blockType: 'block-second', text: 'Keep' }])
+        expect(updated.localizedNumbers).toMatchObject({ en: [1], es: [2] })
+        expect(updated.localizedRelationship).toMatchObject({ en: [english], es: [spanish] })
+        expect(updated.localizedSelect).toMatchObject({ en: ['a'], es: ['b'] })
+        expect(updated.localizedTexts).toMatchObject({ en: ['English'], es: ['Spanish'] })
+      })
+
+      test.for([{ value: null }, { value: [] }])(
+        'should preserve Spanish lists when clearing English lists with $value through the Local API',
+        async ({ value }, { payload }) => {
+          await payload.update({
+            id,
+            collection: customSchemaSlug,
+            data: {
+              localizedNumbers: value,
+              localizedRelationship: value,
+              localizedSelect: value,
+              localizedTexts: value,
+              metadata: { related: value, tags: value },
+            },
+            locale: 'en',
+            overrideAccess: true,
+          })
+
+          const read = ({ locale }: { locale: 'en' | 'es' }) =>
+            payload.findByID({
+              id,
+              collection: customSchemaSlug,
+              depth: 0,
+              fallbackLocale: false,
+              locale,
+              overrideAccess: true,
+            })
+
+          const cleared = await read({ locale: 'en' })
+
+          expect(cleared.localizedNumbers ?? []).toEqual([])
+          expect(cleared.localizedRelationship ?? []).toEqual([])
+          expect(cleared.localizedSelect ?? []).toEqual([])
+          expect(cleared.localizedTexts ?? []).toEqual([])
+          expect(cleared.metadata?.related ?? []).toEqual([])
+          expect(cleared.metadata?.tags ?? []).toEqual([])
+          expect(await read({ locale: 'es' })).toMatchObject({
+            localizedNumbers: [2],
+            localizedRelationship: [spanish],
+            localizedSelect: ['b'],
+            localizedTexts: ['Spanish'],
+            metadata: { related: [spanish], tags: ['b'] },
+          })
+        },
+      )
+
+      test('should preserve the other locale when pushing and removing a relationship', async ({
+        payload,
+      }) => {
+        const pushed = await updateAndRead({
+          payload,
+          data: { localizedRelationship: { en: { $push: spanish } } },
+        })
+
+        expect(pushed.localizedRelationship).toMatchObject({
+          en: [english, spanish],
+          es: [spanish],
+        })
+
+        const removed = await updateAndRead({
+          payload,
+          data: { localizedRelationship: { en: { $remove: spanish } } },
+        })
+
+        expect(removed.localizedRelationship).toMatchObject({ en: [english], es: [spanish] })
+      })
+
+      // Drizzle patches the supplied locales in child tables. MongoDB replaces the entire map.
+      test.options.describe('partial locale maps in db.updateOne', { db: 'drizzle' }, () => {
+        test('should replace only the supplied locales and paths on the selected parent', async ({
+          payload,
+        }) => {
+          const otherID = await createDocument({ payload })
+          const other = {
+            collection: customSchemaSlug,
+            where: { id: { equals: otherID } },
+          } as const
+          const original = await payload.db.findOne(other)
+
+          const updated = await updateAndRead({
+            payload,
+            data: {
+              localizedNumbers: { en: [3] },
+              localizedRelationship: { en: [] },
+              localizedSelect: { en: ['c'] },
+              localizedTexts: { en: ['Updated'] },
+              metadata: { es: { related: [english] } },
+            },
+          })
+
+          expect(updated.localizedRelationship).toEqual({ es: [spanish] })
+          expect(updated.localizedTexts).toEqual({ en: ['Updated'], es: ['Spanish'] })
+          expect(updated.localizedNumbers).toEqual({ en: [3], es: [2] })
+          expect(updated.localizedSelect).toEqual({ en: ['c'], es: ['b'] })
+          expect(updated.metadata).toMatchObject({
+            en: { related: [english], tags: ['a'] },
+            es: { related: [english], tags: ['b'] },
+          })
+          expect(await payload.db.findOne(other)).toEqual(original)
+        })
+
+        test.for([{ value: null }, { value: [] }])(
+          'should clear only the supplied locale with $value',
+          async ({ value }, { payload }) => {
+            const updated = await updateAndRead({
+              payload,
+              data: {
+                localizedNumbers: { en: value },
+                localizedRelationship: { en: value },
+                localizedSelect: { en: value },
+                localizedTexts: { en: value },
+                metadata: { en: { related: value, tags: value } },
+              },
+            })
+
+            expect(updated.localizedNumbers).toEqual({ es: [2] })
+            expect(updated.localizedRelationship).toEqual({ es: [spanish] })
+            expect(updated.localizedSelect).toEqual({ es: ['b'] })
+            expect(updated.localizedTexts).toEqual({ es: ['Spanish'] })
+            expect(updated.metadata).toMatchObject({
+              en: { related: [], tags: [] },
+              es: { related: [spanish], tags: ['b'] },
+            })
+          },
+        )
+
+        test('should ignore undefined locale values', async ({ payload }) => {
+          const updated = await updateAndRead({
+            payload,
+            data: {
+              localizedNumbers: { en: undefined },
+              localizedRelationship: { en: undefined },
+              localizedSelect: { en: undefined },
+              localizedTexts: { en: undefined },
+            },
+          })
+
+          expect(updated.localizedNumbers).toMatchObject({ en: [1], es: [2] })
+          expect(updated.localizedRelationship).toMatchObject({ en: [english], es: [spanish] })
+          expect(updated.localizedSelect).toMatchObject({ en: ['a'], es: ['b'] })
+          expect(updated.localizedTexts).toMatchObject({ en: ['English'], es: ['Spanish'] })
+        })
+
+        test('should apply different relationship operations per locale in a single update', async ({
+          payload,
+        }) => {
+          const updated = await updateAndRead({
+            payload,
+            data: { localizedRelationship: { en: { $push: spanish }, es: { $remove: spanish } } },
+          })
+
+          expect(updated.localizedRelationship).toEqual({ en: [english, spanish] })
+        })
+
+        test('should scope relationship pushes and removals to the inherited locale', async ({
+          payload,
+        }) => {
+          const pushed = await updateAndRead({
+            payload,
+            data: { metadata: { en: { related: { $push: spanish } } } },
+          })
+
+          expect(pushed.metadata).toMatchObject({
+            en: { related: [english, spanish] },
+            es: { related: [spanish] },
+          })
+
+          const removed = await updateAndRead({
+            payload,
+            data: { metadata: { en: { related: { $remove: spanish } } } },
+          })
+
+          expect(removed.metadata).toMatchObject({
+            en: { related: [english] },
+            es: { related: [spanish] },
+          })
+        })
       })
     })
 
@@ -2828,7 +3349,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     test.describe('local api', () => {
       // sqlite cannot handle concurrent write transactions
       if (
-        !['cosmosdb', 'firestore', 'sqlite', 'sqlite-uuid', 'sqlite-uuidv7'].includes(
+        !['cosmosdb', 'd1', 'firestore', 'sqlite', 'sqlite-uuid', 'sqlite-uuidv7'].includes(
           process.env.PAYLOAD_DATABASE || '',
         )
       ) {
@@ -3945,6 +4466,194 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     })
   })
 
+  test.describe('reserved field names', () => {
+    test('should query a collection with an array field named `numbers`, `texts`, or `rels`', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-names',
+        overrideAccess: true,
+        data: {
+          locales: [{ value: 'en' }],
+          numbers: [{ drawPosition: 1 }],
+          texts: [{ value: 'hello' }],
+          rels: [{ value: 'world' }],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.locales?.[0]?.value).toStrictEqual('en')
+      expect(found.numbers?.[0]?.drawPosition).toStrictEqual(1)
+      expect(found.texts?.[0]?.value).toStrictEqual('hello')
+      expect(found.rels?.[0]?.value).toStrictEqual('world')
+
+      await payload.delete({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+      })
+    })
+
+    test('should update a collection with array fields named `numbers`, `texts`, or `rels`', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-names',
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 1 }, { drawPosition: 2 }],
+          texts: [{ value: 'first' }, { value: 'second' }],
+          rels: [{ value: 'first' }, { value: 'second' }],
+        },
+      })
+
+      // Shortening the arrays makes the update clear rows at the indexes they no longer use.
+      const updated = await payload.update({
+        collection: 'reserved-field-names',
+        id: created.id,
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 3 }],
+          texts: [{ value: 'third' }],
+          rels: [{ value: 'third' }],
+        },
+      })
+
+      expect(updated.numbers?.map((row) => row.drawPosition)).toStrictEqual([3])
+      expect(updated.texts?.map((row) => row.value)).toStrictEqual(['third'])
+      expect(updated.rels?.map((row) => row.value)).toStrictEqual(['third'])
+    })
+
+    test('should keep arrays apart when the renamed table name is taken by another array', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 1 }, { drawPosition: 2 }],
+          numbersField: [{ label: 'first' }],
+          scores: [10, 20, 30],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.numbers?.map((row) => row.drawPosition)).toStrictEqual([1, 2])
+      expect(found.numbersField?.map((row) => row.label)).toStrictEqual(['first'])
+      expect(found.scores).toStrictEqual([10, 20, 30])
+
+      await payload.delete({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+    })
+
+    test('should save drafts and publish an array renamed for the numbers table', async ({
+      payload,
+    }) => {
+      // The main `numbers` array table is renamed, but its versions table keeps its name.
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          _status: 'published',
+          numbers: [{ drawPosition: 1 }],
+          scores: [10],
+        },
+      })
+
+      await payload.update({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        draft: true,
+        overrideAccess: true,
+        data: {
+          numbers: [{ drawPosition: 2 }],
+          scores: [20],
+        },
+      })
+
+      const published = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      const draft = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        draft: true,
+        overrideAccess: true,
+      })
+
+      expect(published.numbers?.map((row) => row.drawPosition)).toStrictEqual([1])
+      expect(published.scores).toStrictEqual([10])
+      expect(draft.numbers?.map((row) => row.drawPosition)).toStrictEqual([2])
+      expect(draft.scores).toStrictEqual([20])
+
+      await payload.update({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+        data: {
+          _status: 'published',
+          numbers: [{ drawPosition: 2 }],
+          scores: [20],
+        },
+      })
+
+      const republished = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      const { docs: versions } = await payload.findVersions({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        sort: 'createdAt',
+        where: { parent: { equals: created.id } },
+      })
+
+      expect(republished.numbers?.map((row) => row.drawPosition)).toStrictEqual([2])
+      expect(republished.scores).toStrictEqual([20])
+      expect(
+        versions.map((version) => version.version.numbers?.map((row) => row.drawPosition)),
+      ).toStrictEqual([[1], [2], [2]])
+    })
+
+    test('should read an array whose only localized field is a hasMany number', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'reserved-field-name-clashes',
+        overrideAccess: true,
+        data: {
+          localizedScores: [{ values: [1, 2] }],
+        },
+      })
+
+      const found = await payload.findByID({
+        collection: 'reserved-field-name-clashes',
+        id: created.id,
+        overrideAccess: true,
+      })
+
+      expect(found.localizedScores?.map((row) => row.values)).toStrictEqual([[1, 2]])
+    })
+  })
+
   test.options.describe('Schema generation', { db: 'drizzle' }, () => {
     test('should generate Drizzle Postgres schema', async ({ payload }) => {
       const generatedAdapterName = process.env.PAYLOAD_DATABASE
@@ -3974,6 +4683,24 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       for (const enumName in payload.db.enums) {
         expect(module).toHaveProperty(enumName)
       }
+    })
+
+    test('should not duplicate explicitly defined draft status options', async ({ payload }) => {
+      const generatedAdapterName = process.env.PAYLOAD_DATABASE
+      if (!generatedAdapterName?.includes('postgres') && generatedAdapterName !== 'supabase') {
+        return
+      }
+
+      const outputFile = path.resolve(dirname, `${generatedAdapterName}.generated-schema.ts`)
+
+      await payload.db.generateSchema({
+        outputFile,
+      })
+
+      const module = await import(outputFile)
+
+      expect(module.enum_categories_status?.enumValues).toEqual(['draft', 'published'])
+      expect(module.enum__categories_v_version_status?.enumValues).toEqual(['draft', 'published'])
     })
 
     test('should generate Drizzle SQLite schema', async ({ payload }) => {
@@ -5206,6 +5933,154 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     expect(postShouldCreated.id).toBe(postShouldUpdated.id)
   })
 
+  test('should set createdAt when upsert inserts and keep it on later upserts', async ({
+    payload,
+  }) => {
+    const upsertTitle = `upsert-created-at-${randomUUID()}`
+
+    const inserted = await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: upsertTitle },
+      req: {},
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(inserted.createdAt).toBeTruthy()
+
+    // Make sure a second write would get a different timestamp
+    await new Promise((resolve) => setTimeout(resolve, 2))
+
+    const updated = await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: upsertTitle },
+      req: {},
+      where: { title: { equals: upsertTitle } },
+    })
+
+    expect(updated.id).toBe(inserted.id)
+    expect(updated.createdAt).toBe(inserted.createdAt)
+    expect(updated.updatedAt).not.toBe(inserted.updatedAt)
+
+    const insertedWithoutReturning = `upsert-created-at-no-returning-${randomUUID()}`
+
+    await payload.db.upsert({
+      collection: postsSlug,
+      data: { title: insertedWithoutReturning },
+      req: {},
+      returning: false,
+      where: { title: { equals: insertedWithoutReturning } },
+    })
+
+    const found = await payload.db.findOne<Post>({
+      collection: postsSlug,
+      req: {},
+      where: { title: { equals: insertedWithoutReturning } },
+    })
+
+    expect(found?.createdAt).toBeTruthy()
+  })
+
+  test.options(
+    'should keep raw update operators when upsert matches a document',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const upsertTitle = `upsert-raw-operators-${randomUUID()}`
+
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { number: 1, title: upsertTitle },
+        overrideAccess: true,
+      })
+
+      for (const returning of [false, true]) {
+        await payload.db.upsert({
+          collection: postsSlug,
+          data: { $inc: { number: 1 } },
+          req: {},
+          returning,
+          where: { title: { equals: upsertTitle } },
+        })
+      }
+
+      const found = await payload.findByID({
+        id: post.id,
+        collection: postsSlug,
+        overrideAccess: true,
+      })
+
+      expect(found.number).toBe(3)
+    },
+  )
+
+  test.options(
+    'should keep a createdAt written by a raw operator on upsert',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const upsertTitle = `upsert-raw-created-at-${randomUUID()}`
+      const createdAt = '2020-01-01T00:00:00.000Z'
+
+      // The first upsert inserts the document and the second one matches it
+      for (const returning of [false, true]) {
+        await payload.db.upsert({
+          collection: postsSlug,
+          data: { $set: { createdAt, title: upsertTitle } },
+          req: {},
+          returning,
+          where: { title: { equals: upsertTitle } },
+        })
+      }
+
+      const { docs } = await payload.find({
+        collection: postsSlug,
+        overrideAccess: true,
+        where: { title: { equals: upsertTitle } },
+      })
+
+      expect(docs).toHaveLength(1)
+      expect(docs[0]?.createdAt).toBe(createdAt)
+    },
+  )
+
+  test.options(
+    'should generate createdAt when a raw operator sets it to undefined',
+    { db: 'mongo' },
+    async ({ payload }) => {
+      const titles: string[] = []
+
+      try {
+        for (const operator of ['$set', '$setOnInsert'] as const) {
+          for (const returning of [false, true]) {
+            const title = `upsert-undefined-created-at-${randomUUID()}`
+            titles.push(title)
+
+            await payload.db.upsert({
+              collection: postsSlug,
+              data: { [operator]: { createdAt: undefined }, title },
+              req: {},
+              returning,
+              where: { title: { equals: title } },
+            })
+
+            const found = await payload.db.findOne<Post>({
+              collection: postsSlug,
+              req: {},
+              where: { title: { equals: title } },
+            })
+
+            expect(found?.createdAt).toBeTruthy()
+            expect(found?.createdAt).toBe(found?.updatedAt)
+          }
+        }
+      } finally {
+        await payload.delete({
+          collection: postsSlug,
+          overrideAccess: true,
+          where: { title: { in: titles } },
+        })
+      }
+    },
+  )
+
   test('should apply default values on upsert insert but not on update', async ({ payload }) => {
     // TODO: remove this as soon as It's fixed in the other database adapters
     if (payload.db.name !== 'mongoose') {
@@ -5354,6 +6229,63 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     expect(createdAt).toBeLessThan(new Date(result.updatedAt as string).getTime())
   })
 
+  test('should keep path conditions alongside and and or groups in the same where object', async ({
+    payload,
+  }) => {
+    const category = await payload.create({
+      collection: 'categories',
+      data: { title: 'grouped' },
+      overrideAccess: true,
+    })
+
+    const docA = await payload.create({
+      collection: postsSlug,
+      data: { title: 'group a' },
+      overrideAccess: true,
+    })
+    const docB = await payload.create({
+      collection: postsSlug,
+      data: { title: 'group b' },
+      overrideAccess: true,
+    })
+    const docC = await payload.create({
+      collection: postsSlug,
+      data: { category: category.id, title: 'group c' },
+      overrideAccess: true,
+    })
+
+    const findIDs = async (where: Where) =>
+      (
+        await payload.find({ collection: postsSlug, overrideAccess: true, sort: 'title', where })
+      ).docs.map(({ id }) => id)
+
+    const likeThenAnd = await findIDs({
+      title: { like: 'group a' },
+      and: [{ id: { in: [docA.id, docC.id] } }],
+    })
+
+    const existsThenOr = await findIDs({
+      category: { exists: false },
+      or: [{ id: { equals: docA.id } }, { id: { equals: docC.id } }],
+    })
+
+    const orThenExists = await findIDs({
+      or: [{ id: { equals: docA.id } }, { id: { equals: docB.id } }, { id: { equals: docC.id } }],
+      category: { exists: false },
+    })
+
+    expect(likeThenAnd).toStrictEqual([docA.id])
+    expect(existsThenOr).toStrictEqual([docA.id])
+    expect(orThenExists).toStrictEqual([docA.id, docB.id])
+
+    await payload.delete({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { id: { in: [docA.id, docB.id, docC.id] } },
+    })
+    await payload.delete({ id: category.id, collection: 'categories', overrideAccess: true })
+  })
+
   test('should group where conditions with AND', async ({ payload }) => {
     // create 2 docs
     await payload.create({
@@ -5414,6 +6346,38 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     expect(query1.totalDocs).toEqual(1)
     expect(query2.totalDocs).toEqual(1)
     expect(query3.totalDocs).toEqual(1)
+  })
+
+  test('should apply both and and or groups in the same where object', async ({ payload }) => {
+    const [docA, docB, docC] = await Promise.all(
+      ['group a', 'group b', 'group c'].map((title) =>
+        payload.create({ collection: postsSlug, data: { title }, overrideAccess: true }),
+      ),
+    )
+
+    const andGroup: Where[] = [{ id: { in: [docA.id, docB.id] } }]
+    const orGroup: Where[] = [{ title: { equals: 'group b' } }, { title: { equals: 'group c' } }]
+
+    const andFirst = await payload.find({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { and: andGroup, or: orGroup },
+    })
+
+    const orFirst = await payload.find({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { or: orGroup, and: andGroup },
+    })
+
+    expect(andFirst.docs.map(({ id }) => id)).toStrictEqual([docB.id])
+    expect(orFirst.docs.map(({ id }) => id)).toStrictEqual([docB.id])
+
+    await payload.delete({
+      collection: postsSlug,
+      overrideAccess: true,
+      where: { id: { in: [docA.id, docB.id, docC.id] } },
+    })
   })
 
   test('db.deleteOne should not fail if query does not resolve to any document', async ({
@@ -5916,6 +6880,33 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         es: 'Algun texto 2 localizado',
       })
     })
+
+    test.options(
+      'should stay within D1 query limits when clearing 49 locales alongside a localized array append',
+      { db: (adapter) => adapter === 'd1' },
+      async ({ payload }) => {
+        const post = await payload.db.create({ collection: postsSlug, data: { title: 'Append' } })
+
+        try {
+          const updated = await payload.db.updateOne({
+            id: post.id,
+            collection: postsSlug,
+            data: {
+              arrayWithIDsLocalized: {
+                en: { $push: { id: '000000000000000000000001', text: 'New' } },
+              },
+              localizedPolymorphicRelations: Object.fromEntries(
+                Array.from({ length: 49 }, (_, i) => [`extra${i}`, []]),
+              ),
+            },
+          })
+
+          expect(updated).toMatchObject({ arrayWithIDsLocalized: { en: [{ text: 'New' }] } })
+        } finally {
+          await payload.db.deleteOne({ collection: postsSlug, where: { id: { equals: post.id } } })
+        }
+      },
+    )
 
     test('should allow atomic array updates using $push with single value, localized array', async ({
       payload,
@@ -6986,6 +7977,42 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     expect(res.blocks).toHaveLength(1)
     expect(res.blocks[0]?.nested).toHaveLength(1)
     expect(res.blocks[0]?.nested[0]?.nested).toHaveLength(0)
+  })
+
+  test('should delete nested block rows when their parent block is removed', async ({
+    payload,
+  }) => {
+    if (payload.db.name === 'mongoose') {
+      return
+    }
+
+    const post = await payload.create({
+      collection: 'posts',
+      data: {
+        blocks: [{ blockType: 'block-third', nested: [{ blockType: 'block-fourth', nested: [] }] }],
+        title: 'title',
+      },
+      overrideAccess: true,
+    })
+
+    await payload.update({
+      id: post.id,
+      collection: 'posts',
+      data: { blocks: [] },
+      overrideAccess: true,
+    })
+
+    // Nested block rows reference the document, not their parent block, so they are not
+    // removed by a cascade. Left behind, they get merged into any block that later takes
+    // the same `_path`.
+    const db = payload.db as unknown as PostgresAdapter
+    const nestedTable = db.tables[db.tableNameMap.get('posts_blocks_block_fourth')!]!
+    const rows = await db.drizzle
+      .select()
+      .from(nestedTable)
+      .where(sql`${nestedTable._parentID} = ${post.id}`)
+
+    expect(rows).toHaveLength(0)
   })
 
   test('should ignore blocks that exist in the db but not in the config', async ({ payload }) => {

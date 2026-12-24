@@ -26,7 +26,7 @@ import { APIError } from '../../../errors/index.js'
 import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
 import { findOperation } from '../find.js'
 
-type BaseFindOptions<TSlug extends CollectionSlug, TSelect extends SelectType> = {
+export type BaseFindOptions<TSlug extends CollectionSlug, TSelect extends SelectType> = {
   /**
    * the Collection slug to operate against.
    */

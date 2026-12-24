@@ -21,6 +21,8 @@ import {
   listDrawerSlug,
   placeholderCollectionSlug,
   postsCollectionSlug,
+  uploadCollectionSlug,
+  uploadTwoCollectionSlug,
   virtualsSlug,
   with300DocumentsSlug,
 } from '../../slugs.js'
@@ -33,6 +35,7 @@ const description = 'Description'
 
 let payload: PayloadTestSDK<Config>
 
+import { readFile } from 'node:fs/promises'
 import path from 'path'
 import { formatAdminURL, wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
@@ -53,7 +56,7 @@ import { addListFilter, openListFilters } from '../../../__helpers/e2e/filters/i
 import { getRowByCellValueAndAssert } from '../../../__helpers/e2e/getRowByCellValueAndAssert.js'
 import { goToNextPage, goToPreviousPage } from '../../../__helpers/e2e/goToNextPage.js'
 import { goToFirstCell } from '../../../__helpers/e2e/navigateToDoc.js'
-import { deletePreferences } from '../../../__helpers/e2e/preferences.js'
+import { deletePreferences, upsertPreferences } from '../../../__helpers/e2e/preferences.js'
 import { getSelectMenu } from '../../../__helpers/e2e/selectInput.js'
 import { expectPerPageLimits, setPerPageLimit } from '../../../__helpers/e2e/setPerPageLimit.js'
 import { openDocDrawer } from '../../../__helpers/e2e/toggleDocDrawer.js'
@@ -1866,8 +1869,8 @@ describe('List View', () => {
         targetState: 'asc',
       })
 
-      await expect(page.locator('.row-1 .cell-namedGroup__someTextField')).toHaveText(
-        '<No Some Text Field>',
+      await expect(page.locator('.row-1 .cell-namedGroup__someTextField')).toHaveAccessibleName(
+        'No Some Text Field',
       )
 
       await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveText(
@@ -1883,8 +1886,8 @@ describe('List View', () => {
         'nested group text field',
       )
 
-      await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveText(
-        '<No Some Text Field>',
+      await expect(page.locator('.row-2 .cell-namedGroup__someTextField')).toHaveAccessibleName(
+        'No Some Text Field',
       )
     })
 
@@ -1901,9 +1904,9 @@ describe('List View', () => {
         targetState: 'asc',
       })
 
-      await expect(page.locator('.row-1 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
-        '<No Nested Text Field In Named Tab>',
-      )
+      await expect(
+        page.locator('.row-1 .cell-namedTab__nestedTextFieldInNamedTab'),
+      ).toHaveAccessibleName('No Nested Text Field In Named Tab')
 
       await expect(page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
         'nested text in named tab',
@@ -1918,9 +1921,9 @@ describe('List View', () => {
         'nested text in named tab',
       )
 
-      await expect(page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab')).toHaveText(
-        '<No Nested Text Field In Named Tab>',
-      )
+      await expect(
+        page.locator('.row-2 .cell-namedTab__nestedTextFieldInNamedTab'),
+      ).toHaveAccessibleName('No Nested Text Field In Named Tab')
     })
 
     test('should sort with existing filters', async () => {
@@ -2357,6 +2360,13 @@ describe('List View', () => {
         })
 
         await expect(noLinkCard).toBeVisible()
+        const iconPlaceholder = noLinkCard.locator('.document-card__thumbnail--empty')
+
+        await expect(iconPlaceholder).toHaveAttribute('aria-hidden', 'true')
+        await expect(iconPlaceholder.getByTestId('custom-collection-icon')).toHaveAttribute(
+          'width',
+          '24',
+        )
         await expect(noLinkCard.locator('a')).toHaveCount(0)
         await expect(
           page.getByRole('link', { name: String(customLinkDoc.id), exact: true }),
@@ -2449,6 +2459,92 @@ describe('List View', () => {
       // onSelect handler).
       const linkableRow = listDrawer.locator('table tbody tr').filter({ hasText: 'linkable' })
       await expect(linkableRow.locator('button.default-cell__first-cell')).toHaveCount(1)
+    })
+  })
+
+  describe('default layout', () => {
+    test('should default upload collections to grid layout', async () => {
+      await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Grid' })).toBeChecked()
+      await expect(page.locator('.table')).toBeHidden()
+    })
+
+    test('should use the collection defaultDocumentLayout instead of the upload default', async () => {
+      await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+
+    test('should use the media icon for upload cards without a thumbnail', async () => {
+      const createUpload = ({
+        data,
+        mimetype,
+        name,
+      }: {
+        data: Buffer
+        mimetype: string
+        name: string
+      }) =>
+        payload.create({
+          collection: uploadTwoCollectionSlug,
+          data: {},
+          file: { data, mimetype, name, size: data.length },
+          overrideAccess: true,
+        })
+
+      const image = await createUpload({
+        data: await readFile(path.resolve(dirname, 'placeholder.png')),
+        mimetype: 'image/png',
+        name: 'grid-cover.png',
+      })
+      const textFile = await createUpload({
+        data: Buffer.from('Editorial notes'),
+        mimetype: 'text/plain',
+        name: 'editorial-notes.txt',
+      })
+
+      try {
+        await page.goto(new AdminUrlUtil(serverURL, uploadTwoCollectionSlug).list)
+        await page.getByRole('radio', { name: 'Grid' }).check()
+
+        const imageCard = page.locator('.document-card', {
+          has: page.getByRole('link', { name: image.filename ?? '', exact: true }),
+        })
+        const textFileCard = page.locator('.document-card', {
+          has: page.getByRole('link', { name: textFile.filename ?? '', exact: true }),
+        })
+
+        await expect(imageCard.locator('img')).toBeVisible()
+        await expect(imageCard.locator('.icon--media')).toHaveCount(0)
+        await expect(textFileCard.locator('.document-card__thumbnail--empty')).toHaveAttribute(
+          'aria-hidden',
+          'true',
+        )
+        await expect(textFileCard.locator('.icon--media')).toBeVisible()
+      } finally {
+        await payload.delete({ collection: uploadTwoCollectionSlug, id: textFile.id })
+        await payload.delete({ collection: uploadTwoCollectionSlug, id: image.id })
+      }
+    })
+
+    test('should default other collections to table layout', async () => {
+      await page.goto(postsUrl.list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+    })
+
+    test('should keep a saved table layout for upload collections', async () => {
+      await upsertPreferences({
+        key: `collection-${uploadCollectionSlug}`,
+        payload,
+        user,
+        value: { documentLayout: 'table' },
+      })
+
+      await page.goto(new AdminUrlUtil(serverURL, uploadCollectionSlug).list)
+
+      await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
     })
   })
 })

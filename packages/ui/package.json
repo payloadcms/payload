@@ -1,6 +1,6 @@
 {
   "name": "@payloadcms/ui",
-  "version": "4.0.0-beta.10",
+  "version": "4.0.0-beta.15",
   "homepage": "https://payloadcms.com",
   "license": "MIT",
   "author": "Payload <dev@payloadcms.com> (https://payloadcms.com)",
@@ -242,9 +242,9 @@
       "default": "./src/utilities/getSchemaMap.ts"
     },
     "./utilities/handleServerFunctions": {
-      "import": "./src/utilities/handleServerFunctions.ts",
-      "types": "./src/utilities/handleServerFunctions.ts",
-      "default": "./src/utilities/handleServerFunctions.ts"
+      "import": "./src/serverFunctions/handler.ts",
+      "types": "./src/serverFunctions/handler.ts",
+      "default": "./src/serverFunctions/handler.ts"
     },
     "./utilities/schedulePublishHandler": {
       "import": "./src/utilities/schedulePublishHandler.ts",
@@ -379,9 +379,14 @@
       "default": "./src/widgets/CollectionCards/index.client.tsx"
     },
     "./utilities/serverFunctionRegistry": {
-      "import": "./src/utilities/serverFunctionRegistry.ts",
-      "types": "./src/utilities/serverFunctionRegistry.ts",
-      "default": "./src/utilities/serverFunctionRegistry.ts"
+      "import": "./src/serverFunctions/registry.ts",
+      "types": "./src/serverFunctions/registry.ts",
+      "default": "./src/serverFunctions/registry.ts"
+    },
+    "./serverFunctions": {
+      "import": "./src/serverFunctions/handler.ts",
+      "types": "./src/serverFunctions/handler.ts",
+      "default": "./src/serverFunctions/handler.ts"
     }
   },
   "publishConfig": {
@@ -651,9 +656,19 @@
         "default": "./dist/widgets/CollectionCards/index.client.js"
       },
       "./utilities/serverFunctionRegistry": {
-        "import": "./dist/utilities/serverFunctionRegistry.js",
-        "types": "./dist/utilities/serverFunctionRegistry.d.ts",
-        "default": "./dist/utilities/serverFunctionRegistry.js"
+        "import": "./dist/serverFunctions/registry.js",
+        "types": "./dist/serverFunctions/registry.d.ts",
+        "default": "./dist/serverFunctions/registry.js"
+      },
+      "./serverFunctions": {
+        "import": "./dist/serverFunctions/handler.js",
+        "types": "./dist/serverFunctions/handler.d.ts",
+        "default": "./dist/serverFunctions/handler.js"
+      },
+      "./utilities/handleServerFunctions": {
+        "import": "./dist/serverFunctions/handler.js",
+        "types": "./dist/serverFunctions/handler.d.ts",
+        "default": "./dist/serverFunctions/handler.js"
       }
     }
   },
@@ -686,7 +701,6 @@
     "@monaco-editor/react": "4.7.0",
     "@payloadcms/translations": "workspace:*",
     "@swc/helpers": ">=0.5.17",
-    "bson-objectid": "2.0.4",
     "date-fns": "4.4.0",
     "dequal": "2.0.3",
     "dom-accessibility-api": "0.5.16",
@@ -710,7 +724,7 @@
     "@babel/preset-react": "7.27.1",
     "@babel/preset-typescript": "7.27.1",
     "@hyrious/esbuild-plugin-commonjs": "0.2.6",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "babel-plugin-react-compiler": "1.0.0",
     "esbuild": "0.27.1",

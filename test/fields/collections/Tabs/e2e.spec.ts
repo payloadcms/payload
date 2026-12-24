@@ -15,7 +15,6 @@ import { runAxeScan } from '../../../__helpers/e2e/runAxeScan.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../__helpers/shared/rest.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
 import { initPage } from '../../../__setup/e2e/initPage.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
@@ -28,7 +27,6 @@ const dirname = path.resolve(currentFolder, '../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let serverURL: string
 // If we want to make this run in parallel: test.describe.configure({ mode: 'parallel' })
@@ -50,12 +48,6 @@ describe('Tabs', () => {
     await reInitializeDB({
       serverURL,
     })
-
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
 
     await ensureCompilationIsDone({ page, serverURL })
   })
@@ -205,6 +197,65 @@ describe('Tabs', () => {
     await expect(async () => await expect(tab2).toHaveClass(/--active/)).toPass({
       timeout: POLL_TOPASS_TIMEOUT,
     })
+  })
+
+  test('should switch and save tabs with useTabsField', async () => {
+    await navigateToDoc(page, url)
+    const namedTab = page.getByRole('tab', { exact: true, name: 'Tab with Name' })
+
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+          res.request().method() === 'POST',
+      ),
+      page.locator('#open-named-tab').click(),
+    ])
+    await expect(namedTab).toHaveAttribute('aria-selected', 'true')
+
+    await page.reload()
+    await expect(namedTab).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('should keep the saved tab when a requested tab is hidden', async () => {
+    await navigateToDoc(page, url)
+    const savedTab = page.getByRole('tab', { exact: true, name: 'Tab with Group' })
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+          res.request().method() === 'POST',
+      ),
+      savedTab.click(),
+    ])
+
+    await page.getByRole('button', { name: 'Open conditional tab' }).click()
+    await expect(page.getByRole('tab', { exact: true, name: 'Tab with Array' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await page.reload()
+    await expect(savedTab).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('should not render a saved tab that is hidden on load', async () => {
+    await navigateToDoc(page, url)
+    const conditionalTab = page.locator('.tabs-field__tab-button:text-is("Conditional Tab")')
+    await page.locator('input#field-conditionalTabVisible').check()
+    await expect(conditionalTab).not.toHaveClass(/--hidden/)
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes(`/payload-preferences/collection-${tabsFieldsSlug}-`) &&
+          res.request().method() === 'POST',
+      ),
+      conditionalTab.click(),
+    ])
+
+    // The checkbox isn't saved, so the document now loads with the saved tab hidden
+    await expect
+      .poll(async () => (await page.request.get(page.url())).text())
+      .not.toContain('field-conditionalTab__conditionalTabField')
   })
 
   describe.skip('A11y', () => {

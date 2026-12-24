@@ -37,7 +37,6 @@ import {
   SpinnerIcon,
   SwapIcon,
   TagIcon,
-  ThreeDotsIcon,
   TrashIcon,
   WriteIcon,
   XIcon,
@@ -61,7 +60,6 @@ const icons = [
   { name: 'Search', Icon: SearchIcon },
   { name: 'SortDown', Icon: SortDownIcon },
   { name: 'Swap', Icon: SwapIcon },
-  { name: 'ThreeDots', Icon: ThreeDotsIcon },
   { name: 'Write', Icon: WriteIcon },
 ]
 
