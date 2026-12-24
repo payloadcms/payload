@@ -7,6 +7,8 @@ import { killTransaction } from '../../utilities/killTransaction.js'
 import { deleteOperation } from './delete.js'
 import { updateOperation } from './update.js'
 
+type FieldHook = (args: { req: PayloadRequest; value?: unknown }) => unknown
+
 type TestDoc = {
   id: string
   title: string
@@ -15,17 +17,23 @@ type TestDoc = {
 const createHarness = ({
   afterChange,
   afterDelete,
+  afterRead,
   beforeChange,
   beforeDelete,
   beforeOperation,
+  beforeValidate,
+  fieldHooks,
   transactional = true,
   withLocks = false,
 }: {
   afterChange?: NonNullable<NonNullable<Collection['config']['hooks']>['afterChange']>
   afterDelete?: NonNullable<NonNullable<Collection['config']['hooks']>['afterDelete']>
+  afterRead?: NonNullable<NonNullable<Collection['config']['hooks']>['afterRead']>
   beforeChange?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeChange']>
   beforeDelete?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeDelete']>
   beforeOperation?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeOperation']>
+  beforeValidate?: NonNullable<NonNullable<Collection['config']['hooks']>['beforeValidate']>
+  fieldHooks?: { afterRead?: FieldHook[]; beforeValidate?: FieldHook[] }
   transactional?: boolean
   withLocks?: boolean
 } = {}) => {
@@ -75,6 +83,8 @@ const createHarness = ({
     return { docs: [], totalDocs: 0 }
   })
 
+  const titleField = { name: 'title', type: 'text', hooks: fieldHooks ?? {} }
+
   const collectionConfig = {
     slug: 'posts',
     access: {
@@ -84,27 +94,17 @@ const createHarness = ({
     },
     admin: {},
     auth: false,
-    fields: [
-      {
-        name: 'title',
-        type: 'text',
-      },
-    ],
-    flattenedFields: [
-      {
-        name: 'title',
-        type: 'text',
-      },
-    ],
+    fields: [titleField],
+    flattenedFields: [titleField],
     hooks: {
       afterChange: afterChange ?? [],
       afterDelete: afterDelete ?? [],
       afterOperation: [],
-      afterRead: [],
+      afterRead: afterRead ?? [],
       beforeChange: beforeChange ?? [],
       beforeDelete: beforeDelete ?? [],
       beforeOperation: beforeOperation ?? [],
-      beforeValidate: [],
+      beforeValidate: beforeValidate ?? [],
     },
     lockDocuments: withLocks,
     timestamps: false,
@@ -285,6 +285,40 @@ describe('bulk operations with rolled-back shared transaction', () => {
             return data
           },
         ],
+      })
+
+      await expect(
+        updateOperation({
+          collection,
+          data: { title: 'updated' },
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1 is no longer active.')
+
+      expect(laterHookCalls).toEqual([])
+      expect(updatedCalls).toEqual([])
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run a collection beforeValidate hook after a field beforeValidate hook swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      const { commitTransaction, collection, req, updatedCalls } = createHarness({
+        beforeValidate: [
+          async ({ data, originalDoc }) => {
+            laterHookCalls.push(String(originalDoc.id))
+            return data
+          },
+        ],
+        fieldHooks: {
+          beforeValidate: [
+            async ({ req: hookReq, value }) => {
+              await killTransaction(hookReq)
+              return value
+            },
+          ],
+        },
       })
 
       await expect(
@@ -662,6 +696,66 @@ describe('bulk operations with rolled-back shared transaction', () => {
       const laterHookCalls: string[] = []
       const { collection, commitTransaction, req } = createHarness({
         afterDelete: [
+          async ({ doc, req: hookReq }) => {
+            await killTransaction(hookReq)
+            return doc
+          },
+          async ({ doc }) => {
+            laterHookCalls.push(String(doc.id))
+            return doc
+          },
+        ],
+      })
+
+      await expect(
+        deleteOperation({
+          collection,
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1 was rolled back before the bulk delete completed.')
+
+      expect(laterHookCalls).toEqual([])
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run afterDelete hooks after a field afterRead hook swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      const { collection, commitTransaction, req } = createHarness({
+        afterDelete: [
+          async ({ doc }) => {
+            laterHookCalls.push(String(doc.id))
+            return doc
+          },
+        ],
+        fieldHooks: {
+          afterRead: [
+            async ({ req: hookReq, value }) => {
+              await killTransaction(hookReq)
+              return value
+            },
+          ],
+        },
+      })
+
+      await expect(
+        deleteOperation({
+          collection,
+          overrideAccess: true,
+          req,
+          where: { id: { exists: true } },
+        }),
+      ).rejects.toThrow('Transaction tx-1 was rolled back before the bulk delete completed.')
+
+      expect(laterHookCalls).toEqual([])
+      expect(commitTransaction).not.toHaveBeenCalled()
+    })
+
+    it('does not run the next afterRead hook after one swallows a failure that killed the transaction', async () => {
+      const laterHookCalls: string[] = []
+      const { collection, commitTransaction, req } = createHarness({
+        afterRead: [
           async ({ doc, req: hookReq }) => {
             await killTransaction(hookReq)
             return doc

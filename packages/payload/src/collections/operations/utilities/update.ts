@@ -244,6 +244,8 @@ export const updateDocument = async <
     req,
   })
 
+  await assertTransactionActive()
+
   const password = data?.password
   const shouldSavePassword = Boolean(
     password &&

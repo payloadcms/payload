@@ -296,6 +296,8 @@ export const deleteOperation = async <
         showHiddenFields: showHiddenFields!,
       })
 
+      await assertSharedTransactionActive(req)
+
       // Add collection property for auth collections
       if (collectionConfig.auth) {
         result = { ...result, collection: collectionConfig.slug }
@@ -311,6 +313,8 @@ export const deleteOperation = async <
               overrideAccess,
               req,
             })) || result
+
+          await assertSharedTransactionActive(req)
         }
       }
 
