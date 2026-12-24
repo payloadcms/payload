@@ -1734,6 +1734,9 @@ importers:
       '@faceless-ui/window-info':
         specifier: 3.0.1
         version: 3.0.1(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+      '@floating-ui/react':
+        specifier: 0.27.19
+        version: 0.27.19(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       '@monaco-editor/react':
         specifier: 4.7.0
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
@@ -1743,6 +1746,9 @@ importers:
       '@swc/helpers':
         specifier: '>=0.5.17'
         version: 0.5.23
+      clsx:
+        specifier: 2.1.1
+        version: 2.1.1
       date-fns:
         specifier: 4.1.0
         version: 4.1.0
