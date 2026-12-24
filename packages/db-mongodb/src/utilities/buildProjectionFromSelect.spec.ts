@@ -400,4 +400,165 @@ describe('buildProjectionFromSelect', () => {
       },
     ])
   })
+
+  it('drops descendant keys covered by an ancestor path when sibling block slugs share a field name', () => {
+    const adapter = createMockAdapter()
+    const siblingFields = flattenAllFields({
+      fields: [
+        {
+          name: 'layout',
+          type: 'blocks',
+          blocks: [
+            {
+              slug: 'a',
+              fields: [
+                { name: 'id', type: 'text' },
+                {
+                  name: 'cards',
+                  type: 'blocks',
+                  blocks: [{ slug: 'card', fields: cardBlockFields }],
+                },
+              ],
+            },
+            {
+              slug: 'b',
+              fields: [
+                { name: 'id', type: 'text' },
+                {
+                  name: 'cards',
+                  type: 'blocks',
+                  blocks: [{ slug: 'card', fields: cardBlockFields }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+
+    const excludeProjection = buildProjectionFromSelect({
+      adapter,
+      fields: siblingFields,
+      select: {
+        layout: {
+          b: {
+            cards: {
+              card: {
+                blockName: false,
+                id: false,
+                subtitle: false,
+                title: false,
+              },
+            },
+          },
+        },
+      },
+    })
+
+    expect(excludeProjection).toEqual({
+      _id: true,
+      'layout.blockType': true,
+      'layout.cards': true,
+      'layout.id': true,
+    })
+
+    const includeProjection = buildProjectionFromSelect({
+      adapter,
+      fields: siblingFields,
+      select: {
+        layout: {
+          a: {
+            cards: true,
+          },
+          b: {
+            cards: {
+              card: {
+                title: true,
+              },
+            },
+          },
+        },
+      },
+    })
+
+    expect(includeProjection).toEqual({
+      _id: true,
+      'layout.blockType': true,
+      'layout.cards': true,
+      'layout.id': true,
+    })
+  })
+
+  it('expands all locale placeholders when allowLocalizedWithinLocalized compatibility mode is enabled', () => {
+    const prev = process.env.NEXT_PUBLIC_PAYLOAD_COMPATIBILITY_allowLocalizedWithinLocalized
+    process.env.NEXT_PUBLIC_PAYLOAD_COMPATIBILITY_allowLocalizedWithinLocalized = 'true'
+
+    try {
+      const adapter = createMockAdapter({ localeCodes: ['en', 'de'] })
+      const nestedLocalizedFields = flattenAllFields({
+        fields: [
+          {
+            name: 'outer',
+            type: 'blocks',
+            localized: true,
+            blocks: [
+              {
+                slug: 'section',
+                fields: [
+                  { name: 'id', type: 'text' },
+                  {
+                    name: 'cards',
+                    type: 'blocks',
+                    localized: true,
+                    blocks: [{ slug: 'card', fields: cardBlockFields }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+
+      const projection = buildProjectionFromSelect({
+        adapter,
+        fields: nestedLocalizedFields,
+        select: {
+          outer: {
+            section: {
+              cards: {
+                card: { title: true },
+              },
+            },
+          },
+        },
+      })
+
+      expect(Object.keys(projection!).some((k) => k.includes('<locale>'))).toBe(false)
+      expect(projection).toEqual({
+        _id: true,
+        'outer.de.blockType': true,
+        'outer.de.cards.de.blockType': true,
+        'outer.de.cards.de.id': true,
+        'outer.de.cards.de.title': true,
+        'outer.de.cards.en.blockType': true,
+        'outer.de.cards.en.id': true,
+        'outer.de.cards.en.title': true,
+        'outer.de.id': true,
+        'outer.en.blockType': true,
+        'outer.en.cards.de.blockType': true,
+        'outer.en.cards.de.id': true,
+        'outer.en.cards.de.title': true,
+        'outer.en.cards.en.blockType': true,
+        'outer.en.cards.en.id': true,
+        'outer.en.cards.en.title': true,
+        'outer.en.id': true,
+      })
+    } finally {
+      if (typeof prev === 'undefined') {
+        delete process.env.NEXT_PUBLIC_PAYLOAD_COMPATIBILITY_allowLocalizedWithinLocalized
+      } else {
+        process.env.NEXT_PUBLIC_PAYLOAD_COMPATIBILITY_allowLocalizedWithinLocalized = prev
+      }
+    }
+  })
 })
