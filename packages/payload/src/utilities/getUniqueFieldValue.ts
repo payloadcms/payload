@@ -18,6 +18,7 @@ type Args = {
   /**
    * Index the search starts from. `0` (default) tries the bare `value` first, then `value-1`, …
    * `1` always suffixes: `value-1`, `value-2`, … — useful for a counter that reads as `value-N`.
+   * Throws a `RangeError` when negative or not a safe integer.
    */
   startIndex?: number
   value: string
@@ -41,6 +42,11 @@ export const getUniqueFieldValue = async ({
   startIndex = 0,
   value,
 }: Args): Promise<string> => {
+  // Every index tried has to stay exact, or the loop below could stop advancing.
+  if (startIndex < 0 || !Number.isSafeInteger(startIndex + MAX_SUFFIX_ATTEMPTS)) {
+    throw new RangeError(`startIndex must be a non-negative safe integer, received ${startIndex}`)
+  }
+
   const isTaken = (candidate: string) =>
     fieldValueExists({
       id,

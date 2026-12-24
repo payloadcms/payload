@@ -17,11 +17,12 @@ vi.mock('./fieldValueExists.js', () => ({
   },
 }))
 
-const unique = () =>
+const unique = (startIndex?: number) =>
   getUniqueFieldValue({
     collection: 'posts',
     field: 'slug',
     req: {} as PayloadRequest,
+    startIndex,
     value: 'post',
   })
 
@@ -53,4 +54,19 @@ describe('getUniqueFieldValue', () => {
 
     expect(await unique()).toBe(`post-${suffix + 1n}`)
   })
+
+  it('starts from the given index', async () => {
+    taken.clear()
+
+    expect(await unique(0)).toBe('post')
+    expect(await unique(1)).toBe('post-1')
+  })
+
+  it.each([-50, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER])(
+    'rejects a startIndex of %s before checking any value',
+    async (startIndex) => {
+      await expect(unique(startIndex)).rejects.toThrow(RangeError)
+      expect(checks).toBe(0)
+    },
+  )
 })
