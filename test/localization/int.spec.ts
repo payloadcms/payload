@@ -2124,6 +2124,81 @@ test.suite('Localization', { config: './config.ts', resetBetweenTests: false }, 
         expect(docEs.groupLocalized.title).toBe('hello es')
       })
 
+      test('should keep relationships and hasMany text of array rows in a localized group', async ({
+        payload,
+      }) => {
+        const posts = []
+        for (const title of ['en 1', 'en 2', 'es 1', 'es 2']) {
+          const post = await payload.create({
+            collection: localizedPostsSlug,
+            data: { title },
+            overrideAccess: true,
+          })
+          posts.push(post.id)
+        }
+
+        const links = {
+          en: [
+            { posts: [posts[0]], tags: ['en 1'] },
+            { posts: [posts[1]], tags: ['en 2'] },
+          ],
+          es: [
+            { posts: [posts[2]], tags: ['es 1'] },
+            { posts: [posts[3]], tags: ['es 2'] },
+          ],
+        }
+
+        const { id } = await payload.create({
+          collection: groupSlug,
+          data: { groupLocalized: { links: links.en } },
+          locale: englishLocale,
+          overrideAccess: true,
+        })
+        await payload.update({
+          id,
+          collection: groupSlug,
+          data: { groupLocalized: { links: links.es } },
+          locale: spanishLocale,
+          overrideAccess: true,
+        })
+
+        const expectLinks = async () => {
+          const { groupLocalized } = await payload.findByID({
+            id,
+            collection: groupSlug,
+            depth: 0,
+            locale: 'all',
+            overrideAccess: true,
+          })
+
+          for (const locale of ['en', 'es']) {
+            expect(
+              groupLocalized[locale].links.map(({ posts, tags }) => ({ posts, tags })),
+            ).toEqual(links[locale])
+          }
+        }
+
+        await expectLinks()
+
+        // Updating another field writes the merged document back
+        await payload.update({
+          id,
+          collection: groupSlug,
+          data: { group: { title: 'unrelated' } },
+          locale: englishLocale,
+          overrideAccess: true,
+        })
+
+        await expectLinks()
+
+        await payload.delete({ id, collection: groupSlug, overrideAccess: true })
+        await payload.delete({
+          collection: localizedPostsSlug,
+          overrideAccess: true,
+          where: { id: { in: posts } },
+        })
+      })
+
       test('should properly create/update/read localized field inside of group', async ({
         payload,
       }) => {
