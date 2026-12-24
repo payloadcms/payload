@@ -38,4 +38,18 @@ test.describe('Admin Panel', () => {
     const editViewArtifact = page.locator('input[name="title"]')
     await expect(editViewArtifact).toBeVisible()
   })
+
+  test('can edit the AI overview served at /llms.txt', async () => {
+    const summary = `A site about testing, saved at ${Date.now()}.`
+    const readFile = async () => (await page.request.get('http://localhost:3000/llms.txt')).text()
+
+    // Cache the file first, so that the test fails if saving does not revalidate it
+    expect(await readFile()).toMatch(/^# /)
+
+    await page.goto('http://localhost:3000/admin/globals/ai-overview')
+    await page.locator('#field-summary').fill(summary)
+    await page.locator('#action-save').click()
+
+    await expect.poll(readFile).toContain(`\n\n> ${summary}`)
+  })
 })
