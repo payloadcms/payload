@@ -89,6 +89,7 @@ export const slugifyHandler: ServerFunction<
     data,
     field: field.name,
     isFormData: true,
+    locale: localeToScope,
     overrideAccess: false,
     req,
     unique: field.unique,

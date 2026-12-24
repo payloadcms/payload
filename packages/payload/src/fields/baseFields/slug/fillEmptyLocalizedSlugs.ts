@@ -84,9 +84,9 @@ export const fillEmptyLocalizedSlugs = async ({
 
       const where = await getSlugScope({
         collection,
-        data,
-        dataLocale: locale,
+        docWithLocales: data,
         field: field.name,
+        locale,
         overrideAccess,
         req,
         unique: field.unique,

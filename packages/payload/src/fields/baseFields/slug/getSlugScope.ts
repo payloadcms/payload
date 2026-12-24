@@ -12,12 +12,15 @@ import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.
 type ScopeArgs = {
   collection: SanitizedCollectionConfig
   data?: JsonObject
-  /** Set when localized values in `data` are keyed by locale, to read the values of this one. */
-  dataLocale?: string
+  /**
+   * The document as it is stored, with localized values keyed by locale. Supplies the scope's values
+   * that `data` leaves out.
+   */
+  docWithLocales?: JsonObject
   /** Name of the slug field. */
   field: string
-  /** Supplies the scope's values when a partial update leaves them out of `data`. */
-  originalDoc?: JsonObject
+  /** The locale that the slug is checked in. */
+  locale?: string
   /** The slug field's `unique` option. */
   unique?: boolean
 }
@@ -33,9 +36,9 @@ type Args = {
 const getScopes = ({
   collection,
   data = {},
-  dataLocale,
+  docWithLocales = {},
   field,
-  originalDoc = {},
+  locale,
   unique,
 }: ScopeArgs): { path: string; value: unknown }[][] => {
   if (unique !== false) {
@@ -47,19 +50,17 @@ const getScopes = ({
     .map(({ fields }) =>
       fields
         .filter(({ path }) => path !== field)
-        .map(({ localizedPath, path, pathHasLocalized }) => {
-          const dataPath =
-            dataLocale && pathHasLocalized ? localizedPath.replaceAll('<locale>', dataLocale) : path
-
-          return {
+        .map(({ localizedPath, path, pathHasLocalized }) => ({
+          path,
+          value: getObjectDotNotation(
+            data,
             path,
-            value: getObjectDotNotation(
-              data,
-              dataPath,
-              getObjectDotNotation(originalDoc, dataPath),
+            getObjectDotNotation(
+              docWithLocales,
+              locale && pathHasLocalized ? localizedPath.replaceAll('<locale>', locale) : path,
             ),
-          }
-        }),
+          ),
+        })),
     )
 }
 
@@ -97,7 +98,7 @@ export const getSlugScope = async ({
   req,
   ...args
 }: Args): Promise<undefined | Where> => {
-  const { collection } = args
+  const { collection, locale } = args
   const scopes = getScopes(args)
 
   if (
@@ -115,8 +116,9 @@ export const getSlugScope = async ({
   const where = buildWhere(scopes)
 
   if (!overrideAccess) {
-    // Like the uniqueness query itself, stay out of the caller's transaction.
-    const queryReq = isolateObjectProperty(req, 'transactionID')
+    // Like the uniqueness query itself, use the slug's locale and stay out of the transaction.
+    const queryReq = isolateObjectProperty(req, ['locale', 'transactionID'])
+    queryReq.locale = locale ?? req.locale
     delete queryReq.transactionID
 
     try {
@@ -138,8 +140,5 @@ export const getSlugScope = async ({
 }
 
 /** Whether the document moves to another scope, e.g. another tenant, where its slug can be taken. */
-export const slugScopeHasChanged = ({ data, originalDoc, ...args }: ScopeArgs): boolean =>
-  !isDeepStrictEqual(
-    buildWhere(getScopes({ ...args, data, originalDoc })),
-    buildWhere(getScopes({ ...args, data: originalDoc })),
-  )
+export const slugScopeHasChanged = ({ data, ...args }: ScopeArgs): boolean =>
+  !isDeepStrictEqual(buildWhere(getScopes({ ...args, data })), buildWhere(getScopes(args)))

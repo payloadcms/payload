@@ -1068,6 +1068,24 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       expect(taken.slug).toBe('local-seo-1')
     })
 
+    test('should check read access to the tenant in the locale of the slug', async ({
+      payload,
+    }) => {
+      const req = await createPayloadRequest({ payload, user: user.user })
+      req.context.hideTenantInLocale = 'es'
+
+      const doc = await payload.create({
+        collection,
+        data: { localizedTenant: 'a', tenant: 'a', title: 'Shared' },
+        locale: 'en',
+        overrideAccess: false,
+        req,
+      })
+      created.push(doc.id)
+
+      expect(doc.localizedSlug).toBe('shared')
+    })
+
     test('should check the whole collection when a hook can change the tenant', async ({
       payload,
     }) => {

@@ -12,7 +12,12 @@ export const SlugFieldScoped: CollectionConfig = {
       access: { read: ({ req }) => !req.context.hideTenant },
     },
     { name: 'slug', type: 'slug', unique: false, useAsSlug: 'title' },
-    { name: 'localizedTenant', type: 'text', localized: true },
+    {
+      name: 'localizedTenant',
+      type: 'text',
+      access: { read: ({ req }) => req.context.hideTenantInLocale !== req.locale },
+      localized: true,
+    },
     {
       name: 'localizedSlug',
       type: 'slug',

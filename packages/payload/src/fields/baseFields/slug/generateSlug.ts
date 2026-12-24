@@ -44,6 +44,7 @@ export const generateSlug =
     originalDoc,
     overrideAccess = false,
     req,
+    siblingDocWithLocales,
     value,
   }) => {
     const slugify = (valueToSlugify: unknown) =>
@@ -55,18 +56,15 @@ export const generateSlug =
     // to the locale being written.
     const locale = localized ? (req.locale ?? undefined) : undefined
 
+    const scopeArgs = {
+      data,
+      docWithLocales: siblingDocWithLocales,
+      field: name,
+      locale: req.locale ?? undefined,
+      unique,
+    }
     const getWhere = () =>
-      collection
-        ? getSlugScope({
-            collection,
-            data,
-            field: name,
-            originalDoc,
-            overrideAccess,
-            req,
-            unique,
-          })
-        : undefined
+      collection ? getSlugScope({ ...scopeArgs, collection, overrideAccess, req }) : undefined
 
     // A duplicated document:
     //  - Takes a fresh `<singular>-<N>` fallback — not the original's slug, not a source-derived one
@@ -100,14 +98,14 @@ export const generateSlug =
     if (hasValue(slug)) {
       const isUnchanged = slug === storedSlug
       const where =
-        isUnchanged &&
-        !(collection && slugScopeHasChanged({ collection, data, field: name, originalDoc, unique }))
+        isUnchanged && !(collection && slugScopeHasChanged({ ...scopeArgs, collection }))
           ? undefined
           : await getWhere()
 
       // Unchanged from what's stored — already unique, so skip the collision query, unless the
-      // document moves to another scope that is certain. Autosave resends the current slug on every
-      // tick; without this each tick runs a needless read.
+      // document moves to another scope. Autosave resends the current slug on every tick; without
+      // this each tick runs a needless read. An uncertain scope doesn't count: a hook that sets it
+      // looks like a move on every save, and the slug may be in use in other scopes by now.
       if (isUnchanged && !where) {
         return storedSlug
       }
