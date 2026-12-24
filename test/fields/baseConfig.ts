@@ -37,6 +37,7 @@ import {
   SlugFieldLocalizedRequiredNested,
   SlugFieldLocalizedRequiredSiblings,
 } from './collections/SlugFieldLocalizedRequired/index.js'
+import { SlugFieldScoped } from './collections/SlugFieldScoped/index.js'
 import TabsFields from './collections/Tabs/index.js'
 import { TabsFields2 } from './collections/Tabs2/index.js'
 import TextFields from './collections/Text/index.js'
@@ -95,6 +96,7 @@ export const collections: CollectionConfig[] = [
   SlugFieldLocalizedRequired,
   ...SlugFieldLocalizedRequiredSiblings,
   ...SlugFieldLocalizedRequiredNested,
+  SlugFieldScoped,
   TabsFields2,
   TabsFields,
   TextFields,

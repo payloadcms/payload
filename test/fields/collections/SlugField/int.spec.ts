@@ -7,6 +7,7 @@ import { expect } from 'vitest'
 import { test } from '../../../__helpers/int/vitest.js'
 import { devUser } from '../../../credentials.js'
 import {
+  slugFieldScopedSlug,
   slugLocalizedRequiredNestedGroupSlug,
   slugLocalizedRequiredNestedTabSlug,
   slugLocalizedRequiredSiblingSlug,
@@ -932,6 +933,233 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
         expect(afterPublish.slug).toBe('draft-one')
       })
     })
+  })
+
+  test.describe('slug unique within a compound index', () => {
+    const collection = slugFieldScopedSlug
+    const created: (number | string)[] = []
+
+    test.afterEach(async ({ payload }) => {
+      for (const id of created) {
+        await payload.delete({ collection, id, overrideAccess: true })
+      }
+      created.length = 0
+    })
+
+    test('should let two tenants use the same slug', async ({ payload }) => {
+      const generated = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(generated.id)
+      const sameTitle = await payload.create({
+        collection,
+        data: { tenant: 'b', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(sameTitle.id)
+      const explicit = await payload.create({
+        collection,
+        data: { slug: 'local-seo', tenant: 'c', title: 'Other' },
+        overrideAccess: true,
+      })
+      created.push(explicit.id)
+
+      expect(generated.slug).toBe('local-seo')
+      expect(sameTitle.slug).toBe('local-seo')
+      expect(explicit.slug).toBe('local-seo')
+    })
+
+    test('should still dedupe and reject a slug taken in the same tenant', async ({ payload }) => {
+      const first = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(first.id)
+      const second = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(second.id)
+
+      expect(second.slug).toBe('local-seo-1')
+
+      // The update leaves the tenant out, so it has to come from the stored document.
+      await expect(
+        payload.update({
+          collection,
+          id: second.id,
+          data: { slug: 'local-seo' },
+          overrideAccess: true,
+        }),
+      ).rejects.toThrow('slug')
+    })
+
+    test('should scope a localized slug in every locale', async ({ payload }) => {
+      const ids: (number | string)[] = []
+
+      for (const localizedTenant of ['a', 'b']) {
+        const doc = await payload.create({
+          collection,
+          data: { localizedTenant, tenant: localizedTenant, title: 'Shared' },
+          locale: 'en',
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        ids.push(doc.id)
+      }
+
+      const second = await payload.findByID({
+        collection,
+        id: ids[1]!,
+        locale: 'all',
+        overrideAccess: true,
+      })
+
+      // Only `en` has a tenant. In `es` both documents share the empty one, so the slug is deduped.
+      expect(second.localizedSlug).toMatchObject({ en: 'shared', es: 'shared-1' })
+    })
+
+    test('should scope the slug to the tenant on regenerate', async ({ payload }) => {
+      const doc = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(doc.id)
+
+      const req = await createPayloadRequest({ payload, user: user.user })
+      const args = { collectionSlug: collection, path: 'slug', req, valueToSlugify: 'Local SEO' }
+
+      expect(await slugifyHandler({ ...args, data: { tenant: 'b' } })).toBe('local-seo')
+      expect(await slugifyHandler({ ...args, data: { tenant: 'a' } })).toBe('local-seo-1')
+
+      // The scope is unknown when the form leaves the tenant out.
+      expect(await slugifyHandler({ ...args, data: {} })).toBe('local-seo-1')
+
+      // The result must not tell which tenant has the slug to a user who can't read both fields.
+      for (const context of [{ hideTenant: true }, { hideSlug: true }]) {
+        req.context = context
+        expect(await slugifyHandler({ ...args, data: { tenant: 'b' } })).toBe('local-seo-1')
+      }
+    })
+
+    test('should check the whole collection when the user cannot read the tenant', async ({
+      payload,
+    }) => {
+      const doc = await payload.create({
+        collection,
+        data: { tenant: 'a', title: 'Local SEO' },
+        overrideAccess: true,
+      })
+      created.push(doc.id)
+
+      const req = await createPayloadRequest({ payload, user: user.user })
+      req.context.hideTenant = true
+      const args = { collection, overrideAccess: false, req } as const
+
+      const free = await payload.create({ ...args, data: { tenant: 'b', title: 'Other' } })
+      created.push(free.id)
+      const taken = await payload.create({ ...args, data: { tenant: 'b', title: 'Local SEO' } })
+      created.push(taken.id)
+
+      expect(free.slug).toBe('other')
+      expect(taken.slug).toBe('local-seo-1')
+    })
+
+    test('should check read access to the tenant in the locale of the slug', async ({
+      payload,
+    }) => {
+      const req = await createPayloadRequest({ payload, user: user.user })
+      req.context.hideTenantInLocale = 'es'
+
+      const doc = await payload.create({
+        collection,
+        data: { localizedTenant: 'a', tenant: 'a', title: 'Shared' },
+        locale: 'en',
+        overrideAccess: false,
+        req,
+      })
+      created.push(doc.id)
+
+      expect(doc.localizedSlug).toBe('shared')
+    })
+
+    test('should check the whole collection when a hook can change the tenant', async ({
+      payload,
+    }) => {
+      // The hook puts both documents in tenant `a`, whatever the data says.
+      const args = { collection, context: { hookedTenant: 'a' }, overrideAccess: true } as const
+
+      const doc = await payload.create({
+        ...args,
+        data: { hookedSlug: 'shared', hookedTenant: 'b', title: 'First' },
+      })
+      created.push(doc.id)
+      expect(doc).toMatchObject({ hookedSlug: 'shared', hookedTenant: 'a' })
+
+      const error = await payload
+        .create({ ...args, data: { hookedSlug: 'shared', hookedTenant: 'c', title: 'Second' } })
+        .catch((err) => err)
+      expect(error.data.errors).toMatchObject([{ path: 'hookedSlug' }])
+    })
+
+    test('should check an unchanged slug when the document moves to another tenant', async ({
+      payload,
+    }) => {
+      const ids: (number | string)[] = []
+
+      for (const tenant of ['a', 'b']) {
+        const doc = await payload.create({
+          collection,
+          data: { slug: 'shared', tenant, title: tenant },
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        ids.push(doc.id)
+      }
+
+      const args = { collection, id: ids[1]!, overrideAccess: true } as const
+
+      for (const data of [{ tenant: 'a' }, { slug: 'shared', tenant: 'a' }]) {
+        const error = await payload.update({ ...args, data }).catch((err) => err)
+        expect(error.data.errors).toMatchObject([{ path: 'slug' }])
+      }
+
+      const moved = await payload.update({ ...args, data: { tenant: 'c' } })
+      expect(moved).toMatchObject({ slug: 'shared', tenant: 'c' })
+    })
+
+    // Only MongoDB supports `requireExists`.
+    test.options(
+      'should let a partial index decide when the document moves to another tenant',
+      { db: 'mongo' },
+      async ({ payload }) => {
+        const ids: (number | string)[] = []
+
+        for (const partialTenant of ['a', 'b']) {
+          const doc = await payload.create({
+            collection,
+            data: { partialSlug: 'shared', partialTenant, title: partialTenant },
+            overrideAccess: true,
+          })
+          created.push(doc.id)
+          ids.push(doc.id)
+        }
+
+        // Neither document has the marker, so the index doesn't cover them.
+        const moved = await payload.update({
+          collection,
+          id: ids[1]!,
+          data: { partialTenant: 'a' },
+          overrideAccess: true,
+        })
+        expect(moved).toMatchObject({ partialSlug: 'shared', partialTenant: 'a' })
+      },
+    )
   })
 
   test.describe('slug field read access', () => {

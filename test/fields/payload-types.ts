@@ -189,6 +189,7 @@ export type LexicalNodes_E2336CF4 =
       | 'slug-localized-required-siblings'
       | 'slug-localized-required-nested-group'
       | 'slug-localized-required-nested-tab'
+      | 'slug-field-scoped'
       | 'tabs-fields-2'
       | 'tabs-fields'
       | 'text-fields'
@@ -248,6 +249,7 @@ export type LexicalNodes_0691B1E3 =
       | 'slug-localized-required-siblings'
       | 'slug-localized-required-nested-group'
       | 'slug-localized-required-nested-tab'
+      | 'slug-field-scoped'
       | 'tabs-fields-2'
       | 'tabs-fields'
       | 'text-fields'
@@ -323,6 +325,7 @@ export interface Config {
     'slug-localized-required-siblings': SlugLocalizedRequiredSibling;
     'slug-localized-required-nested-group': SlugLocalizedRequiredNestedGroup;
     'slug-localized-required-nested-tab': SlugLocalizedRequiredNestedTab;
+    'slug-field-scoped': SlugFieldScoped;
     'tabs-fields-2': TabsFields2;
     'tabs-fields': TabsField;
     'text-fields': TextField;
@@ -374,6 +377,7 @@ export interface Config {
     'slug-localized-required-siblings': SlugLocalizedRequiredSiblingsSelect<false> | SlugLocalizedRequiredSiblingsSelect<true>;
     'slug-localized-required-nested-group': SlugLocalizedRequiredNestedGroupSelect<false> | SlugLocalizedRequiredNestedGroupSelect<true>;
     'slug-localized-required-nested-tab': SlugLocalizedRequiredNestedTabSelect<false> | SlugLocalizedRequiredNestedTabSelect<true>;
+    'slug-field-scoped': SlugFieldScopedSelect<false> | SlugFieldScopedSelect<true>;
     'tabs-fields-2': TabsFields2Select<false> | TabsFields2Select<true>;
     'tabs-fields': TabsFieldsSelect<false> | TabsFieldsSelect<true>;
     'text-fields': TextFieldsSelect<false> | TextFieldsSelect<true>;
@@ -2335,6 +2339,33 @@ export interface SlugLocalizedRequiredNestedTab {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-field-scoped".
+ */
+export interface SlugFieldScoped {
+  id: string;
+  title?: string | null;
+  tenant?: string | null;
+  slug: string;
+  localizedTenant?: string | null;
+  localizedSlug: string;
+  hookedTenant?: string | null;
+  hookedSlug: string;
+  partialTenant?: string | null;
+  partialMarker?: string | null;
+  partialSlug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "tabs-fields-2".
  */
 export interface TabsFields2 {
@@ -2893,6 +2924,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'slug-localized-required-nested-tab';
         value: string | SlugLocalizedRequiredNestedTab;
+      } | null)
+    | ({
+        relationTo: 'slug-field-scoped';
+        value: string | SlugFieldScoped;
       } | null)
     | ({
         relationTo: 'tabs-fields-2';
@@ -4520,6 +4555,26 @@ export interface SlugLocalizedRequiredNestedTabSelect<T extends boolean = true> 
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-field-scoped_select".
+ */
+export interface SlugFieldScopedSelect<T extends boolean = true> {
+  title?: T;
+  tenant?: T;
+  slug?: T;
+  localizedTenant?: T;
+  localizedSlug?: T;
+  hookedTenant?: T;
+  hookedSlug?: T;
+  partialTenant?: T;
+  partialMarker?: T;
+  partialSlug?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "tabs-fields-2_select".
  */
 export interface TabsFields2Select<T extends boolean = true> {
@@ -5013,6 +5068,7 @@ export interface CollectionQueryWidget {
       | 'slug-localized-required-siblings'
       | 'slug-localized-required-nested-group'
       | 'slug-localized-required-nested-tab'
+      | 'slug-field-scoped'
       | 'tabs-fields-2'
       | 'tabs-fields'
       | 'text-fields'
@@ -5079,6 +5135,7 @@ export interface ActivityWidget {
           | 'slug-localized-required-siblings'
           | 'slug-localized-required-nested-group'
           | 'slug-localized-required-nested-tab'
+          | 'slug-field-scoped'
           | 'tabs-fields-2'
           | 'tabs-fields'
           | 'text-fields'

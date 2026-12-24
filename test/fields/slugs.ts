@@ -65,6 +65,8 @@ export const collectionSlugs = [
   uiSlug,
 ]
 
+export const slugFieldScopedSlug = 'slug-field-scoped'
+
 export const slugLocalizedRequiredSlug = 'slug-localized-required'
 
 export const slugLocalizedRequiredSiblingSlug = 'slug-localized-required-siblings'
