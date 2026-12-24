@@ -253,7 +253,7 @@ export const buildProjectionFromSelect = ({
   for (const key of Object.keys(projection)) {
     let dotIndex = key.indexOf('.')
     while (dotIndex !== -1) {
-      if (projection[key.slice(0, dotIndex)]) {
+      if (Object.hasOwn(projection, key.slice(0, dotIndex))) {
         delete projection[key]
         break
       }
