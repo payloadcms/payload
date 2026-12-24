@@ -39,6 +39,7 @@ export {
   generateKeyBetween,
   generateNKeysBetween,
 } from '../config/orderable/fractional-indexing.js'
+export { NAV_SIDEBAR_TAB_SLUG } from '../config/sidebarTabs.js'
 export { isUserMenuSettingsGroup, serverProps } from '../config/types.js'
 export { combineQueries } from '../database/combineQueries.js'
 export { isNestedRelationshipQuery } from '../database/isNestedRelationshipQuery.js'
@@ -99,6 +100,7 @@ export {
   DEFAULT_HIERARCHY_LIST_LIMIT,
   DEFAULT_HIERARCHY_TREE_LIMIT,
   getHierarchyFieldName,
+  HIERARCHY_CONTENTS_FIELD,
 } from '../hierarchy/constants.js'
 
 export type { ClientHierarchyConfig, FolderBreadcrumb } from '../hierarchy/types.js'
@@ -211,6 +213,11 @@ export {
   mergeListSearchAndWhere,
 } from '../utilities/mergeListSearchAndWhere.js'
 
+export {
+  generateObjectIdHex,
+  getObjectIdHex,
+  isValidObjectIdHex,
+} from '../utilities/objectIdHex.js'
 export { parseDocumentID } from '../utilities/parseDocumentID.js'
 
 export { parseErrorResponse } from '../utilities/parseErrorResponse.js'

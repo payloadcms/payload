@@ -309,6 +309,7 @@ export const createOperation = async <
       data,
       doc: duplicatedFromDoc,
       docForHooks: publicationFieldPolicyDoc,
+      draft: isSavingDraft,
       global: null,
       onFieldAccess: ({ accessResult, path }) => {
         if (path === '_status') {
@@ -340,6 +341,7 @@ export const createOperation = async <
             collection: collectionConfig,
             context: req.context,
             data,
+            draft: isSavingDraft,
             operation: 'create',
             originalDoc: publicationHookDoc,
             req,
@@ -358,8 +360,10 @@ export const createOperation = async <
             collection: collectionConfig,
             context: req.context,
             data,
+            draft: isSavingDraft,
             operation: 'create',
             originalDoc: publicationHookDoc,
+            overrideAccess,
             req,
           })) || data
       }
@@ -382,6 +386,7 @@ export const createOperation = async <
       data,
       doc: publicationHookDoc,
       docWithLocales: docWithLocalesForFields,
+      draft: isSavingDraft,
       global: null,
       onDataProcessed: (processedData) => {
         statusFieldValue = processedData._status
@@ -673,6 +678,7 @@ export const createOperation = async <
       context: req.context,
       data,
       doc: result,
+      draft: isSavingDraft,
       global: null,
       operation: 'create',
       previousDoc: {},
@@ -691,6 +697,7 @@ export const createOperation = async <
             context: req.context,
             data,
             doc: result,
+            draft: isSavingDraft,
             operation: 'create',
             overrideAccess,
             previousDoc: {},

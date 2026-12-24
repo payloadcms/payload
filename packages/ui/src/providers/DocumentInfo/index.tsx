@@ -5,7 +5,7 @@ import { formatAdminURL } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { DocumentInfoContext, DocumentInfoProps } from './types.js'
+import type { DocumentInfoContext, DocumentInfoProps, SaveUploadProgress } from './types.js'
 
 import { useControllableState } from '../../hooks/useControllableState.js'
 import { useAuth } from '../../providers/Auth/index.js'
@@ -34,6 +34,7 @@ const DocumentInfo: React.FC<
     collectionSlug,
     currentEditor: currentEditorFromProps,
     docPermissions: docPermissionsFromProps,
+    frontendURL: frontendURLFromProps,
     globalSlug,
     hasPublishedDoc: hasPublishedDocFromProps,
     hasPublishPermission: hasPublishPermissionFromProps,
@@ -107,12 +108,14 @@ const DocumentInfo: React.FC<
   )
   const [lastUpdateTime, setLastUpdateTime] = useControllableState<number>(lastUpdateTimeFromProps)
   const [isStale, setIsStale] = useState(false)
+  const [frontendURL, setFrontendURL] = useControllableState(frontendURLFromProps ?? null)
 
   const [data, setData] = useControllableState(initialData)
 
   const [uploadStatus, setUploadStatus] = useControllableState<'failed' | 'idle' | 'uploading'>(
     'idle',
   )
+  const [uploadProgress, setUploadProgress] = useState<SaveUploadProgress | undefined>(undefined)
 
   const documentLockState = useRef<{
     hasShownLockedModal: boolean
@@ -375,6 +378,7 @@ const DocumentInfo: React.FC<
     docPermissions,
     documentIsLocked,
     documentLockState,
+    frontendURL,
     getDocPermissions,
     getDocPreferences,
     hasPublishedDoc,
@@ -393,17 +397,20 @@ const DocumentInfo: React.FC<
     setData,
     setDocFieldPreferences,
     setDocumentIsLocked,
+    setFrontendURL,
     setHasPublishedDoc,
     setHasScheduledPublish,
     setIsStale,
     setLastUpdateTime,
     setMostRecentVersionIsAutosaved,
     setUnpublishedVersionCount,
+    setUploadProgress,
     setUploadStatus: updateUploadStatus,
     unlockDocument,
     unpublishedVersionCount,
     updateDocumentEditor,
-    uploadStatus,
+    uploadProgress,
+    uploadStatus: uploadProgress?.status === 'uploading' ? 'uploading' : uploadStatus,
     versionCount,
   }
 

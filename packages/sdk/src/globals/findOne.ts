@@ -3,6 +3,8 @@ import type { GlobalSlug, PayloadTypesShape, SelectType, TypedLocale } from 'pay
 import type { PayloadSDK } from '../index.js'
 import type { PopulateType, SelectFromGlobalSlug, TransformGlobalWithSelect } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type FindGlobalOptions<
   T extends PayloadTypesShape,
   TSlug extends GlobalSlug<T>,
@@ -51,7 +53,7 @@ export async function findGlobal<
     args: options,
     init,
     method: 'GET',
-    path: `/globals/${options.slug}`,
+    path: `/globals/${encodePathSegment({ segment: options.slug })}`,
   })
 
   return response.json()

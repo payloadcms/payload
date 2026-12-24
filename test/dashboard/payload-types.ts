@@ -320,15 +320,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -834,8 +828,8 @@ export interface PageQueryWidget {
 export interface ConfigurableWidget {
   data?: {
     title: string;
-    description?: string | null;
     relatedTicket?: (string | null) | Ticket;
+    description?: string | null;
     nestedGroup?: {
       nestedText?: string | null;
     };

@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_6846F6AF".
+ * via the `definition` "LexicalNodes_E2336CF4".
  */
-export type LexicalNodes_6846F6AF =
+export type LexicalNodes_E2336CF4 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_6846F6AF>
+  | SerializedParagraphNode<LexicalNodes_E2336CF4>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_6846F6AF>
+  | SerializedHeadingNode<LexicalNodes_E2336CF4>
   | {
       type: 'upload';
       /**
@@ -80,11 +80,11 @@ export type LexicalNodes_6846F6AF =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_6846F6AF>
-  | SerializedListNode<LexicalNodes_6846F6AF>
-  | SerializedListItemNode<LexicalNodes_6846F6AF>
-  | SerializedAutoLinkNode<LexicalNodes_6846F6AF, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_6846F6AF, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E2336CF4>
+  | SerializedListNode<LexicalNodes_E2336CF4>
+  | SerializedListItemNode<LexicalNodes_E2336CF4>
+  | SerializedAutoLinkNode<LexicalNodes_E2336CF4, LexicalLinkFields_55CDBFD1>
+  | SerializedLinkNode<LexicalNodes_E2336CF4, LexicalLinkFields_55CDBFD1>
   | SerializedRelationshipNode<
       | 'blocks-collection'
       | 'payload-kv'
@@ -190,7 +190,7 @@ export interface BlocksCollection {
  * via the `definition` "Content".
  */
 export interface Content {
-  richText?: LexicalRichText<LexicalNodes_6846F6AF> | null;
+  richText?: LexicalRichText<LexicalNodes_E2336CF4> | null;
   field1?: string | null;
   field2?: string | null;
   field3?: string | null;
@@ -237,15 +237,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -530,12 +524,13 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "LexicalLinkFields_55CDBFD1".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface LexicalLinkFields_55CDBFD1 {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {
+    frontendURL?: string | null;
     relationTo: string;
     value:
       | string
@@ -664,6 +659,7 @@ export interface SerializedListItemNode<TChildren> extends SerializedLexicalElem
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

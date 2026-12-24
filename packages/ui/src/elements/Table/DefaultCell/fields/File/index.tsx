@@ -18,14 +18,17 @@ export interface FileCellProps extends DefaultCellComponentProps<
   TextFieldClient | UploadFieldClient
 > {
   readonly collectionConfig: ClientCollectionConfig
+  readonly Placeholder?: React.ReactNode
 }
 
 export const FileCell: React.FC<FileCellProps> = ({
   cellData: filename,
   collectionConfig,
   field,
+  Placeholder,
   rowData,
 }) => {
+  const filenameText = String(filename)
   const fieldPreviewAllowed = 'displayPreview' in field ? field.displayPreview : undefined
   const previewAllowed = fieldPreviewAllowed ?? collectionConfig.upload?.displayPreview ?? true
 
@@ -58,13 +61,23 @@ export const FileCell: React.FC<FileCellProps> = ({
           }}
           fileSrc={fileSrc}
           imageCacheTag={imageCacheTag}
+          Placeholder={Placeholder}
           size="small"
           uploadConfig={uploadConfig}
         />
-        <span className={`${baseClass}__filename`}>{String(filename)}</span>
+        <span className={`${baseClass}__filename`}>{filenameText}</span>
       </div>
     )
-  } else {
-    return <>{String(filename)}</>
   }
+
+  if (Placeholder) {
+    return (
+      <div className={baseClass}>
+        <span aria-hidden="true">{Placeholder}</span>
+        <span className={`${baseClass}__filename`}>{filenameText}</span>
+      </div>
+    )
+  }
+
+  return <>{filenameText}</>
 }

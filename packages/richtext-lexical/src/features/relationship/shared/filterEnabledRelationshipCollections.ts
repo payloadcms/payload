@@ -15,6 +15,18 @@ export type FilterEnabledRelationshipCollectionsOptions = {
   uploads: boolean
 }
 
+/**
+ * The filter that decides which collections `filterEnabledRelationshipCollections` returns, without
+ * the collections themselves. Empty arrays mean no filter, like they do there.
+ */
+export const getCollectionFilterHashKey = ({
+  disabledCollections,
+  enabledCollections,
+}: Omit<FilterEnabledRelationshipCollectionsOptions, 'uploads'>) => ({
+  disabledCollections: disabledCollections?.length ? [...disabledCollections].sort() : undefined,
+  enabledCollections: enabledCollections?.length ? [...enabledCollections].sort() : undefined,
+})
+
 export const filterEnabledRelationshipCollections = <TCollection extends CollectionLike>(
   collections: readonly TCollection[],
   { disabledCollections, enabledCollections, uploads }: FilterEnabledRelationshipCollectionsOptions,

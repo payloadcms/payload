@@ -10,6 +10,7 @@ import {
 
 import type { SanitizedServerEditorConfig } from './lexical/config/types.js'
 
+import { chainPopulationPromises } from './utilities/chainPopulationPromises.js'
 import { recurseNodeTree } from './utilities/recurseNodeTree.js'
 
 export const getLexicalHooks: (args: {
@@ -22,6 +23,7 @@ export const getLexicalHooks: (args: {
           collection,
           context: _context,
           data,
+          draft,
           field,
           global,
           indexPath,
@@ -38,7 +40,7 @@ export const getLexicalHooks: (args: {
         let { value } = args
         if (editorConfig?.features?.hooks?.afterChange?.length) {
           for (const hook of editorConfig.features.hooks.afterChange) {
-            value = await hook(args)
+            value = await hook({ ...args, value })
           }
         }
         if (
@@ -127,6 +129,7 @@ export const getLexicalHooks: (args: {
                 context,
                 data: data ?? {},
                 doc: originalDoc,
+                draft: Boolean(draft),
                 fields: subFields,
                 global,
                 operation,
@@ -182,7 +185,7 @@ export const getLexicalHooks: (args: {
 
         if (editorConfig?.features?.hooks?.afterRead?.length) {
           for (const hook of editorConfig.features.hooks.afterRead) {
-            value = await hook(args)
+            value = await hook({ ...args, value })
           }
         }
 
@@ -235,6 +238,10 @@ export const getLexicalHooks: (args: {
             const nodeSiblingData = subFieldDataFn({ node, req }) ?? {}
 
             if (subFields?.length) {
+              const afterPopulateHooksForNode = editorConfig.features.nodeHooks?.afterPopulate?.get(
+                node.type,
+              )
+
               afterReadTraverseFields({
                 blockData: nodeSiblingData,
                 collection,
@@ -256,7 +263,23 @@ export const getLexicalHooks: (args: {
                 parentPath: path.join('.'),
                 parentSchemaPath: schemaPath.join('.'),
                 populate,
-                populationPromises: populationPromises!,
+                populationPromises: afterPopulateHooksForNode?.length
+                  ? chainPopulationPromises({
+                      afterPopulate: async () => {
+                        for (const hook of afterPopulateHooksForNode) {
+                          await hook({
+                            context,
+                            locale: locale!,
+                            node,
+                            parentRichTextFieldPath: path,
+                            parentRichTextFieldSchemaPath: schemaPath,
+                            req,
+                          })
+                        }
+                      },
+                      populationPromises: populationPromises!,
+                    })
+                  : populationPromises!,
                 req,
                 showHiddenFields: showHiddenFields!,
                 siblingDoc: nodeSiblingData,
@@ -277,6 +300,7 @@ export const getLexicalHooks: (args: {
           context: _context,
           data,
           docWithLocales,
+          draft,
           errors,
           field,
           fieldLabelPath,
@@ -300,7 +324,7 @@ export const getLexicalHooks: (args: {
 
         if (editorConfig?.features?.hooks?.beforeChange?.length) {
           for (const hook of editorConfig.features.hooks.beforeChange) {
-            value = await hook(args)
+            value = await hook({ ...args, value })
           }
         }
 
@@ -411,6 +435,7 @@ export const getLexicalHooks: (args: {
                 data: data ?? {},
                 doc: originalDoc ?? {},
                 docWithLocales: docWithLocales ?? {},
+                draft,
                 errors: errors!,
                 fieldLabelPath,
                 fields: subFields,
@@ -473,6 +498,7 @@ export const getLexicalHooks: (args: {
           collection,
           context,
           data,
+          draft,
           field,
           global,
           indexPath,
@@ -489,7 +515,7 @@ export const getLexicalHooks: (args: {
         let { value } = args
         if (editorConfig?.features?.hooks?.beforeValidate?.length) {
           for (const hook of editorConfig.features.hooks.beforeValidate) {
-            value = await hook(args)
+            value = await hook({ ...args, value })
           }
         }
 
@@ -608,6 +634,7 @@ export const getLexicalHooks: (args: {
                 context,
                 data,
                 doc: originalDoc,
+                draft,
                 fields: subFields,
                 global,
                 operation,

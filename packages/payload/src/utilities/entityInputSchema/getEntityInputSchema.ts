@@ -8,6 +8,7 @@ import type {
   SanitizedGlobalConfig,
   SanitizedGlobalPermission,
 } from '../../index.js'
+import type { SchemaPurpose } from '../configToJSONSchema.js'
 import type { EntityInputSchema } from './types.js'
 
 import { entityToStandaloneJSONSchema } from '../configToJSONSchema.js'
@@ -18,16 +19,13 @@ export const getCollectionInputSchema = ({
   collectionSlug,
   permissions,
   req,
-  shouldKeepDeprecatedProperties,
+  schemaPurpose = 'discovery',
 }: {
   collectionSlug: CollectionSlug
   permissions?: SanitizedCollectionPermission
   req: PayloadRequest
-  /**
-   * Keep optional properties marked `deprecated`, which are hidden from agents by default. Pass
-   * `true` when validating input, so existing data that still contains them stays valid.
-   */
-  shouldKeepDeprecatedProperties?: boolean
+  /** Defaults to discovery for CLI and MCP clients. */
+  schemaPurpose?: SchemaPurpose
 }): EntityInputSchema | null => {
   const collection = req.payload.collections[collectionSlug]?.config
 
@@ -36,7 +34,7 @@ export const getCollectionInputSchema = ({
   }
 
   if (!permissions) {
-    return buildEntityInputSchema({ entity: collection, req, shouldKeepDeprecatedProperties })
+    return buildEntityInputSchema({ entity: collection, req, schemaPurpose })
   }
 
   const fieldsAllowedByAccess = filterFieldsByAccess({
@@ -50,7 +48,7 @@ export const getCollectionInputSchema = ({
     entity: collection,
     fields: fieldsAllowedByAccess,
     req,
-    shouldKeepDeprecatedProperties,
+    schemaPurpose,
   })
 }
 
@@ -58,16 +56,13 @@ export const getGlobalInputSchema = ({
   globalSlug,
   permissions,
   req,
-  shouldKeepDeprecatedProperties,
+  schemaPurpose = 'discovery',
 }: {
   globalSlug: GlobalSlug
   permissions?: SanitizedGlobalPermission
   req: PayloadRequest
-  /**
-   * Keep optional properties marked `deprecated`, which are hidden from agents by default. Pass
-   * `true` when validating input, so existing data that still contains them stays valid.
-   */
-  shouldKeepDeprecatedProperties?: boolean
+  /** Defaults to discovery for CLI and MCP clients. */
+  schemaPurpose?: SchemaPurpose
 }): EntityInputSchema | null => {
   const global = req.payload.config.globals.find((globalConfig) => globalConfig.slug === globalSlug)
 
@@ -76,7 +71,7 @@ export const getGlobalInputSchema = ({
   }
 
   if (!permissions) {
-    return buildEntityInputSchema({ entity: global, req, shouldKeepDeprecatedProperties })
+    return buildEntityInputSchema({ entity: global, req, schemaPurpose })
   }
 
   const fieldsAllowedByAccess = filterFieldsByAccess({
@@ -90,7 +85,7 @@ export const getGlobalInputSchema = ({
     entity: global,
     fields: fieldsAllowedByAccess,
     req,
-    shouldKeepDeprecatedProperties,
+    schemaPurpose,
   })
 }
 
@@ -98,12 +93,12 @@ const buildEntityInputSchema = ({
   entity,
   fields = entity.flattenedFields,
   req,
-  shouldKeepDeprecatedProperties,
+  schemaPurpose,
 }: {
   entity: SanitizedCollectionConfig | SanitizedGlobalConfig
   fields?: FlattenedField[]
   req: PayloadRequest
-  shouldKeepDeprecatedProperties?: boolean
+  schemaPurpose: SchemaPurpose
 }): EntityInputSchema => {
   // The core schema generator reads flattenedFields from the entity and has no fields argument.
   const entityForSchema = { ...entity, flattenedFields: fields }
@@ -112,8 +107,9 @@ const buildEntityInputSchema = ({
     defaultIDType: req.payload.db.defaultIDType,
     entity: entityForSchema,
     i18n: req.i18n,
+    schemaPurpose,
     variant: 'input',
   }) as unknown as EntityInputSchema
 
-  return sanitizeEntitySchema({ schema, shouldKeepDeprecatedProperties })
+  return sanitizeEntitySchema({ schema, schemaPurpose })
 }

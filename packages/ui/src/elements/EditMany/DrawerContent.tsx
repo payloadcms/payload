@@ -30,7 +30,9 @@ import { useRouter, useSearchParams } from '../../providers/RouterAdapter/index.
 import { useTranslation } from '../../providers/Translation/index.js'
 import { parseSearchParams } from '../../utilities/parseSearchParams.js'
 import { Button } from '../Button/index.js'
+import { RequiredFieldsInfo } from '../DocumentFields/RequiredFieldsInfo/index.js'
 import { FieldSelect } from '../FieldSelect/index.js'
+import { BulkHierarchyFields } from '../Hierarchy/Field/BulkHierarchyFields.js'
 import { baseClass } from './index.js'
 import './index.css'
 import '../../forms/RenderFields/index.css'
@@ -329,25 +331,28 @@ export const EditManyDrawerContent: React.FC<EditManyDrawerContentProps> = (prop
             </div>
             {selectedFields.length === 0 ? null : (
               <div className={`${baseClass}__edit`}>
-                <div className="render-fields">
-                  {selectedFields.map((option, i) => {
-                    const {
-                      value: { field, fieldPermissions, path },
-                    } = option
+                <RequiredFieldsInfo fields={selectedFields.map(({ value }) => value.field)} />
+                <BulkHierarchyFields collectionSlug={collection.slug}>
+                  <div className="render-fields">
+                    {selectedFields.map((option, i) => {
+                      const {
+                        value: { field, fieldPermissions, path },
+                      } = option
 
-                    return (
-                      <RenderField
-                        clientFieldConfig={field}
-                        indexPath=""
-                        key={`${path}-${i}`}
-                        parentPath=""
-                        parentSchemaPath=""
-                        path={path}
-                        permissions={fieldPermissions}
-                      />
-                    )
-                  })}
-                </div>
+                      return (
+                        <RenderField
+                          clientFieldConfig={field}
+                          indexPath=""
+                          key={`${path}-${i}`}
+                          parentPath=""
+                          parentSchemaPath=""
+                          path={path}
+                          permissions={fieldPermissions}
+                        />
+                      )
+                    })}
+                  </div>
+                </BulkHierarchyFields>
               </div>
             )}
           </div>

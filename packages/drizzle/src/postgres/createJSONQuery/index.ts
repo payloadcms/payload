@@ -39,8 +39,7 @@ const sanitizeValue = (value: unknown, operator?: string): string => {
   return `"${prefix}${escaped}"`
 }
 
-export const createJSONQuery = ({ column, operator, pathSegments, value }: CreateJSONQueryArgs) => {
-  const columnName = typeof column === 'object' ? column.name : column
+export const getPostgresJSONPath = ({ pathSegments }: { pathSegments: string[] }) => {
   const jsonPaths = pathSegments
     .slice(1)
     .map((key) => {
@@ -48,7 +47,12 @@ export const createJSONQuery = ({ column, operator, pathSegments, value }: Creat
     })
     .join('.')
 
-  const fullPath = pathSegments.length === 1 ? '$[*]' : `$.${jsonPaths}`
+  return pathSegments.length === 1 ? '$[*]' : `$.${jsonPaths}`
+}
+
+export const createJSONQuery = ({ column, operator, pathSegments, value }: CreateJSONQueryArgs) => {
+  const columnName = typeof column === 'object' ? column.name : column
+  const fullPath = getPostgresJSONPath({ pathSegments })
 
   let sql = ''
 

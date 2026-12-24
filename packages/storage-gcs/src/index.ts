@@ -27,6 +27,10 @@ export interface GcsStorageOptions {
   clientCacheKey?: string
   /**
    * Upload directly to GCS instead of through Payload. You must allow CORS PUT requests from your website.
+   *
+   * Files at or above the upload session threshold (64 MiB by default) use resumable upload
+   * sessions instead: each segment is uploaded as a temporary object, and an interrupted upload
+   * continues from the segments GCS already has.
    */
   clientUploads?: ClientUploadsConfig
   /**

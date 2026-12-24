@@ -229,13 +229,19 @@ export const updateOperation = async <
       req,
       where: query,
     })
-    const { global, globalExists } = globalVersionResult || {}
-
-    if (hasWherePolicy && globalExists && (!global || Object.keys(global).length === 0)) {
-      throw new Forbidden(req.t)
-    }
+    const { global, globalExists, hasGlobalAccess, hasLatestVersionAccess, latestVersionExists } =
+      globalVersionResult
 
     if (hasWherePolicy) {
+      if (latestVersionExists && !hasLatestVersionAccess) {
+        throw new Forbidden(req.t)
+      }
+
+      // Require main-global access when overwriting it or creating a draft without a prior version.
+      if (globalExists && !hasGlobalAccess && (!isSavingDraft || !latestVersionExists)) {
+        throw new Forbidden(req.t)
+      }
+
       assertDataIsObject(data, req, false)
     }
 
@@ -292,6 +298,7 @@ export const updateOperation = async <
       data,
       doc: originalDoc,
       docForHooks: publicationFieldPolicyDoc,
+      draft: isSavingDraft,
       global: globalConfig,
       onFieldAccess: ({ accessResult, path }) => {
         if (path === '_status') {
@@ -322,6 +329,7 @@ export const updateOperation = async <
           (await hook({
             context: req.context,
             data,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             originalDoc: publicationHookDoc,
@@ -341,10 +349,12 @@ export const updateOperation = async <
           (await hook({
             context: req.context,
             data,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             originalDoc: publicationHookDoc,
             overrideAccess,
+            overrideLock,
             req,
           })) || data
       }
@@ -362,6 +372,7 @@ export const updateOperation = async <
       data,
       doc: publicationHookDoc,
       docWithLocales: globalJSON,
+      draft: isSavingDraft,
       fieldsToValidate: submittedTopLevelFieldNames,
       global: globalConfig,
       operation: 'update',
@@ -622,6 +633,7 @@ export const updateOperation = async <
       context: req.context,
       data,
       doc: result,
+      draft: isSavingDraft,
       global: globalConfig,
       operation: 'update',
       previousDoc: originalDoc,
@@ -639,6 +651,7 @@ export const updateOperation = async <
             context: req.context,
             data,
             doc: result,
+            draft: isSavingDraft,
             global: globalConfig,
             operation: 'update',
             overrideAccess,

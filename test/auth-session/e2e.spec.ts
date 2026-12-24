@@ -4,14 +4,17 @@ import { fileURLToPath } from 'url'
 
 import type { SessionScenario } from './sessionScenario.js'
 
-import { ensureCompilationIsDone } from '../__helpers/e2e/helpers.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
+import { ensureCompilationIsDone } from '../__setup/e2e/ensureCompilationIsDone.js'
 import { createSessionScenario } from './sessionScenario.js'
 import {
   AUTH_SESSION_REFRESH_BARRIER_PHASES,
   authSessionAccessTokenCookieName,
   authSessionAccessTokenLifetimeMs,
   authSessionActivitySelector,
+  authSessionDebugSelector,
+  authSessionExpirationAttribute,
+  authSessionLoginButtonLabel,
   authSessionRefreshWindowSelector,
 } from './shared.js'
 
@@ -145,6 +148,67 @@ test.describe('Auth session', () => {
     expect((await scenario.readAccessTokenCookie())?.value).toBe(originalCredentials.accessToken)
     expect((await scenario.readRefreshTokenCookie())?.value).toBe(originalCredentials.refreshToken)
     await scenario.expectLoggedOut({ page, route: 'inactivity' })
+  })
+
+  test('should restore the full iframe URL after its session expires while open', async () => {
+    const page = await scenario.login()
+    const editorPath =
+      '/admin?schemaPath=collection.posts.title&path=collection.posts.123.title&uuid=session-expiry&display=inline#title'
+    const editorURL = `${serverURL}${editorPath}`
+    const websiteURL = `${serverURL}/auth-session-iframe`
+
+    await page.route(websiteURL, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<iframe title="Session editor" src="${editorURL}"></iframe>`,
+      }),
+    )
+
+    await page.goto(websiteURL)
+
+    const editor = page.frameLocator('iframe[title="Session editor"]')
+
+    await expect(editor.locator('.nav')).toBeVisible()
+    await expect
+      .poll(async () =>
+        Number(
+          await editor
+            .locator(authSessionDebugSelector)
+            .getAttribute(authSessionExpirationAttribute),
+        ),
+      )
+      .toBeGreaterThan(0)
+
+    const expirationMs = Number(
+      await editor.locator(authSessionDebugSelector).getAttribute(authSessionExpirationAttribute),
+    )
+
+    await scenario.advanceBy(240_000)
+    await expect(editor.locator(authSessionActivitySelector)).toHaveText('Closed · no refresh')
+    await scenario.advanceBy(expirationMs - (await page.evaluate(() => Date.now())))
+
+    const logBackIn = editor.getByRole('link', { name: 'Log back in' })
+
+    await expect(logBackIn).toBeVisible()
+    await expect
+      .poll(async () =>
+        new URL(await editor.locator('body').evaluate(() => location.href)).searchParams.get(
+          'redirect',
+        ),
+      )
+      .toBe(editorPath)
+    await logBackIn.focus()
+    await logBackIn.press('Enter')
+
+    const login = editor.getByRole('button', { name: authSessionLoginButtonLabel })
+
+    await expect(login).toBeVisible()
+    await login.focus()
+    await login.press('Enter')
+
+    await expect(editor.locator('.nav')).toBeVisible()
+    await expect.poll(() => editor.locator('body').evaluate(() => location.href)).toBe(editorURL)
+    await expect(page).toHaveURL(websiteURL)
   })
 
   test('should refresh the second tab from the first tab activity', async () => {

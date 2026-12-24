@@ -105,3 +105,22 @@ test.describe('v4 custom navigation', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   })
 })
+
+test('should respect reduced motion for loading shimmers', async ({ page }) => {
+  const { serverURL } = await initPayloadE2ENoConfig({ dirname })
+  await initPage({ noAutoLogin: true, page, serverURL })
+  await login({ page, serverURL })
+  await page.goto(`${serverURL}/admin/components`)
+
+  const shine = page.locator('#shimmer .shimmer-effect__shine').first()
+  await expect(shine).toBeVisible()
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(shine).toHaveCSS('animation-name', 'shimmer')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(shine).toHaveCSS('animation-name', 'none')
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(shine).toHaveCSS('animation-name', 'shimmer')
+})

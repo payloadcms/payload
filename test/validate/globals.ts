@@ -12,6 +12,8 @@ import {
 import {
   defaultDraftPublishGlobalSlug,
   defaultDraftValidationBlockSlug,
+  getInputSchemaFields,
+  inputSchemaGlobalSlug,
   publishGlobalSlug,
   validateAfterReadPreviousValue,
   validationAccessSourceGlobalSlug,
@@ -315,6 +317,7 @@ const defaultDraftPublishGlobal: GlobalConfig = {
 }
 
 export const validationGlobals: GlobalConfig[] = [
+  { slug: inputSchemaGlobalSlug, fields: getInputSchemaFields() },
   validationGlobal,
   validationFallbackGlobal,
   validationDeniedGlobal,

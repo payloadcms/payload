@@ -29,7 +29,7 @@ import { seedHandler } from './endpoints/seedHandler'
 import { Footer } from './globals/Footer/config'
 import { Header } from './globals/Header/config'
 import { revalidateRedirects } from './hooks/revalidateRedirects'
-import { GenerateTitle, GenerateURL } from '@payloadcms/plugin-seo/types'
+import { GenerateTitle } from '@payloadcms/plugin-seo/types'
 import { Page, Post } from 'src/payload-types'
 
 import { searchFields } from '@/search/fieldOverrides'
@@ -41,12 +41,6 @@ const dirname = path.dirname(filename)
 
 const generateTitle: GenerateTitle<Post | Page> = ({ doc }) => {
   return doc?.title ? `${doc.title} | Payload Website Template` : 'Payload Website Template'
-}
-
-const generateURL: GenerateURL<Post | Page> = ({ doc }) => {
-  return doc?.slug
-    ? `${process.env.NEXT_PUBLIC_SERVER_URL!}/${doc.slug}`
-    : process.env.NEXT_PUBLIC_SERVER_URL!
 }
 
 export default buildConfig({
@@ -166,7 +160,6 @@ export default buildConfig({
     }),
     seoPlugin({
       generateTitle,
-      generateURL,
     }),
     formBuilderPlugin({
       fields: {

@@ -18,8 +18,13 @@ import { getStoredUploadKeys } from '../../__helpers/int/storedUploadKeys.js'
 import { test } from '../../__helpers/int/vitest.js'
 import { mediaSlug } from '../shared.js'
 import { mediaHeaderOnlySlug } from './collections/MediaHeaderOnly.js'
+import {
+  mediaHeaderOnlyVideoSlug,
+  mediaVideoAllowListSlug,
+} from './collections/MediaHeaderOnlyVideo.js'
 import { mediaHeaderOnlyWithSizesSlug } from './collections/MediaHeaderOnlyWithSizes.js'
 import { mediaWithDocPrefixSlug } from './collections/MediaWithDocPrefix.js'
+import { posterPNGPath, posterRecords, resetPosterRecords } from './rangedPosterTransformer.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -150,7 +155,7 @@ test.suite('@payloadcms/storage-azure clientUploads', { config: './config.ts' },
     })
     const collection = payload.collections[mediaHeaderOnlyWithSizesSlug].config
     const originalRead = collection.access.read
-    const findSpy = vi.spyOn(payload, 'find')
+    const findOneSpy = vi.spyOn(payload, 'findOne')
 
     collection.access.read = () => ({ id: { equals: doc.id } })
 
@@ -160,11 +165,11 @@ test.suite('@payloadcms/storage-azure clientUploads', { config: './config.ts' },
       expect(response.status).toBe(200)
       expect(Buffer.from(await response.arrayBuffer())).toEqual(file)
       expect(
-        findSpy.mock.calls.filter(([args]) => args.collection === mediaHeaderOnlyWithSizesSlug),
+        findOneSpy.mock.calls.filter(([args]) => args.collection === mediaHeaderOnlyWithSizesSlug),
       ).toHaveLength(0)
     } finally {
       collection.access.read = originalRead
-      findSpy.mockRestore()
+      findOneSpy.mockRestore()
     }
   })
 
@@ -565,46 +570,57 @@ test.suite('@payloadcms/storage-azure clientUploads', { config: './config.ts' },
       expect(await listClientUploadTempFiles()).toEqual(before)
     })
 
-    test('creates a document from a client-uploaded image via the real Azure handler', async ({
-      restClient,
-    }) => {
-      const file = readFileSync(path.resolve(dirname, '../../uploads/2mb.jpg'))
-      expect(file.length).toBe(2_215_474)
+    // Sharp has nothing to do for a saved focal point alone, so it declines, and the whole file is
+    // not downloaded.
+    test.for([
+      { name: 'no saved transforms', transforms: undefined },
+      { name: 'only a saved focal point', transforms: { focalPoint: { x: 20, y: 80 } } },
+    ])(
+      'creates a document from a client-uploaded image with $name via the real Azure handler, reading only its header',
+      async ({ transforms }, { restClient }) => {
+        const file = readFileSync(path.resolve(dirname, '../../uploads/2mb.jpg'))
+        expect(file.length).toBe(2_215_474)
 
-      const form = await stageAzureClientUpload({
-        collectionSlug: mediaHeaderOnlySlug,
-        file,
-        filename: 'header-only-tripwire.jpg',
-        mimeType: 'image/jpeg',
-        restClient,
-      })
+        const form = await stageAzureClientUpload({
+          collectionSlug: mediaHeaderOnlySlug,
+          file,
+          filename: 'header-only-tripwire.jpg',
+          mimeType: 'image/jpeg',
+          restClient,
+        })
 
-      const getPropertiesSpy = vi.spyOn(BlockBlobClient.prototype, 'getProperties')
-      const downloadSpy = vi.spyOn(BlockBlobClient.prototype, 'download')
+        if (transforms) {
+          form.append('_payload', JSON.stringify({ _transforms: transforms }))
+        }
 
-      try {
-        const createRes = await restClient.POST(`/${mediaHeaderOnlySlug}`, { body: form })
-        expect(createRes.status).toBe(201)
+        const getPropertiesSpy = vi.spyOn(BlockBlobClient.prototype, 'getProperties')
+        const downloadSpy = vi.spyOn(BlockBlobClient.prototype, 'download')
 
-        const { doc } = await createRes.json()
-        createdIds.push(doc.id)
+        try {
+          const createRes = await restClient.POST(`/${mediaHeaderOnlySlug}`, { body: form })
+          expect(createRes.status).toBe(201)
 
-        expect(doc.width).toBe(9000)
-        expect(doc.height).toBe(9000)
-        expect(doc.filesize).toBe(2_215_474)
-        expect(doc.mimeType).toBe('image/jpeg')
+          const { doc } = await createRes.json()
+          createdIds.push(doc.id)
 
-        expect(getPropertiesSpy).toHaveBeenCalledTimes(1)
-        expect(downloadSpy).toHaveBeenCalledTimes(1)
+          expect(doc.width).toBe(9000)
+          expect(doc.height).toBe(9000)
+          expect(doc.filesize).toBe(2_215_474)
+          expect(doc.mimeType).toBe('image/jpeg')
 
-        const [offset, count] = downloadSpy.mock.calls[0]!
-        expect(offset).toBe(0)
-        expect(count).toBe(1024 * 1024)
-      } finally {
-        getPropertiesSpy.mockRestore()
-        downloadSpy.mockRestore()
-      }
-    })
+          expect(doc).toMatchObject(transforms ? { _transforms: transforms } : {})
+          expect(getPropertiesSpy).toHaveBeenCalledTimes(1)
+          expect(downloadSpy).toHaveBeenCalledTimes(1)
+
+          const [offset, count] = downloadSpy.mock.calls[0]!
+          expect(offset).toBe(0)
+          expect(count).toBe(1024 * 1024)
+        } finally {
+          getPropertiesSpy.mockRestore()
+          downloadSpy.mockRestore()
+        }
+      },
+    )
 
     test('should fetch the whole client-uploaded image when Sharp applies a saved crop', async ({
       restClient,
@@ -628,6 +644,104 @@ test.suite('@payloadcms/storage-azure clientUploads', { config: './config.ts' },
 
       expect(doc).toMatchObject({ _transforms: { crop }, height: 100, width: 100 })
     })
+  })
+
+  test.describe('ranged reads for variant hooks (real Azure handler)', () => {
+    const createdDocs: { collection: string; id: number | string }[] = []
+    const videoPath = path.resolve(dirname, '../../uploads/christmas-mariachi-in-guadalajara.mp4')
+    // The test video's `moov` box, which holds the frame index, is at the end of the file.
+    const MOOV_START = 9_009_519
+
+    test.afterEach(async ({ payload }) => {
+      for (const { collection, id } of createdDocs) {
+        await payload.delete({ id, collection, overrideAccess: true })
+      }
+      createdDocs.length = 0
+      resetPosterRecords()
+    })
+
+    test.for([
+      { name: 'without MIME types', collectionSlug: mediaHeaderOnlyVideoSlug },
+      { name: 'with MIME types', collectionSlug: mediaVideoAllowListSlug },
+    ])(
+      'should read only byte ranges of a client-uploaded video for its variant hook, $name',
+      async ({ collectionSlug }, { restClient }) => {
+        const video = readFileSync(videoPath)
+        const form = await stageAzureClientUpload({
+          collectionSlug,
+          file: video,
+          filename: 'ranged-poster.mp4',
+          mimeType: 'video/mp4',
+          restClient,
+        })
+        const downloadSpy = vi.spyOn(BlockBlobClient.prototype, 'download')
+        let doc: {
+          filesize: number
+          id: number | string
+          variants: { thumbnail: { filename: string; mimeType: string } }
+        }
+
+        try {
+          const createRes = await restClient.POST(`/${collectionSlug}`, { body: form })
+          expect(createRes.status).toBe(201)
+
+          doc = (await createRes.json()).doc
+          createdDocs.push({ collection: collectionSlug, id: doc.id })
+
+          const byteCounts = downloadSpy.mock.calls.map((call) => call[1])
+
+          // A whole-file download has no byte count.
+          expect(byteCounts).not.toContain(undefined)
+          // The size check, the type check, the `moov` header for the box check (the other box
+          // headers are inside the type check's bytes), then the hook's 4 box headers and `moov`.
+          expect(byteCounts).toEqual([1, 4100, 16, 16, 16, 16, 16, 8201])
+          expect(byteCounts.reduce<number>((total, count) => total + (count ?? 0), 0)).toBeLessThan(
+            64 * 1024,
+          )
+        } finally {
+          downloadSpy.mockRestore()
+        }
+
+        expect(posterRecords.boxTypes).toEqual(['ftyp', 'free', 'mdat', 'moov'])
+        expect(posterRecords.moov).toEqual(video.subarray(MOOV_START))
+        expect(doc.filesize).toBe(video.length)
+        expect(doc.variants.thumbnail.mimeType).toBe('image/png')
+
+        const thumbnail = await restClient.GET(
+          `/${collectionSlug}/file/${doc.variants.thumbnail.filename}`,
+        )
+
+        expect(Buffer.from(await thumbnail.arrayBuffer())).toEqual(await readFile(posterPNGPath))
+      },
+    )
+
+    test.for([
+      { name: 'without MIME types', collectionSlug: mediaHeaderOnlyVideoSlug },
+      { name: 'with MIME types', collectionSlug: mediaVideoAllowListSlug },
+    ])(
+      'should reject a client-uploaded video whose boxes do not fill the file, $name',
+      async ({ collectionSlug }, { restClient }) => {
+        // A valid `ftyp` box, then 64 bytes that are not a box.
+        const fileTypeBox = Buffer.concat([
+          Buffer.from([0, 0, 0, 24]),
+          Buffer.from('ftypisom'),
+          Buffer.alloc(4),
+          Buffer.from('isomiso2'),
+        ])
+        const form = await stageAzureClientUpload({
+          collectionSlug,
+          file: Buffer.concat([fileTypeBox, Buffer.alloc(64, 0xff)]),
+          filename: 'broken.mp4',
+          mimeType: 'video/mp4',
+          restClient,
+        })
+
+        const createRes = await restClient.POST(`/${collectionSlug}`, { body: form })
+
+        expect(createRes.status).toBe(400)
+        expect(posterRecords.boxTypes).toEqual([])
+      },
+    )
   })
 
   /**

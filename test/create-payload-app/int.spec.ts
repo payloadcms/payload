@@ -83,9 +83,20 @@ test.suite('create-payload-app', {}, () => {
       stdio: 'inherit',
     })
     loadLocalPackageSpecs({ packedDir })
+
+    // Next.js canaries are always less than a day old, so pnpm's `minimumReleaseAge` makes
+    // `create-next-app@canary` fall back to an older prerelease, whose matching `next` version
+    // may not be published. The test projects live in temp dirs, outside this workspace's
+    // `minimumReleaseAgeExclude`, so exclude these packages through the env of every pnpm
+    // process the tests spawn. Set after packing, so it doesn't affect commands run in this repo.
+    vi.stubEnv(
+      'pnpm_config_minimum_release_age_exclude',
+      JSON.stringify(['create-next-app', 'next', 'eslint-config-next', '@next/*']),
+    )
   })
 
   test.afterAll(() => {
+    vi.unstubAllEnvs()
     fs.rmSync(packedDir, { force: true, recursive: true })
   })
 
@@ -102,8 +113,15 @@ test.suite('create-payload-app', {}, () => {
       }
 
       // Create a new Next.js project with default options
-      console.log(`Running: ${nextCreateCommands[nextCmdKey]} in ${projectDir}`)
-      const [cmd, ...args] = nextCreateCommands[nextCmdKey].split(' ')
+      let createCommand = nextCreateCommands[nextCmdKey]
+      if (nextCmdKey.endsWith('Canary')) {
+        // The generator can publish ahead of next itself. Use the version whose runtime
+        // is available, rather than letting create-next-app@canary request an unpublished next.
+        const { stdout } = await execa('npm', ['view', 'next@canary', 'version'])
+        createCommand = createCommand.replace('next-app@canary', `next-app@${stdout.trim()}`)
+      }
+      console.log(`Running: ${createCommand} in ${projectDir}`)
+      const [cmd, ...args] = createCommand.split(' ')
       console.log(`Running: ${cmd} ${args.join(' ')}`)
       const { exitCode, stderr } = await execa(cmd as string, [...args], {
         cwd: projectDir,

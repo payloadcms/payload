@@ -139,19 +139,19 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_8D650CF7".
+ * via the `definition` "LexicalNodes_64DBA972".
  */
-export type LexicalNodes_8D650CF7 =
+export type LexicalNodes_64DBA972 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_8D650CF7>
+  | SerializedParagraphNode<LexicalNodes_64DBA972>
   | SerializedInlineBlockNode<InlineCta>
-  | SerializedAutoLinkNode<LexicalNodes_8D650CF7, LexicalLinkFields_B540ABDC>
-  | SerializedLinkNode<LexicalNodes_8D650CF7, LexicalLinkFields_B540ABDC>
+  | SerializedAutoLinkNode<LexicalNodes_64DBA972, LexicalLinkFields_09DDADE5>
+  | SerializedLinkNode<LexicalNodes_64DBA972, LexicalLinkFields_09DDADE5>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_8D650CF7>
+  | SerializedQuoteNode<LexicalNodes_64DBA972>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -200,23 +200,23 @@ export type LexicalNodes_8D650CF7 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedListNode<LexicalNodes_8D650CF7>
-  | SerializedListItemNode<LexicalNodes_8D650CF7>
-  | SerializedHeadingNode<LexicalNodes_8D650CF7>;
+  | SerializedListNode<LexicalNodes_64DBA972>
+  | SerializedListItemNode<LexicalNodes_64DBA972>
+  | SerializedHeadingNode<LexicalNodes_64DBA972>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_10D79563".
+ * via the `definition` "LexicalNodes_7F48AD77".
  */
-export type LexicalNodes_10D79563 =
+export type LexicalNodes_7F48AD77 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_10D79563>
+  | SerializedParagraphNode<LexicalNodes_7F48AD77>
   | SerializedBlockNode<Callout>
   | SerializedInlineBlockNode<Kbd>
   | SerializedUploadNode<'uploads', LexicalUploadFields_7C90EEAC>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_10D79563>
+  | SerializedQuoteNode<LexicalNodes_7F48AD77>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -265,28 +265,28 @@ export type LexicalNodes_10D79563 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_10D79563, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_10D79563, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_10D79563>
-  | SerializedListItemNode<LexicalNodes_10D79563>
-  | SerializedHeadingNode<LexicalNodes_10D79563>;
+  | SerializedAutoLinkNode<LexicalNodes_7F48AD77, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_7F48AD77, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_7F48AD77>
+  | SerializedListItemNode<LexicalNodes_7F48AD77>
+  | SerializedHeadingNode<LexicalNodes_7F48AD77>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_E96FF679".
+ * via the `definition` "LexicalNodes_E2336CF4".
  */
-export type LexicalNodes_E96FF679 =
+export type LexicalNodes_E2336CF4 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_E96FF679>
+  | SerializedParagraphNode<LexicalNodes_E2336CF4>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_E96FF679>
+  | SerializedHeadingNode<LexicalNodes_E2336CF4>
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_E96FF679>
-  | SerializedListNode<LexicalNodes_E96FF679>
-  | SerializedListItemNode<LexicalNodes_E96FF679>
-  | SerializedAutoLinkNode<LexicalNodes_E96FF679, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_E96FF679, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E2336CF4>
+  | SerializedListNode<LexicalNodes_E2336CF4>
+  | SerializedListItemNode<LexicalNodes_E2336CF4>
+  | SerializedAutoLinkNode<LexicalNodes_E2336CF4, LexicalLinkFields_55CDBFD1>
+  | SerializedLinkNode<LexicalNodes_E2336CF4, LexicalLinkFields_55CDBFD1>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -337,18 +337,18 @@ export type LexicalNodes_E96FF679 =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_24D61774".
+ * via the `definition` "LexicalNodes_1CF80FA6".
  */
-export type LexicalNodes_24D61774 =
+export type LexicalNodes_1CF80FA6 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_24D61774>
+  | SerializedParagraphNode<LexicalNodes_1CF80FA6>
   | SerializedBlockNode<Banner>
   | SerializedInlineBlockNode<Highlight>
-  | SerializedUploadNode<'uploads', LexicalUploadFields_331CF2B5>
+  | SerializedUploadNode<'uploads', LexicalUploadFields_938B8278>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_24D61774>
+  | SerializedQuoteNode<LexicalNodes_1CF80FA6>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -397,26 +397,26 @@ export type LexicalNodes_24D61774 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_24D61774, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_24D61774, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_24D61774>
-  | SerializedListItemNode<LexicalNodes_24D61774>
-  | SerializedHeadingNode<LexicalNodes_24D61774>;
+  | SerializedAutoLinkNode<LexicalNodes_1CF80FA6, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_1CF80FA6, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_1CF80FA6>
+  | SerializedListItemNode<LexicalNodes_1CF80FA6>
+  | SerializedHeadingNode<LexicalNodes_1CF80FA6>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_6A85AE74".
+ * via the `definition` "LexicalNodes_792392E7".
  */
-export type LexicalNodes_6A85AE74 =
+export type LexicalNodes_792392E7 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_6A85AE74>
-  | SerializedTableNode<LexicalNodes_6A85AE74>
-  | SerializedTableCellNode<LexicalNodes_6A85AE74>
-  | SerializedTableRowNode<LexicalNodes_6A85AE74>
+  | SerializedParagraphNode<LexicalNodes_792392E7>
+  | SerializedTableNode<LexicalNodes_792392E7>
+  | SerializedTableCellNode<LexicalNodes_792392E7>
+  | SerializedTableRowNode<LexicalNodes_792392E7>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_6A85AE74>
+  | SerializedQuoteNode<LexicalNodes_792392E7>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -465,24 +465,24 @@ export type LexicalNodes_6A85AE74 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_6A85AE74, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_6A85AE74, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_6A85AE74>
-  | SerializedListItemNode<LexicalNodes_6A85AE74>
-  | SerializedHeadingNode<LexicalNodes_6A85AE74>;
+  | SerializedAutoLinkNode<LexicalNodes_792392E7, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_792392E7, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_792392E7>
+  | SerializedListItemNode<LexicalNodes_792392E7>
+  | SerializedHeadingNode<LexicalNodes_792392E7>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_97CBABA4".
+ * via the `definition` "LexicalNodes_F2A63B21".
  */
-export type LexicalNodes_97CBABA4 =
+export type LexicalNodes_F2A63B21 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_97CBABA4>
+  | SerializedParagraphNode<LexicalNodes_F2A63B21>
   | SerializedBlockNode<Code>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_97CBABA4>
+  | SerializedQuoteNode<LexicalNodes_F2A63B21>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -531,23 +531,23 @@ export type LexicalNodes_97CBABA4 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_97CBABA4, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_97CBABA4, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_97CBABA4>
-  | SerializedListItemNode<LexicalNodes_97CBABA4>
-  | SerializedHeadingNode<LexicalNodes_97CBABA4>;
+  | SerializedAutoLinkNode<LexicalNodes_F2A63B21, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_F2A63B21, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_F2A63B21>
+  | SerializedListItemNode<LexicalNodes_F2A63B21>
+  | SerializedHeadingNode<LexicalNodes_F2A63B21>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_A49E1091".
+ * via the `definition` "LexicalNodes_0691B1E3".
  */
-export type LexicalNodes_A49E1091 =
+export type LexicalNodes_0691B1E3 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_A49E1091>
+  | SerializedParagraphNode<LexicalNodes_0691B1E3>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
-  | SerializedQuoteNode<LexicalNodes_A49E1091>
+  | SerializedQuoteNode<LexicalNodes_0691B1E3>
   | SerializedRelationshipNode<
       | 'users'
       | 'doc-controls'
@@ -596,11 +596,11 @@ export type LexicalNodes_A49E1091 =
       | 'payload-migrations'
       | 'payload-query-presets'
     >
-  | SerializedAutoLinkNode<LexicalNodes_A49E1091, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_A49E1091, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_A49E1091>
-  | SerializedListItemNode<LexicalNodes_A49E1091>
-  | SerializedHeadingNode<LexicalNodes_A49E1091>;
+  | SerializedAutoLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_0691B1E3>
+  | SerializedListItemNode<LexicalNodes_0691B1E3>
+  | SerializedHeadingNode<LexicalNodes_0691B1E3>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -683,6 +683,12 @@ export interface Config {
     };
     'text-fields': {
       relatedFrom: 'relationship-fields';
+    };
+    folders: {
+      _h_contents: 'folders' | 'doc-controls' | 'folder-items';
+    };
+    tags: {
+      _h_contents: 'tags' | 'talks' | 'text-fields' | 'tag-items';
     };
   };
   collectionsSelect: {
@@ -821,15 +827,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -878,6 +878,43 @@ export interface Folder {
   createdAt: string;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'folders';
+          value: string | Folder;
+        }
+      | {
+          relationTo?: 'doc-controls';
+          value: string | DocControl;
+        }
+      | {
+          relationTo?: 'folder-items';
+          value: string | FolderItem;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "folder-items".
+ */
+export interface FolderItem {
+  id: string;
+  title: string;
+  parent?: (string | null) | Folder;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -915,7 +952,7 @@ export interface Drawer {
   /**
    * Use the link and inline block toolbar items to open their drawers.
    */
-  content?: LexicalRichText<LexicalNodes_8D650CF7> | null;
+  content?: LexicalRichText<LexicalNodes_64DBA972> | null;
   status?: ('draft' | 'published') | null;
   publishedAt?: string | null;
   createdBy?: {
@@ -996,207 +1033,28 @@ export interface Tag {
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
   allowedCollections?: ('talks' | 'text-fields' | 'tag-items')[] | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "relationship-fields".
- */
-export interface RelationshipField {
-  id: string;
-  /**
-   * The author of this post
-   */
-  author?: (string | null) | User;
-  /**
-   * Relationship with drawer appearance
-   */
-  authorWithDrawer?: (string | null) | User;
-  /**
-   * The author of this post
-   */
-  authorRequired: string | User;
-  /**
-   * Select related posts
-   */
-  relatedPosts?: (string | TextField)[] | null;
-  /**
-   * This field is disabled
-   */
-  authorDisabled?: (string | null) | User;
-  /**
-   * This field is read-only
-   */
-  authorReadOnly?: (string | null) | User;
-  /**
-   * Can relate to users or text fields
-   */
-  polymorphic?:
-    | ({
-        relationTo: 'users';
-        value: string | User;
-      } | null)
-    | ({
-        relationTo: 'text-fields';
-        value: string | TextField;
-      } | null);
-  createdBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "CtaBlock".
- */
-export interface CtaBlock {
-  label: string;
-  url?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'cta-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "HeroBlock".
- */
-export interface HeroBlock {
-  heading: string;
-  subheading?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'hero-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "MediaBlock".
- */
-export interface MediaBlock {
-  caption?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'media-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "QuoteBlock".
- */
-export interface QuoteBlock {
-  quote: string;
-  author?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'quote-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ContentBlock".
- */
-export interface ContentBlock {
-  heading?: string | null;
-  body?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'content-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "GalleryBlock".
- */
-export interface GalleryBlock {
-  title?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'gallery-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "AccordionBlock".
- */
-export interface AccordionBlock {
-  heading: string;
-  content?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'accordion-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "VideoBlock".
- */
-export interface VideoBlock {
-  url: string;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'video-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "CodeBlock".
- */
-export interface CodeBlock {
-  language?: string | null;
-  code?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'code-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TableBlock".
- */
-export interface TableBlock {
-  caption?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'table-block';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "orderable".
- */
-export interface Orderable {
-  id: string;
-  _order?: string | null;
-  title: string;
-  priority?: ('high' | 'medium' | 'low') | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "search-bar-test".
- */
-export interface SearchBarTest {
-  id: string;
-  title: string;
-  description?: string | null;
-  category?: ('news' | 'blog' | 'tutorial' | 'docs') | null;
-  status?: ('draft' | 'published' | 'archived') | null;
-  priority?: number | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
+  _h_contents?: {
+    docs?: (
+      | {
+          relationTo?: 'tags';
+          value: string | Tag;
+        }
+      | {
+          relationTo?: 'talks';
+          value: string | Talk;
+        }
+      | {
+          relationTo?: 'text-fields';
+          value: string | TextField;
+        }
+      | {
+          relationTo?: 'tag-items';
+          value: string | TagItem;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1216,7 +1074,7 @@ export interface Talk {
    * One-paragraph teaser shown in listings.
    */
   shortDescription?: string | null;
-  abstract?: LexicalRichText<LexicalNodes_10D79563> | null;
+  abstract?: LexicalRichText<LexicalNodes_7F48AD77> | null;
   track?: ('frontend' | 'backend' | 'devops' | 'design' | 'ai-ml' | 'workshop') | null;
   /**
    * Total runtime in minutes.
@@ -1450,6 +1308,227 @@ export interface TalkQa {
   id?: string | null;
   blockName?: string | null;
   blockType: 'talk-qa';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tag-items".
+ */
+export interface TagItem {
+  id: string;
+  title: string;
+  description?: string | null;
+  _h_tags?: (string | Tag)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "relationship-fields".
+ */
+export interface RelationshipField {
+  id: string;
+  /**
+   * The author of this post
+   */
+  author?: (string | null) | User;
+  /**
+   * Relationship with drawer appearance
+   */
+  authorWithDrawer?: (string | null) | User;
+  /**
+   * The author of this post
+   */
+  authorRequired: string | User;
+  /**
+   * Select related posts
+   */
+  relatedPosts?: (string | TextField)[] | null;
+  /**
+   * This field is disabled
+   */
+  authorDisabled?: (string | null) | User;
+  /**
+   * This field is read-only
+   */
+  authorReadOnly?: (string | null) | User;
+  /**
+   * Can relate to users or text fields
+   */
+  polymorphic?:
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null)
+    | ({
+        relationTo: 'text-fields';
+        value: string | TextField;
+      } | null);
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CtaBlock".
+ */
+export interface CtaBlock {
+  label: string;
+  url?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'cta-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "HeroBlock".
+ */
+export interface HeroBlock {
+  heading: string;
+  subheading?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'hero-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "MediaBlock".
+ */
+export interface MediaBlock {
+  caption?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'media-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "QuoteBlock".
+ */
+export interface QuoteBlock {
+  quote: string;
+  author?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'quote-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ContentBlock".
+ */
+export interface ContentBlock {
+  heading?: string | null;
+  body?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'content-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "GalleryBlock".
+ */
+export interface GalleryBlock {
+  title?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'gallery-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "AccordionBlock".
+ */
+export interface AccordionBlock {
+  heading: string;
+  content?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'accordion-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "VideoBlock".
+ */
+export interface VideoBlock {
+  url: string;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'video-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CodeBlock".
+ */
+export interface CodeBlock {
+  language?: string | null;
+  code?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'code-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TableBlock".
+ */
+export interface TableBlock {
+  caption?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'table-block';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orderable".
+ */
+export interface Orderable {
+  id: string;
+  _order?: string | null;
+  title: string;
+  priority?: ('high' | 'medium' | 'low') | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "search-bar-test".
+ */
+export interface SearchBarTest {
+  id: string;
+  title: string;
+  description?: string | null;
+  category?: ('news' | 'blog' | 'tutorial' | 'docs') | null;
+  status?: ('draft' | 'published' | 'archived') | null;
+  priority?: number | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2170,23 +2249,23 @@ export interface RichTextField {
   /**
    * The main content of the document.
    */
-  content?: LexicalRichText<LexicalNodes_24D61774> | null;
+  content?: LexicalRichText<LexicalNodes_1CF80FA6> | null;
   /**
    * Rich text table field used to validate description spacing.
    */
-  table?: LexicalRichText<LexicalNodes_6A85AE74> | null;
+  table?: LexicalRichText<LexicalNodes_792392E7> | null;
   /**
    * Rich text code block field used to validate description spacing.
    */
-  code?: LexicalRichText<LexicalNodes_97CBABA4> | null;
+  code?: LexicalRichText<LexicalNodes_F2A63B21> | null;
   /**
    * Rich text typography field used to validate description spacing.
    */
-  typography?: LexicalRichText<LexicalNodes_A49E1091> | null;
+  typography?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   /**
    * Rich text list field used to validate description spacing.
    */
-  lists?: LexicalRichText<LexicalNodes_A49E1091> | null;
+  lists?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2332,7 +2411,7 @@ export interface SlugField {
 export interface TabsField {
   id: string;
   title?: string | null;
-  postContent?: LexicalRichText<LexicalNodes_A49E1091> | null;
+  postContent?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   featuredImage: string;
   metaTitle?: string | null;
   metaDescription?: string | null;
@@ -2390,45 +2469,6 @@ export interface TextareaField {
    * This field is disabled
    */
   contentDisabled?: string | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folder-items".
- */
-export interface FolderItem {
-  id: string;
-  title: string;
-  parent?: (string | null) | Folder;
-  createdBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tag-items".
- */
-export interface TagItem {
-  id: string;
-  title: string;
-  description?: string | null;
-  _h_tags?: (string | Tag)[] | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -3953,6 +3993,7 @@ export interface FoldersSelect<T extends boolean = true> {
   createdAt?: T;
   _h_slugPath?: T;
   _h_titlePath?: T;
+  _h_contents?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3981,6 +4022,7 @@ export interface TagsSelect<T extends boolean = true> {
   _h_slugPath?: T;
   _h_titlePath?: T;
   allowedCollections?: T;
+  _h_contents?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4503,12 +4545,13 @@ export interface InlineCta {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_B540ABDC".
+ * via the `definition` "LexicalLinkFields_09DDADE5".
  */
-export interface LexicalLinkFields_B540ABDC {
+export interface LexicalLinkFields_09DDADE5 {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {
+    frontendURL?: string | null;
     relationTo: string;
     value:
       | string
@@ -4562,12 +4605,13 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "LexicalLinkFields_55CDBFD1".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface LexicalLinkFields_55CDBFD1 {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {
+    frontendURL?: string | null;
     relationTo: string;
     value:
       | string
@@ -4588,7 +4632,7 @@ export interface Banner {
   id: string;
   blockType: 'banner';
   style?: ('info' | 'warning' | 'error' | 'success') | null;
-  content?: LexicalRichText<LexicalNodes_E96FF679> | null;
+  content?: LexicalRichText<LexicalNodes_E2336CF4> | null;
   blockName?: string | null;
 }
 /**
@@ -4603,10 +4647,10 @@ export interface Highlight {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalUploadFields_331CF2B5".
+ * via the `definition` "LexicalUploadFields_938B8278".
  */
-export interface LexicalUploadFields_331CF2B5 {
-  caption?: LexicalRichText<LexicalNodes_E96FF679> | null;
+export interface LexicalUploadFields_938B8278 {
+  caption?: LexicalRichText<LexicalNodes_E2336CF4> | null;
   altText?: string | null;
 }
 /**
@@ -4781,6 +4825,7 @@ export type SerializedInlineBlockNode<TFields extends { blockType: string }> = T
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

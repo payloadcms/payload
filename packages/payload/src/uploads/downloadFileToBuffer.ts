@@ -33,24 +33,21 @@ export const downloadFileToBuffer = async ({ data, req, uploadConfig }: Args): P
 
     const fileURL = parsedFileURL.toString()
     const requestHeaders = Object.fromEntries(new Headers(req.headers))
-    const cookies = (req.headers.get('cookie') ?? '').split(';')
+    const cookie = req.headers.get('cookie')
 
     const getHeaders = (currentURL: string): Record<string, string> => {
       const isSameOrigin = Boolean(baseOrigin && new URL(currentURL).origin === baseOrigin)
 
-      return uploadConfig.externalFileHeaderFilter
-        ? uploadConfig.externalFileHeaderFilter(
-            { ...requestHeaders },
-            { isSameOrigin, url: currentURL },
-          )
-        : {
-            cookie: cookies
-              .filter(
-                (cookie) =>
-                  isSameOrigin || !cookie.trim().startsWith(req.payload.config.cookiePrefix),
-              )
-              .join(';'),
-          }
+      if (uploadConfig.externalFileHeaderFilter) {
+        return uploadConfig.externalFileHeaderFilter(
+          { ...requestHeaders },
+          { isSameOrigin, url: currentURL },
+        )
+      }
+
+      // Cookies can hold sessions from any auth system, not only Payload's, so only a trusted
+      // origin receives them.
+      return isSameOrigin && cookie ? { cookie } : {}
     }
 
     const { response, url: resolvedURL } = await fetchWithRedirects({

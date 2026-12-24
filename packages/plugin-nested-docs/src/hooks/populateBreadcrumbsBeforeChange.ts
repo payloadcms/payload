@@ -6,7 +6,7 @@ import { populateBreadcrumbs } from '../utilities/populateBreadcrumbs.js'
 
 export const populateBreadcrumbsBeforeChange =
   (pluginConfig: NestedDocsPluginConfig): CollectionBeforeChangeHook =>
-  async ({ collection, data, originalDoc, req }) =>
+  async ({ collection, data, originalDoc, overrideAccess, req }) =>
     populateBreadcrumbs({
       breadcrumbsFieldName: pluginConfig.breadcrumbsFieldSlug,
       collection,
@@ -14,6 +14,7 @@ export const populateBreadcrumbsBeforeChange =
       generateLabel: pluginConfig.generateLabel,
       generateURL: pluginConfig.generateURL,
       originalDoc,
+      overrideAccess: pluginConfig.overrideAccess || overrideAccess,
       parentFieldName: pluginConfig.parentFieldSlug,
       req,
     })

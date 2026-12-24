@@ -8,17 +8,14 @@ import type {
   Validate,
 } from '../fields/config/types.js'
 import type { Document } from '../types/index.js'
-import type {
-  HierarchyJoinFieldConfig,
-  SanitizedHierarchyConfig,
-  SanitizedHierarchyRelatedCollection,
-} from './types.js'
+import type { SanitizedHierarchyConfig, SanitizedHierarchyRelatedCollection } from './types.js'
 
+import { parsePayloadComponent } from '../cli/commands/generateImportMap/utilities/parsePayloadComponent.js'
 import { sanitizeJoinField } from '../fields/config/sanitizeJoinField.js'
 import { fieldAffectsData } from '../fields/config/types.js'
 import { extractID } from '../utilities/extractID.js'
 import { flattenAllFields } from '../utilities/flattenAllFields.js'
-import { getHierarchyFieldName } from './constants.js'
+import { getHierarchyFieldName, HIERARCHY_CONTENTS_FIELD } from './constants.js'
 import { hierarchyCollectionAfterDelete } from './hooks/collectionAfterDelete.js'
 import { injectHierarchyButton } from './injectHierarchyButton.js'
 
@@ -38,7 +35,7 @@ import { injectHierarchyButton } from './injectHierarchyButton.js'
  * - Injects `HierarchyButton` component when `custom.hierarchy.injectHeaderButton` is set
  * - Adds `collectionSpecific` validation to ensure hierarchy items accept the document type
  * - Injects the `hierarchyType` select field when `collectionSpecific` is enabled
- * - Injects join field when `joinField` is configured
+ * - Adds the contents join for hierarchies with related collections
  * - Adds `afterDelete` hook to clear hierarchy references when items are deleted
  * - Populates `relatedCollections` in the sanitized hierarchy config
  */
@@ -118,14 +115,20 @@ export const resolveHierarchyCollections = (config: Config): void => {
         })
       }
 
-      // Store discovered collection with hasMany info
-      sanitizedRelatedCollections[collection.slug] = {
+      const relatedCollection: SanitizedHierarchyRelatedCollection = {
         fieldName: parentFieldName,
         hasMany: fieldHasMany,
       }
+      sanitizedRelatedCollections[collection.slug] = relatedCollection
 
       // Inject HierarchyButton if field requests it
       if (hierarchyField.custom?.hierarchy?.injectHeaderButton === true) {
+        const Field = hierarchyField.admin?.components?.Field
+        const component = Field ? parsePayloadComponent(Field) : undefined
+        if (component?.path === '@payloadcms/ui' && component.exportName === 'NullField') {
+          relatedCollection.usesHeaderPicker = true
+        }
+
         injectHierarchyButton({
           collection,
           fieldName: parentFieldName,
@@ -146,14 +149,14 @@ export const resolveHierarchyCollections = (config: Config): void => {
       })
     }
 
-    // If joinField is configured, add the join field to query children
-    if (hierarchyConfig.joinField) {
+    const relatedSlugs = Object.keys(sanitizedRelatedCollections)
+
+    if (relatedSlugs.length > 0) {
       injectJoinField({
         config,
         hierarchyCollection: hierarchyCollection as SanitizedCollectionConfig,
-        joinFieldConfig: hierarchyConfig.joinField,
         parentFieldName,
-        relatedSlugs: Object.keys(sanitizedRelatedCollections),
+        relatedSlugs,
       })
     }
 
@@ -163,7 +166,7 @@ export const resolveHierarchyCollections = (config: Config): void => {
     }
 
     // Add afterDelete hook to clear folder references from related documents
-    if (Object.keys(sanitizedRelatedCollections).length > 0) {
+    if (relatedSlugs.length > 0) {
       injectAfterDeleteHook({
         hierarchyCollection,
         sanitizedRelatedCollections,
@@ -175,7 +178,6 @@ export const resolveHierarchyCollections = (config: Config): void => {
       injectSidebarTab({
         config,
         hierarchyCollection,
-        hierarchyConfig,
       })
 
       // Hide from nav when sidebar tab is injected (unless user explicitly set group)
@@ -361,42 +363,38 @@ function injectTypeField({
 function injectJoinField({
   config,
   hierarchyCollection,
-  joinFieldConfig,
   parentFieldName,
   relatedSlugs,
 }: {
   config: Config
   hierarchyCollection: SanitizedCollectionConfig
-  joinFieldConfig: HierarchyJoinFieldConfig
   parentFieldName: string
   relatedSlugs: string[]
 }): void {
-  const { name, admin: userAdmin, ...userConfig } = joinFieldConfig
-
-  const hasJoinField = hierarchyCollection.fields?.some(
-    (field) => 'name' in field && field.name === name,
-  )
-
-  if (hasJoinField) {
+  if (
+    hierarchyCollection.fields.some(
+      (field) => fieldAffectsData(field) && field.name === HIERARCHY_CONTENTS_FIELD,
+    )
+  ) {
     return
   }
 
+  const collection = [hierarchyCollection.slug, ...relatedSlugs]
+  const titleFields = new Set(
+    config.collections
+      ?.filter(({ slug }) => collection.includes(slug))
+      .map(({ admin }) => admin?.useAsTitle || 'id'),
+  )
   const joinField: JoinField = {
-    // User config (spread first so auto-generated values take precedence for required fields)
-    ...userConfig,
-    // Auto-generated values (these cannot be overridden)
-    name,
+    name: HIERARCHY_CONTENTS_FIELD,
     type: 'join',
-    collection: [hierarchyCollection.slug, ...relatedSlugs],
+    admin: { defaultColumns: [...titleFields] },
+    collection,
     hasMany: true,
+    label: ({ t }) => t('general:documents'),
     on: parentFieldName,
-    // Merge admin config
-    admin: {
-      ...userAdmin,
-    },
   }
 
-  hierarchyCollection.fields = hierarchyCollection.fields || []
   hierarchyCollection.fields.push(joinField)
 
   // Sanitize the join field to register it properly
@@ -443,26 +441,23 @@ function injectAfterDeleteHook({
 function injectSidebarTab({
   config,
   hierarchyCollection,
-  hierarchyConfig,
 }: {
   config: Config
   hierarchyCollection: CollectionConfig
-  hierarchyConfig: SanitizedHierarchyConfig
 }): void {
   const tabSlug = `hierarchy-${hierarchyCollection.slug}`
-  const Icon = hierarchyConfig.admin.components.Icon
-
   // Initialize admin config structure
   config.admin = config.admin || {}
   config.admin.components = config.admin.components || {}
   config.admin.components.sidebar = config.admin.components.sidebar || {}
-  config.admin.components.sidebar.tabs = config.admin.components.sidebar.tabs || []
+  config.admin.components.sidebar.tabs = config.admin.components.sidebar.tabs || {}
+  config.admin.components.sidebar.tabs.items = config.admin.components.sidebar.tabs.items || []
 
   // Check if tab already exists
-  const hasTab = config.admin.components.sidebar.tabs.some((tab) => tab.slug === tabSlug)
+  const hasTab = config.admin.components.sidebar.tabs.items.some((tab) => tab.slug === tabSlug)
 
   if (!hasTab) {
-    config.admin.components.sidebar.tabs.push({
+    config.admin.components.sidebar.tabs.items.push({
       slug: tabSlug,
       components: {
         Content: {
@@ -471,7 +466,10 @@ function injectSidebarTab({
           },
           path: '@payloadcms/ui/rsc#HierarchySidebarTabServer',
         },
-        Icon,
+        Icon: {
+          clientProps: { collectionSlug: hierarchyCollection.slug, placement: 'sidebar-tab' },
+          path: '@payloadcms/ui#CollectionIcon',
+        },
       },
       label: hierarchyCollection.labels?.plural || hierarchyCollection.slug,
     })
