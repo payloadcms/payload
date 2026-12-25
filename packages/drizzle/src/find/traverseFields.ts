@@ -554,7 +554,7 @@ export const traverseFields = ({
           })
 
           if (page && limit !== 0) {
-            const offset = (page - 1) * limit - 1
+            const offset = (page - 1) * limitArg
             if (offset > 0) {
               query = query.offset(offset)
             }

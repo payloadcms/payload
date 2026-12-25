@@ -239,6 +239,27 @@ describe('Joins Field', () => {
     expect(categoryWithPosts.group.relatedPosts.docs[0].title).toStrictEqual('test 9')
   })
 
+  it('should return every document once across join pages', async () => {
+    const getTitles = async (query: { limit: number; page?: number }) => {
+      const { relatedPosts } = await payload.findByID({
+        id: category.id,
+        collection: categoriesSlug,
+        joins: { relatedPosts: { ...query, sort: 'title' } },
+      })
+
+      return relatedPosts.docs.map(({ title }) => title)
+    }
+
+    const titles = []
+
+    for (const page of [1, 2, 3, 4]) {
+      titles.push(...(await getTitles({ limit: 4, page })))
+    }
+
+    expect(titles).toHaveLength(15)
+    expect(titles).toEqual(await getTitles({ limit: 0 }))
+  })
+
   it('should not populate joins if not selected', async () => {
     const categoryWithPosts = await payload.findByID({
       id: category.id,
@@ -1306,6 +1327,43 @@ describe('Joins Field', () => {
       expect(pageWithLimit.data.Categories.docs[0].relatedPosts.docs[1].id).toStrictEqual(
         unlimited.data.Categories.docs[0].relatedPosts.docs[3].id,
       )
+    })
+
+    it('should return every document once across GraphQL join pages', async () => {
+      const getJoin = async (args: string) => {
+        const query = `query {
+          Category(id: ${categoryID}) {
+            relatedPosts(sort: "title", ${args}) {
+              docs {
+                title
+              }
+              hasNextPage
+              totalDocs
+            }
+          }
+        }`
+
+        const { data } = await restClient
+          .GRAPHQL_POST({ body: JSON.stringify({ query }) })
+          .then((res) => res.json())
+
+        return data.Category.relatedPosts
+      }
+
+      const all = await getJoin('limit: 0')
+      expect(all.docs).toHaveLength(15)
+
+      for (const count of [false, true]) {
+        const pages = []
+
+        for (const page of [1, 2, 3, 4]) {
+          pages.push(await getJoin(`limit: 4, page: ${page}, count: ${count}`))
+        }
+
+        expect(pages.flatMap(({ docs }) => docs)).toEqual(all.docs)
+        expect(pages.map(({ hasNextPage }) => hasNextPage)).toEqual([true, true, true, false])
+        expect(pages.map(({ totalDocs }) => totalDocs)).toEqual(Array(4).fill(count ? 15 : null))
+      }
     })
 
     it('should have simple paginate with page for joins polymorphic', async () => {
