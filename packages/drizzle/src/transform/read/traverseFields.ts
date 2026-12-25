@@ -173,7 +173,7 @@ export const traverseFields = <T extends Record<string, unknown>>({
             return arrayResult
           }, {})
         } else {
-          result[field.name] = fieldData.reduce((acc, row, i) => {
+          result[field.name] = fieldData.reduce((acc, row) => {
             if (row._uuid) {
               row.id = row._uuid
               delete row._uuid
@@ -203,7 +203,8 @@ export const traverseFields = <T extends Record<string, unknown>>({
                   fields: field.flattenedFields,
                   numbers,
                   parentIsLocalized: parentIsLocalized || field.localized,
-                  path: `${sanitizedPath}${field.name}.${i}`,
+                  // `fieldData` holds the rows of every locale, child paths count only this one's
+                  path: `${sanitizedPath}${field.name}.${acc.length}`,
                   relationships,
                   table: row,
                   tablePath: '',
