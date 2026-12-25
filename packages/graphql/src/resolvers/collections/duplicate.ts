@@ -4,6 +4,8 @@ import { duplicateOperation, isolateObjectProperty } from 'payload'
 
 import type { Context } from '../types.js'
 
+import { restoreInputFieldNames } from '../../utilities/restoreInputFieldNames.js'
+
 export type Resolver<TData> = (
   _: unknown,
   args: {
@@ -32,7 +34,7 @@ export function duplicateResolver<TSlug extends CollectionSlug>(
     const result = await duplicateOperation({
       id: args.id,
       collection,
-      data: args.data,
+      data: restoreInputFieldNames(collection.config.flattenedFields, args.data),
       depth: 0,
       draft: args.draft,
       req: isolateObjectProperty(req, 'transactionID'),

@@ -11,6 +11,8 @@ import { isolateObjectProperty, updateOperationGlobal } from 'payload'
 
 import type { Context } from '../types.js'
 
+import { restoreInputFieldNames } from '../../utilities/restoreInputFieldNames.js'
+
 type Resolver<TSlug extends GlobalSlug> = (
   _: unknown,
   args: {
@@ -39,7 +41,7 @@ export function update<TSlug extends GlobalSlug>(
 
     const options = {
       slug,
-      data: args.data,
+      data: restoreInputFieldNames(globalConfig.flattenedFields, args.data),
       depth: 0,
       draft: args.draft,
       globalConfig,

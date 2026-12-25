@@ -328,7 +328,7 @@ export function buildMutationInputType({
           }
           return {
             ...acc,
-            [tab.name]: { type },
+            [formatName(tab.name)]: { type },
           }
         }
 
