@@ -124,6 +124,14 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
 
   await assertNoExternalReferences({ db, plan })
 
+  // Compare the actual replacement ACL inside the transaction. Replaying grants
+  // alone could restore default privileges revoked on the original table.
+  if (plan.dialect === 'postgresql') {
+    for (const statement of plan.createStatements) {
+      await db.execute(sql.raw(statement))
+    }
+  }
+
   const sqliteObjects =
     plan.dialect === 'sqlite'
       ? await readSQLiteRows({
@@ -139,10 +147,69 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
   // were installed outside the Payload schema/migration snapshot.
   for (const [index, table] of plan.tables.entries()) {
     if (plan.dialect === 'postgresql') {
+      // Whole-row policy expressions can read IDs without a column dependency in pg_depend.
+      const remapsIDs = Boolean(table.conversion || table.foreignKeys.length)
       const result = await db.execute(sql`
         SELECT
+          (${remapsIDs} AND EXISTS(SELECT 1 FROM pg_policy WHERE polrelid = relation.oid)) AS has_remapped_policy,
           EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid = relation.oid AND NOT tgisinternal) AS has_triggers,
-          relation.relacl IS NOT NULL AS has_grants,
+          relation.relowner <> replacement.relowner
+            OR NOT (original_acl @> replacement_acl AND original_acl <@ replacement_acl)
+            OR relation.relrowsecurity <> replacement.relrowsecurity
+            OR relation.relforcerowsecurity <> replacement.relforcerowsecurity
+            OR ARRAY(
+              SELECT ROW(polname, polcmd, polpermissive, polroles,
+                pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid))
+              FROM pg_policy WHERE polrelid = relation.oid ORDER BY polname
+            ) IS DISTINCT FROM ARRAY(
+              SELECT ROW(polname, polcmd, polpermissive, polroles,
+                pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid))
+              FROM pg_policy WHERE polrelid = replacement.oid ORDER BY polname
+            )
+            OR EXISTS(SELECT 1 FROM pg_attribute original_column
+              JOIN pg_attribute replacement_column
+                ON replacement_column.attrelid = replacement.oid
+                AND replacement_column.attname = original_column.attname
+              WHERE original_column.attrelid = relation.oid AND original_column.attnum > 0
+                AND NOT original_column.attisdropped
+                AND original_column.attacl IS DISTINCT FROM replacement_column.attacl)
+            OR EXISTS(
+              WITH owned AS (
+                SELECT attribute.attrelid, attribute.attname, seq.relowner,
+                  COALESCE(seq.relacl, acldefault('s', seq.relowner)) AS acl
+                FROM pg_depend dep
+                JOIN pg_class seq ON seq.oid = dep.objid AND seq.relkind = 'S'
+                JOIN pg_attribute attribute ON attribute.attrelid = dep.refobjid
+                  AND attribute.attnum = dep.refobjsubid AND NOT attribute.attisdropped
+                WHERE dep.refobjid IN (relation.oid, replacement.oid)
+                  AND dep.classid = 'pg_class'::regclass AND dep.refclassid = 'pg_class'::regclass
+                  AND dep.deptype IN ('a', 'i') AND dep.refobjsubid > 0
+              )
+              SELECT 1 FROM (SELECT * FROM owned WHERE attrelid = relation.oid) old_seq
+              FULL JOIN (SELECT * FROM owned WHERE attrelid = replacement.oid) new_seq USING (attname)
+              WHERE CASE
+                WHEN new_seq.attrelid IS NULL THEN NOT (${Boolean(table.conversion && !table.serialColumns.includes('id'))} AND old_seq.attname = 'id')
+                WHEN old_seq.attrelid IS NULL THEN
+                  NOT (${Boolean(table.conversion && table.serialColumns.includes('id'))} AND new_seq.attname = 'id')
+                  OR new_seq.relowner <> replacement.relowner
+                  OR EXISTS(SELECT 1 FROM aclexplode(new_seq.acl)
+                    WHERE grantee <> new_seq.relowner AND (privilege_type <> 'USAGE' OR is_grantable))
+                  OR ARRAY(
+                    SELECT grantee FROM aclexplode(replacement_acl)
+                    WHERE privilege_type = 'INSERT' AND grantee <> replacement.relowner
+                    UNION
+                    SELECT grantee FROM pg_attribute col CROSS JOIN LATERAL aclexplode(col.attacl)
+                    WHERE col.attrelid = replacement.oid AND NOT col.attisdropped
+                      AND privilege_type = 'INSERT' AND grantee <> replacement.relowner
+                    ORDER BY 1
+                  ) IS DISTINCT FROM ARRAY(
+                    SELECT DISTINCT grantee FROM aclexplode(new_seq.acl)
+                    WHERE grantee <> new_seq.relowner ORDER BY 1
+                  )
+                ELSE old_seq.relowner <> new_seq.relowner
+                  OR NOT (old_seq.acl @> new_seq.acl AND old_seq.acl <@ new_seq.acl)
+              END
+            ) AS grants_changed,
           EXISTS(SELECT 1 FROM pg_index idx JOIN pg_class index_relation ON index_relation.oid = idx.indexrelid
             WHERE idx.indrelid = relation.oid AND NOT idx.indisprimary
               AND ${
@@ -154,13 +221,29 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
                   : sql`true`
               }) AS has_indexes
         FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
+        JOIN pg_class replacement ON replacement.relnamespace = namespace.oid
+          AND replacement.relname = ${table.temporary}
+        CROSS JOIN LATERAL (
+          SELECT COALESCE(relation.relacl, acldefault('r', relation.relowner)) AS original_acl,
+            COALESCE(replacement.relacl, acldefault('r', replacement.relowner)) AS replacement_acl
+        ) grants
         WHERE namespace.nspname = ${table.schema || 'public'} AND relation.relname = ${table.name}
       `)
       const rows = Array.isArray(result) ? result : result.rows
 
-      if (rows.some((row) => row.has_triggers || row.has_grants || row.has_indexes)) {
+      if (rows.some((row) => row.has_triggers || row.has_indexes)) {
         throw new Error(
-          `Table ${table.name} has custom triggers, grants, or indexes. Write a custom row ID migration to preserve them.`,
+          `Table ${table.name} has custom triggers or indexes. Write a custom row ID migration to preserve them.`,
+        )
+      }
+      if (rows.some((row) => row.has_remapped_policy)) {
+        throw new Error(
+          `Table ${table.name} has row-level security policies that may change meaning when IDs are remapped. Write a custom row ID migration to preserve them.`,
+        )
+      }
+      if (rows.length !== 1 || rows[0].grants_changed) {
+        throw new Error(
+          `Table ${table.name} would change ownership, grants, column privileges, row-level security or serial sequences. Write a custom row ID migration to preserve them.`,
         )
       }
     } else {
@@ -233,7 +316,9 @@ async function buildStatements({ db, plan }: { db: MigrationDatabase; plan: RowI
     }
   }
 
-  statements.push(...plan.createStatements.map((statement) => sql.raw(statement)))
+  if (plan.dialect === 'sqlite') {
+    statements.push(...plan.createStatements.map((statement) => sql.raw(statement)))
+  }
   for (const table of plan.tables) {
     const expressions = table.columns.map((column) => {
       if (column === 'id' && table.conversion) {
