@@ -560,6 +560,48 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       expect(regenerated).toBe('own-slug')
     })
 
+    test('should keep deduping a derived slug past fifty taken suffixes', async ({ payload }) => {
+      const createWithSlug = async (slug?: string) => {
+        const doc = await payload.create({
+          collection: 'slug-fields',
+          data: { title: 'Weekly Update', ...(slug ? { slug } : {}) },
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        return doc.slug
+      }
+
+      const slugs: string[] = []
+
+      for (let i = 0; i < 53; i++) {
+        slugs.push(await createWithSlug())
+      }
+
+      expect(slugs.slice(0, 2)).toEqual(['weekly-update', 'weekly-update-1'])
+      expect(slugs.slice(-3)).toEqual(['weekly-update-50', 'weekly-update-51', 'weekly-update-52'])
+
+      // A hidden slug field, left out of read results, is deduped the same way.
+      const { docs } = await payload.find({
+        collection: 'slug-fields',
+        limit: 0,
+        overrideAccess: true,
+        showHiddenFields: true,
+        where: { id: { in: created } },
+      })
+      const hiddenSlugs = docs.map((doc) => doc.hiddenSlug)
+      expect(new Set(hiddenSlugs).size).toBe(53)
+      expect(hiddenSlugs).toContain('weekly-update-52')
+
+      // A typed suffix past the run does not move the next one: it follows the run of taken suffixes.
+      await createWithSlug('weekly-update-70')
+      expect(await createWithSlug()).toBe('weekly-update-53')
+
+      // The search doubles past taken suffixes, then settles right after the last taken one.
+      await createWithSlug('weekly-update-100')
+      await createWithSlug('weekly-update-200')
+      expect(await createWithSlug()).toBe('weekly-update-201')
+    })
+
     test.describe('autosave drafts', () => {
       const created: (number | string)[] = []
 

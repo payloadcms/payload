@@ -2191,6 +2191,7 @@ export interface SlugField {
   localizedSharedSlug?: string | null;
   readOnlySlug?: string | null;
   sourcelessSlug?: string | null;
+  hiddenSlug?: string | null;
   test?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -4420,6 +4421,7 @@ export interface SlugFieldsSelect<T extends boolean = true> {
   localizedSharedSlug?: T;
   readOnlySlug?: T;
   sourcelessSlug?: T;
+  hiddenSlug?: T;
   test?: T;
   createdBy?: T;
   updatedBy?: T;
