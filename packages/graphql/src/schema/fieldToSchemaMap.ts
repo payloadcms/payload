@@ -470,17 +470,24 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
           })
         }
 
-        const { docs, totalDocs } = await req.payload.find({
+        const isLaterPage = page > 1
+
+        const {
+          docs,
+          hasNextPage: hasPageAfter,
+          totalDocs,
+        } = await req.payload.find({
           collection,
           depth: 0,
           draft,
           fallbackLocale: req.fallbackLocale,
           // Fetch one extra document to determine if there are more documents beyond the requested limit (used for hasNextPage calculation).
-          limit: typeof limit === 'number' && limit > 0 ? limit + 1 : 0,
+          // Later pages need the exact limit, because it also sets how many documents are skipped.
+          limit: typeof limit === 'number' && limit > 0 ? limit + (isLaterPage ? 0 : 1) : 0,
           locale: req.locale,
           overrideAccess: false,
           page,
-          pagination: count ? true : false,
+          pagination: count || isLaterPage,
           req,
           select,
           sort,
@@ -495,7 +502,7 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
 
         return {
           docs: shouldSlice ? docs.slice(0, -1) : docs,
-          hasNextPage: limit === 0 ? false : limit < docs.length,
+          hasNextPage: isLaterPage ? hasPageAfter : limit === 0 ? false : limit < docs.length,
           ...(count ? { totalDocs } : {}),
         }
       },
