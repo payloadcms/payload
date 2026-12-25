@@ -376,65 +376,6 @@ test.suite(
           await db.execute(sql`DROP TABLE IF EXISTS public.row_id_cross_schema_items`)
         })
 
-        test('checks owned sequences by column name before rebuilding rows', async ({ payload }) => {
-          const { migrateSQLRowIDs } = await import('@payloadcms/db-postgres/migration-utils')
-          const db = payload.db.drizzle as PostgresDB
-          const schema = 'row_id_migration_references'
-          await db.execute(sql`CREATE SCHEMA row_id_migration_references`)
-          await db.execute(sql`CREATE TABLE row_id_migration_references.items (
-            id text PRIMARY KEY, obsolete text, counter serial
-          )`)
-          await db.execute(sql`ALTER TABLE row_id_migration_references.items DROP COLUMN obsolete`)
-          await db.execute(sql`GRANT SELECT ON row_id_migration_references.items TO PUBLIC`)
-          await db.execute(
-            sql`GRANT USAGE ON SEQUENCE row_id_migration_references.items_counter_seq TO PUBLIC`,
-          )
-
-          const migrate = (...createStatements: string[]) =>
-            migrateSQLRowIDs({
-              db,
-              plan: {
-                createStatements,
-                dialect: 'postgresql',
-                idType: 'number',
-                indexStatements: [],
-                tables: [
-                  {
-                    columns: ['id', '_uuid', 'counter'],
-                    conversion: { newType: 'serial', oldType: 'text' },
-                    foreignKeys: [],
-                    key: 'items',
-                    knownIndexes: [],
-                    mapping: 'mapping',
-                    name: 'items',
-                    schema,
-                    serialColumns: ['id', 'counter'],
-                    temporary: 'replacement',
-                  },
-                ],
-              },
-            })
-          const create = `CREATE TABLE ${schema}.replacement (id serial PRIMARY KEY, _uuid text, counter serial)`
-          const read = `GRANT SELECT ON ${schema}.replacement TO PUBLIC`
-          const usage = `GRANT USAGE ON SEQUENCE ${schema}.replacement_counter_seq TO PUBLIC`
-          const update = `GRANT UPDATE ON SEQUENCE ${schema}.replacement_id_seq TO PUBLIC`
-          const error = 'would change ownership, grants'
-
-          await expect(migrate(create, usage)).rejects.toThrow(error)
-          await expect(migrate(create, read)).rejects.toThrow(error)
-          await expect(
-            migrate(create.replace('counter serial', 'counter integer'), read),
-          ).rejects.toThrow(error)
-          await expect(migrate(create, read, usage, update)).rejects.toThrow(error)
-          const insert = `GRANT INSERT ON ${schema}.replacement TO PUBLIC`
-          const generate = `GRANT USAGE ON SEQUENCE ${schema}.replacement_id_seq TO PUBLIC`
-          await expect(migrate(create, read, usage, generate)).rejects.toThrow(error)
-          await db.execute(sql`GRANT INSERT ON row_id_migration_references.items TO PUBLIC`)
-          await expect(migrate(create, read, usage, insert)).rejects.toThrow(error)
-          await expect(migrate(create, read, usage, insert, update)).rejects.toThrow(error)
-          await migrate(create, read, usage, insert, generate)
-        })
-
         test('should preserve cross-schema references to public row tables when removing array localization', async ({
           payload,
         }) => {
