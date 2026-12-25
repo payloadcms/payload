@@ -253,7 +253,15 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
           return null
         }
       } else {
-        // No main row data to update, just use the existing ID
+        // Only child tables change, but the parent row's `updatedAt` must still bump if the caller set it.
+        // Update instead of upsert, as the insert would fail on required columns missing from the row.
+        if (id && data.updatedAt && rowToInsert.row.updatedAt) {
+          await (db as LibSQLDatabase)
+            .update(adapter.tables[tableName])
+            .set({ updatedAt: rowToInsert.row.updatedAt })
+            .where(eq(adapter.tables[tableName].id, id))
+        }
+
         insertedRow = { id }
       }
     } else {
