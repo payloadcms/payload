@@ -124,24 +124,27 @@ export const handleGroupBy = async ({
       // Extract value or relationship ID for database query
       const valueOrRelationshipID = extractValueOrRelationshipID(potentiallyPopulatedRelationship)
 
+      // Create serializable value for client & queryByGroup lookups
+      const serializableValue = createSerializableValue(valueOrRelationshipID)
+
       const groupData = await req.payload.find({
         collection: collectionSlug,
         depth: thumbnailFieldName ? 1 : 0,
         draft: true,
         fallbackLocale: false,
         includeLockStatus: true,
-        limit: query?.queryByGroup?.[valueOrRelationshipID]?.limit
-          ? Number(query.queryByGroup[valueOrRelationshipID].limit)
+        limit: query?.queryByGroup?.[serializableValue]?.limit
+          ? Number(query.queryByGroup[serializableValue].limit)
           : undefined,
         locale: req.locale,
         overrideAccess: false,
-        page: query?.queryByGroup?.[valueOrRelationshipID]?.page
-          ? Number(query.queryByGroup[valueOrRelationshipID].page)
+        page: query?.queryByGroup?.[serializableValue]?.page
+          ? Number(query.queryByGroup[serializableValue].page)
           : undefined,
         populate: thumbnailPopulate,
         req,
         // Note: if we wanted to enable table-by-table sorting, we could use this:
-        // sort: query?.queryByGroup?.[valueOrRelationshipID]?.sort,
+        // sort: query?.queryByGroup?.[serializableValue]?.sort,
         select,
         sort: query?.sort,
         trash,
@@ -194,9 +197,6 @@ export const handleGroupBy = async ({
       } else {
         heading = String(valueOrRelationshipID)
       }
-
-      // Create serializable value for client
-      const serializableValue = createSerializableValue(valueOrRelationshipID)
 
       if (groupData.docs && groupData.docs.length > 0) {
         const { columnState: newColumnState, Table: NewTable } = renderTable({
