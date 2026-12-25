@@ -224,7 +224,7 @@ export const getTableColumnFromPath = ({
         if (adapter.blocksAsJSON) {
           break
         }
-        let blockTableColumn: TableColumn
+        let blockTableColumn: TableColumn | undefined
         let newTableName: string
 
         // handle blockType queries
@@ -270,7 +270,7 @@ export const getTableColumnFromPath = ({
           }
         }
 
-        const hasBlockField = field.blocks.some((_block) => {
+        field.blocks.some((_block) => {
           const block = typeof _block === 'string' ? adapter.payload.blocks[_block] : _block
 
           newTableName = resolveBlockTableName(
@@ -354,9 +354,10 @@ export const getTableColumnFromPath = ({
           }
           return true
         })
-        if (hasBlockField) {
+        if (blockTableColumn) {
           return {
             columnName: blockTableColumn.columnName,
+            columns: blockTableColumn.columns,
             constraints,
             field: blockTableColumn.field,
             pathSegments: pathSegments.slice(1),
@@ -751,7 +752,10 @@ export const getTableColumnFromPath = ({
                 table: aliasRelationshipTable,
               }
             }
-          } else if (newCollectionPath === 'value') {
+          } else if (
+            newCollectionPath === 'value' ||
+            (newCollectionPath === '' && !field.hasMany && value === null)
+          ) {
             const hasCustomCollectionWithCustomID = field.relationTo.some(
               (relationTo) => !!adapter.payload.collections[relationTo].customIDType,
             )
