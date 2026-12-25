@@ -7,6 +7,7 @@ import { devUser } from '../credentials.js'
 import { ContentBlock } from './blocks/ContentBlock.js'
 import { AllHidden, HiddenFields } from './collections/index.js'
 import { hiddenFields } from './fields.js'
+import { SanitizedNames, SanitizedNamesGlobal } from './sanitizedNames.js'
 import { allHiddenGlobalSlug, hiddenGlobalSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -22,6 +23,7 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
+      SanitizedNames,
       HiddenFields,
       AllHidden,
       {
@@ -88,6 +90,7 @@ export default buildConfigWithDefaults({
       },
     ],
     globals: [
+      SanitizedNamesGlobal,
       {
         slug: hiddenGlobalSlug,
         access: { read: () => true, update: () => true },

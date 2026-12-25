@@ -10,6 +10,8 @@ import { createOperation, isolateObjectProperty } from 'payload'
 
 import type { Context } from '../types.js'
 
+import { restoreInputFieldNames } from '../../utilities/restoreInputFieldNames.js'
+
 export type Resolver<TSlug extends CollectionSlug> = (
   _: unknown,
   args: {
@@ -32,7 +34,7 @@ export function createResolver<TSlug extends CollectionSlug>(
 
     const result = await createOperation({
       collection,
-      data: args.data ?? {},
+      data: restoreInputFieldNames(collection.config.flattenedFields, args.data ?? {}),
       depth: 0,
       draft: args.draft,
       req: isolateObjectProperty(context.req, 'transactionID'),
