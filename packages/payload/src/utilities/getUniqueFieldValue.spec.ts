@@ -62,7 +62,7 @@ describe('getUniqueFieldValue', () => {
     expect(await unique(1)).toBe('post-1')
   })
 
-  it.each([-50, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER])(
+  it.each([-50, -1, 0.5, 0.9999999999999999, NaN, Infinity, Number.MAX_SAFE_INTEGER])(
     'rejects a startIndex of %s before checking any value',
     async (startIndex) => {
       await expect(unique(startIndex)).rejects.toThrow(RangeError)

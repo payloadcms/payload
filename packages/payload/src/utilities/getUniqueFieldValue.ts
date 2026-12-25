@@ -43,7 +43,11 @@ export const getUniqueFieldValue = async ({
   value,
 }: Args): Promise<string> => {
   // Every index tried has to stay exact, or the loop below could stop advancing.
-  if (startIndex < 0 || !Number.isSafeInteger(startIndex + MAX_SUFFIX_ATTEMPTS)) {
+  if (
+    startIndex < 0 ||
+    !Number.isSafeInteger(startIndex) ||
+    !Number.isSafeInteger(startIndex + MAX_SUFFIX_ATTEMPTS)
+  ) {
     throw new RangeError(`startIndex must be a non-negative safe integer, received ${startIndex}`)
   }
 
