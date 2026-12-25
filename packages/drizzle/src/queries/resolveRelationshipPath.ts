@@ -2,9 +2,18 @@ import type { FlattenedField, RelationshipField, UploadField } from 'payload'
 
 import type { DrizzleAdapter } from '../types.js'
 
-type ResolvedRelationshipPath = {
+type Args = {
+  adapter: DrizzleAdapter
+  fields: FlattenedField[]
+  locale?: string
+  parentIsLocalized: boolean
+  path: string
+  pathPrefix?: string
+}
+
+type ResolvedFieldPath<TField extends FlattenedField = FlattenedField> = {
   arrayPositionIndices: number[]
-  field: RelationshipField | UploadField
+  field: TField
   isLocalized: boolean
   locale?: string
   path: string
@@ -40,21 +49,26 @@ export function appendFieldToStoragePath({
  *
  * @example `blocks.directors` resolves to the stored path `blocks.%.directors`.
  */
-export function resolveRelationshipPath({
+export function resolveRelationshipPath(
+  args: Args,
+): null | ResolvedFieldPath<RelationshipField | UploadField> {
+  // A complete path in an earlier block takes precedence even if it ends in a different field type.
+  const resolved = resolveFieldPath(args)
+  if (resolved?.field.type !== 'relationship' && resolved?.field.type !== 'upload') {
+    return null
+  }
+
+  return { ...resolved, field: resolved.field }
+}
+
+function resolveFieldPath({
   adapter,
   fields,
   locale,
   parentIsLocalized,
   path,
   pathPrefix = '',
-}: {
-  adapter: DrizzleAdapter
-  fields: FlattenedField[]
-  locale?: string
-  parentIsLocalized: boolean
-  path: string
-  pathPrefix?: string
-}): null | ResolvedRelationshipPath {
+}: Args): null | ResolvedFieldPath {
   const localeCodes = adapter.payload.config.localization
     ? adapter.payload.config.localization.localeCodes
     : []
@@ -65,7 +79,7 @@ export function resolveRelationshipPath({
   let resolvedPath = pathPrefix
   const arrayPositionIndices: number[] = []
 
-  for (const segment of pathSegments) {
+  for (const [index, segment] of pathSegments.entries()) {
     const field = currentFields.find(({ name }) => name === segment)
 
     if (!field && isLocalized && localeCodes.includes(segment)) {
@@ -86,20 +100,39 @@ export function resolveRelationshipPath({
 
     isLocalized = isLocalized || Boolean(field.localized)
 
+    if (index === pathSegments.length - 1) {
+      break
+    }
+
     if ('flattenedFields' in field) {
       currentFields = field.flattenedFields
     } else if (field.type === 'blocks') {
-      currentFields = field.blocks.flatMap((block) =>
-        typeof block === 'string'
-          ? adapter.payload.blocks[block].flattenedFields
-          : block.flattenedFields,
-      )
+      // Blocks can share a group or tab name without sharing all of its fields.
+      const remainingPath = pathSegments.slice(index + 1).join('.')
+      for (const entry of field.blocks) {
+        const block = typeof entry === 'string' ? adapter.payload.blocks[entry] : entry
+        const resolved = resolveFieldPath({
+          adapter,
+          fields: block.flattenedFields,
+          locale,
+          parentIsLocalized: isLocalized,
+          path: remainingPath,
+          pathPrefix: resolvedPath,
+        })
+        if (resolved) {
+          return {
+            ...resolved,
+            arrayPositionIndices: [...arrayPositionIndices, ...resolved.arrayPositionIndices],
+          }
+        }
+      }
+      return null
     } else {
       currentFields = []
     }
   }
 
-  if (!currentField || (currentField.type !== 'relationship' && currentField.type !== 'upload')) {
+  if (!currentField) {
     return null
   }
 

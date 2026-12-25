@@ -223,6 +223,7 @@ export function parseParams({
                     adapter,
                     aliasTable,
                     fields,
+                    isBarePolymorphicPresence: presence?.isBare,
                     locale,
                     operator,
                     parentIsLocalized,
@@ -280,6 +281,7 @@ export function parseParams({
                   aliasTable,
                   collectionPath: relationOrPath,
                   fields,
+                  isBarePolymorphicPresence: presence?.isBare,
                   joins,
                   locale,
                   parentIsLocalized,
@@ -768,6 +770,7 @@ function resolvePolymorphicPresence({
 
   // Resolve the full path first in case a group has a field named `value`.
   let relationship = resolveRelationshipPath({ ...args, path })
+  const isBare = Boolean(relationship)
   if (!relationship && path.endsWith('.value')) {
     relationship = resolveRelationshipPath({ ...args, path: path.slice(0, -'.value'.length) })
   }
@@ -785,6 +788,7 @@ function resolvePolymorphicPresence({
       relationship.arrayPositionIndices.length > 0 ||
       (relationship.isLocalized && relationship.locale === 'all'),
     exists,
+    isBare,
     targetCount: relationship.field.relationTo.length,
   }
 }
@@ -813,13 +817,14 @@ function comparesDocumentRows({
   adapter,
   aliasTable,
   fields,
+  isBarePolymorphicPresence,
   locale,
   operator,
   parentIsLocalized,
   relationOrPath,
   tableName,
   val,
-}: NegatedComparisonArgs): boolean {
+}: { isBarePolymorphicPresence?: boolean } & NegatedComparisonArgs): boolean {
   const path = relationOrPath.replace(/__/g, '.')
 
   const pathsByCollection = getLocalizedPaths({
@@ -842,6 +847,7 @@ function comparesDocumentRows({
     aliasTable,
     collectionPath: relationOrPath,
     fields,
+    isBarePolymorphicPresence,
     joins: pathJoins,
     locale,
     parentIsLocalized,
