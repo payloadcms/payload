@@ -4,8 +4,8 @@ export const arTranslations: PluginDefaultTranslationsObject = {
   'plugin-import-export': {
     allLocales: 'جميع اللغات',
     collectionRequired: 'اختر مجموعة لعرض المعاينة',
-    documentsToExport: '{{count}} مستندات للتصدير',
-    documentsToImport: '{{count}} مستندات للاستيراد',
+    documentsToExport: 'عدد المستندات للتصدير: {{count}}',
+    documentsToImport: 'عدد المستندات للاستيراد: {{count}}',
     exportDocumentLabel: 'تصدير {{label}}',
     exportOptions: 'خيارات التصدير',
     'field-collectionSlug-label': 'المجموعة',
@@ -41,7 +41,7 @@ export const arTranslations: PluginDefaultTranslationsObject = {
     'selectionToUse-currentFilters': 'استخدم عوامل التصفية الحالية',
     'selectionToUse-currentSelection': 'استخدم الاختيار الحالي',
     startImport: 'ابدأ الاستيراد',
-    totalDocumentsCount: '{{count}} مستنداً إجمالياً',
+    totalDocumentsCount: 'إجمالي المستندات: {{count}}',
     uploadFileToSeePreview: 'ارفع ملفًا لعرض المعاينة',
   },
 }
