@@ -484,7 +484,7 @@ export const nbTranslations: DefaultTranslationsObject = {
   localization: {
     cannotCopySameLocale: 'Kan ikke kopiere til samme språk',
     copyFrom: 'Kopier fra',
-    copyFromTo: 'Kopiering fra {{fra}} til {{til}}',
+    copyFromTo: 'Kopiering fra {{from}} til {{to}}',
     copyTo: 'Kopier til',
     copyToLocale: 'Kopiere til språk',
     localeToPublish: 'Språk å publisere',
