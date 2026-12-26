@@ -181,13 +181,23 @@ export const getAfterChangeHook =
               filename,
             })
             if (!newKeys.has(storageFilePath)) {
-              await adapter.handleDelete({
-                collection,
-                doc: previousDoc,
-                filename,
-                req,
-                storageFilePath,
-              })
+              try {
+                await adapter.handleDelete({
+                  collection,
+                  doc: previousDoc,
+                  filename,
+                  req,
+                  storageFilePath,
+                })
+              } catch (err: unknown) {
+                // Do not fail the save when cleaning up an old file fails.
+                // The saved document points at the new files, so rolling it
+                // back would make it point at files that may already be gone.
+                req.payload.logger.error(
+                  `Failed to delete old file ${filename} for collection ${collection.slug}:`,
+                )
+                req.payload.logger.error({ err })
+              }
             }
           })
 
