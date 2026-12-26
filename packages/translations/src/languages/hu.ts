@@ -374,7 +374,7 @@ export const huTranslations: DefaultTranslationsObject = {
     moveDown: 'Mozgatás lefelé',
     moveUp: 'Mozgatás felfelé',
     moving: 'Költözés',
-    movingCount: '{{Count}} {{label}} mozgatása',
+    movingCount: '{{count}} {{label}} mozgatása',
     newLabel: 'Új {{label}}',
     newPassword: 'Új jelszó',
     next: 'Következő',

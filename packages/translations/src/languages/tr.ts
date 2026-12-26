@@ -551,7 +551,7 @@ export const trTranslations: DefaultTranslationsObject = {
     fieldHasNo: 'Bu alanda {{label}} girili değil.',
     greaterThanMax: '{{value}} izin verilen maksimum {{label}} değerinden daha büyük.',
     invalidBlock: '"Blok "{{block}}" izin verilmiyor.',
-    invalidBlocks: 'Bu alan, artık izin verilmeyen blokları içerir: {{bloklar}}.',
+    invalidBlocks: 'Bu alan, artık izin verilmeyen blokları içerir: {{blocks}}.',
     invalidInput: 'Bu alanda geçersiz bir giriş mevcut.',
     invalidSelection: 'Bu alanda geçersiz bir seçim mevcut.',
     invalidSelections: "'Bu alan şu geçersiz seçimlere sahip:'",

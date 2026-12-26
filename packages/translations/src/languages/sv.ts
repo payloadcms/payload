@@ -212,7 +212,7 @@ export const svTranslations: DefaultTranslationsObject = {
     itemHasBeenMoved: '{{title}} har flyttats till {{folderName}}',
     itemHasBeenMovedToRoot: '{{title}} har flyttats till rotmappen',
     itemsMovedToFolder: '{{title}} flyttad till {{folderName}}',
-    itemsMovedToRoot: '{{titel}} flyttades till rotmappen',
+    itemsMovedToRoot: '{{title}} flyttades till rotmappen',
     moveFolder: 'Flytta mapp',
     moveItemsToFolderConfirmation:
       'Du är på väg att flytta <1>{{count}} {{label}}</1> till <2>{{toFolder}}</2>. Är du säker?',

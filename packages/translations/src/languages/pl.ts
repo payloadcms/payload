@@ -608,7 +608,7 @@ export const plTranslations: DefaultTranslationsObject = {
     noFurtherVersionsFound: 'Nie znaleziono dalszych wersji',
     noLabelGroup: 'Nienazwana grupa',
     noRowsFound: 'Nie znaleziono {{label}}',
-    noRowsSelected: 'Nie wybrano {{etykieta}}',
+    noRowsSelected: 'Nie wybrano {{label}}',
     preview: 'Podgląd',
     previouslyDraft: 'Poprzednio Szkic',
     previouslyPublished: 'Wcześniej opublikowane',

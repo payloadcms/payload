@@ -616,7 +616,7 @@ export const itTranslations: DefaultTranslationsObject = {
     noFurtherVersionsFound: 'Non sono state trovate ulteriori versioni',
     noLabelGroup: 'Gruppo Senza Nome',
     noRowsFound: 'Nessun {{label}} trovato',
-    noRowsSelected: 'Nessuna {{etichetta}} selezionata',
+    noRowsSelected: 'Nessuna {{label}} selezionata',
     preview: 'Anteprima',
     previouslyDraft: 'Precedentemente una Bozza',
     previouslyPublished: 'Precedentemente Pubblicato',

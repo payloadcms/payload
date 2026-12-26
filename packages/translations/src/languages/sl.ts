@@ -425,7 +425,7 @@ export const slTranslations: DefaultTranslationsObject = {
     save: 'Shrani',
     saveChanges: 'Shrani Spremembe',
     saving: 'Shranjevanje...',
-    schedulePublishFor: 'Načrtujte objavo za {{naslov}}',
+    schedulePublishFor: 'Načrtujte objavo za {{title}}',
     searchBy: 'Išči po {{label}}',
     select: 'Izberi',
     selectAll: 'Izberi vse {{count}} {{label}}',
