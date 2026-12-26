@@ -99,4 +99,42 @@ describe('upload replacement cleanup', () => {
       { filename: 'thumb.png', storageFilePath: 'media/invoices/old-key/thumb.png' },
     ])
   })
+
+  it('should log old file deletion errors without failing the update', async () => {
+    const failure = new Error('delete failed')
+    const handleDelete = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(failure)
+    const logger = { error: vi.fn() }
+    const hook = getAfterChangeHook({
+      adapter: { handleUpload: vi.fn(), handleDelete } as never,
+      collection: { slug: 'media' } as never,
+      collectionPrefix: 'media',
+    })
+
+    await hook({
+      doc: {
+        id: 1,
+        filename: 'file.png',
+        mimeType: 'image/png',
+        sizes: { thumbnail: { filename: 'thumb.png' } },
+        prefix: 'media',
+      },
+      previousDoc: {
+        id: 1,
+        filename: 'old.png',
+        mimeType: 'image/png',
+        sizes: { thumbnail: { filename: 'old-thumb.png' } },
+        prefix: 'media',
+      },
+      operation: 'update',
+      req: {
+        context: {},
+        file: { data: Buffer.from('file'), size: 4 },
+        payload: { logger },
+      },
+    } as never)
+
+    expect(handleDelete).toHaveBeenCalledTimes(2)
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('Failed to delete old file'))
+    expect(logger.error).toHaveBeenCalledWith({ err: failure })
+  })
 })
