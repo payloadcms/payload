@@ -193,6 +193,97 @@ describe('Polymorphic join collection access', () => {
           })
         })
 
+        for (const [name, access, expectedTitles] of [
+          ['an empty OR branch', { or: [{}, { title: { equals: 'Allowed' } }] }, ['Allowed']],
+          [
+            'an OR branch without operators',
+            { or: [{ title: {} }, { title: { equals: 'Allowed' } }] },
+            ['Allowed'],
+          ],
+          ['an empty OR group', { or: [] }, ['Allowed', 'Other']],
+          [
+            'an empty OR group next to a filter',
+            { or: [], title: { equals: 'Allowed' } },
+            ['Allowed'],
+          ],
+        ] satisfies [string, Where, string[]][]) {
+          it(`should ignore ${name} in read access`, async () => {
+            const {
+              docs: [user],
+            } = await payload.find({ collection: 'users', overrideAccess: true })
+            const parent = await payload.create({
+              collection: accessJoinParentsSlug,
+              data: {},
+              overrideAccess: true,
+            })
+
+            for (const title of ['Allowed', 'Other']) {
+              await payload.create({
+                collection: accessJoinArticlesSlug,
+                data: { parent: parent.id, title },
+                overrideAccess: true,
+              })
+            }
+
+            const articleAccess = payload.collections[accessJoinArticlesSlug].config.access
+            const noteAccess = payload.collections[accessJoinNotesSlug].config.access
+            const originalArticleRead = articleAccess.read
+            const originalNoteRead = noteAccess.read
+
+            articleAccess.read = () => access
+            noteAccess.read = () => false
+
+            try {
+              const result = await payload.findByID({
+                id: parent.id,
+                collection: accessJoinParentsSlug,
+                depth: 1,
+                joins: { children: { count: true, sort: 'title' } },
+                overrideAccess: false,
+                user,
+              })
+
+              expect(result.children.docs.map(({ value }) => value.title)).toEqual(expectedTitles)
+              expect(result.children.totalDocs).toBe(expectedTitles.length)
+            } finally {
+              articleAccess.read = originalArticleRead
+              noteAccess.read = originalNoteRead
+            }
+          })
+        }
+
+        for (const [exists, expectedCount] of [
+          [true, 1],
+          ['true', 1],
+          [false, 0],
+          ['false', 0],
+        ] as const) {
+          it(`should filter relationTo with exists ${typeof exists} ${exists}`, async () => {
+            const parent = await payload.create({
+              collection: accessJoinParentsSlug,
+              data: {},
+              overrideAccess: true,
+            })
+
+            await payload.create({
+              collection: accessJoinArticlesSlug,
+              data: { parent: parent.id, title: 'Article' },
+              overrideAccess: true,
+            })
+
+            const result = await payload.findByID({
+              id: parent.id,
+              collection: accessJoinParentsSlug,
+              depth: 0,
+              joins: { children: { count: true, where: { relationTo: { exists } } } },
+              overrideAccess: true,
+            })
+
+            expect(result.children.docs).toHaveLength(expectedCount)
+            expect(result.children.totalDocs).toBe(expectedCount)
+          })
+        }
+
         it('should keep pagination metadata unchanged when unreadable documents are added', async () => {
           const {
             docs: [user],

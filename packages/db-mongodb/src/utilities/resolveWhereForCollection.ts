@@ -6,6 +6,7 @@ import { createArrayFromCommaDelineated, QueryError } from 'payload'
 type ResolvedCollectionCondition =
   | { matches: 'all-documents' }
   | { matches: 'documents-matching-where'; where: Where }
+  | { matches: 'no-condition' }
   | { matches: 'no-documents' }
 
 export function resolveWhereForCollection({
@@ -39,6 +40,11 @@ export function resolveWhereForCollection({
           operator,
         }),
       )
+      continue
+    }
+
+    // A path without operators adds no condition, as in the query builder.
+    if (value && typeof value === 'object' && Object.keys(value).length === 0) {
       continue
     }
 
@@ -90,17 +96,24 @@ function combineConditions({
   conditions: ResolvedCollectionCondition[]
   operator: 'and' | 'or'
 }): ResolvedCollectionCondition {
+  // Skip empty filters and groups, as in the query builder. An empty OR branch must not match everything.
+  const activeConditions = conditions.filter(({ matches }) => matches !== 'no-condition')
+
+  if (activeConditions.length === 0) {
+    return { matches: 'no-condition' }
+  }
+
   if (operator === 'and') {
     // One impossible condition makes the entire AND impossible.
-    if (conditions.some(({ matches }) => matches === 'no-documents')) {
+    if (activeConditions.some(({ matches }) => matches === 'no-documents')) {
       return { matches: 'no-documents' }
     }
-  } else if (conditions.some(({ matches }) => matches === 'all-documents')) {
+  } else if (activeConditions.some(({ matches }) => matches === 'all-documents')) {
     // One satisfied condition makes the entire OR satisfied.
     return { matches: 'all-documents' }
   }
 
-  const filters = conditions
+  const filters = activeConditions
     .filter((condition) => condition.matches === 'documents-matching-where')
     .map((condition) => condition.where)
 
@@ -133,6 +146,9 @@ function matchesCollectionConstraint({
     switch (operator) {
       case 'equals':
         return value === collectionSlug
+      case 'exists':
+        // Every joined document has a collection, and REST sends booleans as strings.
+        return value === true || value === 'true'
       case 'in':
         return includesCollection({ collectionSlug, constraint: value })
       case 'not_equals':
