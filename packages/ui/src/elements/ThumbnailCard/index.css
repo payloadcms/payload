@@ -25,6 +25,10 @@
     text-align: center;
   }
 
+  .thumbnail-card--align-label-left .thumbnail-card__label {
+    text-align: left;
+  }
+
   .thumbnail-card__thumbnail {
     display: flex;
     align-items: center;
