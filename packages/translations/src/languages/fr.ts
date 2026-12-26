@@ -520,7 +520,7 @@ export const frTranslations: DefaultTranslationsObject = {
     save: 'Sauvegarder',
     saveChanges: 'Enregistrer les modifications',
     saving: 'Sauvegarde en cours...',
-    schedulePublishFor: 'Programmer la publication pour {{titre}}',
+    schedulePublishFor: 'Programmer la publication pour {{title}}',
     searchAutomatically: 'Les résultats se mettent à jour automatiquement pendant la saisie.',
     searchBy: 'Rechercher par {{label}}',
     searchCleared: 'Recherche effacée.',

@@ -506,7 +506,7 @@ export const slTranslations: DefaultTranslationsObject = {
     save: 'Shrani',
     saveChanges: 'Shrani Spremembe',
     saving: 'Shranjevanje...',
-    schedulePublishFor: 'Načrtujte objavo za {{naslov}}',
+    schedulePublishFor: 'Načrtujte objavo za {{title}}',
     searchAutomatically: 'Rezultati se med tipkanjem samodejno posodabljajo.',
     searchBy: 'Išči po {{label}}',
     searchCleared: 'Iskanje je počiščeno.',
