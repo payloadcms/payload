@@ -2883,8 +2883,17 @@ describe('Joins Field', () => {
       )
     })
 
-    it('should not match flattened field names from another joined collection', async () => {
+    it('should scope nested field access to its joined collection', async () => {
       const { allowedChild, parent } = await createConstrainedJoinDocuments()
+
+      await payload.create({
+        collection: accessJoinArticlesSlug,
+        data: {
+          parent: parent.id,
+          title: 'Unavailable article',
+          details: { status: 'unavailable' },
+        },
+      })
 
       const result = await payload.findByID({
         id: parent.id,
@@ -2900,13 +2909,25 @@ describe('Joins Field', () => {
         user,
       })
 
-      expect(result.children.docs).toHaveLength(1)
-      expect(result.children.docs[0]?.value.id).toBe(allowedChild.id)
-      expect(result.children.totalDocs).toBe(1)
+      expect(result.children.docs).toHaveLength(4)
+      expect(
+        result.children.docs.filter(({ relationTo }) => relationTo === accessJoinArticlesSlug),
+      ).toEqual([
+        expect.objectContaining({ value: expect.objectContaining({ id: allowedChild.id }) }),
+      ])
+      expect(
+        result.children.docs.filter(({ relationTo }) => relationTo === accessJoinNotesSlug),
+      ).toHaveLength(3)
+      expect(result.children.totalDocs).toBe(4)
     })
 
-    it('should not match nested fields to top-level paths from another joined collection', async () => {
+    it('should scope top-level field access to its joined collection', async () => {
       const { parent } = await createConstrainedJoinDocuments()
+
+      await payload.create({
+        collection: accessJoinNotesSlug,
+        data: { parent: parent.id, title: 'Unavailable note', details_status: 'unavailable' },
+      })
 
       const result = await payload.findByID({
         id: parent.id,
@@ -2922,11 +2943,14 @@ describe('Joins Field', () => {
         user,
       })
 
-      expect(result.children.docs).toHaveLength(3)
+      expect(result.children.docs).toHaveLength(4)
       expect(
-        result.children.docs.every(({ relationTo }) => relationTo === accessJoinNotesSlug),
-      ).toBe(true)
-      expect(result.children.totalDocs).toBe(3)
+        result.children.docs.filter(({ relationTo }) => relationTo === accessJoinNotesSlug),
+      ).toHaveLength(3)
+      expect(
+        result.children.docs.filter(({ relationTo }) => relationTo === accessJoinArticlesSlug),
+      ).toHaveLength(1)
+      expect(result.children.totalDocs).toBe(4)
     })
 
     it('should reject distinct schema paths that share a flattened field name', async () => {

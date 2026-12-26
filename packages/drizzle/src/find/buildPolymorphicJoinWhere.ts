@@ -250,7 +250,9 @@ const resolveWherePath = ({
   if (schemaPath === 'relationTo') {
     return {
       type: 'scalar',
-      column: sql`${collection}` as unknown as Column,
+      column: (adapter.name === 'postgres'
+        ? sql`cast(${collection} as text)`
+        : sql`${collection}`) as unknown as Column,
       pathPlan,
       queryValueContext: {
         type: 'scalar',

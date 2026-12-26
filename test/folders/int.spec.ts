@@ -41,6 +41,45 @@ describe('folders', () => {
     })
   })
 
+  it('should list readable documents when another folder collection denies read access', async () => {
+    const {
+      docs: [user],
+    } = await payload.find({ collection: 'users' })
+    const folder = await payload.create({
+      collection: 'payload-folders',
+      data: { name: 'Mixed folder' },
+    })
+    const post = await payload.create({
+      collection: 'posts',
+      data: { folder: folder.id, title: 'Readable post' },
+    })
+    await payload.create({
+      collection: 'drafts',
+      data: { folder: folder.id, title: 'Unreadable draft' },
+    })
+
+    const draftsAccess = payload.collections.drafts.config.access
+    const originalRead = draftsAccess.read
+    draftsAccess.read = () => false
+
+    try {
+      const result = await payload.findByID({
+        id: folder.id,
+        collection: 'payload-folders',
+        depth: 0,
+        joins: { documentsAndFolders: { limit: 10 } },
+        overrideAccess: false,
+        user,
+      })
+
+      expect(
+        result.documentsAndFolders?.docs?.map(({ relationTo, value }) => ({ relationTo, value })),
+      ).toEqual([{ relationTo: 'posts', value: post.id }])
+    } finally {
+      draftsAccess.read = originalRead
+    }
+  })
+
   describe('nested folder population with depth', () => {
     it('should populate all nested subfolders for multiple root folders when queried with depth', async () => {
       const ROOT_FOLDER_COUNT = 8
