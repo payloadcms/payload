@@ -33,7 +33,7 @@ import {
 } from 'payload'
 import { assert } from 'ts-essentials'
 import { fileURLToPath } from 'url'
-import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi, it as vitestIt } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 import type { Global2, Post } from './payload-types.js'
@@ -2883,6 +2883,40 @@ describe('database', () => {
             }),
           ).rejects.toThrow('Not Found')
         })
+
+        vitestIt.each([
+          { action: 'commit', expectedCount: 2, finish: commitTransaction },
+          { action: 'roll back', expectedCount: 0, finish: killTransaction },
+        ])(
+          'should let the caller $action writes around a caught read error',
+          async ({ expectedCount, finish }) => {
+            const missing = await payload.create({ collection, data: { title } })
+            await payload.delete({ id: missing.id, collection })
+
+            const req = { payload, user } as unknown as PayloadRequest
+            await initTransaction(req)
+            const transactionID = req.transactionID
+
+            const first = await payload.create({ collection, data: { title }, req })
+
+            // A hook may tolerate a missing relationship. Both writes must still
+            // belong to the caller, including the one after the failed lookup.
+            await expect(payload.findByID({ id: missing.id, collection, req })).rejects.toThrow(
+              'Not Found',
+            )
+
+            const idAfterRead = req.transactionID
+            const second = await payload.create({ collection, data: { title }, req })
+            await finish(req)
+
+            const where = { id: { in: [first.id, second.id] } }
+            const { totalDocs } = await payload.count({ collection, where })
+            await payload.delete({ collection, where })
+
+            expect(idAfterRead).toBe(transactionID)
+            expect(totalDocs).toBe(expectedCount)
+          },
+        )
       }
 
       it(

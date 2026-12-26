@@ -12,7 +12,6 @@ import { validateSortQuery } from '../../database/queryValidation/validateSortQu
 import { NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { hasVersionsEnabled } from '../../utilities/getVersionsConfig.js'
-import { killTransaction } from '../../utilities/killTransaction.js'
 import { sanitizeInternalFields } from '../../utilities/sanitizeInternalFields.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
 import { buildVersionGlobalFields } from '../../versions/buildGlobalFields.js'
@@ -59,138 +58,133 @@ export const findVersionsOperation = async <T extends TypeWithVersion<T>>(
 
   const versionFields = buildVersionGlobalFields(payload.config, globalConfig, true)
 
-  try {
-    // /////////////////////////////////////
-    // Access
-    // /////////////////////////////////////
+  // /////////////////////////////////////
+  // Access
+  // /////////////////////////////////////
 
-    const accessResults = !overrideAccess
-      ? await executeAccess({ req }, globalConfig.access.readVersions)
-      : true
+  const accessResults = !overrideAccess
+    ? await executeAccess({ req }, globalConfig.access.readVersions)
+    : true
 
-    await validateQueryPaths({
-      globalConfig,
-      overrideAccess: overrideAccess!,
-      req,
-      versionFields,
-      where: where!,
-    })
+  await validateQueryPaths({
+    globalConfig,
+    overrideAccess: overrideAccess!,
+    req,
+    versionFields,
+    where: where!,
+  })
 
-    await validateSortQuery({
-      globalConfig,
-      overrideAccess: overrideAccess!,
-      req,
-      sort,
-      versionFields,
-    })
+  await validateSortQuery({
+    globalConfig,
+    overrideAccess: overrideAccess!,
+    req,
+    sort,
+    versionFields,
+  })
 
-    const fullWhere = combineQueries(where!, accessResults)
+  const fullWhere = combineQueries(where!, accessResults)
 
-    const select = sanitizeSelect({
-      fields: buildVersionGlobalFields(payload.config, globalConfig, true),
-      forceSelect: getQueryDraftsSelect({ select: globalConfig.forceSelect }),
-      select: incomingSelect,
-      versions: true,
-    })
+  const select = sanitizeSelect({
+    fields: buildVersionGlobalFields(payload.config, globalConfig, true),
+    forceSelect: getQueryDraftsSelect({ select: globalConfig.forceSelect }),
+    select: incomingSelect,
+    versions: true,
+  })
 
-    // /////////////////////////////////////
-    // Find
-    // /////////////////////////////////////
+  // /////////////////////////////////////
+  // Find
+  // /////////////////////////////////////
 
-    const usePagination = pagination && limit !== 0
-    const sanitizedLimit = limit ?? (usePagination ? 10 : 0)
-    const sanitizedPage = page || 1
+  const usePagination = pagination && limit !== 0
+  const sanitizedLimit = limit ?? (usePagination ? 10 : 0)
+  const sanitizedPage = page || 1
 
-    const paginatedDocs = await payload.db.findGlobalVersions<T>({
-      global: globalConfig.slug,
-      limit: sanitizedLimit,
-      locale: locale!,
-      page: sanitizedPage,
-      pagination,
-      req,
-      select,
-      sort,
-      where: fullWhere,
-    })
+  const paginatedDocs = await payload.db.findGlobalVersions<T>({
+    global: globalConfig.slug,
+    limit: sanitizedLimit,
+    locale: locale!,
+    page: sanitizedPage,
+    pagination,
+    req,
+    select,
+    sort,
+    where: fullWhere,
+  })
 
-    // /////////////////////////////////////
-    // afterRead - Fields
-    // /////////////////////////////////////
+  // /////////////////////////////////////
+  // afterRead - Fields
+  // /////////////////////////////////////
 
-    let result = {
-      ...paginatedDocs,
-      docs: await Promise.all(
-        paginatedDocs.docs.map(async (data) => {
-          if (!data.version) {
-            // Fallback if not selected
-            ;(data as any).version = {}
-          }
-          return {
-            ...data,
-            version: await afterRead<T>({
-              collection: null,
+  let result = {
+    ...paginatedDocs,
+    docs: await Promise.all(
+      paginatedDocs.docs.map(async (data) => {
+        if (!data.version) {
+          // Fallback if not selected
+          ;(data as any).version = {}
+        }
+        return {
+          ...data,
+          version: await afterRead<T>({
+            collection: null,
+            context: req.context,
+            depth: depth!,
+            doc: {
+              ...data.version,
+              // Patch globalType onto version doc
+              globalType: globalConfig.slug,
+            },
+            draft: undefined!,
+            fallbackLocale: fallbackLocale!,
+            findMany: true,
+            global: globalConfig,
+            locale: locale!,
+            overrideAccess: overrideAccess!,
+            populate,
+            req,
+            select,
+            showHiddenFields: showHiddenFields!,
+          }),
+        }
+      }),
+    ),
+  } as PaginatedDocs<T>
+
+  // /////////////////////////////////////
+  // afterRead - Global
+  // /////////////////////////////////////
+
+  if (globalConfig.hooks?.afterRead?.length) {
+    result.docs = await Promise.all(
+      result.docs.map(async (doc) => {
+        const docRef = doc
+
+        for (const hook of globalConfig.hooks.afterRead) {
+          docRef.version =
+            (await hook({
               context: req.context,
-              depth: depth!,
-              doc: {
-                ...data.version,
-                // Patch globalType onto version doc
-                globalType: globalConfig.slug,
-              },
-              draft: undefined!,
-              fallbackLocale: fallbackLocale!,
+              doc: doc.version,
               findMany: true,
               global: globalConfig,
-              locale: locale!,
-              overrideAccess: overrideAccess!,
-              populate,
+              overrideAccess,
+              query: fullWhere,
               req,
-              select,
-              showHiddenFields: showHiddenFields!,
-            }),
-          }
-        }),
-      ),
-    } as PaginatedDocs<T>
+            })) || doc.version
+        }
 
-    // /////////////////////////////////////
-    // afterRead - Global
-    // /////////////////////////////////////
-
-    if (globalConfig.hooks?.afterRead?.length) {
-      result.docs = await Promise.all(
-        result.docs.map(async (doc) => {
-          const docRef = doc
-
-          for (const hook of globalConfig.hooks.afterRead) {
-            docRef.version =
-              (await hook({
-                context: req.context,
-                doc: doc.version,
-                findMany: true,
-                global: globalConfig,
-                overrideAccess,
-                query: fullWhere,
-                req,
-              })) || doc.version
-          }
-
-          return docRef
-        }),
-      )
-    }
-
-    // /////////////////////////////////////
-    // Return results
-    // /////////////////////////////////////
-
-    result = {
-      ...result,
-      docs: result.docs.map((doc) => sanitizeInternalFields<T>(doc)),
-    }
-
-    return result
-  } catch (error: unknown) {
-    await killTransaction(req)
-    throw error
+        return docRef
+      }),
+    )
   }
+
+  // /////////////////////////////////////
+  // Return results
+  // /////////////////////////////////////
+
+  result = {
+    ...result,
+    docs: result.docs.map((doc) => sanitizeInternalFields<T>(doc)),
+  }
+
+  return result
 }
