@@ -71,7 +71,7 @@
     inset: 0;
     color: transparent;
     cursor: pointer;
-    text-align: left;
+    text-align: start;
     outline: none;
     border-radius: var(--button-radius);
 
