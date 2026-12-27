@@ -1,3 +1,4 @@
+import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import type { CollectionSlug } from 'payload'
 
 import { slugifyHandler } from '@payloadcms/ui/utilities/slugify'
@@ -70,6 +71,38 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       created.push(doc.id)
       expect(doc.slug).toBe('hello-world')
     })
+
+    test.options(
+      'should save on a single postgres connection',
+      { db: (adapter) => adapter === 'postgres' },
+      async ({ payload }) => {
+        const { pool } = payload.db as unknown as PostgresAdapter
+        const { connectionTimeoutMillis, max } = pool.options
+
+        try {
+          while (pool.idleCount > 0) {
+            const client = await pool.connect()
+            client.release(true)
+          }
+
+          // Leave one connection for the save, so a query outside its transaction times out.
+          pool.options.max = pool.totalCount + 1
+          pool.options.connectionTimeoutMillis = 2000
+
+          const doc = await payload.create({
+            collection: 'slug-fields',
+            data: { customSlugify: '', slug: '', title: 'My First Post' },
+            overrideAccess: true,
+          })
+          created.push(doc.id)
+
+          expect(doc.slug).toBe('my-first-post')
+        } finally {
+          pool.options.connectionTimeoutMillis = connectionTimeoutMillis
+          pool.options.max = max
+        }
+      },
+    )
 
     test('should freeze a diverged slug on update', async ({ payload }) => {
       const doc = await payload.create({
