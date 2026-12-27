@@ -2536,7 +2536,7 @@ The `disableBulkEdit`, `disableGroupBy`, `disableListColumn`, and `disableListFi
   }
 ```
 
-Run `npx @payloadcms/codemod --transform migrate-disabled-fields` to migrate automatically. It only rewrites `admin` objects written inline in the field, so update shared ones (`admin: sharedAdmin`) manually.
+Run `npx @payloadcms/codemod --transform migrate-disabled-fields` to migrate automatically. It only rewrites `admin` objects written inline in the field, so update shared ones (`admin: sharedAdmin`) manually. If an inline `admin` spreads a shared object (`...sharedAdmin`), check that the new `disabled` doesn't override the shared one.
 
 UI fields are still excluded from bulk edit by default. If you opted one in with `disableBulkEdit: false`, set `bulkEdit: false` in its `admin.disabled` manually, because the codemod drops `false` values.
 
