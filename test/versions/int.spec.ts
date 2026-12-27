@@ -1707,7 +1707,7 @@ describe('Versions', () => {
         })
       })
 
-      it('should not create a new version when unpublishing a collection document', async () => {
+      it('should add a draft version and keep the published version when unpublishing a collection document', async () => {
         const doc = await payload.create({
           collection: draftCollectionSlug,
           data: {
@@ -1736,14 +1736,69 @@ describe('Versions', () => {
 
         const afterVersions = await payload.findVersions({
           collection: draftCollectionSlug,
+          sort: '-createdAt',
           where: { parent: { equals: doc.id } },
         })
 
-        expect(afterVersions.docs).toHaveLength(1)
+        expect(afterVersions.docs).toHaveLength(2)
         expect(afterVersions.docs[0].version._status).toBe('draft')
+        expect(afterVersions.docs[1].version._status).toBe('published')
       })
 
-      it('should not create a new version when unpublishing a global', async () => {
+      it('should update a pending draft in place when unpublishing a collection document', async () => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: {
+            _status: 'published',
+            description: 'test',
+            title: 'unpublish pending draft test',
+          },
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: {
+            _status: 'draft',
+            title: 'pending draft test',
+          },
+          draft: true,
+        })
+
+        const beforeVersions = await payload.findVersions({
+          collection: draftCollectionSlug,
+          sort: '-createdAt',
+          where: { parent: { equals: doc.id } },
+        })
+
+        expect(beforeVersions.docs).toHaveLength(2)
+        expect(beforeVersions.docs[0].version._status).toBe('draft')
+        expect(beforeVersions.docs[1].version._status).toBe('published')
+
+        const pendingDraftID = beforeVersions.docs[0].id
+
+        const unpublished = await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { _status: 'draft' },
+          unpublishAllLocales: true,
+        })
+
+        expect(unpublished._status).toBe('draft')
+
+        const afterVersions = await payload.findVersions({
+          collection: draftCollectionSlug,
+          sort: '-createdAt',
+          where: { parent: { equals: doc.id } },
+        })
+
+        expect(afterVersions.docs).toHaveLength(2)
+        expect(afterVersions.docs[0].id).toBe(pendingDraftID)
+        expect(afterVersions.docs[0].version._status).toBe('draft')
+        expect(afterVersions.docs[1].version._status).toBe('published')
+      })
+
+      it('should add a draft version and keep the published version when unpublishing a global', async () => {
         await payload.updateGlobal({
           slug: draftGlobalSlug,
           data: { _status: 'published', title: 'unpublish global test' },
@@ -1763,10 +1818,12 @@ describe('Versions', () => {
 
         const afterVersions = await payload.findGlobalVersions({
           slug: draftGlobalSlug,
+          sort: '-createdAt',
         })
 
-        expect(afterVersions.docs).toHaveLength(initialCount)
+        expect(afterVersions.docs).toHaveLength(initialCount + 1)
         expect(afterVersions.docs[0].version._status).toBe('draft')
+        expect(afterVersions.docs[1].version._status).toBe('published')
 
         await cleanupGlobal({ payload, globalSlug: draftGlobalSlug })
       })

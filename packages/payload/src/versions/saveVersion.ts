@@ -78,7 +78,11 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
         now,
         payload,
         req,
-        shouldUpdate: autosave ? (v) => 'autosave' in v && v.autosave === true : undefined,
+        shouldUpdate: autosave
+          ? (v) => 'autosave' in v && v.autosave === true
+          : unpublish
+            ? (v) => v.version?._status !== 'published'
+            : undefined,
         versionData,
       })
     }
