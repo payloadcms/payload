@@ -19,6 +19,9 @@ export const countVersions = async (args: {
 }): Promise<number> => {
   const { collectionSlug, globalSlug, parentID, req } = args
 
+  // Count on the save's own connection. Passing all of `req` would replace its `context` during the save.
+  const transactionReq = { transactionID: await req.transactionID }
+
   let countFn
 
   const where: Where = {
@@ -31,6 +34,7 @@ export const countVersions = async (args: {
     countFn = () =>
       req.payload.countVersions({
         collection: collectionSlug,
+        req: transactionReq,
         where,
       })
   }
@@ -39,6 +43,7 @@ export const countVersions = async (args: {
     countFn = () =>
       req.payload.countGlobalVersions({
         global: globalSlug,
+        req: transactionReq,
         where,
       })
   }
