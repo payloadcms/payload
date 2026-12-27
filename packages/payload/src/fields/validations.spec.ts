@@ -2,6 +2,7 @@ import type { SelectField, ValidateOptions } from './config/types.js'
 
 import {
   blocks,
+  email,
   number,
   password,
   point,
@@ -36,6 +37,50 @@ let options: ValidateOptions<any, any, any, any> = {
 }
 
 describe('Field Validations', () => {
+  describe('email', () => {
+    describe('additional email fields in a collection with optional identifiers', () => {
+      const collection = {
+        slug: 'users',
+        auth: {
+          loginWithUsername: { allowEmailLogin: true, requireEmail: false, requireUsername: false },
+        },
+      }
+
+      it.each([
+        {
+          scenario: 'a sibling field when the user has only an email',
+          data: { email: 'user@example.com' },
+          siblingData: { email: 'user@example.com' },
+        },
+        {
+          scenario: 'a field in a group when the user has an email',
+          data: { contact: {}, email: 'user@example.com' },
+          siblingData: {},
+        },
+        {
+          scenario: 'a field in a group when the user has a username',
+          data: { contact: {}, username: 'example' },
+          siblingData: {},
+        },
+      ])('should allow an empty optional value for $scenario', ({ data, siblingData }) => {
+        expect(
+          email('', {
+            ...options,
+            name: 'billingEmail',
+            collectionSlug: collection.slug,
+            data,
+            req: {
+              ...options.req,
+              payload: { ...options.req.payload, collections: { users: { config: collection } } },
+            },
+            required: false,
+            siblingData,
+          }),
+        ).toBe(true)
+      })
+    })
+  })
+
   describe('text', () => {
     it('should validate', () => {
       const val = 'test'

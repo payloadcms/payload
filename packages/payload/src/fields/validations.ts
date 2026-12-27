@@ -166,6 +166,7 @@ export const email: EmailFieldValidation = (
   value,
   {
     collectionSlug,
+    data,
     req: {
       payload: { collections, config },
       t,
@@ -184,7 +185,10 @@ export const email: EmailFieldValidation = (
       !collection.auth.loginWithUsername?.requireUsername &&
       !collection.auth.loginWithUsername?.requireEmail
     ) {
-      if (!value && !siblingData?.username) {
+      // The identifiers are top-level fields. Other email fields in the collection stay optional.
+      const identifiers = data as { email?: string; username?: string } | undefined
+
+      if (!value && !siblingData?.username && !identifiers?.username && !identifiers?.email) {
         return t('validation:required')
       }
     }
