@@ -3,7 +3,7 @@ import type { Payload } from 'payload'
 
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { afterAll, beforeAll, expect } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect } from 'vitest'
 
 import { describe, it } from '../__helpers/int/vitest.js'
 import { initPayloadInt } from '../__helpers/shared/initPayloadInt.js'
@@ -13,10 +13,17 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 describe('Slug field transactions', { db: (adapter) => adapter === 'postgres' }, () => {
   let payload: Payload
+  let id: number | string | undefined
 
   beforeAll(async () => {
     process.env.SEED_IN_CONFIG_ONINIT = 'false'
     ;({ payload } = await initPayloadInt(dirname))
+  })
+
+  afterEach(async () => {
+    if (id) {
+      await payload.delete({ id, collection: slugFieldAutosaveSlug })
+    }
   })
 
   afterAll(async () => {
@@ -29,6 +36,7 @@ describe('Slug field transactions', { db: (adapter) => adapter === 'postgres' },
       data: {},
       draft: true,
     })
+    id = doc.id
 
     const { pool } = payload.db as unknown as PostgresAdapter
 
