@@ -31,6 +31,36 @@ describe('defineTool input inference', () => {
       return { content: [] }
     })
   })
+
+  test('output schema does not change input inference', () => {
+    defineTool({
+      description: 'x',
+      input: z.object({ id: z.string() }),
+      output: z.object({ total: z.number() }),
+    }).handler(({ input }) => {
+      expect(input).type.toBe<IdSchemaInput>()
+      return {
+        content: [],
+        structuredContent: { total: 1 },
+      }
+    })
+  })
+
+  test('output accepts raw JSON Schema', () => {
+    defineTool({
+      description: 'x',
+      output: {
+        type: 'object',
+        properties: {
+          total: { type: 'number' },
+        },
+        required: ['total'],
+      },
+    }).handler(() => ({
+      content: [],
+      structuredContent: { total: 1 },
+    }))
+  })
 })
 
 describe('defineCollectionTool input inference', () => {
@@ -39,9 +69,9 @@ describe('defineCollectionTool input inference', () => {
       annotations: { destructiveHint: false },
       description: 'x',
       input: z.object({ id: z.string() }),
-    }).handler(({ input, collectionSlug }) => {
+    }).handler(({ input, slug }) => {
       expect(input).type.toBe<IdSchemaInput>()
-      expect(collectionSlug).type.toBe<CollectionSlug>()
+      expect(slug).type.toBe<CollectionSlug>()
       return { content: [] }
     })
   })
@@ -62,9 +92,9 @@ describe('defineGlobalTool input inference', () => {
       annotations: { idempotentHint: true },
       description: 'x',
       input: z.object({ id: z.string() }),
-    }).handler(({ input, globalSlug }) => {
+    }).handler(({ input, slug }) => {
       expect(input).type.toBe<IdSchemaInput>()
-      expect(globalSlug).type.toBe<GlobalSlug>()
+      expect(slug).type.toBe<GlobalSlug>()
       return { content: [] }
     })
   })

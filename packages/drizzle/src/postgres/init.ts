@@ -4,7 +4,10 @@ import type { BasePostgresAdapter } from './types.js'
 
 import { buildDrizzleRelations } from '../schema/buildDrizzleRelations.js'
 import { buildRawSchema } from '../schema/buildRawSchema.js'
+import { checkTruncatedIdentifiers } from '../utilities/checkTruncatedIdentifiers.js'
 import { executeSchemaHooks } from '../utilities/executeSchemaHooks.js'
+import { warnRenamedSubTables } from '../utilities/warnRenamedSubTables.js'
+import { warnSharedTableNames } from '../utilities/warnSharedTableNames.js'
 import { buildDrizzleTable } from './schema/buildDrizzleTable.js'
 import { setColumnID } from './schema/setColumnID.js'
 
@@ -17,7 +20,15 @@ export const init: Init = async function init(this: BasePostgresAdapter) {
     setColumnID,
   })
 
+  if (process.env.NODE_ENV !== 'production') {
+    warnRenamedSubTables({ adapter: this })
+    warnSharedTableNames({ adapter: this })
+  }
+
   await executeSchemaHooks({ type: 'beforeSchemaInit', adapter: this })
+
+  // Warn on identifiers Postgres will truncate past 63 chars; throw only when two collide.
+  checkTruncatedIdentifiers({ adapter: this, logWarnings: process.env.NODE_ENV !== 'production' })
 
   if (this.payload.config.localization) {
     this.enums.enum__locales = this.pgSchema.enum(

@@ -6,7 +6,6 @@ import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
 import type { PayloadTestSDK } from '../../../__helpers/shared/sdk/index.js'
-import type { GeneratedTypes } from '../../../__helpers/shared/sdk/types.js'
 import type { Config } from '../../payload-types.js'
 
 import {
@@ -15,19 +14,15 @@ import {
   toggleColumn,
 } from '../../../__helpers/e2e/columns/index.js'
 import { addListFilter } from '../../../__helpers/e2e/filters/index.js'
-import {
-  ensureCompilationIsDone,
-  exactText,
-  initPageConsoleErrorCatch,
-  saveDocAndAssert,
-  selectTableRow,
-} from '../../../__helpers/e2e/helpers.js'
+import { exactText, saveDocAndAssert, selectTableRow } from '../../../__helpers/e2e/helpers.js'
 import { upsertPreferences } from '../../../__helpers/e2e/preferences.js'
 import { runAxeScan } from '../../../__helpers/e2e/runAxeScan.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../__helpers/shared/rest.js'
+import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
+import { initPage } from '../../../__setup/e2e/initPage.js'
+import { devUser } from '../../../credentials.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
 import { textFieldsSlug } from '../../slugs.js'
 import { textDoc } from './shared.js'
@@ -39,7 +34,6 @@ const dirname = path.resolve(currentFolder, '../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let serverURL: string
 // If we want to make this run in parallel: test.describe.configure({ mode: 'parallel' })
@@ -48,7 +42,6 @@ let url: AdminUrlUtil
 describe('Text', () => {
   beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
-    process.env.SEED_IN_CONFIG_ONINIT = 'false' // Makes it so the payload config onInit seed is not run. Otherwise, the seed would be run unnecessarily twice for the initial test run - once for beforeEach and once for onInit
     ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({
       dirname,
       // prebuild,
@@ -56,23 +49,12 @@ describe('Text', () => {
     url = new AdminUrlUtil(serverURL, textFieldsSlug)
 
     const context = await browser.newContext()
-    page = await context.newPage()
-    initPageConsoleErrorCatch(page)
-
-    await ensureCompilationIsDone({ page, serverURL })
+    ;({ page } = await initPage({ context, serverURL }))
   })
   beforeEach(async () => {
     await reInitializeDB({
       serverURL,
-      snapshotKey: 'fieldsTest',
-      uploadsDir: path.resolve(dirname, './collections/Upload/uploads'),
     })
-
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'users', serverURL })
-    await client.login()
 
     await ensureCompilationIsDone({ page, serverURL })
   })
@@ -165,10 +147,16 @@ describe('Text', () => {
   })
 
   test('should respect admin.disableListColumn despite preferences', async () => {
-    await upsertPreferences<Config, GeneratedTypes<any>>({
-      payload,
-      user: client.user,
+    const { user } = await payload.login({
+      collection: 'users',
+      data: { email: devUser.email, password: devUser.password },
+      overrideAccess: true,
+    })
+
+    await upsertPreferences({
       key: 'text-fields-list',
+      payload,
+      user,
       value: {
         columns: [
           {
@@ -189,19 +177,20 @@ describe('Text', () => {
     await expect(page.locator('table .row-1 .cell-disableListColumnText')).toBeHidden()
   })
 
-  test('should display i18n label in cells when missing field data', async () => {
+  test('should display an empty placeholder for a field with an i18n label', async () => {
     await page.goto(url.list)
     await page.waitForURL(new RegExp(`${url.list}.*\\?.*`))
 
     await toggleColumn(page, {
-      targetState: 'on',
       columnLabel: 'Text en',
       columnName: 'i18nText',
+      targetState: 'on',
     })
 
     const textCell = page.locator('.row-1 .cell-i18nText')
 
-    await expect(textCell).toHaveText('<No Text en>')
+    await expect(page.locator('#heading-i18nText')).toContainText('Text en')
+    await expect(textCell).toHaveAccessibleName('No Text en')
   })
 
   test('should show i18n label', async () => {
@@ -285,9 +274,9 @@ describe('Text', () => {
     await expect(page.locator('table >> tbody >> tr')).toHaveCount(2)
 
     await addListFilter({
-      page,
       fieldLabel: 'Text',
       operatorLabel: 'is in',
+      page,
       value: 'Another text document',
     })
 
@@ -300,9 +289,9 @@ describe('Text', () => {
     await expect(page.locator('table >> tbody >> tr')).toHaveCount(2)
 
     await addListFilter({
-      page,
       fieldLabel: 'Text',
       operatorLabel: 'is not in',
+      page,
       value: 'Another text document',
     })
 
@@ -315,9 +304,9 @@ describe('Text', () => {
     await expect(page.locator('table >> tbody >> tr')).toHaveCount(2)
 
     await addListFilter({
-      page,
       fieldLabel: 'Has Many',
       operatorLabel: 'is in',
+      page,
       value: 'one',
     })
 
@@ -330,9 +319,9 @@ describe('Text', () => {
     await expect(page.locator('table >> tbody >> tr')).toHaveCount(2)
 
     await addListFilter({
-      page,
       fieldLabel: 'Has Many',
       operatorLabel: 'is not in',
+      page,
       value: 'four',
     })
 
@@ -345,9 +334,9 @@ describe('Text', () => {
     await expect(page.locator('table >> tbody >> tr')).toHaveCount(2)
 
     await addListFilter({
-      page,
       fieldLabel: 'Has Many',
       operatorLabel: 'contains',
+      page,
       value: 'two',
     })
 
@@ -361,9 +350,9 @@ describe('Text', () => {
 
     // Add filter with first value
     const { condition } = await addListFilter({
-      page,
       fieldLabel: 'Has Many',
       operatorLabel: 'contains',
+      page,
       value: 'one',
     })
 
@@ -383,10 +372,10 @@ describe('Text', () => {
       await page.locator('#field-text').waitFor()
 
       const scanResults = await runAxeScan({
+        exclude: ['[id*="react-select-"]'], // ignore react-select elements here
+        include: ['.document-fields__main'],
         page,
         testInfo,
-        include: ['.document-fields__main'],
-        exclude: ['[id*="react-select-"]'], // ignore react-select elements here
       })
 
       expect(scanResults.violations.length).toBe(0)

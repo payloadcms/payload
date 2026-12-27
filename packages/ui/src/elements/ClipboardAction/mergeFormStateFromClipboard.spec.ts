@@ -1,19 +1,18 @@
 import type { FormState } from 'payload'
 
-import ObjectIdImport from 'bson-objectid'
+import { generateObjectIdHex, isValidObjectIdHex } from 'payload/shared'
 import { describe, expect, it } from 'vitest'
 
-import { mergeFormStateFromClipboard } from './mergeFormStateFromClipboard.js'
+import {
+  mergeFormStateFromClipboard,
+  reduceFormStateByPath,
+} from './mergeFormStateFromClipboard.js'
 import type { ClipboardPasteData } from './types.js'
-
-const ObjectId = (
-  'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
-) as typeof ObjectIdImport
 
 describe('mergeFormStateFromClipboard', () => {
   describe('block ID regeneration', () => {
     it('should generate new IDs when pasting blocks to prevent duplicates', () => {
-      const copiedBlockID = new ObjectId().toHexString()
+      const copiedBlockID = generateObjectIdHex()
 
       const formState: FormState = {
         layout: {
@@ -55,7 +54,7 @@ describe('mergeFormStateFromClipboard', () => {
       expect(result['layout.0.id']).toBeDefined()
       expect(result['layout.0.id'].value).toBeDefined()
       expect(result['layout.0.id'].value).not.toEqual(copiedBlockID)
-      expect(ObjectId.isValid(result['layout.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['layout.0.id'].value as string)).toBe(true)
 
       // Check that the row metadata also has the new ID
       expect(result.layout.rows).toHaveLength(1)
@@ -64,8 +63,8 @@ describe('mergeFormStateFromClipboard', () => {
     })
 
     it('should generate new IDs for nested blocks', () => {
-      const copiedBlockID = new ObjectId().toHexString()
-      const copiedNestedBlockID = new ObjectId().toHexString()
+      const copiedBlockID = generateObjectIdHex()
+      const copiedNestedBlockID = generateObjectIdHex()
 
       const formState: FormState = {
         layout: {
@@ -114,11 +113,11 @@ describe('mergeFormStateFromClipboard', () => {
 
       // Check that parent block got new ID
       expect(result['layout.0.id'].value).not.toEqual(copiedBlockID)
-      expect(ObjectId.isValid(result['layout.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['layout.0.id'].value as string)).toBe(true)
 
       // Check that nested block got new ID
       expect(result['layout.0.subBlocks.0.id'].value).not.toEqual(copiedNestedBlockID)
-      expect(ObjectId.isValid(result['layout.0.subBlocks.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['layout.0.subBlocks.0.id'].value as string)).toBe(true)
 
       // Check that parent and nested IDs are different
       expect(result['layout.0.id'].value).not.toEqual(result['layout.0.subBlocks.0.id'].value)
@@ -133,7 +132,7 @@ describe('mergeFormStateFromClipboard', () => {
     })
 
     it('should preserve non-ID field values when pasting', () => {
-      const copiedBlockID = new ObjectId().toHexString()
+      const copiedBlockID = generateObjectIdHex()
 
       const formState: FormState = {
         layout: {
@@ -177,7 +176,7 @@ describe('mergeFormStateFromClipboard', () => {
     })
 
     it('should generate new ID when pasting from row to field', () => {
-      const copiedBlockID = new ObjectId().toHexString()
+      const copiedBlockID = generateObjectIdHex()
 
       const formState: FormState = {
         duplicate: {
@@ -220,7 +219,7 @@ describe('mergeFormStateFromClipboard', () => {
       expect(result['duplicate.0.id']).toBeDefined()
       expect(result['duplicate.0.id'].value).toBeDefined()
       expect(result['duplicate.0.id'].value).not.toEqual(copiedBlockID)
-      expect(ObjectId.isValid(result['duplicate.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['duplicate.0.id'].value as string)).toBe(true)
 
       // Check that the row metadata has the new ID (not the copied ID)
       expect(result.duplicate.rows).toBeDefined()
@@ -235,11 +234,11 @@ describe('mergeFormStateFromClipboard', () => {
 
   describe('block row paste with nested array', () => {
     it('should regenerate nested array item IDs when pasting a block row', () => {
-      const copiedBlockID = new ObjectId().toHexString()
-      const copiedArrayItemID1 = new ObjectId().toHexString()
-      const copiedArrayItemID2 = new ObjectId().toHexString()
-      const copiedArrayItemID3 = new ObjectId().toHexString()
-      const targetBlockID = new ObjectId().toHexString()
+      const copiedBlockID = generateObjectIdHex()
+      const copiedArrayItemID1 = generateObjectIdHex()
+      const copiedArrayItemID2 = generateObjectIdHex()
+      const copiedArrayItemID3 = generateObjectIdHex()
+      const targetBlockID = generateObjectIdHex()
 
       // Target form state: block at index 1 with empty buttons array
       const formState: FormState = {
@@ -316,7 +315,7 @@ describe('mergeFormStateFromClipboard', () => {
       // Nested array items should have NEW IDs (not the source IDs)
       expect(result['ctas.1.buttons.0.id']).toBeDefined()
       expect(result['ctas.1.buttons.0.id'].value).not.toEqual(copiedArrayItemID1)
-      expect(ObjectId.isValid(result['ctas.1.buttons.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['ctas.1.buttons.0.id'].value as string)).toBe(true)
 
       expect(result['ctas.1.buttons.1.id']).toBeDefined()
       expect(result['ctas.1.buttons.1.id'].value).not.toEqual(copiedArrayItemID2)
@@ -343,7 +342,7 @@ describe('mergeFormStateFromClipboard', () => {
 
   describe('array ID regeneration', () => {
     it('should generate new IDs when pasting arrays to prevent duplicates', () => {
-      const copiedArrayID = new ObjectId().toHexString()
+      const copiedArrayID = generateObjectIdHex()
 
       const formState: FormState = {
         items: {
@@ -381,7 +380,7 @@ describe('mergeFormStateFromClipboard', () => {
       expect(result['items.0.id']).toBeDefined()
       expect(result['items.0.id'].value).toBeDefined()
       expect(result['items.0.id'].value).not.toEqual(copiedArrayID)
-      expect(ObjectId.isValid(result['items.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['items.0.id'].value as string)).toBe(true)
 
       // Check that the row metadata also has the new ID
       expect(result.items.rows).toHaveLength(1)
@@ -390,8 +389,8 @@ describe('mergeFormStateFromClipboard', () => {
     })
 
     it('should generate new IDs for nested arrays', () => {
-      const copiedArrayID = new ObjectId().toHexString()
-      const copiedNestedArrayID = new ObjectId().toHexString()
+      const copiedArrayID = generateObjectIdHex()
+      const copiedNestedArrayID = generateObjectIdHex()
 
       const formState: FormState = {
         items: {
@@ -440,11 +439,11 @@ describe('mergeFormStateFromClipboard', () => {
 
       // Check that parent array got new ID
       expect(result['items.0.id'].value).not.toEqual(copiedArrayID)
-      expect(ObjectId.isValid(result['items.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['items.0.id'].value as string)).toBe(true)
 
       // Check that nested array got new ID
       expect(result['items.0.subArray.0.id'].value).not.toEqual(copiedNestedArrayID)
-      expect(ObjectId.isValid(result['items.0.subArray.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['items.0.subArray.0.id'].value as string)).toBe(true)
 
       // Check that parent and nested IDs are different
       expect(result['items.0.id'].value).not.toEqual(result['items.0.subArray.0.id'].value)
@@ -459,7 +458,7 @@ describe('mergeFormStateFromClipboard', () => {
     })
 
     it('should preserve non-ID field values when pasting arrays', () => {
-      const copiedArrayID = new ObjectId().toHexString()
+      const copiedArrayID = generateObjectIdHex()
 
       const formState: FormState = {
         items: {
@@ -498,7 +497,7 @@ describe('mergeFormStateFromClipboard', () => {
     })
 
     it('should generate new ID when pasting from array row to field', () => {
-      const copiedArrayID = new ObjectId().toHexString()
+      const copiedArrayID = generateObjectIdHex()
 
       const formState: FormState = {
         disableSort: {
@@ -537,7 +536,7 @@ describe('mergeFormStateFromClipboard', () => {
       expect(result['disableSort.0.id']).toBeDefined()
       expect(result['disableSort.0.id'].value).toBeDefined()
       expect(result['disableSort.0.id'].value).not.toEqual(copiedArrayID)
-      expect(ObjectId.isValid(result['disableSort.0.id'].value as string)).toBe(true)
+      expect(isValidObjectIdHex(result['disableSort.0.id'].value as string)).toBe(true)
 
       // Check that the row metadata has the new ID (not the copied ID)
       expect(result.disableSort.rows).toBeDefined()
@@ -547,6 +546,224 @@ describe('mergeFormStateFromClipboard', () => {
 
       // Check that other fields were preserved
       expect(result['disableSort.0.text'].value).toEqual('row one')
+    })
+  })
+
+  describe('prefix collision with multi-digit sibling indices', () => {
+    it('reduceFormStateByPath should not leak siblings whose indices share a digit prefix', () => {
+      // Array with 13 rows. Copying row 1 must filter out rows 10/11/12, whose
+      // paths all begin with the substring `children.1`.
+      const formState: FormState = {
+        children: {
+          valid: true,
+          value: 13,
+          rows: Array.from({ length: 13 }, () => ({ isLoading: false })),
+        },
+        'children.1.id': { value: 'id-1', valid: true },
+        'children.1.title': { value: 'Row 1', valid: true },
+        'children.10.id': { value: 'id-10', valid: true },
+        'children.10.title': { value: 'Row 10', valid: true },
+        'children.11.id': { value: 'id-11', valid: true },
+        'children.11.title': { value: 'Row 11', valid: true },
+        'children.12.id': { value: 'id-12', valid: true },
+        'children.12.title': { value: 'Row 12', valid: true },
+      }
+
+      const filtered = reduceFormStateByPath({
+        formState,
+        path: 'children',
+        rowIndex: 1,
+      })
+
+      const filteredKeys = Object.keys(filtered).sort()
+      expect(filteredKeys).toEqual(['children.1.id', 'children.1.title'])
+      expect(filtered['children.10.id']).toBeUndefined()
+      expect(filtered['children.11.id']).toBeUndefined()
+      expect(filtered['children.12.id']).toBeUndefined()
+    })
+
+    it('reduceFormStateByPath should not leak field-name siblings sharing a textual prefix', () => {
+      // `children` vs `childrenOther`: loose prefix matching pulls the wrong field's state.
+      const formState: FormState = {
+        children: { valid: true, value: 1, rows: [{ isLoading: false }] },
+        'children.0.id': { value: 'children-row', valid: true },
+        childrenOther: { valid: true, value: 1, rows: [{ isLoading: false }] },
+        'childrenOther.0.id': { value: 'other-row', valid: true },
+      }
+
+      const filtered = reduceFormStateByPath({ formState, path: 'children' })
+
+      // The field's own key carries `rows` and `value`, so it must survive the filter.
+      expect(filtered.children).toBeDefined()
+      expect(filtered['children.0.id']).toBeDefined()
+      expect(filtered.childrenOther).toBeUndefined()
+      expect(filtered['childrenOther.0.id']).toBeUndefined()
+    })
+
+    it('paste should not create out-of-bounds rows from a leaked clipboard payload', () => {
+      // Simulates the end-to-end Copy/Paste flow against an array with 13 rows. Even if a
+      // pre-fix clipboard leaked sibling rows (.10/.11/.12) when copying row 1, the merge
+      // filter must drop them rather than rewriting them to .50/.51/.52 when pasting into
+      // row 5.
+      const formState: FormState = {
+        children: {
+          valid: true,
+          value: 13,
+          rows: Array.from({ length: 13 }, () => ({
+            id: generateObjectIdHex(),
+            isLoading: false,
+          })),
+        },
+        'children.5.id': { value: generateObjectIdHex(), valid: true },
+      }
+
+      const sourceID = generateObjectIdHex()
+      const clipboardData: ClipboardPasteData = {
+        type: 'array',
+        path: 'children',
+        fields: [],
+        rowIndex: 1,
+        data: {
+          'children.1.id': { value: sourceID, valid: true },
+          'children.1.title': { value: 'Row 1 title', valid: true },
+          // Leaked siblings — these must be dropped, not rewritten to .50/.51/.52.
+          'children.10.id': { value: generateObjectIdHex(), valid: true },
+          'children.10.title': { value: 'Leaked Row 10', valid: true },
+          'children.11.id': { value: generateObjectIdHex(), valid: true },
+          'children.11.title': { value: 'Leaked Row 11', valid: true },
+          'children.12.id': { value: generateObjectIdHex(), valid: true },
+          'children.12.title': { value: 'Leaked Row 12', valid: true },
+        },
+      }
+
+      const result = mergeFormStateFromClipboard({
+        dataFromClipboard: clipboardData,
+        formState,
+        path: 'children',
+        rowIndex: 5,
+      })
+
+      // Target row populated from the source row.
+      expect(result['children.5.title']?.value).toEqual('Row 1 title')
+
+      // No phantom out-of-bounds rows. These would correspond to `.10`/`.11`/`.12` being
+      // rewritten through `String.replace('children.1', 'children.5')`.
+      expect(result['children.50']).toBeUndefined()
+      expect(result['children.51']).toBeUndefined()
+      expect(result['children.52']).toBeUndefined()
+      expect(result['children.50.id']).toBeUndefined()
+      expect(result['children.51.id']).toBeUndefined()
+      expect(result['children.52.id']).toBeUndefined()
+      expect(result['children.50.title']).toBeUndefined()
+      expect(result['children.51.title']).toBeUndefined()
+      expect(result['children.52.title']).toBeUndefined()
+    })
+
+    it('row-to-field cleanup should not delete unrelated fields with a textual prefix collision', () => {
+      // `path` = 'children', `lastRenderedPath` = 'children.0'. A sibling field
+      // `childrenOther.0.title` must NOT be deleted by the cleanup loop.
+      const formState: FormState = {
+        children: { valid: true, value: 0, rows: [{ isLoading: false }] },
+        'children.0.id': { value: generateObjectIdHex(), valid: true },
+        childrenOther: { valid: true, value: 1, rows: [{ isLoading: false }] },
+        'childrenOther.0.id': { value: generateObjectIdHex(), valid: true },
+        'childrenOther.0.title': { value: 'Unrelated field', valid: true },
+      }
+
+      const sourceID = generateObjectIdHex()
+      const clipboardData: ClipboardPasteData = {
+        type: 'array',
+        path: 'someOtherArray',
+        fields: [],
+        rowIndex: 0,
+        data: {
+          'someOtherArray.0.id': { value: sourceID, valid: true },
+          'someOtherArray.0.title': { value: 'Pasted row', valid: true },
+        },
+      }
+
+      const result = mergeFormStateFromClipboard({
+        dataFromClipboard: clipboardData,
+        formState,
+        path: 'children',
+      })
+
+      // Unrelated `childrenOther.*` paths survive the cleanup.
+      expect(result.childrenOther).toBeDefined()
+      expect(result['childrenOther.0.id']).toBeDefined()
+      expect(result['childrenOther.0.title']?.value).toEqual('Unrelated field')
+    })
+  })
+
+  describe('exact path matches', () => {
+    // Blocks store the block type under the row key itself (`ctas.1`), with no trailing
+    // segment. Tightening the prefix check must keep matching that exact key, otherwise
+    // copy drops the block type and paste never restores it.
+    it('reduceFormStateByPath should keep the exact row key while filtering digit-prefix siblings', () => {
+      const formState: FormState = {
+        ctas: {
+          valid: true,
+          value: 13,
+          rows: Array.from({ length: 13 }, () => ({
+            blockType: 'callToAction',
+            isLoading: false,
+          })),
+        },
+        'ctas.1': { value: 'callToAction', valid: true },
+        'ctas.1.id': { value: 'id-1', valid: true },
+        'ctas.10': { value: 'callToAction', valid: true },
+        'ctas.10.id': { value: 'id-10', valid: true },
+        'ctas.11': { value: 'callToAction', valid: true },
+        'ctas.11.id': { value: 'id-11', valid: true },
+      }
+
+      const filtered = reduceFormStateByPath({ formState, path: 'ctas', rowIndex: 1 })
+
+      const filteredKeys = Object.keys(filtered).sort()
+      expect(filteredKeys).toEqual(['ctas.1', 'ctas.1.id'])
+      expect(filtered['ctas.1']?.value).toEqual('callToAction')
+    })
+
+    it('paste should copy the exact row key across to the target row', () => {
+      const sourceBlockID = generateObjectIdHex()
+      const targetBlockID = generateObjectIdHex()
+
+      const formState: FormState = {
+        ctas: {
+          valid: true,
+          value: 2,
+          initialValue: 2,
+          rows: [
+            { id: sourceBlockID, blockType: 'callToAction', isLoading: false },
+            { id: targetBlockID, blockType: 'content', isLoading: false },
+          ],
+        },
+        'ctas.1': { value: 'content', valid: true },
+        'ctas.1.id': { value: targetBlockID, valid: true },
+      }
+
+      const clipboardData: ClipboardPasteData = {
+        type: 'blocks',
+        path: 'ctas',
+        blocks: [],
+        rowIndex: 0,
+        data: {
+          'ctas.0': { value: 'callToAction', valid: true },
+          'ctas.0.id': { value: sourceBlockID, valid: true },
+          'ctas.0.label': { value: 'Source label', valid: true },
+        },
+      }
+
+      const result = mergeFormStateFromClipboard({
+        dataFromClipboard: clipboardData,
+        formState,
+        path: 'ctas',
+        rowIndex: 1,
+      })
+
+      // The block type lives at the exact row key, so pasting must overwrite it.
+      expect(result['ctas.1']?.value).toEqual('callToAction')
+      expect(result['ctas.1.label']?.value).toEqual('Source label')
     })
   })
 })

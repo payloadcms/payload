@@ -1,14 +1,36 @@
 import type { JSONSchema4 } from 'json-schema'
+import { compile } from 'json-schema-to-typescript'
 import { describe, it, expect } from 'vitest'
 
 import type { Config } from '../config/types.js'
+import type { Block, BlocksField, JSONField, RichTextField } from '../fields/config/types.js'
 
 import { sanitizeConfig } from '../config/sanitize.js'
-import { configToJSONSchema, entityToStandaloneJSONSchema } from './configToJSONSchema.js'
-import type { Block, BlocksField, RichTextField } from '../fields/config/types.js'
+import {
+  configToJSONSchema,
+  entityToStandaloneJSONSchema,
+  fieldsToJSONSchema,
+  registerBlockInterface,
+} from './configToJSONSchema.js'
 
 describe('configToJSONSchema', () => {
-  it('should handle optional arrays with required fields', async () => {
+  it('should generate never for empty supported timezones', async () => {
+    const config = sanitizeConfig({
+      admin: {
+        timezones: {
+          defaultTimezone: 'Europe/London',
+          supportedTimezones: [],
+        },
+      },
+      collections: [],
+    } as Config)
+    const { jsonSchema } = configToJSONSchema(config, 'text')
+    const types = await compile(jsonSchema, 'Config', { unreachableDefinitions: true })
+
+    expect(types).toContain('export type SupportedTimezones = never;')
+  })
+
+  it('should handle optional arrays with required fields', () => {
     // @ts-expect-error
     const config: Config = {
       collections: [
@@ -27,13 +49,14 @@ describe('configToJSONSchema', () => {
               ],
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
 
     expect(schema?.$defs?.test).toStrictEqual({
@@ -65,7 +88,7 @@ describe('configToJSONSchema', () => {
     })
   })
 
-  it('should generate separate input types when generateInputTypes is enabled', async () => {
+  it('should generate separate input types when generateInputTypes is enabled', () => {
     // @ts-expect-error partial config
     const config: Config = {
       collections: [
@@ -85,12 +108,13 @@ describe('configToJSONSchema', () => {
             { name: 'author', type: 'relationship', relationTo: 'authors' },
             { name: 'categories', type: 'relationship', hasMany: true, relationTo: 'categories' },
           ],
+          authorship: false,
         },
       ],
       typescript: { generateInputTypes: true },
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
 
     // Output (read) shape is unchanged: relationships may be populated, managed fields are present,
@@ -129,7 +153,7 @@ describe('configToJSONSchema', () => {
     })
   })
 
-  it('should keep _status in the input schema for draft-enabled entities', async () => {
+  it('should keep _status in the input schema for draft-enabled entities', () => {
     // @ts-expect-error partial config
     const config: Config = {
       collections: [
@@ -141,7 +165,7 @@ describe('configToJSONSchema', () => {
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const entity = sanitizedConfig.collections[0]!
     const schema = entityToStandaloneJSONSchema({
       config: sanitizedConfig,
@@ -158,15 +182,12 @@ describe('configToJSONSchema', () => {
     expect(schema.properties?.updatedAt).toBeUndefined()
   })
 
-  it('should skip input types by default and generate them when enabled', async () => {
+  it('should skip input types by default and generate them when enabled', () => {
     // @ts-expect-error partial config
     const offByDefault: Config = {
       collections: [{ slug: 'posts', fields: [{ name: 'title', type: 'text' }] }],
     }
-    const { jsonSchema: defaultSchema } = configToJSONSchema(
-      await sanitizeConfig(offByDefault),
-      'text',
-    )
+    const { jsonSchema: defaultSchema } = configToJSONSchema(sanitizeConfig(offByDefault), 'text')
     expect(defaultSchema?.$defs?.posts_input).toBeUndefined()
     expect(defaultSchema?.properties?.collectionsInput).toBeUndefined()
 
@@ -175,15 +196,12 @@ describe('configToJSONSchema', () => {
       collections: [{ slug: 'posts', fields: [{ name: 'title', type: 'text' }] }],
       typescript: { generateInputTypes: true },
     }
-    const { jsonSchema: enabledSchema } = configToJSONSchema(
-      await sanitizeConfig(enabled),
-      'text',
-    )
+    const { jsonSchema: enabledSchema } = configToJSONSchema(sanitizeConfig(enabled), 'text')
     expect(enabledSchema?.$defs?.posts_input).toBeDefined()
     expect(enabledSchema?.properties?.collectionsInput).toBeDefined()
   })
 
-  it('should generate Input-suffixed definitions for named interfaces and blocks', async () => {
+  it('should generate Input-suffixed definitions for named interfaces and blocks', () => {
     // @ts-expect-error partial config
     const config: Config = {
       collections: [
@@ -216,7 +234,7 @@ describe('configToJSONSchema', () => {
       typescript: { generateInputTypes: true },
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
 
     // Read-shaped named interface keeps the populated-doc union...
@@ -237,7 +255,41 @@ describe('configToJSONSchema', () => {
     })
   })
 
-  it('passes the variant to field-level jsonSchema transforms', async () => {
+  it('should share one definition, titled after it, for json fields with the same interfaceName', () => {
+    const jsonField: JSONField = {
+      name: 'settings',
+      type: 'json',
+      interfaceName: 'SharedSettings',
+      jsonSchema: {
+        fileMatch: ['a://b'],
+        schema: { type: 'object', title: 'Settings' },
+        uri: 'a://b',
+      },
+    }
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [jsonField] },
+        { slug: 'pages', fields: [{ ...jsonField, required: true }] },
+      ],
+      typescript: { generateInputTypes: true },
+    }
+
+    const { jsonSchema: schema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    // json-schema-to-typescript names a type after its `title`, ahead of its $defs key.
+    expect(schema?.$defs?.SharedSettings).toStrictEqual({ type: 'object', title: 'SharedSettings' })
+    const reference = { $ref: '#/$defs/SharedSettings' }
+
+    for (const slug of ['posts', 'pages', 'pages_input']) {
+      expect(schema.$defs?.[slug]?.properties?.settings).toStrictEqual(reference)
+    }
+    expect(schema.$defs?.posts_input?.properties?.settings).toStrictEqual({
+      anyOf: [reference, { type: 'null' }],
+    })
+  })
+
+  it('passes the variant to field-level jsonSchema transforms', () => {
     // @ts-expect-error partial config
     const config: Config = {
       collections: [
@@ -255,14 +307,14 @@ describe('configToJSONSchema', () => {
       typescript: { generateInputTypes: true },
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
 
     expect((schema?.$defs?.posts as JSONSchema4).properties!.custom.description).toBe('output')
     expect((schema?.$defs?.posts_input as JSONSchema4).properties!.custom.description).toBe('input')
   })
 
-  it('should handle block fields with no blocks', async () => {
+  it('should handle block fields with no blocks', () => {
     // @ts-expect-error
     const config: Config = {
       collections: [
@@ -312,13 +364,14 @@ describe('configToJSONSchema', () => {
               ],
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
 
     expect(schema?.$defs?.test).toStrictEqual({
@@ -354,7 +407,7 @@ describe('configToJSONSchema', () => {
     })
   })
 
-  it('keeps the first block interface name clean and content-hashes the colliding one', async () => {
+  it('keeps the first block interface name clean and content-hashes the colliding one', () => {
     // @ts-expect-error - partial config for testing
     const config: Config = {
       collections: [
@@ -389,7 +442,7 @@ describe('configToJSONSchema', () => {
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
     const defs = schema.$defs!
 
@@ -429,7 +482,7 @@ describe('configToJSONSchema', () => {
     )
   })
 
-  it('should handle tabs and named tabs with required fields', async () => {
+  it('should handle tabs and named tabs with required fields', () => {
     // @ts-expect-error
     const config: Config = {
       collections: [
@@ -472,13 +525,14 @@ describe('configToJSONSchema', () => {
               ],
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
 
     expect(schema?.$defs?.test).toStrictEqual({
@@ -517,7 +571,7 @@ describe('configToJSONSchema', () => {
     })
   })
 
-  it('should handle custom typescript schema and JSON field schema', async () => {
+  it('should handle custom typescript schema and JSON field schema', () => {
     const customSchema: JSONSchema4 = {
       type: 'object',
       properties: {
@@ -529,6 +583,7 @@ describe('configToJSONSchema', () => {
     }
 
     const config: Partial<Config> = {
+      typescript: { generateInputTypes: true },
       collections: [
         {
           slug: 'test',
@@ -548,13 +603,14 @@ describe('configToJSONSchema', () => {
               },
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config as Config)
+    const sanitizedConfig = sanitizeConfig(config as Config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
 
     expect(schema?.$defs?.test).toStrictEqual({
@@ -570,9 +626,12 @@ describe('configToJSONSchema', () => {
       required: ['id'],
       title: 'Test',
     })
+    expect(schema?.$defs?.test_input?.properties?.jsonWithSchema).toStrictEqual({
+      anyOf: [customSchema, { type: 'null' }],
+    })
   })
 
-  it('should handle same block object being referenced in both collection and config.blocks', async () => {
+  it('should handle same block object being referenced in both collection and config.blocks', () => {
     const sharedBlock: Block = {
       slug: 'sharedBlock',
       interfaceName: 'SharedBlock',
@@ -605,6 +664,7 @@ describe('configToJSONSchema', () => {
               blocks: [sharedBlock],
             },
           ],
+          authorship: false,
           timestamps: false,
           versions: false,
         },
@@ -612,7 +672,7 @@ describe('configToJSONSchema', () => {
     }
 
     // Ensure both rich text editor are sanitized
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     expect(typeof (sanitizedConfig?.blocks?.[0]?.fields?.[0] as RichTextField)?.editor).toBe(
       'object',
     )
@@ -663,8 +723,7 @@ describe('configToJSONSchema', () => {
     expect(schema?.$defs?.SharedBlock).toStrictEqual(expectedBlockSchema)
   })
 
-  it('content-hashes a colliding explicit interfaceName instead of overwriting it', async () => {
-    // Two different blocks both set `interfaceName: 'Hero'` - each must keep its own definition.
+  it('throws when two different blocks set the same interfaceName', () => {
     const config: Config = {
       collections: [
         {
@@ -693,23 +752,479 @@ describe('configToJSONSchema', () => {
       ],
     } as unknown as Config
 
-    const sanitizedConfig = await sanitizeConfig(config)
-    const { jsonSchema } = configToJSONSchema(sanitizedConfig, 'text')
-    const defs = jsonSchema.$defs!
-
-    // Each differently-shaped block keeps its own interface (one clean, one hash-suffixed).
-    const heroNames = Object.keys(defs).filter((k) => /^Hero(_[0-9A-F]{8})?$/.test(k))
-    expect(heroNames).toHaveLength(2)
-
-    // ...and they carry distinct field shapes (not a silent overwrite).
-    const shapeOf = (name: string): string =>
-      Object.keys((defs[name] as { properties: Record<string, unknown> }).properties)
-        .sort()
-        .join(',')
-    expect(shapeOf(heroNames[0]!)).not.toBe(shapeOf(heroNames[1]!))
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow('interfaceName "Hero"')
   })
 
-  it('reuses one definition when the same block is registered more than once', async () => {
+  it('appends a hash when the same block generates a different shape somewhere else', () => {
+    // Rich text editors register blocks with a required `id`, unlike blocks fields.
+    const blockSchema = (required: string[]): JSONSchema4 => ({
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string' },
+        blockType: { type: 'string', const: 'mediaBlock' },
+      },
+      required,
+    })
+    const block = { slug: 'mediaBlock', interfaceName: 'MediaBlock' }
+    const interfaceNameDefinitions = new Map<string, JSONSchema4>()
+
+    expect(
+      registerBlockInterface(block, blockSchema(['blockType']), interfaceNameDefinitions),
+    ).toBe('MediaBlock')
+    expect(
+      registerBlockInterface(block, blockSchema(['id', 'blockType']), interfaceNameDefinitions),
+    ).toMatch(/^MediaBlock_[0-9A-F]{8}$/)
+  })
+
+  it('throws when separate blocks with the same slug set the same interfaceName', () => {
+    const heroBlock = (fieldName: string) => ({
+      slug: 'hero',
+      interfaceName: 'Hero',
+      fields: [{ name: fieldName, type: 'text' as const }],
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [{ name: 'layout', type: 'blocks', blocks: [heroBlock('title')] }],
+        },
+        {
+          slug: 'pages',
+          fields: [{ name: 'layout', type: 'blocks', blocks: [heroBlock('heading')] }],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow('interfaceName "Hero"')
+  })
+
+  it('shares the input interface of fields with the same interfaceName that only differ in descriptions', () => {
+    const metaGroup = (description?: string) => ({
+      name: 'meta',
+      type: 'group' as const,
+      interfaceName: 'SharedMeta',
+      fields: [{ name: 'title', type: 'text' as const, admin: { description } }],
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [metaGroup('Shown in search results')] },
+        { slug: 'pages', fields: [metaGroup()] },
+      ],
+      typescript: { generateInputTypes: true },
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    expect(Object.keys(jsonSchema.$defs!)).not.toContain('SharedMetaInput')
+  })
+
+  it('throws when two fields set the same interfaceName with different fields', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'meta',
+              type: 'group',
+              interfaceName: 'SharedMeta',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+        {
+          slug: 'pages',
+          fields: [
+            {
+              name: 'meta',
+              type: 'group',
+              interfaceName: 'SharedMeta',
+              fields: [{ name: 'count', type: 'number' }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "SharedMeta"',
+    )
+  })
+
+  it('shares one definition for fields with the same interfaceName that only differ in descriptions', () => {
+    const metaGroup = (description?: string) => ({
+      name: 'meta',
+      type: 'group' as const,
+      interfaceName: 'SharedMeta',
+      fields: [{ name: 'title', type: 'text' as const, admin: { description } }],
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [metaGroup('Shown in search results')] },
+        { slug: 'pages', fields: [metaGroup()] },
+      ],
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    expect((jsonSchema.$defs?.SharedMeta as JSONSchema4).properties!.title!.description).toBe(
+      'Shown in search results',
+    )
+    for (const slug of ['posts', 'pages']) {
+      expect((jsonSchema.$defs?.[slug] as JSONSchema4).properties!.meta).toStrictEqual({
+        $ref: '#/$defs/SharedMeta',
+      })
+    }
+  })
+
+  it("throws when an interfaceName matches a collection's interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'meta', fields: [{ name: 'title', type: 'text' }] },
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'Meta',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow('interfaceName "Meta"')
+  })
+
+  it('shares one definition for fields with the same interfaceName whose fields are in a different order', () => {
+    const metaGroup = (fields: { name: string; type: 'number' | 'text' }[]) => ({
+      name: 'meta',
+      type: 'group' as const,
+      interfaceName: 'SharedMeta',
+      fields,
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            metaGroup([
+              { name: 'title', type: 'text' },
+              { name: 'count', type: 'number' },
+            ]),
+          ],
+        },
+        {
+          slug: 'pages',
+          fields: [
+            metaGroup([
+              { name: 'count', type: 'number' },
+              { name: 'title', type: 'text' },
+            ]),
+          ],
+        },
+      ],
+    }
+
+    const { jsonSchema } = configToJSONSchema(sanitizeConfig(config), 'text')
+
+    expect(Object.keys((jsonSchema.$defs?.SharedMeta as JSONSchema4).properties!)).toEqual([
+      'title',
+      'count',
+    ])
+  })
+
+  it('throws when json fields with the same interfaceName have different const values', () => {
+    const jsonField = (description: string) => ({
+      name: 'settings',
+      type: 'json' as const,
+      interfaceName: 'SharedSettings',
+      jsonSchema: {
+        fileMatch: ['a://b'],
+        schema: { const: { description } },
+        uri: 'a://b',
+      },
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [jsonField('first')] },
+        { slug: 'pages', fields: [jsonField('second')] },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "SharedSettings"',
+    )
+  })
+
+  it('throws when json fields with the same interfaceName have const arrays in a different order', () => {
+    const jsonField = (value: string[]) => ({
+      name: 'settings',
+      type: 'json' as const,
+      interfaceName: 'SharedSettings',
+      jsonSchema: { fileMatch: ['a://b'], schema: { const: value }, uri: 'a://b' },
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [jsonField(['a', 'b'])] },
+        { slug: 'pages', fields: [jsonField(['b', 'a'])] },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "SharedSettings"',
+    )
+  })
+
+  it('throws when an interfaceName matches the select interface of another one', () => {
+    const group = (interfaceName: string) => ({
+      name: interfaceName,
+      type: 'group' as const,
+      interfaceName,
+      fields: [{ name: 'title', type: 'text' as const }],
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [{ slug: 'posts', fields: [group('Meta_select'), group('Meta')] }],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "Meta_select"',
+    )
+  })
+
+  it("throws when an interfaceName's input interface matches a collection's interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'Meta',
+              fields: [{ name: 'author', type: 'relationship', relationTo: 'posts' }],
+            },
+          ],
+        },
+        { slug: 'metas', fields: [], typescript: { interface: 'MetaInput' } },
+      ],
+      typescript: { generateInputTypes: true },
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "MetaInput"',
+    )
+  })
+
+  it('throws when json fields with the same interfaceName differ in a pattern property named description', () => {
+    const jsonField = (type: string) => ({
+      name: 'settings',
+      type: 'json' as const,
+      interfaceName: 'SharedSettings',
+      jsonSchema: {
+        fileMatch: ['a://b'],
+        schema: { type: 'object', patternProperties: { description: { type } } },
+        uri: 'a://b',
+      },
+    })
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        { slug: 'posts', fields: [jsonField('string')] },
+        { slug: 'pages', fields: [jsonField('number')] },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "SharedSettings"',
+    )
+  })
+
+  it("throws when a block's input interface matches a job task's interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'layout',
+              type: 'blocks',
+              blocks: [
+                {
+                  slug: 'hero',
+                  interfaceName: 'Hero',
+                  fields: [{ name: 'post', type: 'relationship', relationTo: 'posts' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      jobs: {
+        tasks: [
+          {
+            slug: 'sendEmail',
+            handler: () => ({ output: {} }),
+            inputSchema: [],
+            interfaceName: 'HeroInput',
+          },
+        ],
+      },
+      typescript: { generateInputTypes: true },
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "HeroInput"',
+    )
+  })
+
+  it('throws when an interfaceName matches the root Config interface', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'settings',
+              type: 'group',
+              interfaceName: 'Config',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "Config"',
+    )
+  })
+
+  it("throws when an interfaceName matches a job task's interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'TaskSendEmail',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+      jobs: {
+        tasks: [{ slug: 'sendEmail', handler: () => ({ output: {} }), inputSchema: [] }],
+      },
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "TaskSendEmail"',
+    )
+  })
+
+  it("throws when an interfaceName matches a collection's input interface name", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'PostInput',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+      typescript: { generateInputTypes: true },
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "PostInput"',
+    )
+  })
+
+  it("throws when an interfaceName matches a collection's definition key", () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'posts',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "posts"',
+    )
+  })
+
+  it('throws when an interfaceName matches a type written as raw TypeScript', () => {
+    // @ts-expect-error partial config
+    const config: Config = {
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'seo',
+              type: 'group',
+              interfaceName: 'EditorNode',
+              fields: [{ name: 'title', type: 'text' }],
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: () => ({
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: ({ typeStringDefinitions }) => {
+                  typeStringDefinitions.add('export interface EditorNode {\n  type: string\n}')
+                  return { type: 'object' }
+                },
+                validate: () => true,
+              }),
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(() => configToJSONSchema(sanitizeConfig(config), 'text')).toThrow(
+      'interfaceName "EditorNode"',
+    )
+  })
+
+  it('reuses one definition when the same block is registered more than once', () => {
     // Reusing one block across fields registers an identical schema each time, so it dedupes.
     const heroBlock = {
       slug: 'hero',
@@ -730,14 +1245,14 @@ describe('configToJSONSchema', () => {
       ],
     } as unknown as Config
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema } = configToJSONSchema(sanitizedConfig, 'text')
 
     const heroNames = Object.keys(jsonSchema.$defs!).filter((k) => /^Hero(_[0-9A-F]{8})?$/.test(k))
     expect(heroNames).toEqual(['Hero'])
   })
 
-  it('should allow overriding required to false', async () => {
+  it('should allow overriding required to false', () => {
     // @ts-expect-error
     const config: Config = {
       collections: [
@@ -763,14 +1278,14 @@ describe('configToJSONSchema', () => {
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const { jsonSchema: schema } = configToJSONSchema(sanitizedConfig, 'text')
 
     // @ts-expect-error
     expect(schema.$defs.test.properties.title.required).toStrictEqual(false)
   })
 
-  it('should propagate forceInlineBlocks to nested fields (array, group, tab)', async () => {
+  it('should propagate forceInlineBlocks to nested fields (array, group, tab)', () => {
     const namedBlock: Block = {
       slug: 'myBlock',
       interfaceName: 'MyBlock',
@@ -800,7 +1315,7 @@ describe('configToJSONSchema', () => {
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
 
     // Without forceInlineBlocks: blocks field uses $ref
     const { jsonSchema: schemaDefault } = configToJSONSchema(sanitizedConfig, 'text')
@@ -824,7 +1339,7 @@ describe('configToJSONSchema', () => {
     expect(grpBlocksInline.properties?.blockType).toStrictEqual({ const: 'myBlock' })
   })
 
-  it('entityToStandaloneJSONSchema bundles only the definitions an entity references', async () => {
+  it('entityToStandaloneJSONSchema bundles only the definitions an entity references', () => {
     const sharedBlock: Block = {
       slug: 'sharedBlock',
       interfaceName: 'SharedBlock',
@@ -861,7 +1376,7 @@ describe('configToJSONSchema', () => {
       ],
     }
 
-    const sanitizedConfig = await sanitizeConfig(config)
+    const sanitizedConfig = sanitizeConfig(config)
     const entity = sanitizedConfig.collections.find(
       (collection) => collection.slug === 'with-refs',
     )!
@@ -886,5 +1401,133 @@ describe('configToJSONSchema', () => {
 
     // Doesn't pull in unrelated collections.
     expect(schema.$defs?.other).toBeUndefined()
+  })
+
+  it('should transform optional rich text before making the input nullable', () => {
+    const content: RichTextField = {
+      name: 'content',
+      type: 'richText',
+      editor: {
+        CellComponent: '',
+        FieldComponent: '',
+        jsonSchema: () => ({ type: 'object', properties: { root: { type: 'string' } } }),
+        validate: () => true,
+      },
+      jsonSchema: [
+        ({ jsonSchema }) => {
+          jsonSchema.properties!.root = { type: 'string', description: 'Transformed root' }
+          return jsonSchema
+        },
+      ],
+    }
+    const config = sanitizeConfig({
+      collections: [{ slug: 'posts', fields: [content] }],
+      typescript: { generateInputTypes: true },
+    } as Config)
+    const { jsonSchema } = configToJSONSchema(config, 'text')
+    const transformed = {
+      type: 'object',
+      properties: { root: { type: 'string', description: 'Transformed root' } },
+    }
+
+    expect(jsonSchema.$defs?.posts?.properties?.content).toStrictEqual(transformed)
+    expect(jsonSchema.$defs?.posts_input?.properties?.content).toStrictEqual({
+      anyOf: [transformed, { type: 'null' }],
+    })
+  })
+
+  it.each([
+    {
+      name: 'oneOf with no matches',
+      schema: { oneOf: [{ type: 'object' }, { type: 'string' }] },
+      shouldWrap: true,
+    },
+    {
+      name: 'oneOf with one match',
+      schema: { oneOf: [{ type: 'object' }, { type: 'null' }] },
+      shouldWrap: false,
+    },
+    {
+      name: 'oneOf with two matches',
+      schema: { oneOf: [{ type: ['object', 'null'] }, { type: 'null' }] },
+      shouldWrap: true,
+    },
+    {
+      name: 'oneOf with an unconstrained branch',
+      schema: { oneOf: [{}, { type: 'null' }] },
+      shouldWrap: true,
+    },
+    {
+      name: 'oneOf with a constrained nullable type',
+      schema: { oneOf: [{ type: ['string', 'null'], enum: ['x'] }, { type: 'null' }] },
+      shouldWrap: false,
+    },
+    {
+      name: 'oneOf with an unresolved reference',
+      schema: { oneOf: [{ $ref: '#/$defs/Other' }, { type: 'null' }] },
+      shouldWrap: true,
+    },
+    {
+      name: 'a false if condition',
+      schema: { if: false, else: { type: 'object' } },
+      shouldWrap: true,
+    },
+  ] satisfies { name: string; schema: JSONSchema4; shouldWrap: boolean }[])(
+    'should handle null in an optional JSON input with $name',
+    ({ schema, shouldWrap }) => {
+      const { properties } = fieldsToJSONSchema({
+        collectionIDFieldTypes: {},
+        fields: [
+          {
+            name: 'metadata',
+            type: 'json',
+            jsonSchema: { fileMatch: ['a://b'], schema, uri: 'a://b' },
+          },
+        ],
+        interfaceNameDefinitions: new Map(),
+        typeStringDefinitions: new Set(),
+        variant: 'input',
+      })
+
+      expect(properties.metadata).toStrictEqual(
+        shouldWrap ? { anyOf: [schema, { type: 'null' }] } : schema,
+      )
+    },
+  )
+
+  it('should preserve already nullable JSON and rich text schemas', () => {
+    const metadata: JSONSchema4 = { anyOf: [{ type: 'object' }, { type: 'null' }] }
+    const content: JSONSchema4 = { type: ['object', 'null'] }
+    const config = sanitizeConfig({
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            {
+              name: 'metadata',
+              type: 'json',
+              jsonSchema: { fileMatch: ['a://b'], schema: metadata, uri: 'a://b' },
+            },
+            {
+              name: 'content',
+              type: 'richText',
+              editor: {
+                CellComponent: '',
+                FieldComponent: '',
+                jsonSchema: () => content,
+                validate: () => true,
+              },
+            },
+          ],
+        },
+      ],
+      typescript: { generateInputTypes: true },
+    } as Config)
+    const { jsonSchema } = configToJSONSchema(config, 'text')
+
+    for (const definition of ['posts', 'posts_input']) {
+      expect(jsonSchema.$defs?.[definition]?.properties?.metadata).toStrictEqual(metadata)
+      expect(jsonSchema.$defs?.[definition]?.properties?.content).toStrictEqual(content)
+    }
   })
 })

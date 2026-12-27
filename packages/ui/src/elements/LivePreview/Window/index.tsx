@@ -2,14 +2,15 @@
 
 import type { EditViewProps } from 'payload'
 
-import { reduceFieldsToValues } from 'payload/shared'
-import React, { useCallback, useEffect } from 'react'
+import { getDataFromFormState } from 'payload/shared'
+import React, { useCallback, useEffect, useState } from 'react'
 
 import { useAllFormFields } from '../../../forms/Form/context.js'
 import { useDocumentEvents } from '../../../providers/DocumentEvents/index.js'
 import { useDocumentInfo } from '../../../providers/DocumentInfo/index.js'
 import { useLivePreviewContext } from '../../../providers/LivePreview/context.js'
 import { useLocale } from '../../../providers/Locale/index.js'
+import { useTranslation } from '../../../providers/Translation/index.js'
 import { IframeLoader } from '../../IframeLoader/index.js'
 import { DeviceContainer } from '../Device/index.js'
 import { LivePreviewToolbar } from '../Toolbar/index.js'
@@ -32,6 +33,31 @@ export const LivePreviewWindow: React.FC<EditViewProps> = (props) => {
     url,
     zoom,
   } = useLivePreviewContext()
+
+  const { t } = useTranslation()
+  const [isIframeLoading, setIsIframeLoading] = useState(false)
+  const [loadingAnnouncement, setLoadingAnnouncement] = useState('')
+  const handleLoadingChange = useCallback(({ isLoading }: { isLoading: boolean }) => {
+    setIsIframeLoading(isLoading)
+  }, [])
+
+  useEffect(() => {
+    setLoadingAnnouncement('')
+
+    if (isLivePreviewing && isIframeLoading) {
+      const timer = setTimeout(() => {
+        const message = `${t('general:livePreview')}: ${t('general:loading')}`
+
+        if ('ariaNotify' in document && typeof document.ariaNotify === 'function') {
+          document.ariaNotify(message, { priority: 'normal' })
+        } else {
+          setLoadingAnnouncement(message)
+        }
+      }, 200)
+
+      return () => clearTimeout(timer)
+    }
+  }, [isIframeLoading, isLivePreviewing, t])
 
   const locale = useLocale()
 
@@ -66,7 +92,7 @@ export const LivePreviewWindow: React.FC<EditViewProps> = (props) => {
       return
     }
 
-    const values = reduceFieldsToValues(formState, true)
+    const values = getDataFromFormState(formState, true)
 
     if (!values.id) {
       values.id = id
@@ -78,7 +104,7 @@ export const LivePreviewWindow: React.FC<EditViewProps> = (props) => {
       data: values,
       externallyUpdatedRelationship: mostRecentUpdate,
       globalSlug,
-      locale: locale.code,
+      locale: locale?.code,
     })
   }, [
     formState,
@@ -108,40 +134,53 @@ export const LivePreviewWindow: React.FC<EditViewProps> = (props) => {
   }, [mostRecentUpdate, hasActiveTarget, appIsReady, postMessageToTargets])
 
   return (
-    <div
-      className={[
-        baseClass,
-        isLivePreviewing && `${baseClass}--is-live-previewing`,
-        isExpanded && `${baseClass}--is-expanded`,
-        breakpoint &&
-          breakpoint !== 'responsive' &&
-          breakpoint !== 'custom' &&
-          `${baseClass}--has-breakpoint`,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <div className={`${baseClass}__wrapper`}>
-        <LivePreviewToolbar {...props} />
-        <div className={`${baseClass}__main`}>
-          <DeviceContainer>
-            {shouldRenderIframe && (
-              <IframeLoader
-                className="live-preview-iframe"
-                id="live-preview-iframe"
-                onLoad={() => {
-                  setLoadedURL(url)
-                }}
-                ref={iframeRef}
-                src={url}
-                style={{
-                  transform: typeof zoom === 'number' ? `scale(${zoom}) ` : undefined,
-                }}
-              />
-            )}
-          </DeviceContainer>
+    <>
+      <span
+        aria-atomic="true"
+        aria-live="polite"
+        className="live-preview-loading-status sr-only"
+        role="status"
+      >
+        {loadingAnnouncement}
+      </span>
+      <div
+        className={[
+          baseClass,
+          isLivePreviewing && `${baseClass}--is-live-previewing`,
+          isExpanded && `${baseClass}--is-expanded`,
+          breakpoint &&
+            breakpoint !== 'responsive' &&
+            breakpoint !== 'custom' &&
+            `${baseClass}--has-breakpoint`,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <div className={`${baseClass}__wrapper`}>
+          <LivePreviewToolbar {...props} />
+          <div className={`${baseClass}__main`}>
+            <DeviceContainer>
+              {shouldRenderIframe && (
+                <IframeLoader
+                  announceLoading={false}
+                  className="live-preview-iframe"
+                  id="live-preview-iframe"
+                  onLoad={() => {
+                    setLoadedURL(url)
+                  }}
+                  onLoadingChange={handleLoadingChange}
+                  ref={iframeRef}
+                  src={url}
+                  style={{
+                    transform: typeof zoom === 'number' ? `scale(${zoom}) ` : undefined,
+                  }}
+                  title={t('general:livePreview')}
+                />
+              )}
+            </DeviceContainer>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   )
 }

@@ -7,9 +7,7 @@ import type { Config } from '../../payload-types.js'
 
 import {
   closeAllToasts,
-  ensureCompilationIsDone,
   exactText,
-  initPageConsoleErrorCatch,
   saveDocAndAssert,
   waitForFormReady,
 } from '../../../__helpers/e2e/helpers.js'
@@ -17,6 +15,8 @@ import { getSelectMenu } from '../../../__helpers/e2e/selectInput.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
+import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
+import { initPage } from '../../../__setup/e2e/initPage.js'
 import { TEST_TIMEOUT_LONG } from '../../../playwright.config.js'
 import { uploadsMultiPoly } from '../../slugs.js'
 
@@ -34,21 +34,14 @@ let url: AdminUrlUtil
 describe('Upload polymorphic with hasMany', () => {
   beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
-    process.env.SEED_IN_CONFIG_ONINIT = 'false' // Makes it so the payload config onInit seed is not run. Otherwise, the seed would be run unnecessarily twice for the initial test run - once for beforeEach and once for onInit
     ;({ payload, serverURL } = await initPayloadE2ENoConfig<Config>({ dirname }))
     url = new AdminUrlUtil(serverURL, uploadsMultiPoly)
-
-    await ensureCompilationIsDone({ browser, serverURL })
   })
   beforeEach(async ({ page }) => {
     await reInitializeDB({
       serverURL,
-      snapshotKey: 'fieldsTest',
-      uploadsDir: path.resolve(dirname, './collections/Upload/uploads'),
     })
-    initPageConsoleErrorCatch(page)
-
-    await ensureCompilationIsDone({ page, serverURL })
+    await initPage({ page, serverURL })
   })
 
   test('should upload in new doc', async ({ page }) => {
@@ -69,7 +62,7 @@ describe('Upload polymorphic with hasMany', () => {
 
     const saveButton = uploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
     await saveButton.click()
-    await expect(page.locator('.payload-toast-container')).toContainText('Successfully')
+    await expect(page.locator('.payload-toast-container')).toContainText(/Uploaded \d+ /)
     await closeAllToasts(page)
 
     const firstFileInList = page.locator('.upload-field-card').first()
@@ -96,7 +89,7 @@ describe('Upload polymorphic with hasMany', () => {
 
     await expect(collectionSelector.locator('.rs__single-value')).toContainText('Upload 2')
     await saveButton.click()
-    await expect(page.locator('.payload-toast-container')).toContainText('Successfully')
+    await expect(page.locator('.payload-toast-container')).toContainText(/Uploaded \d+ /)
     await closeAllToasts(page)
 
     const svgItemInList = page.locator('.upload-field-card').nth(1)
@@ -123,7 +116,7 @@ describe('Upload polymorphic with hasMany', () => {
 
     const saveButton = uploadModal.locator('.bulk-upload--actions-bar__saveButtons button')
     await saveButton.click()
-    await expect(page.locator('.payload-toast-container')).toContainText('Successfully')
+    await expect(page.locator('.payload-toast-container')).toContainText(/Uploaded \d+ /)
     await closeAllToasts(page)
 
     const firstFileInList = page.locator('.upload-field-card').first()
@@ -150,7 +143,7 @@ describe('Upload polymorphic with hasMany', () => {
 
     await expect(collectionSelector.locator('.rs__single-value')).toContainText('Upload 2')
     await saveButton.click()
-    await expect(page.locator('.payload-toast-container')).toContainText('Successfully')
+    await expect(page.locator('.payload-toast-container')).toContainText(/Uploaded \d+ /)
     await closeAllToasts(page)
 
     const svgItemInList = page.locator('.upload-field-card').nth(1)
@@ -171,7 +164,7 @@ describe('Upload polymorphic with hasMany', () => {
       .setInputFiles(path.resolve(dirname, './collections/Upload/payload.jpg'))
 
     await saveButton.click()
-    await expect(page.locator('.payload-toast-container')).toContainText('Successfully')
+    await expect(page.locator('.payload-toast-container')).toContainText(/Uploaded \d+ /)
     await closeAllToasts(page)
 
     await expect(firstFileInList.locator('.upload-relationship-details__filename')).toBeVisible()
@@ -188,7 +181,7 @@ describe('Upload polymorphic with hasMany', () => {
       path.resolve(dirname, './collections/Upload/payload.jpg'),
     )
     await saveButton.click()
-    await expect(page.locator('.payload-toast-container')).toContainText('Successfully')
+    await expect(page.locator('.payload-toast-container')).toContainText(/Uploaded \d+ /)
     await closeAllToasts(page)
 
     await saveDocAndAssert(page)

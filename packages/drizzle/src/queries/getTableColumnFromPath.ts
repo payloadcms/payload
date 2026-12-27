@@ -1,4 +1,4 @@
-import type { SQL, Table } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import type { SQLiteTableWithColumns } from 'drizzle-orm/sqlite-core'
 import type {
   FlattenedBlock,
@@ -8,7 +8,7 @@ import type {
   TextField,
 } from 'payload'
 
-import { and, eq, getTableName, like, or, sql } from 'drizzle-orm'
+import { and, eq, getTableName, like, sql } from 'drizzle-orm'
 import { type PgTableWithColumns } from 'drizzle-orm/pg-core'
 import { APIError, getFieldByPath } from 'payload'
 import { fieldShouldBeLocalized, tabHasName } from 'payload/shared'
@@ -25,6 +25,7 @@ import { DistinctSymbol } from '../utilities/rawConstraint.js'
 import { resolveBlockTableName } from '../utilities/validateExistingBlockIsIdentical.js'
 import { addJoinTable } from './addJoinTable.js'
 import { getTableAlias } from './getTableAlias.js'
+import { appendFieldToStoragePath, resolveRelationshipPath } from './resolveRelationshipPath.js'
 
 type Constraint = {
   columnName: string
@@ -48,6 +49,7 @@ type TableColumn = {
 
 type Args = {
   adapter: DrizzleAdapter
+  /** The current table when a query is being built with an alias, such as inside a subquery. */
   aliasTable?: PgTableWithColumns<any> | SQLiteTableWithColumns<any>
   collectionPath: string
   columnPrefix?: string
@@ -56,8 +58,11 @@ type Args = {
   fields: FlattenedField[]
   joins: BuildQueryJoinAliases
   locale?: string
+  /** The aliased table that owns a field nested inside an array or block. */
   parentAliasTable?: PgTableWithColumns<any> | SQLiteTableWithColumns<any>
   parentIsLocalized: boolean
+  /** Unlike the storage path, the query path keeps the parents across collection boundaries. */
+  parentQueryPath?: string
   pathSegments: string[]
   rootTableName?: string
   selectFields: Record<string, GenericColumn>
@@ -73,9 +78,16 @@ type Args = {
   value: unknown
 }
 /**
- * Transforms path to table and column name or to a list of OR columns
- * Adds tables to `join`
- * @returns TableColumn
+ * Resolves a field path to the database table and column that store its value.
+ *
+ * While walking through relationships, arrays, and blocks, the function adds the joins required
+ * to reach the final column. Table aliases are used when the path is resolved inside a subquery.
+ *
+ * @example
+ * Resolving `movies.name` adds joins from the parent collection to its relationship table and then
+ * to the `movies` table. The returned column is `movies.name`.
+ *
+ * @returns The final field and column, plus any extra constraints discovered while resolving it.
  */
 export const getTableColumnFromPath = ({
   adapter,
@@ -89,6 +101,7 @@ export const getTableColumnFromPath = ({
   locale: incomingLocale,
   parentAliasTable,
   parentIsLocalized,
+  parentQueryPath,
   pathSegments: incomingSegments,
   rootTableName: incomingRootTableName,
   selectFields,
@@ -100,7 +113,8 @@ export const getTableColumnFromPath = ({
   const fieldPath = incomingSegments[0]
   let locale = incomingLocale
   const rootTableName = incomingRootTableName || tableName
-  let constraintPath = incomingConstraintPath || ''
+  const tableContainingField = parentAliasTable ?? aliasTable ?? adapter.tables[rootTableName]
+  const constraintPath = incomingConstraintPath || ''
 
   const field = fields.find((fieldToFind) => fieldToFind.name === fieldPath)
   let newTableName = tableName
@@ -121,6 +135,7 @@ export const getTableColumnFromPath = ({
   let localizedPathQuery = false
   if (field) {
     const pathSegments = [...incomingSegments]
+    const fieldStoragePath = appendFieldToStoragePath({ field, path: constraintPath })
 
     const isFieldLocalized = fieldShouldBeLocalized({ field, parentIsLocalized })
 
@@ -138,50 +153,65 @@ export const getTableColumnFromPath = ({
       }
     }
 
+    const fieldQueryPath = parentQueryPath ? `${parentQueryPath}.${field.name}` : field.name
+    const queryPath = localizedPathQuery ? `${fieldQueryPath}.${locale}` : fieldQueryPath
+
     switch (field.type) {
       case 'array': {
+        // Localized groups use a locale table for fields like text, but their array tables
+        // are named under the group's base table and carry their own _locale column.
+        const arrayParentTableName =
+          adapter.localesSuffix && tableName.endsWith(adapter.localesSuffix)
+            ? tableName.slice(0, -adapter.localesSuffix.length)
+            : tableName
         newTableName = adapter.tableNameMap.get(
-          `${tableName}_${tableNameSuffix}${toSnakeCase(field.name)}`,
+          `${arrayParentTableName}_${tableNameSuffix}${toSnakeCase(field.name)}`,
         )
 
-        const arrayParentTable = aliasTable || adapter.tables[tableName]
+        const arrayParentTable = aliasTable ?? adapter.tables[arrayParentTableName]
+        // Two related documents can use the same physical array table with different parents.
+        const arrayAlias =
+          aliasTable || localizedPathQuery
+            ? getJoinAlias({ adapter, joins, queryPath, tableName: newTableName })
+            : undefined
+        const arrayTable = arrayAlias ?? adapter.tables[newTableName]
+        const conditions = [eq(arrayParentTable.id, arrayTable._parentID)]
 
-        constraintPath = `${constraintPath}${field.name}.%.`
-        if (locale && isFieldLocalized && adapter.payload.config.localization) {
-          const conditions = [eq(arrayParentTable.id, adapter.tables[newTableName]._parentID)]
-
+        if (
+          locale &&
+          (isFieldLocalized || parentIsLocalized) &&
+          adapter.payload.config.localization
+        ) {
           if (selectLocale) {
-            selectFields._locale = adapter.tables[newTableName]._locale
+            selectFields._locale = arrayTable._locale
           }
 
           if (locale !== 'all') {
-            conditions.push(eq(adapter.tables[newTableName]._locale, locale))
+            conditions.push(eq(arrayTable._locale, locale))
           }
-          addJoinTable({
-            condition: and(...conditions),
-            isOneToMany: true,
-            joins,
-            table: adapter.tables[newTableName],
-          })
-        } else {
-          addJoinTable({
-            condition: eq(arrayParentTable.id, adapter.tables[newTableName]._parentID),
-            isOneToMany: true,
-            joins,
-            table: adapter.tables[newTableName],
-          })
         }
+
+        addJoinTable({
+          condition: and(...conditions),
+          fansOut: true,
+          isOneToMany: true,
+          joins,
+          queryPath,
+          table: arrayTable,
+        })
 
         return getTableColumnFromPath({
           adapter,
+          aliasTable: arrayAlias,
           collectionPath,
-          constraintPath,
+          constraintPath: `${fieldStoragePath}.`,
           constraints,
           fields: field.flattenedFields,
           joins,
           locale,
-          parentAliasTable: aliasTable,
-          parentIsLocalized: parentIsLocalized || field.localized,
+          parentAliasTable: tableContainingField,
+          parentIsLocalized: false,
+          parentQueryPath: queryPath,
           pathSegments: pathSegments.slice(1),
           rootTableName,
           selectFields,
@@ -202,11 +232,17 @@ export const getTableColumnFromPath = ({
           // find the block config using the value
           const blockTypes = Array.isArray(value) ? value : [value]
           blockTypes.forEach((blockType) => {
-            const block =
-              adapter.payload.blocks[blockType] ??
-              (field.blocks.find(
-                (block) => typeof block !== 'string' && block.slug === blockType,
-              ) as FlattenedBlock | undefined)
+            const fieldBlock = field.blocks.find((block) =>
+              typeof block === 'string' ? block === blockType : block.slug === blockType,
+            )
+            const registeredBlocks: Record<string, FlattenedBlock | undefined> =
+              adapter.payload.blocks
+            const block: FlattenedBlock | undefined =
+              typeof fieldBlock === 'string' ? registeredBlocks[fieldBlock] : fieldBlock
+
+            if (!block) {
+              throw new APIError('Block was not found', 400)
+            }
 
             newTableName = resolveBlockTableName(
               block,
@@ -216,7 +252,8 @@ export const getTableColumnFromPath = ({
             const { newAliasTable } = getTableAlias({ adapter, tableName: newTableName })
 
             joins.push({
-              condition: eq(adapter.tables[tableName].id, newAliasTable._parentID),
+              condition: eq((aliasTable ?? adapter.tables[tableName]).id, newAliasTable._parentID),
+              fansOut: true,
               table: newAliasTable,
             })
             constraints.push({
@@ -241,8 +278,6 @@ export const getTableColumnFromPath = ({
             adapter.tableNameMap.get(`${tableName}_blocks_${toSnakeCase(block.slug)}`),
           )
 
-          constraintPath = `${constraintPath}${field.name}.%.`
-
           let result: TableColumn
           const blockConstraints = []
           const blockSelectFields = {}
@@ -262,6 +297,7 @@ export const getTableColumnFromPath = ({
 
             blockJoin = {
               condition: and(...conditions),
+              fansOut: true,
               table: adapter.tables[newTableName],
             }
           } else {
@@ -270,6 +306,7 @@ export const getTableColumnFromPath = ({
                 (aliasTable || adapter.tables[tableName]).id,
                 adapter.tables[newTableName]._parentID,
               ),
+              fansOut: true,
               table: adapter.tables[newTableName],
             }
           }
@@ -281,12 +318,15 @@ export const getTableColumnFromPath = ({
             result = getTableColumnFromPath({
               adapter,
               collectionPath,
-              constraintPath,
+              constraintPath: `${fieldStoragePath}.`,
               constraints: blockConstraints,
               fields: block.flattenedFields,
               joins: newJoins,
               locale,
+              // Relationship and hasMany rows belong to the document, so they join on its table.
+              parentAliasTable: parentAliasTable ?? aliasTable,
               parentIsLocalized: parentIsLocalized || field.localized,
+              parentQueryPath: queryPath,
               pathSegments: pathSegments.slice(1),
               rootTableName,
               selectFields: blockSelectFields,
@@ -328,32 +368,39 @@ export const getTableColumnFromPath = ({
       }
 
       case 'group': {
-        if (locale && isFieldLocalized && adapter.payload.config.localization) {
+        let groupTable = aliasTable
+
+        if (
+          locale &&
+          isFieldLocalized &&
+          adapter.payload.config.localization &&
+          !pathEntersArray({ fields: field.flattenedFields, pathSegments: pathSegments.slice(1) })
+        ) {
           newTableName = `${tableName}${adapter.localesSuffix}`
 
-          let condition = eq(adapter.tables[tableName].id, adapter.tables[newTableName]._parentID)
-
-          if (locale !== 'all') {
-            condition = and(condition, eq(adapter.tables[newTableName]._locale, locale))
-          }
-
-          addJoinTable({
-            condition,
+          groupTable = joinLocaleTable({
+            adapter,
             joins,
-            table: adapter.tables[newTableName],
+            locale,
+            parentTable: aliasTable ?? adapter.tables[tableName],
+            queryPath: aliasTable || localizedPathQuery ? queryPath : undefined,
+            tableName: newTableName,
           })
         }
+
         return getTableColumnFromPath({
           adapter,
-          aliasTable,
+          aliasTable: groupTable,
           collectionPath,
           columnPrefix: `${columnPrefix}${field.name}_`,
-          constraintPath: `${constraintPath}${field.name}.`,
+          constraintPath: `${fieldStoragePath}.`,
           constraints,
           fields: field.flattenedFields,
           joins,
           locale,
+          parentAliasTable: tableContainingField,
           parentIsLocalized: parentIsLocalized || field.localized,
+          parentQueryPath: queryPath,
           pathSegments: pathSegments.slice(1),
           rootTableName,
           selectFields,
@@ -371,12 +418,25 @@ export const getTableColumnFromPath = ({
 
         const newCollectionPath = pathSegments.slice(1).join('.')
 
+        // Filtering through a polymorphic `on` relationship is not supported: it is stored in the
+        // `_rels` table with no direct column to correlate on, which would otherwise build invalid SQL.
+        const onRelationshipField = getFieldByPath({
+          fields: adapter.payload.collections[field.collection].config.flattenedFields,
+          path: field.on,
+        })?.field
+
+        if (
+          onRelationshipField &&
+          (onRelationshipField.type === 'relationship' || onRelationshipField.type === 'upload') &&
+          Array.isArray(onRelationshipField.relationTo)
+        ) {
+          throw new APIError('Not supported')
+        }
+
         if (field.hasMany) {
           const relationTableName = `${adapter.tableNameMap.get(toSnakeCase(field.collection))}${adapter.relationshipsSuffix}`
 
-          const existingTable = joins.find(
-            (e) => e.queryPath === `${constraintPath}${field.name}._rels`,
-          )
+          const existingTable = joins.find((e) => e.queryPath === `rels:${queryPath}`)
 
           const aliasRelationshipTable = (existingTable?.table ??
             getTableAlias({
@@ -396,15 +456,16 @@ export const getTableColumnFromPath = ({
             addJoinTable({
               condition: and(
                 eq(
-                  adapter.tables[rootTableName].id,
+                  tableContainingField.id,
                   aliasRelationshipTable[
                     `${(relationshipField.field as RelationshipField).relationTo as string}ID`
                   ],
                 ),
                 like(aliasRelationshipTable.path, field.on),
               ),
+              fansOut: true,
               joins,
-              queryPath: `${constraintPath}${field.name}._rels`,
+              queryPath: `rels:${queryPath}`,
               table: aliasRelationshipTable,
             })
           }
@@ -429,9 +490,7 @@ export const getTableColumnFromPath = ({
           // parent to relationship join table
           const relationshipFields = relationshipConfig.flattenedFields
 
-          const existingMainTable = joins.find(
-            (e) => e.queryPath === `${constraintPath}${field.name}`,
-          )
+          const existingMainTable = joins.find((e) => e.queryPath === queryPath)
 
           const relationshipTable = (existingMainTable?.table ??
             getTableAlias({
@@ -442,7 +501,7 @@ export const getTableColumnFromPath = ({
           if (!existingMainTable) {
             joins.push({
               condition: eq(aliasRelationshipTable.parent, relationshipTable.id),
-              queryPath: `${constraintPath}${field.name}`,
+              queryPath,
               table: relationshipTable,
             })
           }
@@ -452,11 +511,12 @@ export const getTableColumnFromPath = ({
             aliasTable: relationshipTable,
             collectionPath: newCollectionPath,
             constraints,
-            // relationshipFields are fields from a different collection => no parentIsLocalized
             fields: relationshipFields,
             joins,
             locale,
+            // A join reads from a different collection, so localization does not carry over
             parentIsLocalized: false,
+            parentQueryPath: queryPath,
             pathSegments: pathSegments.slice(1),
             rootTableName: relationshipTableName,
             selectFields,
@@ -470,9 +530,7 @@ export const getTableColumnFromPath = ({
           toSnakeCase(adapter.payload.collections[field.collection].config.slug),
         )
 
-        const existingTable = joins.find(
-          (e) => e.queryPath === `${constraintPath}${field.name}`,
-        )?.table
+        const existingTable = joins.find((e) => e.queryPath === queryPath)?.table
         const newAliasTable =
           existingTable || getTableAlias({ adapter, tableName: newTableName }).newAliasTable
 
@@ -500,9 +558,10 @@ export const getTableColumnFromPath = ({
             joins.push({
               condition: eq(
                 arrayAliasTable[onSegments.slice(1).join('_')],
-                aliasTable ? aliasTable.id : adapter.tables[tableName].id,
+                tableContainingField.id,
               ),
-              queryPath: `${constraintPath}${field.name}._array`,
+              fansOut: true,
+              queryPath: `array:${queryPath}`,
               table: arrayAliasTable,
             })
 
@@ -511,16 +570,14 @@ export const getTableColumnFromPath = ({
                 (newAliasTable as PgTableWithColumns<any>).id,
                 arrayAliasTable._parentID,
               ),
-              queryPath: `${constraintPath}${field.name}`,
+              queryPath,
               table: newAliasTable,
             })
           } else {
             joins.push({
-              condition: eq(
-                newAliasTable[field.on.replaceAll('.', '_')],
-                aliasTable ? aliasTable.id : adapter.tables[tableName].id,
-              ),
-              queryPath: `${constraintPath}${field.name}`,
+              condition: eq(newAliasTable[field.on.replaceAll('.', '_')], tableContainingField.id),
+              fansOut: true,
+              queryPath,
               table: newAliasTable,
             })
           }
@@ -547,7 +604,9 @@ export const getTableColumnFromPath = ({
           fields: adapter.payload.collections[field.collection].config.flattenedFields,
           joins,
           locale,
-          parentIsLocalized: parentIsLocalized || field.localized,
+          // A join reads from a different collection, so localization does not carry over
+          parentIsLocalized: false,
+          parentQueryPath: queryPath,
           pathSegments: pathSegments.slice(1),
           selectFields,
           tableName: newTableName,
@@ -568,15 +627,11 @@ export const getTableColumnFromPath = ({
           }
           newTableName = `${rootTableName}_${tableType}`
 
-          const existingTable = joins.find((e) => e.queryPath === `${constraintPath}${field.name}`)
-
-          const table = (existingTable?.table ??
-            getTableAlias({ adapter, tableName: newTableName })
-              .newAliasTable) as PgTableWithColumns<any>
+          const table = getJoinAlias({ adapter, joins, queryPath, tableName: newTableName })
 
           const joinConstraints = [
-            eq(adapter.tables[rootTableName].id, table.parent),
-            like(table.path, `${constraintPath}${field.name}`),
+            eq(tableContainingField.id, table.parent),
+            like(table.path, fieldStoragePath),
           ]
 
           if (locale && isFieldLocalized && adapter.payload.config.localization) {
@@ -588,15 +643,17 @@ export const getTableColumnFromPath = ({
 
             addJoinTable({
               condition: and(...conditions),
+              fansOut: true,
               joins,
-              queryPath: `${constraintPath}${field.name}`,
+              queryPath,
               table,
             })
           } else {
             addJoinTable({
               condition: and(...joinConstraints),
+              fansOut: true,
               joins,
-              queryPath: `${constraintPath}${field.name}`,
+              queryPath,
               table,
             })
           }
@@ -615,68 +672,60 @@ export const getTableColumnFromPath = ({
         const newCollectionPath = pathSegments.slice(1).join('.')
 
         if (Array.isArray(field.relationTo) || field.hasMany) {
+          const relationshipPath = resolveRelationshipPath({
+            adapter,
+            fields,
+            locale,
+            parentIsLocalized,
+            path: field.name,
+            pathPrefix: constraintPath,
+          })
+
+          if (!relationshipPath) {
+            throw new APIError(`Relationship path could not be resolved: ${collectionPath}`)
+          }
+
           let relationshipFields: FlattenedField[]
           const relationTableName = `${rootTableName}${adapter.relationshipsSuffix}`
 
-          const existingJoin = joins.find((e) => e.queryPath === `${constraintPath}.${field.name}`)
+          const relationshipQueryPath = `rels:${queryPath}`
+          const aliasRelationshipTable = getJoinAlias({
+            adapter,
+            joins,
+            queryPath: relationshipQueryPath,
+            tableName: relationTableName,
+          })
+          const aliasRelationshipTableName = getTableName(aliasRelationshipTable)
 
-          let aliasRelationshipTable: PgTableWithColumns<any> | SQLiteTableWithColumns<any>
-          let aliasRelationshipTableName: string
-          if (existingJoin) {
-            aliasRelationshipTable = existingJoin.table
-            aliasRelationshipTableName = getTableName(existingJoin.table)
-          } else {
-            const res = getTableAlias({
-              adapter,
-              tableName: relationTableName,
-            })
-            aliasRelationshipTable = res.newAliasTable
-            aliasRelationshipTableName = res.newAliasTableName
-          }
-
-          if (selectLocale && isFieldLocalized && adapter.payload.config.localization) {
+          if (selectLocale && relationshipPath.isLocalized && adapter.payload.config.localization) {
             selectFields._locale = aliasRelationshipTable.locale
           }
 
-          // Join in the relationships table
-          if (locale && isFieldLocalized && adapter.payload.config.localization) {
-            const conditions = [
-              eq(
-                (parentAliasTable || aliasTable || adapter.tables[rootTableName]).id,
-                aliasRelationshipTable.parent,
-              ),
-              like(aliasRelationshipTable.path, `${constraintPath}${field.name}`),
-            ]
+          const conditions = [
+            eq(tableContainingField.id, aliasRelationshipTable.parent),
+            like(aliasRelationshipTable.path, relationshipPath.path),
+          ]
 
-            if (locale !== 'all') {
-              conditions.push(eq(aliasRelationshipTable.locale, locale))
-            }
-
-            addJoinTable({
-              condition: and(...conditions),
-              joins,
-              queryPath: `${constraintPath}.${field.name}`,
-              table: aliasRelationshipTable,
-            })
-          } else {
-            // Join in the relationships table
-            addJoinTable({
-              condition: and(
-                eq(
-                  (parentAliasTable || aliasTable || adapter.tables[rootTableName]).id,
-                  aliasRelationshipTable.parent,
-                ),
-                like(aliasRelationshipTable.path, `${constraintPath}${field.name}`),
-              ),
-              joins,
-              queryPath: `${constraintPath}.${field.name}`,
-              table: aliasRelationshipTable,
-            })
+          if (
+            relationshipPath.locale &&
+            relationshipPath.locale !== 'all' &&
+            relationshipPath.isLocalized &&
+            adapter.payload.config.localization
+          ) {
+            conditions.push(eq(aliasRelationshipTable.locale, relationshipPath.locale))
           }
+
+          addJoinTable({
+            condition: and(...conditions),
+            fansOut: true,
+            joins,
+            queryPath: relationshipQueryPath,
+            table: aliasRelationshipTable,
+          })
 
           selectFields[`${relationTableName}.path`] = aliasRelationshipTable.path
 
-          let newAliasTable
+          let newAliasTable: TableColumn['table']
 
           if (typeof field.relationTo === 'string') {
             const relationshipConfig = adapter.payload.collections[field.relationTo].config
@@ -685,10 +734,12 @@ export const getTableColumnFromPath = ({
 
             // parent to relationship join table
             relationshipFields = relationshipConfig.flattenedFields
-            ;({ newAliasTable } = getTableAlias({ adapter, tableName: newTableName }))
+            newAliasTable = getJoinAlias({ adapter, joins, queryPath, tableName: newTableName })
 
-            joins.push({
+            addJoinTable({
               condition: eq(newAliasTable.id, aliasRelationshipTable[`${field.relationTo}ID`]),
+              joins,
+              queryPath,
               table: newAliasTable,
             })
 
@@ -834,11 +885,12 @@ export const getTableColumnFromPath = ({
             aliasTable: newAliasTable,
             collectionPath: newCollectionPath,
             constraints,
-            // relationshipFields are fields from a different collection => no parentIsLocalized
             fields: relationshipFields,
             joins,
             locale,
+            // A relationship jumps to a different collection, so localization does not carry over
             parentIsLocalized: false,
+            parentQueryPath: queryPath,
             pathSegments: pathSegments.slice(1),
             rootTableName: newTableName,
             selectFields,
@@ -855,45 +907,30 @@ export const getTableColumnFromPath = ({
           const newTableName = adapter.tableNameMap.get(
             toSnakeCase(adapter.payload.collections[field.relationTo].config.slug),
           )
-          const { newAliasTable } = getTableAlias({ adapter, tableName: newTableName })
+          const newAliasTable = getJoinAlias({ adapter, joins, queryPath, tableName: newTableName })
+          let sourceTable = aliasTable ?? adapter.tables[tableName]
 
           if (isFieldLocalized && adapter.payload.config.localization) {
-            const { newAliasTable: aliasLocaleTable } = getTableAlias({
+            sourceTable = joinLocaleTable({
               adapter,
+              joins,
+              locale,
+              parentTable: tableContainingField,
+              queryPath,
               tableName: `${rootTableName}${adapter.localesSuffix}`,
             })
 
-            const condtions = [eq(aliasLocaleTable._parentID, adapter.tables[rootTableName].id)]
-
             if (selectLocale) {
-              selectFields._locale = aliasLocaleTable._locale
+              selectFields._locale = sourceTable._locale
             }
-
-            if (locale !== 'all') {
-              condtions.push(eq(aliasLocaleTable._locale, locale))
-            }
-
-            const localesTable = adapter.tables[`${rootTableName}${adapter.localesSuffix}`]
-
-            addJoinTable({
-              condition: and(...condtions),
-              joins,
-              table: localesTable,
-            })
-
-            joins.push({
-              condition: eq(localesTable[columnName], newAliasTable.id),
-              table: newAliasTable,
-            })
-          } else {
-            joins.push({
-              condition: eq(
-                newAliasTable.id,
-                aliasTable ? aliasTable[columnName] : adapter.tables[tableName][columnName],
-              ),
-              table: newAliasTable,
-            })
           }
+
+          addJoinTable({
+            condition: eq(newAliasTable.id, sourceTable[columnName]),
+            joins,
+            queryPath,
+            table: newAliasTable,
+          })
 
           return getTableColumnFromPath({
             adapter,
@@ -904,7 +941,9 @@ export const getTableColumnFromPath = ({
             fields: adapter.payload.collections[field.relationTo].config.flattenedFields,
             joins,
             locale,
-            parentIsLocalized: parentIsLocalized || field.localized,
+            // A relationship jumps to a different collection, so localization does not carry over
+            parentIsLocalized: false,
+            parentQueryPath: queryPath,
             pathSegments: pathSegments.slice(1),
             selectFields,
             tableName: newTableName,
@@ -934,12 +973,14 @@ export const getTableColumnFromPath = ({
 
             addJoinTable({
               condition: and(...conditions),
+              fansOut: true,
               joins,
               table: adapter.tables[newTableName],
             })
           } else {
             addJoinTable({
               condition: eq(idColumn, adapter.tables[newTableName].parent),
+              fansOut: true,
               joins,
               table: adapter.tables[newTableName],
             })
@@ -962,12 +1003,14 @@ export const getTableColumnFromPath = ({
             aliasTable,
             collectionPath,
             columnPrefix: `${columnPrefix}${field.name}_`,
-            constraintPath: `${constraintPath}${field.name}.`,
+            constraintPath: `${fieldStoragePath}.`,
             constraints,
             fields: field.flattenedFields,
             joins,
             locale,
+            parentAliasTable,
             parentIsLocalized: parentIsLocalized || field.localized,
+            parentQueryPath: queryPath,
             pathSegments: pathSegments.slice(1),
             rootTableName,
             selectFields,
@@ -987,7 +1030,9 @@ export const getTableColumnFromPath = ({
           fields: field.flattenedFields,
           joins,
           locale,
+          parentAliasTable,
           parentIsLocalized: parentIsLocalized || field.localized,
+          parentQueryPath,
           pathSegments: pathSegments.slice(1),
           rootTableName,
           selectFields,
@@ -1004,48 +1049,36 @@ export const getTableColumnFromPath = ({
       }
     }
 
-    let newTable = adapter.tables[newTableName]
+    let targetTable = aliasTable ?? adapter.tables[newTableName]
 
     if (isFieldLocalized && adapter.payload.config.localization) {
-      // If localized, we go to localized table and set aliasTable to undefined
-      // so it is not picked up below to be used as targetTable
-      const parentTable = aliasTable || adapter.tables[tableName]
       newTableName = `${tableName}${adapter.localesSuffix}`
-
-      // use an alias because the same query may contain constraints with different locale value
-      if (localizedPathQuery) {
-        const { newAliasTable } = getTableAlias({ adapter, tableName: newTableName })
-        newTable = newAliasTable
-      } else {
-        newTable = adapter.tables[newTableName]
-      }
-
-      let condition = eq(parentTable.id, newTable._parentID)
-
-      if (locale !== 'all') {
-        condition = and(condition, eq(newTable._locale, locale))
-      }
-
-      if (selectLocale) {
-        selectFields._locale = newTable._locale
-      }
-
-      addJoinTable({
-        condition,
+      targetTable = joinLocaleTable({
+        adapter,
         joins,
-        table: newTable,
+        locale,
+        parentTable: targetTable,
+        queryPath: aliasTable || localizedPathQuery ? queryPath : undefined,
+        tableName: newTableName,
       })
 
-      aliasTable = undefined
+      if (selectLocale) {
+        selectFields._locale = targetTable._locale
+      }
     }
 
-    const targetTable = aliasTable || newTable
+    const columnName =
+      field.name === 'id' &&
+      !columnPrefix &&
+      adapter.rawTableKinds?.get(newTableName) === 'field' &&
+      targetTable._uuid
+        ? '_uuid'
+        : `${columnPrefix}${field.name}`
 
-    selectFields[`${newTableName}.${columnPrefix}${field.name}`] =
-      targetTable[`${columnPrefix}${field.name}`]
+    selectFields[`${newTableName}.${columnPrefix}${field.name}`] = targetTable[columnName]
 
     return {
-      columnName: `${columnPrefix}${field.name}`,
+      columnName,
       constraints,
       field,
       pathSegments,
@@ -1054,4 +1087,80 @@ export const getTableColumnFromPath = ({
   }
 
   throw new APIError(`Cannot find field for path at ${fieldPath}`)
+}
+
+// A localized column belongs to the locale row for this specific parent and locale.
+function joinLocaleTable({
+  adapter,
+  joins,
+  locale,
+  parentTable,
+  queryPath,
+  tableName,
+}: {
+  adapter: DrizzleAdapter
+  joins: BuildQueryJoinAliases
+  locale?: string
+  parentTable: TableColumn['table']
+  queryPath?: string
+  tableName: string
+}): TableColumn['table'] {
+  const localePath = queryPath && `locales:${queryPath}`
+  const table = localePath
+    ? getJoinAlias({ adapter, joins, queryPath: localePath, tableName })
+    : adapter.tables[tableName]
+  const parentCondition = eq(parentTable.id, table._parentID)
+
+  addJoinTable({
+    condition: locale === 'all' ? parentCondition : and(parentCondition, eq(table._locale, locale)),
+    joins,
+    queryPath: localePath,
+    table,
+  })
+
+  return table
+}
+
+// Resolve the alias before building conditions so repeated paths reference the table already joined.
+function getJoinAlias({
+  adapter,
+  joins,
+  queryPath,
+  tableName,
+}: {
+  adapter: DrizzleAdapter
+  joins: BuildQueryJoinAliases
+  queryPath: string
+  tableName: string
+}): TableColumn['table'] {
+  return (
+    joins.find((join) => join.queryPath === queryPath)?.table ??
+    getTableAlias({ adapter, tableName }).newAliasTable
+  )
+}
+
+const pathEntersArray = ({
+  fields,
+  pathSegments,
+}: {
+  fields: FlattenedField[]
+  pathSegments: string[]
+}): boolean => {
+  let currentFields = fields
+
+  for (const segment of pathSegments) {
+    const field = currentFields.find((field) => field.name === segment)
+
+    if (field?.type === 'array') {
+      return true
+    }
+
+    if (field?.type !== 'group' && field?.type !== 'tab') {
+      return false
+    }
+
+    currentFields = field.flattenedFields
+  }
+
+  return false
 }

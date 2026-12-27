@@ -1,12 +1,13 @@
 import type { DBIdentifierName } from 'payload'
 
-import { APIError } from 'payload'
 import toSnakeCase from 'to-snake-case'
 
 import type { DrizzleAdapter } from './types.js'
 
+import { validateIdentifierLength } from './utilities/validateIdentifierLength.js'
+
 type Args = {
-  adapter: Pick<DrizzleAdapter, 'tableNameMap' | 'versionsSuffix'>
+  adapter: Pick<DrizzleAdapter, 'subTableNameReplacements' | 'tableNameMap' | 'versionsSuffix'>
   /** The collection, global or field config **/
   config: {
     dbName?: DBIdentifierName
@@ -68,7 +69,17 @@ export const createTableName = ({
     }
   }
 
-  const result = customTableNameResult || defaultTableName
+  let result = customTableNameResult || defaultTableName
+
+  // A sub-table can share its name with a companion table of its parent, for example an array
+  // field called `rels` next to the `_rels` relationships table. Only those tables are renamed,
+  // never enums.
+  const subTableNameReplacement =
+    prefix && target === 'dbName' ? adapter.subTableNameReplacements?.get(result) : undefined
+
+  if (subTableNameReplacement) {
+    result = subTableNameReplacement
+  }
 
   adapter.tableNameMap.set(defaultTableName, result)
 
@@ -76,13 +87,5 @@ export const createTableName = ({
     return result
   }
 
-  if (result.length > 63) {
-    throw new APIError(
-      `Exceeded max identifier length for table or enum name of 63 characters. Invalid name: ${result}.
-Tip: You can use the dbName property to reduce the table name length.
-      `,
-    )
-  }
-
-  return result
+  return validateIdentifierLength(result)
 }

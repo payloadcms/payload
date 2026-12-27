@@ -21,6 +21,8 @@ type BaseArgs = {
    * @default false
    */
   ignoreResult?: 'idOnly' | boolean
+  /** Only the snapshot write replaces all locales. Nested hook writes share the same request context. */
+  isRestoringVersion?: boolean
   joinQuery?: JoinQuery
   path?: string
   req?: Partial<PayloadRequest>

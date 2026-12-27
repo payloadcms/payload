@@ -22,6 +22,12 @@ export function getValidTemplates(): ProjectTemplate[] {
       url: `https://github.com/payloadcms/payload/templates/blank#main`,
     },
     {
+      name: 'blank-tanstack',
+      type: 'starter',
+      description: 'Blank TanStack Start Template',
+      url: 'https://github.com/payloadcms/payload/templates/blank-tanstack#main',
+    },
+    {
       name: 'website',
       type: 'starter',
       description: 'Website Template',
@@ -39,6 +45,13 @@ export function getValidTemplates(): ProjectTemplate[] {
       dbType: 'd1-sqlite',
       description: 'Blank template with Cloudflare D1 and Workers integration',
       url: 'https://github.com/payloadcms/payload/templates/with-cloudflare-d1#main',
+    },
+    {
+      name: 'with-cloudflare-d1-tanstack',
+      type: 'starter',
+      dbType: 'd1-sqlite',
+      description: 'TanStack Start template with Cloudflare D1 and Workers integration',
+      url: 'https://github.com/payloadcms/payload/templates/with-cloudflare-d1-tanstack#main',
     },
     {
       name: 'plugin',

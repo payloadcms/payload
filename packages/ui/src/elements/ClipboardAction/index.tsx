@@ -9,11 +9,11 @@ import type { ClipboardCopyData, OnPasteFn } from './types.js'
 
 import { ClipboardIcon } from '../../icons/Clipboard/index.js'
 import { CopyIcon } from '../../icons/Copy/index.js'
-import { MoreIcon } from '../../icons/More/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
+import { MoreButton } from '../MoreButton/index.js'
 import { Popup, PopupList } from '../Popup/index.js'
 import { clipboardCopy, clipboardPaste } from './clipboardUtilities.js'
-import './index.css'
+import { useCanPasteClipboard } from './useCanPasteClipboard.js'
 
 const baseClass = 'clipboard-action'
 
@@ -46,6 +46,12 @@ export const ClipboardAction: FC<Props> = ({
   ...rest
 }) => {
   const { t } = useTranslation()
+
+  const { canPaste, refresh } = useCanPasteClipboard(
+    rest.type === 'array'
+      ? { path, schemaFields: rest.fields }
+      : { path, schemaBlocks: rest.blocks },
+  )
 
   const classes = [`${baseClass}__popup`, className].filter(Boolean).join(' ')
 
@@ -91,13 +97,19 @@ export const ClipboardAction: FC<Props> = ({
 
   return (
     <Popup
-      button={<MoreIcon />}
-      buttonAriaLabel={t('general:moreOptions')}
+      button={<MoreButton aria-label={t('general:moreOptions')} />}
       buttonClassName={`${baseClass}__button`}
+      buttonType="custom"
       caret={false}
       className={classes}
       disabled={disabled}
       horizontalAlign="right"
+      onToggleOpen={(active) => {
+        if (active) {
+          refresh()
+        }
+      }}
+      popupType="menu"
       render={({ close }) => (
         <PopupList.MenuItem>
           <PopupList.Button
@@ -113,7 +125,7 @@ export const ClipboardAction: FC<Props> = ({
           </PopupList.Button>
           <PopupList.Button
             className={pasteClassName}
-            disabled={!allowPaste}
+            disabled={!allowPaste || !canPaste}
             icon={<ClipboardIcon />}
             onClick={() => {
               void handlePaste()

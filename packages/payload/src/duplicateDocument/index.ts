@@ -12,6 +12,7 @@ import { beforeDuplicate } from '../fields/hooks/beforeDuplicate/index.js'
 import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
 import { filterDataToSelectedLocales } from '../utilities/filterDataToSelectedLocales.js'
 import { getLatestCollectionVersion } from '../versions/getLatestCollectionVersion.js'
+import { removeUnreadableFields } from './removeUnreadableFields.js'
 
 type GetDuplicateDocumentArgs = {
   collectionConfig: SanitizedCollectionConfig
@@ -38,7 +39,7 @@ export const getDuplicateDocumentData = async ({
   // /////////////////////////////////////
 
   const accessResults = !overrideAccess
-    ? await executeAccess({ id, req }, collectionConfig.access.read)
+    ? await executeAccess({ id, slug: collectionConfig.slug, req }, collectionConfig.access.read)
     : true
   const hasWherePolicy = hasWhereAccessResult(accessResults)
 
@@ -74,6 +75,15 @@ export const getDuplicateDocumentData = async ({
   }
   if (!duplicatedFromDocWithLocales && hasWherePolicy) {
     throw new Forbidden(req.t)
+  }
+
+  if (!overrideAccess) {
+    duplicatedFromDocWithLocales = await removeUnreadableFields({
+      collection: collectionConfig,
+      doc: duplicatedFromDocWithLocales,
+      draft: draftArg!,
+      req,
+    })
   }
 
   // remove the createdAt timestamp and rely on the db to set it

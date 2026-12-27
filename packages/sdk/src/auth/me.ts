@@ -3,6 +3,8 @@ import type { AuthCollectionSlug, PayloadTypesShape } from 'payload'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromAuthSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type MeOptions<T extends PayloadTypesShape, TSlug extends AuthCollectionSlug<T>> = {
   collection: TSlug
 }
@@ -11,9 +13,8 @@ export type MeResult<T extends PayloadTypesShape, TSlug extends AuthCollectionSl
   collection?: TSlug
   exp?: number
   message: string
-  strategy?: string
   token?: string
-  user: DataFromAuthSlug<T, TSlug>
+  user: { _strategy?: string } & DataFromAuthSlug<T, TSlug>
 }
 
 export async function me<T extends PayloadTypesShape, TSlug extends AuthCollectionSlug<T>>(
@@ -24,7 +25,7 @@ export async function me<T extends PayloadTypesShape, TSlug extends AuthCollecti
   const response = await sdk.request({
     init,
     method: 'GET',
-    path: `/${options.collection}/me`,
+    path: `/${encodePathSegment({ segment: options.collection })}/me`,
   })
 
   return response.json()

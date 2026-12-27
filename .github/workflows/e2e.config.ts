@@ -13,11 +13,11 @@ import { createE2EConfig } from './utilities/e2e-matrix.ts'
 
 const nextSuites: TestConfig[] = [
   { file: '_community', shards: 1 },
-  { file: 'a11y', shards: 1 },
   { file: 'access-control', shards: 2 },
   { file: 'admin__e2e__general', shards: 3 },
   { file: 'admin__e2e__list-view', shards: 4 },
   { file: 'admin__e2e__document-view', shards: 3 },
+  { file: 'admin-routing', shards: 1 },
   { file: 'admin-bar', shards: 1 },
   { file: 'admin-root', shards: 1 },
   { file: 'auth', shards: 1 },
@@ -27,6 +27,7 @@ const nextSuites: TestConfig[] = [
   { file: 'joins', shards: 1 },
   { file: 'field-error-states', shards: 1 },
   { file: 'field-paths', shards: 1 },
+  { file: 'fields', shards: 1 },
   { file: 'fields-relationship', shards: 1 },
   { file: 'fields__collections__Array', shards: 1 },
   { file: 'fields__collections__Blocks', shards: 2 },
@@ -52,6 +53,7 @@ const nextSuites: TestConfig[] = [
   { file: 'fields__collections__Upload', shards: 1 },
   { file: 'fields__collections__UploadPoly', shards: 1 },
   { file: 'fields__collections__UploadMultiPoly', shards: 1 },
+  { file: 'folders', shards: 1 },
   { file: 'group-by', shards: 1 },
   { file: 'hierarchy', shards: 1 },
   { file: 'hooks', shards: 1 },
@@ -84,12 +86,15 @@ const nextSuites: TestConfig[] = [
   { file: 'query-presets', shards: 1 },
   { file: 'form-state', shards: 1 },
   { file: 'live-preview', shards: 2 },
+  { file: 'llm-instructions', shards: 1 },
   { file: 'localization', shards: 2 },
   { file: 'locked-documents', shards: 1 },
   { file: 'i18n', shards: 1 },
   { file: 'plugin-cloud-storage', shards: 1 },
   { file: 'storage-azure__client-uploads#client-uploads/config.ts', shards: 1 },
   { file: 'storage-s3__client-uploads#client-uploads/config.ts', shards: 1 },
+  { file: 'storage-s3__upload-sessions#upload-sessions/config.ts', shards: 1 },
+  { file: 'storage-r2', shards: 1 },
   { file: 'storage-vercel-blob__client-uploads#client-uploads/config.ts', shards: 1 },
   { file: 'plugin-form-builder', shards: 1 },
   { file: 'plugin-import-export', shards: 1 },
@@ -101,14 +106,23 @@ const nextSuites: TestConfig[] = [
   { file: 'queues', shards: 1 },
   { file: 'sort', shards: 1 },
   { file: 'server-url', shards: 1 },
+  { file: 'tags', shards: 1 },
   { file: 'trash', shards: 2 },
   { file: 'versions', shards: 3 },
   { file: 'uploads', shards: 3 },
+  { file: 'upload-transformers', shards: 1 },
 ]
 
 const tanstackSuites: TestConfig[] = nextSuites.map((suite) => ({
   ...suite,
-  framework: 'tanstack-start' as const,
+  framework: 'tanstack-start',
+  optional: false,
 }))
 
-export default createE2EConfig([...nextSuites, ...tanstackSuites])
+export default createE2EConfig([
+  ...nextSuites,
+  ...tanstackSuites,
+  // Next.js suites run with `cacheComponents` enabled. This runs the tests tagged
+  // `@also-without-cache-components` from every suite once more, with it disabled.
+  { file: '', shards: 1, disableCacheComponents: true, grep: '@also-without-cache-components' },
+])

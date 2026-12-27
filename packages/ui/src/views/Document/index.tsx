@@ -28,6 +28,7 @@ import { buildFormState } from '../../utilities/buildFormState.js'
 import { getDocPreferences } from '../../utilities/getDocPreferences.js'
 import { getDocumentData } from '../../utilities/getDocumentData.js'
 import { getDocumentPermissions } from '../../utilities/getDocumentPermissions.js'
+import { getFrontendURL } from '../../utilities/getFrontendURL.js'
 import { getHasScheduledPublish } from '../../utilities/getHasScheduledPublish.js'
 import { getIsLocked } from '../../utilities/getIsLocked.js'
 import { getVersions } from '../../utilities/getVersions.js'
@@ -69,6 +70,7 @@ export const renderDocument = async ({
   redirectAfterDuplicate,
   redirectAfterRestore,
   searchParams,
+  user: userWithReadAccess,
   versions,
   viewType,
 }: {
@@ -249,6 +251,7 @@ export const renderDocument = async ({
       req,
       schemaPath: collectionSlug || globalSlug,
       skipValidation: true,
+      user: userWithReadAccess,
     }),
     getHasScheduledPublish({
       id: idFromArgs,
@@ -256,7 +259,6 @@ export const renderDocument = async ({
       globalConfig,
       hasPublishPermission,
       payload,
-      user,
     }),
   ])
 
@@ -274,7 +276,7 @@ export const renderDocument = async ({
     routeSegments: segments,
     searchParams,
     server: req.server,
-    user,
+    user: userWithReadAccess,
     versions,
   }
 
@@ -361,7 +363,9 @@ export const renderDocument = async ({
       draft: true,
       fallbackLocale: false,
       locale: locale?.code,
-      req,
+      overrideAccess: false,
+      // Navigation renders concurrently and must not join this create transaction.
+      req: req.transactionID ? req : isolateObjectProperty(req, 'transactionID'),
       user,
     })
 
@@ -382,15 +386,16 @@ export const renderDocument = async ({
     }
   }
 
-  const documentSlots = renderDocumentSlots({
+  const documentSlots = await renderDocumentSlots({
     id,
     collectionConfig,
-    doc: doc as Record<string, unknown>,
+    doc,
     globalConfig,
     hasSavePermission,
     locale,
     permissions,
     req,
+    user: userWithReadAccess,
   })
 
   // Extract Description from documentSlots to pass to DocumentHeader
@@ -403,10 +408,13 @@ export const renderDocument = async ({
     viewType,
   }
 
+  const frontendURL = await getFrontendURL({ collectionSlug, data: doc, globalSlug, req })
+
   const { isLivePreviewEnabled, livePreviewConfig, livePreviewURL } = await handleLivePreview({
     collectionSlug,
     config,
     data: doc,
+    frontendURL,
     globalSlug,
     operation,
     req,
@@ -416,6 +424,7 @@ export const renderDocument = async ({
     collectionSlug,
     config,
     data: doc,
+    frontendURL,
     globalSlug,
     operation,
     req,
@@ -430,6 +439,7 @@ export const renderDocument = async ({
         currentEditor={currentEditor}
         disableActions={disableActions ?? false}
         docPermissions={docPermissions}
+        frontendURL={frontendURL}
         globalSlug={globalConfig?.slug}
         hasDeletePermission={hasDeletePermission}
         hasPublishedDoc={hasPublishedDoc}
@@ -473,6 +483,7 @@ export const renderDocument = async ({
               globalConfig={globalConfig}
               permissions={permissions}
               req={req}
+              user={userWithReadAccess}
             />
           )}
           <HydrateAuthProvider permissions={permissions} />

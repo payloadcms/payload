@@ -4,6 +4,7 @@ import path from 'path'
 import { getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
 
+import { getTestSuiteDir } from '../__helpers/shared/getTestSuiteDir.js'
 import { devUser } from '../credentials.js'
 import { AdminThumbnailSize } from './collections/AdminThumbnailSize/index.js'
 import {
@@ -22,27 +23,49 @@ import {
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+const seedDir = getTestSuiteDir({ fallbackDir: dirname, suitePath: 'uploads' })
 
 export const seed = async (payload: Payload) => {
-  await payload.create({
+  const user = await payload.create({
     collection: 'users',
     data: {
       email: devUser.email,
       password: devUser.password,
     },
+    overrideAccess: true,
   })
 
+  // Upload collections open in grid view by default. These tests read table cells, so save the table layout.
+  for (const { slug } of payload.config.collections.filter(({ upload }) => upload)) {
+    await payload.create({
+      collection: 'payload-preferences',
+      data: {
+        key: `collection-${slug}`,
+        value: { documentLayout: 'table' },
+      },
+      overrideAccess: true,
+      // The preferences `user` field is always set from `req.user`.
+      user: { ...user, collection: 'users' },
+    })
+  }
+
   // Create image
-  const imageFilePath = path.resolve(dirname, './image.png')
+  const imageFilePath = path.resolve(seedDir, './image.png')
   const imageFile = await getFileByPath(imageFilePath)
 
   const { id: uploadedImage } = await payload.create({
     collection: mediaSlug,
     data: {},
     file: imageFile,
+    overrideAccess: true,
   })
 
-  await payload.create({ collection: mediaWithoutDeleteAccessSlug, data: {}, file: imageFile })
+  await payload.create({
+    collection: mediaWithoutDeleteAccessSlug,
+    data: {},
+    file: imageFile,
+    overrideAccess: true,
+  })
 
   const { id: versionedImage } = await payload.create({
     collection: versionSlug,
@@ -51,6 +74,7 @@ export const seed = async (payload: Payload) => {
       title: 'upload',
     },
     file: imageFile,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -59,16 +83,18 @@ export const seed = async (payload: Payload) => {
       image: uploadedImage,
       versionedImage,
     },
+    overrideAccess: true,
   })
 
   // Create animated type images
-  const animatedImageFilePath = path.resolve(dirname, './animated.webp')
+  const animatedImageFilePath = path.resolve(seedDir, './animated.webp')
   const animatedImageFile = await getFileByPath(animatedImageFilePath)
 
   await payload.create({
     collection: animatedTypeMedia,
     data: {},
     file: animatedImageFile,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -78,15 +104,17 @@ export const seed = async (payload: Payload) => {
       title: 'upload',
     },
     file: animatedImageFile,
+    overrideAccess: true,
   })
 
-  const nonAnimatedImageFilePath = path.resolve(dirname, './non-animated.webp')
+  const nonAnimatedImageFilePath = path.resolve(seedDir, './non-animated.webp')
   const nonAnimatedImageFile = await getFileByPath(nonAnimatedImageFilePath)
 
   await payload.create({
     collection: animatedTypeMedia,
     data: {},
     file: nonAnimatedImageFile,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -96,16 +124,18 @@ export const seed = async (payload: Payload) => {
       title: 'upload',
     },
     file: nonAnimatedImageFile,
+    overrideAccess: true,
   })
 
   // Create audio
-  const audioFilePath = path.resolve(dirname, './audio.mp3')
+  const audioFilePath = path.resolve(seedDir, './audio.mp3')
   const audioFile = await getFileByPath(audioFilePath)
 
   const file = await payload.create({
     collection: mediaSlug,
     data: {},
     file: audioFile,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -113,6 +143,7 @@ export const seed = async (payload: Payload) => {
     data: {
       audio: file.id,
     },
+    overrideAccess: true,
   })
 
   // Create admin thumbnail media
@@ -123,6 +154,7 @@ export const seed = async (payload: Payload) => {
       ...audioFile,
       name: 'audio-thumbnail.mp3', // Override to avoid conflicts
     } as File,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -132,6 +164,7 @@ export const seed = async (payload: Payload) => {
       ...imageFile,
       name: `thumb-${imageFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -141,6 +174,7 @@ export const seed = async (payload: Payload) => {
       ...imageFile,
       name: `function-image-${imageFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -150,6 +184,7 @@ export const seed = async (payload: Payload) => {
       ...imageFile,
       name: `searchQueries-image-${imageFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   // Create media with and without relation preview
@@ -157,6 +192,7 @@ export const seed = async (payload: Payload) => {
     collection: 'media-with-relation-preview',
     data: {},
     file: imageFile,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -166,12 +202,14 @@ export const seed = async (payload: Payload) => {
       ...imageFile,
       name: `withoutCacheTags-image-${imageFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   const { id: uploadedImageWithoutPreview } = await payload.create({
     collection: 'media-without-relation-preview',
     data: {},
     file: imageFile,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -184,6 +222,7 @@ export const seed = async (payload: Payload) => {
       imageWithPreview2: uploadedImageWithPreview,
       imageWithPreview3: uploadedImageWithoutPreview,
     },
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -192,6 +231,7 @@ export const seed = async (payload: Payload) => {
       alt: 'alt-1',
     },
     file: imageFile,
+    overrideAccess: true,
   })
 
   for (let i = 0; i < 20; i++) {
@@ -207,11 +247,12 @@ export const seed = async (payload: Payload) => {
     await payload.create({
       collection: 'list-view-preview',
       data,
+      overrideAccess: true,
     })
   }
 
   // Seed filePreview single collection — one image and one audio doc
-  const pdfFilePath = path.resolve(dirname, './test-pdf.pdf')
+  const pdfFilePath = path.resolve(seedDir, './test-pdf.pdf')
   const pdfFile = await getFileByPath(pdfFilePath)
 
   // PDF and video in the media collection (which has no custom filePreview) so the file manager's
@@ -221,22 +262,24 @@ export const seed = async (payload: Payload) => {
     collection: mediaSlug,
     data: {},
     file: pdfFile,
+    overrideAccess: true,
   })
 
-  const videoFilePath = path.resolve(dirname, './christmas-mariachi-in-guadalajara.mp4')
+  const videoFilePath = path.resolve(seedDir, './christmas-mariachi-in-guadalajara.mp4')
   const videoFile = await getFileByPath(videoFilePath)
 
   await payload.create({
     collection: mediaSlug,
     data: {},
     file: videoFile,
+    overrideAccess: true,
   })
 
   // Seed media-with-fields with one of each supported file type, every field filled in and the
   // content derived from the filename. The local API used here bypasses the 2 MB HTTP upload limit.
   // Filenames are prefixed because this collection shares its staticDir with the media collection.
   const horizontalSquaresFile = await getFileByPath(
-    path.resolve(dirname, './horizontal-squares.jpg'),
+    path.resolve(seedDir, './horizontal-squares.jpg'),
   )
 
   const mediaWithFieldsDocs: Array<{
@@ -396,6 +439,7 @@ export const seed = async (payload: Payload) => {
       collection: mediaWithFieldsSlug,
       data,
       file: { ...file, name: `with-fields-${file?.name}` } as File,
+      overrideAccess: true,
     })
   }
 
@@ -406,6 +450,7 @@ export const seed = async (payload: Payload) => {
       ...imageFile,
       name: `single-preview-image-${imageFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -415,6 +460,7 @@ export const seed = async (payload: Payload) => {
       ...audioFile,
       name: `single-preview-audio-${audioFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   // Seed filePreview map collection — one image (no match), one PDF (exact), one audio (category
@@ -426,6 +472,7 @@ export const seed = async (payload: Payload) => {
       ...imageFile,
       name: `map-preview-image-${imageFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -435,6 +482,7 @@ export const seed = async (payload: Payload) => {
       ...pdfFile,
       name: `map-preview-pdf-${pdfFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -444,6 +492,7 @@ export const seed = async (payload: Payload) => {
       ...audioFile,
       name: `map-preview-audio-${audioFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -453,6 +502,7 @@ export const seed = async (payload: Payload) => {
       ...videoFile,
       name: `map-preview-video-${videoFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   // Seed file-preview collection — image and audio to exercise the switch-case component
@@ -463,6 +513,7 @@ export const seed = async (payload: Payload) => {
       ...imageFile,
       name: `file-preview-image-${imageFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 
   await payload.create({
@@ -472,5 +523,6 @@ export const seed = async (payload: Payload) => {
       ...audioFile,
       name: `file-preview-audio-${audioFile?.name}`,
     } as File,
+    overrideAccess: true,
   })
 }

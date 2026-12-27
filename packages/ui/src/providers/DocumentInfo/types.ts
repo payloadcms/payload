@@ -1,7 +1,6 @@
 import type {
   ClientCollectionConfig,
   ClientGlobalConfig,
-  ClientUser,
   Data,
   DocumentPreferences,
   FormState,
@@ -9,12 +8,23 @@ import type {
   SanitizedCollectionConfig,
   SanitizedDocumentPermissions,
   SanitizedGlobalConfig,
+  UploadTransferProgress,
   User,
+  WithFrontendURL,
 } from 'payload'
 
 import React from 'react'
 
 import type { GetDocPermissions } from './useGetDocPermissions.js'
+
+/**
+ * Progress of the file upload in the current save. Processing is shown while `status` is
+ * `uploading` and all bytes are sent.
+ * @experimental
+ */
+export type SaveUploadProgress = {
+  status: 'failed' | 'success' | 'uploading'
+} & UploadTransferProgress
 
 export type DocumentInfoProps = {
   readonly action?: string
@@ -56,50 +66,52 @@ export type DocumentInfoProps = {
   readonly unpublishedVersionCount: number
   readonly Upload?: React.ReactNode
   readonly versionCount: number
-}
+} & Partial<Readonly<WithFrontendURL>>
 
 export type DocumentInfoContext = {
-  currentEditor?: ClientUser | null | number | string
+  currentEditor?: null | number | string | User
   data?: Data
   docConfig?: ClientCollectionConfig | ClientGlobalConfig
   documentIsLocked?: boolean
   documentLockState: React.RefObject<{
     hasShownLockedModal: boolean
     isLocked: boolean
-    user: ClientUser | number | string
+    user: number | string | User
   } | null>
   getDocPermissions: GetDocPermissions
   getDocPreferences: () => Promise<DocumentPreferences>
   hasScheduledPublish: boolean
   incrementVersionCount: () => void
   isInitializing: boolean
+  /** `true` once a form-state request finds the document was changed by someone else since it loaded. */
+  isStale: boolean
   preferencesKey?: string
-  /**
-   * @deprecated This property is deprecated and will be removed in v4.
-   * Use `data` instead.
-   */
-  savedDocumentData?: Data
-  setCurrentEditor?: React.Dispatch<React.SetStateAction<ClientUser>>
+  setCurrentEditor?: React.Dispatch<React.SetStateAction<User>>
   setData: (data: Data) => void
   setDocFieldPreferences: (
     field: string,
     fieldPreferences: { [key: string]: unknown } & Partial<InsideFieldsPreferences>,
   ) => void
   setDocumentIsLocked?: React.Dispatch<React.SetStateAction<boolean>>
+  setFrontendURL?: React.Dispatch<React.SetStateAction<WithFrontendURL['frontendURL']>>
   setHasPublishedDoc: React.Dispatch<React.SetStateAction<boolean>>
   setHasScheduledPublish: React.Dispatch<React.SetStateAction<boolean>>
+  setIsStale: React.Dispatch<React.SetStateAction<boolean>>
   setLastUpdateTime: React.Dispatch<React.SetStateAction<number>>
   setMostRecentVersionIsAutosaved: React.Dispatch<React.SetStateAction<boolean>>
   setUnpublishedVersionCount: React.Dispatch<React.SetStateAction<number>>
+  /** @internal Set by Payload while a save uploads a file. */
+  setUploadProgress?: React.Dispatch<React.SetStateAction<SaveUploadProgress | undefined>>
   setUploadStatus?: (status: 'failed' | 'idle' | 'uploading') => void
   unlockDocument: (docID: number | string, slug: string) => Promise<void>
   unpublishedVersionCount: number
-  updateDocumentEditor: (docID: number | string, slug: string, user: ClientUser) => Promise<void>
+  updateDocumentEditor: (docID: number | string, slug: string, user: User) => Promise<void>
   /**
-   * @deprecated This property is deprecated and will be removed in v4.
-   * Use `setData` instead.
+   * Progress of the file upload in the current save. Undefined until a save uploads a file.
+   * @experimental
    */
-  updateSavedDocumentData: (data: Data) => void
+  uploadProgress?: SaveUploadProgress
+  /** `uploading` while a save uploads a file. */
   uploadStatus?: 'failed' | 'idle' | 'uploading'
   versionCount: number
 } & DocumentInfoProps

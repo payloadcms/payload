@@ -1,7 +1,8 @@
 @layer payload-default {
   .dropzone {
     position: relative;
-    display: flex;
+    display: block;
+    text-align: center;
     align-items: flex-start;
     background-color: var(--color-bg-secondary);
     border: var(--stroke-width-small) dashed var(--special-border-translucent);
@@ -17,25 +18,54 @@
       background: var(--color-bg-hover);
     }
 
-    &.dragging {
-      background: var(--color-bg-brand-tertiary);
-
-      * {
-        pointer-events: none;
-      }
+    &:focus {
+      outline: var(--accessibility-outline);
+      outline-offset: calc(-2 * var(--accessibility-outline-offset));
     }
 
-    @media (max-width: 768px) {
-      display: block;
-      text-align: center;
+    /* Outline dropzones can hold other dropzones, which must still get the drag */
+    &.dragging:not(.dropzone--style-outline) * {
+      pointer-events: none;
+    }
+
+    @media (min-width: 768px) {
+      display: flex;
+      text-align: start;
     }
 
     &.dropzone--style-default {
       padding-block: var(--spacer-3);
     }
 
-    &.dropzone--style-none {
+    /* The drag border replaces the dashed border */
+    &.dropzone--style-default.dragging {
+      border-color: transparent;
+    }
+
+    &.dropzone--style-none,
+    &.dropzone--style-outline {
       all: unset;
+    }
+
+    &.dropzone--style-outline {
+      position: relative;
+    }
+
+    /* Stops the line's z-index from covering sticky headers and footers outside the dropzone */
+    &.dragging:not(.dropzone--style-none) {
+      isolation: isolate;
+    }
+
+    /* Not an `outline`: positioned content, such as a file preview, paints over an outline */
+    &.dragging:not(.dropzone--style-none)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border: calc(2 * var(--stroke-width-medium)) solid var(--color-border-selected);
+      border-radius: inherit;
+      background: var(--color-bg-selected-area);
+      pointer-events: none;
     }
   }
 }

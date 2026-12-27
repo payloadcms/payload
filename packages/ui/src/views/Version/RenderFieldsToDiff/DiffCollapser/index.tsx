@@ -2,7 +2,7 @@
 import type { ClientField } from 'payload'
 
 import { fieldIsArrayType, fieldIsBlockType } from 'payload/shared'
-import React, { useState } from 'react'
+import React, { useId, useState } from 'react'
 
 import { FieldDiffLabel } from '../../../../elements/FieldDiffLabel/index.js'
 import { ChevronIcon } from '../../../../icons/Chevron/index.js'
@@ -14,6 +14,7 @@ import { countChangedFields, countChangedFieldsInRows } from '../utilities/count
 const baseClass = 'diff-collapser'
 
 type Props = {
+  changeCount?: number
   hideGutter?: boolean
   initCollapsed?: boolean
   Label: React.ReactNode
@@ -40,6 +41,7 @@ type Props = {
 )
 
 export const DiffCollapser: React.FC<Props> = ({
+  changeCount: changeCountFromProps,
   children,
   field,
   fields,
@@ -53,12 +55,17 @@ export const DiffCollapser: React.FC<Props> = ({
   valueTo,
 }) => {
   const { t } = useTranslation()
+  const hasLabel = Boolean(Label)
+  const labelID = useId()
+  const contentID = useId()
   const [isCollapsed, setIsCollapsed] = useState(initCollapsed)
   const { config } = useConfig()
 
-  let changeCount = 0
+  let changeCount: number
 
-  if (isIterable) {
+  if (typeof changeCountFromProps === 'number') {
+    changeCount = changeCountFromProps
+  } else if (isIterable) {
     if (!fieldIsArrayType(field) && !fieldIsBlockType(field)) {
       throw new Error(
         'DiffCollapser: field must be an array or blocks field when isIterable is true',
@@ -101,15 +108,27 @@ export const DiffCollapser: React.FC<Props> = ({
     .join(' ')
 
   return (
-    <div className={baseClass}>
+    <div
+      aria-label={!hasLabel ? t('version:noLabelGroup') : undefined}
+      aria-labelledby={hasLabel ? labelID : undefined}
+      className={baseClass}
+      role="group"
+    >
       <FieldDiffLabel>
         <button
-          aria-label={isCollapsed ? 'Expand' : 'Collapse'}
+          aria-controls={contentID}
+          aria-expanded={!isCollapsed}
+          aria-label={
+            !hasLabel ? t(isCollapsed ? 'general:expand' : 'general:collapse') : undefined
+          }
+          aria-labelledby={hasLabel ? labelID : undefined}
           className={`${baseClass}__toggle-button`}
           onClick={() => setIsCollapsed(!isCollapsed)}
           type="button"
         >
-          <div className={`${baseClass}__label`}>{Label}</div>
+          <div className={`${baseClass}__label`} id={labelID}>
+            {Label}
+          </div>
 
           <ChevronIcon direction={isCollapsed ? 'right' : 'down'} size={16} />
         </button>
@@ -119,7 +138,9 @@ export const DiffCollapser: React.FC<Props> = ({
           </span>
         )}
       </FieldDiffLabel>
-      <div className={contentClassNames}>{children}</div>
+      <div className={contentClassNames} hidden={isCollapsed} id={contentID}>
+        {children}
+      </div>
     </div>
   )
 }

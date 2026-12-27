@@ -40,7 +40,7 @@ There are four main types of Hooks in Payload:
 
 ## Root Hooks
 
-Root Hooks are not associated with any specific Collection, Global, or Field. They are useful for globally-oriented side effects, such as when an error occurs at the application level.
+Root Hooks are not associated with any specific Collection, Global, or Field. They are useful for globally-oriented side effects, such as when an error occurs at the application level, or when Payload starts, reloads its config, or builds.
 
 To add Root Hooks, use the `hooks` property in your [Payload Config](/docs/configuration/overview):
 
@@ -59,9 +59,13 @@ export default buildConfig({
 
 The following options are available:
 
-| Option           | Description                                            |
-| ---------------- | ------------------------------------------------------ |
-| **`afterError`** | Runs after an error occurs in the Payload application. |
+| Option               | Description                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| **`afterError`**     | Runs after an error occurs in the Payload application.                                            |
+| **`afterInit`**      | Runs after Payload initializes, right after `onInit`.                                             |
+| **`afterHotReload`** | Runs in development after the config changed and Payload reloaded it.                             |
+| **`beforeBuild`**    | Runs during `payload build`, after the import map and types are generated, before the app builds. |
+| **`afterBuild`**     | Runs after `payload build` finishes building the app successfully.                                |
 
 ### afterError
 
@@ -93,6 +97,76 @@ The following arguments are provided to the `afterError` Hook:
 | **`collection`**    | The [Collection](../configuration/collections) in which this Hook is running against. This will be `undefined` if the hook is executed from a non-collection endpoint or GraphQL.               |
 | **`result`**        | The formatted error result object, available if the hook is executed from a REST context.                                                                                                       |
 
+### afterInit
+
+The `afterInit` Hook runs once Payload has initialized, right after [`onInit`](../configuration/overview). Unlike `onInit`, it is an array, so plugins can add their own hooks without wrapping the existing ones.
+
+Like `onInit`, it is skipped when Payload is initialized with `disableOnInit: true`. The migration and `generate:db-schema` commands do this, so `afterInit` does not run for them.
+
+```ts
+import { buildConfig } from 'payload'
+
+export default buildConfig({
+  // ...
+  hooks: {
+    afterInit: [
+      async ({ payload }) => {
+        // Do something
+      },
+    ],
+  },
+})
+```
+
+### afterHotReload
+
+The `afterHotReload` Hook runs in development whenever you change your config and Payload reloads it. It does not run on startup, so use `afterInit` as well if you need both. This is useful for keeping files that are derived from your config up to date while you work.
+
+```ts
+import { buildConfig } from 'payload'
+
+export default buildConfig({
+  // ...
+  hooks: {
+    afterHotReload: [
+      async ({ payload }) => {
+        // payload.config is the reloaded config
+      },
+    ],
+  },
+})
+```
+
+The reload waits for this hook before it serves the next request, so keep it fast. For heavy work, start a child process with `payload.bin()` or don't await your work.
+
+### beforeBuild and afterBuild
+
+The `beforeBuild` and `afterBuild` Hooks run as part of `payload build`. `beforeBuild` runs after the import map and types are generated, before your app builds, and `afterBuild` runs after the app built successfully. If a hook throws, `payload build` exits with an error.
+
+They run in the CLI process without a database connection, so they receive the `config` instead of a Payload instance.
+
+```ts
+import { buildConfig } from 'payload'
+
+export default buildConfig({
+  // ...
+  hooks: {
+    afterBuild: [
+      async ({ config }) => {
+        // Do something with the build output
+      },
+    ],
+    beforeBuild: [
+      async ({ config }) => {
+        // Generate files your app imports
+      },
+    ],
+  },
+})
+```
+
+These hooks only run when you build with `payload build`. They don't run if you call `next build` or `vite build` directly.
+
 ## Awaited vs. non-blocking hooks
 
 Hooks can either block the request until they finish or run without blocking it. What matters is whether your hook returns a Promise.
@@ -106,7 +180,7 @@ Non-blocking (sometimes called “fire-and-forget”): If your hook does not ret
 <Banner type="success">
   **Tip:** If your hook executes a long-running task that doesn't affect the
   response in any way, consider [offloading it to the job
-  queue](#offloading-long-running-tasks). That will free up the request to
+  queue](#offloading-to-the-jobs-queue). That will free up the request to
   continue processing without waiting for the task to complete.
 </Banner>
 
@@ -180,14 +254,17 @@ For example, the `read` operation runs on every read request, so avoid putting e
 }
 ```
 
-Instead, you might want to use a `beforeChange` or `afterChange` hook, which only runs when a document is created or updated.
+Instead, use `afterChange` for work that must run only after Payload saves a document. The `beforeChange` hook also runs during on-demand validation.
 
 ```ts
 {
   hooks: {
     beforeChange: [
-      async ({ context }) => {
-        // This is more acceptable here, although still should be mindful of performance
+      async ({ context, operation }) => {
+        if (operation === 'validate') {
+          return
+        }
+
         await doSomethingExpensive()
         // ...
       },

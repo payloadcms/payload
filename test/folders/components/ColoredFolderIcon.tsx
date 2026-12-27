@@ -1,24 +1,23 @@
 'use client'
 
+import type { CollectionIconProps } from 'payload'
+
 import { FolderIcon } from '@payloadcms/ui'
 import React from 'react'
 
-import './index.scss'
+import './index.css'
 
 const baseClass = 'colored-folder-icon'
 
-export type ColoredFolderIconProps = {
-  color?: string
-  size?: 16 | 24
-}
+export type ColoredFolderIconProps = { color?: string } & CollectionIconProps
 
-export const ColoredFolderIcon: React.FC<ColoredFolderIconProps> = ({ color, size = 24 }) => {
+export const ColoredFolderIcon: React.FC<ColoredFolderIconProps> = ({ color, sizeVariant }) => {
   return (
     <span
       className={[baseClass, color ? `${baseClass}--custom-color` : ''].join(' ')}
       style={{ color }}
     >
-      <FolderIcon size={size} />
+      <FolderIcon size={sizeVariant === 'small' ? 16 : 24} />
     </span>
   )
 }

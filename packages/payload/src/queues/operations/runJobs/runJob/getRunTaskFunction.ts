@@ -1,5 +1,3 @@
-import ObjectIdImport from 'bson-objectid'
-
 import type { Job } from '../../../../index.js'
 import type { PayloadRequest } from '../../../../types/index.js'
 import type {
@@ -10,21 +8,20 @@ import type {
   TaskConfig,
   TaskHandler,
   TaskHandlerResult,
-  TaskType,
+  TaskSlug,
 } from '../../../config/types/taskTypes.js'
 import type {
   JobLog,
   SingleTaskStatus,
   WorkflowConfig,
-  WorkflowTypes,
+  WorkflowSlug,
 } from '../../../config/types/workflowTypes.js'
 import type { UpdateJobFunction } from './getUpdateJobFunction.js'
 
-import { JobCancelledError, TaskError } from '../../../errors/index.js'
+import { generateObjectIdHex } from '../../../../utilities/objectIdHex.js'
+import { JobCancelledError, JobRunAbortedError, TaskError } from '../../../errors/index.js'
 import { getCurrentDate } from '../../../utilities/getCurrentDate.js'
 import { getTaskHandlerFromConfig } from './importHandlerPath.js'
-
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
 
 export type TaskParent = {
   taskID: string
@@ -107,7 +104,7 @@ export const getRunTaskFunction = <TIsInline extends boolean>(
       }
 
       const runner = isInline
-        ? (task as TaskHandler<TaskType>)
+        ? (task as TaskHandler<TaskSlug>)
         : await getTaskHandlerFromConfig(taskConfig)
 
       if (!runner || typeof runner !== 'function') {
@@ -138,7 +135,7 @@ export const getRunTaskFunction = <TIsInline extends boolean>(
               taskSlug,
             }),
             input,
-            job: job as unknown as Job<WorkflowTypes>,
+            job,
             req,
             tasks: getRunTaskFunction(job, workflowConfig, req, false, updateJob, {
               taskID,
@@ -147,8 +144,8 @@ export const getRunTaskFunction = <TIsInline extends boolean>(
           })
         )?.output
       } catch (err: any) {
-        if (err instanceof JobCancelledError) {
-          // Re-throw JobCancelledError to be handled by the top-level error handler
+        if (err instanceof JobCancelledError || err instanceof JobRunAbortedError) {
+          // Job run aborts are handled by the top-level runner.
           throw err
         }
         throw new TaskError({
@@ -177,12 +174,12 @@ export const getRunTaskFunction = <TIsInline extends boolean>(
       }
 
       const newLogItem: JobLog = {
-        id: new ObjectId().toHexString(),
+        id: generateObjectIdHex(),
         completedAt: getCurrentDate().toISOString(),
         executedAt: executedAt.toISOString(),
-        input,
+        input: input ?? {},
         output,
-        parent: jobConfig.addParentToTaskLog ? parent : undefined,
+        parent,
         state: 'succeeded',
         taskID,
         taskSlug,
@@ -192,7 +189,7 @@ export const getRunTaskFunction = <TIsInline extends boolean>(
         log: {
           $push: newLogItem,
         } as any,
-        // Set to null to skip main row update on postgres. 2 => 1 db round trips
+        // Skip updating the main job row when appending to its task log on Postgres.
         updatedAt: null as any,
       })
 

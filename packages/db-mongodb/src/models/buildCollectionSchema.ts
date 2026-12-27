@@ -1,19 +1,27 @@
-import type { PaginateOptions, Schema } from 'mongoose'
+import type { PaginateOptions, Schema, SchemaOptions } from 'mongoose'
 import type { Payload, SanitizedCollectionConfig } from 'payload'
 
 import paginate from 'mongoose-paginate-v2'
 
 import type { MongooseIDType } from './buildSchema.js'
+import type { MongoSchemaBuildContext } from './schemaBuildContext.js'
 
 import { getBuildQueryPlugin } from '../queries/getBuildQueryPlugin.js'
 import { buildSchema } from './buildSchema.js'
 
-export const buildCollectionSchema = (
-  collection: SanitizedCollectionConfig,
-  payload: Payload,
+export const buildCollectionSchema = ({
+  collection,
+  idType,
+  payload,
+  schemaBuildContext,
   schemaOptions = {},
-  idType?: MongooseIDType,
-): Schema => {
+}: {
+  collection: SanitizedCollectionConfig
+  idType?: MongooseIDType
+  payload: Payload
+  schemaBuildContext: MongoSchemaBuildContext
+  schemaOptions?: SchemaOptions
+}): Schema => {
   const schema = buildSchema({
     buildSchemaOptions: {
       draftsEnabled: Boolean(
@@ -31,6 +39,8 @@ export const buildCollectionSchema = (
     configFields: collection.fields,
     flattenedFields: collection.flattenedFields,
     payload,
+    schemaBuildContext,
+    schemaPath: `collection:${collection.slug}`,
   })
 
   if (Array.isArray(collection.upload.filenameCompoundIndex)) {

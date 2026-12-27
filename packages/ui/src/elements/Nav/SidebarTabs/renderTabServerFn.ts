@@ -4,6 +4,7 @@ import type React from 'react'
 import { RenderServerComponent } from '../../RenderServerComponent/index.js'
 
 export type RenderTabServerFnArgs = {
+  searchParams?: Record<string, unknown>
   tabSlug: string
 }
 
@@ -14,19 +15,11 @@ export type RenderTabServerFnReturnType = {
 export const renderTabHandler: ServerFunction<
   RenderTabServerFnArgs,
   RenderTabServerFnReturnType
-> = ({ req, tabSlug }) => {
-  if (!req.user) {
-    throw new Error('Unauthorized')
-  }
-
+> = ({ req, searchParams, tabSlug, user }) => {
   const { importMap } = req.payload
-  const { tabs } = req.payload.config.admin.components?.sidebar || {}
-
-  if (!tabs) {
-    return { component: null }
-  }
-
-  const tabConfig = tabs.find((tab) => tab.slug === tabSlug)
+  const tabConfig = req.payload.config.admin.components?.sidebar?.tabs?.items?.find(
+    (tab) => tab.slug === tabSlug,
+  )
 
   if (!tabConfig) {
     return { component: null }
@@ -42,8 +35,8 @@ export const renderTabHandler: ServerFunction<
         params: req.routeParams,
         payload: req.payload,
         req,
-        searchParams: req.query,
-        user: req.user,
+        searchParams: searchParams ?? req.query,
+        user,
       },
     })
 

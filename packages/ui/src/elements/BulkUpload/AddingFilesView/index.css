@@ -16,6 +16,15 @@
     height: min(720px, var(--dialog-max-height));
   }
 
+  /* Higher specificity than `.dropzone.dropzone--style-outline`, which unsets all styles */
+  .dropzone.dropzone--style-outline.bulk-upload--file-manager__dropzone {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    border-radius: inherit;
+  }
+
   /* The body is the two-column row (file tree + edit view) that fills the space between the header
      and the actions footer. */
   .bulk-upload--file-manager__body {
@@ -24,10 +33,6 @@
     min-height: 0;
     width: 100%;
     overflow: hidden;
-  }
-
-  .bulk-upload--file-manager > .dialog__footer {
-    border-block-start: var(--stroke-width-small) solid var(--color-border);
   }
 
   .bulk-upload--file-manager__editView {
@@ -115,6 +120,7 @@
 
   /* Stack on mobile — the modal is full-screen and there is no room for two columns. The whole
      edit view scrolls as one column (no divider, no internal field scroll). */
+  /* stylelint-disable-next-line plugin/no-max-width-media-query -- TODO: pre-existing; migrate to a mobile-first min-width query */
   @media (max-width: 1024px) {
     .bulk-upload--file-manager__body {
       flex-direction: column-reverse;
@@ -169,6 +175,7 @@
     }
   }
 
+  /* stylelint-disable-next-line plugin/no-max-width-media-query -- TODO: pre-existing; migrate to a mobile-first min-width query */
   @media (max-width: 768px) {
     .bulk-upload--file-manager .document-fields__edit {
       padding-top: var(--spacer-3);

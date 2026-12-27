@@ -25,7 +25,12 @@ import type { Payload, PayloadRequest } from 'payload'
 import type { ClientConfig, QueryResult } from 'pg'
 
 import type { extendDrizzleTable, Operators } from '../index.js'
-import type { BuildQueryJoinAliases, DrizzleAdapter, TransactionPg } from '../types.js'
+import type {
+  BuildQueryJoinAliases,
+  DrizzleAdapter,
+  DrizzleOperatorHandler,
+  TransactionPg,
+} from '../types.js'
 
 export type BaseExtraConfig = Record<
   string,
@@ -90,6 +95,8 @@ export type Execute<T> = (args: {
 export type Insert = (args: {
   db: PostgresDB | TransactionPg
   onConflictDoUpdate?: PgInsertOnConflictDoUpdateConfig<any>
+  /** Return storage rows in input order when the caller cannot distinguish their positions. */
+  returningInOrder?: boolean
   tableName: string
   values: Record<string, unknown> | Record<string, unknown>[]
 }) => Promise<Record<string, unknown>[]>
@@ -128,6 +135,18 @@ export type PostgresSchemaHook = (
   args: PostgresSchemaHookArgs,
 ) => PostgresSchema | Promise<PostgresSchema>
 
+export type PostgresOperatorHandler = {
+  /**
+   * Postgres extensions that must be installed in the database for this handler to be usable.
+   * Checked once, against the database, when the adapter connects.
+   */
+  requiredExtensions?: string[]
+} & DrizzleOperatorHandler
+
+export type PostgresQueryConfig = {
+  operatorHandlers?: PostgresOperatorHandler[]
+}
+
 export type BasePostgresAdapter = {
   afterSchemaInit: PostgresSchemaHook[]
   beforeSchemaInit: PostgresSchemaHook[]
@@ -152,6 +171,7 @@ export type BasePostgresAdapter = {
   insert: Insert
   localesSuffix?: string
   logger: DrizzleConfig['logger']
+  operatorHandlers: PostgresOperatorHandler[]
   operators: Operators
   pgSchema: Schema
   poolOptions?: ClientConfig
@@ -188,6 +208,7 @@ export type PostgresDrizzleAdapter = Omit<
   | 'dropDatabase'
   | 'execute'
   | 'insert'
+  | 'operatorHandlers'
   | 'operators'
   | 'relations'
 >

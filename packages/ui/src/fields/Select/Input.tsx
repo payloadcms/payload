@@ -22,9 +22,11 @@ export type SelectInputProps = {
   readonly Description?: React.ReactNode
   readonly description?: StaticDescription
   readonly Error?: React.ReactNode
+  readonly errorID?: string
   readonly filterOption?: ReactSelectAdapterProps['filterOption']
   readonly hasMany?: boolean
   readonly id?: string
+  readonly inputId?: string
   readonly isClearable?: boolean
   readonly isSortable?: boolean
   readonly Label?: React.ReactNode
@@ -56,8 +58,10 @@ export const SelectInput: React.FC<SelectInputProps> = (props) => {
     Description,
     description,
     Error,
+    errorID: errorIDFromProps,
     filterOption,
     hasMany = false,
+    inputId: inputIdFromProps,
     isClearable = true,
     isSortable = true,
     label,
@@ -77,6 +81,11 @@ export const SelectInput: React.FC<SelectInputProps> = (props) => {
   } = props
 
   const { i18n } = useTranslation()
+
+  const inputID = inputIdFromProps ?? `input-${path.replace(/\./g, '__')}`
+  const errorID = showError
+    ? (errorIDFromProps ?? `field-error-${path.replace(/\./g, '__')}`)
+    : undefined
 
   let valueToRender
 
@@ -104,6 +113,7 @@ export const SelectInput: React.FC<SelectInputProps> = (props) => {
       className={[
         fieldBaseClass,
         'select',
+        hasMany && 'select--has-many',
         className,
         showError && 'error',
         readOnly && 'read-only',
@@ -117,20 +127,31 @@ export const SelectInput: React.FC<SelectInputProps> = (props) => {
       <RenderCustomComponent
         CustomComponent={Label}
         Fallback={
-          <FieldLabel label={label} localized={localized} path={path} required={required} />
+          <FieldLabel
+            hasRequiredAccessibleState
+            htmlFor={inputID}
+            label={label}
+            localized={localized}
+            path={path}
+            required={required}
+          />
         }
       />
       <div className={`${fieldBaseClass}__wrap`}>
         <RenderCustomComponent
           CustomComponent={Error}
-          Fallback={<FieldError path={path} showError={showError} />}
+          Fallback={<FieldError id={errorID} path={path} showError={showError} />}
         />
         {BeforeInput}
         <ReactSelect
-          aria-label={getTranslation(label, i18n)}
+          aria-describedby={errorID}
+          aria-invalid={showError || undefined}
+          aria-label={getTranslation(label || '', i18n)}
+          aria-required={required || undefined}
           disabled={readOnly}
           filterOption={filterOption}
           id={id}
+          inputId={inputID}
           isClearable={isClearable}
           isMulti={hasMany}
           isSortable={isSortable}

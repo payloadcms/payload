@@ -12,6 +12,8 @@ import type {
 import type { PayloadSDK } from '../index.js'
 import type { DataFromCollectionSlug, PopulateType } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type FindVersionsOptions<T extends PayloadTypesShape, TSlug extends CollectionSlug<T>> = {
   /**
    * the Collection slug to operate against.
@@ -87,7 +89,7 @@ export async function findVersions<T extends PayloadTypesShape, TSlug extends Co
     args: options,
     init,
     method: 'GET',
-    path: `/${options.collection}/versions`,
+    path: `/${encodePathSegment({ segment: options.collection })}/versions`,
   })
 
   return response.json()

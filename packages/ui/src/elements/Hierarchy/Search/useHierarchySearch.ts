@@ -1,6 +1,6 @@
 'use client'
 
-import { formatAdminURL } from 'payload/shared'
+import { formatAdminURL, HIERARCHY_CONTENTS_FIELD } from 'payload/shared'
 import * as qs from 'qs-esm'
 import { useCallback, useState } from 'react'
 
@@ -47,7 +47,8 @@ export const useHierarchySearch = ({
       serverURL,
     },
   } = useConfig()
-  const { code: locale } = useLocale()
+  const currentLocale = useLocale()
+  const locale = currentLocale?.code
 
   const fetchResults = useCallback(
     async ({
@@ -65,6 +66,7 @@ export const useHierarchySearch = ({
         const queryString = qs.stringify(
           {
             computeHierarchyPaths: true,
+            joins: { [HIERARCHY_CONTENTS_FIELD]: false },
             limit,
             locale,
             page: pageToFetch,
