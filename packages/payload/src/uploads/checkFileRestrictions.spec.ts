@@ -175,6 +175,16 @@ describe('checkFileRestrictions', () => {
     return Buffer.concat([data, extra])
   }
 
+  it('rejects an MP4 whose audio track has no sample table', async () => {
+    const handler = Buffer.alloc(24)
+    handler.write('soun', 8, 'latin1')
+    const data = await appendToMovie(box('trak', box('mdia', box('hdlr', handler))))
+
+    await expect(checkAudio(data, 'tone.mp4')).rejects.toMatchObject({
+      data: { errors: [{ message: 'Invalid MIME type: video/mp4.' }] },
+    })
+  })
+
   it('rejects an MP4 with a track that has no handler', async () => {
     const data = await appendToMovie(box('trak', box('mdia')))
 
@@ -368,8 +378,26 @@ describe('checkFileRestrictions', () => {
       dataHandler.write(handler, 8, 'latin1')
       const soundHandler = Buffer.alloc(24)
       soundHandler.write('soun', 8, 'latin1')
+      const sampleEntry = Buffer.alloc(8)
+      sampleEntry.writeUInt32BE(8)
+      sampleEntry.write('mp4a', 4, 'latin1')
+      const sampleDescription = Buffer.alloc(8)
+      sampleDescription.writeUInt32BE(1, 4)
       const data = await appendToMovie(
-        box('trak', box('mdia', box('hdlr', soundHandler), box('minf', box('hdlr', dataHandler)))),
+        box(
+          'trak',
+          box('tkhd', Buffer.alloc(4)),
+          box(
+            'mdia',
+            box('mdhd', Buffer.alloc(4)),
+            box('hdlr', soundHandler),
+            box(
+              'minf',
+              box('hdlr', dataHandler),
+              box('stbl', box('stsd', sampleDescription, sampleEntry)),
+            ),
+          ),
+        ),
       )
 
       const result = checkAudio(data, 'tone.mp4')

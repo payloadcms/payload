@@ -8,6 +8,7 @@ import path from 'path'
 import type { PayloadHandler } from '../../config/types.js'
 
 import { APIError } from '../../errors/APIError.js'
+import { audioMimeForAudioOnlyContainer } from '../../uploads/audioOnlyContainer.js'
 import { checkFileAccess } from '../../uploads/checkFileAccess.js'
 import { streamFile } from '../../uploads/fetchAPI-stream-file/index.js'
 import { getFileTypeFallback } from '../../uploads/getFileTypeFallback.js'
@@ -116,6 +117,17 @@ export const getFileHandler: PayloadHandler = async (req) => {
     fileTypeResult.mime === 'application/xml'
   ) {
     mimeType = 'image/svg+xml'
+  }
+
+  // file-type reports an audio-only MP4 or WebM as video. Serve the same audio type the upload stored.
+  const audioType = await audioMimeForAudioOnlyContainer({
+    detectedExt: fileTypeResult.ext,
+    detectedMime: mimeType,
+    size: stats.size,
+    tempFilePath: filePath,
+  })
+  if (audioType) {
+    mimeType = audioType.mime
   }
 
   // Parse Range header for byte range requests

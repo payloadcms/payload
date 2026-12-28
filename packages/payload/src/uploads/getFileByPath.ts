@@ -4,6 +4,8 @@ import path from 'path'
 
 import type { PayloadRequest } from '../types/index.js'
 
+import { audioMimeForAudioOnlyContainer } from './audioOnlyContainer.js'
+
 const mimeTypeEstimate: Record<string, string> = {
   svg: 'image/svg+xml',
 }
@@ -22,10 +24,23 @@ export const getFileByPath = async (filePath: string): Promise<PayloadRequest['f
     fileTypeFromFile(filePath),
   ])
 
+  let mimetype = type?.mime || mimeTypeEstimate[ext]!
+  if (type) {
+    const audioType = await audioMimeForAudioOnlyContainer({
+      data,
+      detectedExt: type.ext,
+      detectedMime: type.mime,
+      size: stat.size,
+    })
+    if (audioType) {
+      mimetype = audioType.mime
+    }
+  }
+
   return {
     name,
     data,
-    mimetype: type?.mime || mimeTypeEstimate[ext]!,
+    mimetype,
     size: stat.size,
   }
 }
