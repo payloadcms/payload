@@ -2,10 +2,10 @@ import type { PluginDefaultTranslationsObject, PluginLanguage } from '../types.j
 
 export const svTranslations: PluginDefaultTranslationsObject = {
   'plugin-multi-tenant': {
-    'assign-tenant-button-label': 'Tilldela Hyresgäst',
+    'assign-tenant-button-label': 'Tilldela klientorganisation',
     'assign-tenant-modal-title': 'Tilldela "{{title}}"',
-    'field-assignedTenant-label': 'Tilldelad hyresgäst',
-    'nav-tenantSelector-label': 'Hyresgäst',
+    'field-assignedTenant-label': 'Tilldelad klientorganisation',
+    'nav-tenantSelector-label': 'Filtrera efter klientorganisation',
   },
 }
 
