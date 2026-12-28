@@ -810,7 +810,7 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
         errors: [
           expect.objectContaining({
             message:
-              'The "watermark-stage" transformer returned complete, so the "sharp-variants" transformer, which applies this key, did not run.',
+              'The "watermark-stage" transformer returned complete, so the "sharp" transformer, which applies this key, did not run.',
             path: '_transforms.crop',
           }),
         ],
@@ -819,11 +819,9 @@ test.suite('Upload variants hook', { config: './config.ts' }, () => {
     })
   })
 
-  test("should run an image hook owner next to the first Sharp instance, and not crop the owner's variant with Sharp", async ({
+  test("should crop the main image and keep another transformer's variant dimensions", async ({
     payload,
   }) => {
-    // No Sharp instance lists the collection, so the first one runs on it. The saved crop gives it
-    // work.
     const doc = await payload.create({
       collection: imageHookMediaSlug,
       data: { _transforms: { crop: { height: 20, width: 30, x: 0, y: 0 } } },

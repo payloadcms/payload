@@ -81,7 +81,11 @@ describe('getFileContentRequirement', () => {
       'header',
     ],
     ['only the header for an image with an empty variants array', png({ variants: [] }), 'header'],
-    ['the full file for an animated image', file('image.gif', 'image/gif'), 'full'],
+    [
+      'only the header for a GIF with no configured adjustments',
+      file('image.gif', 'image/gif'),
+      'header',
+    ],
     [
       'the full file when the request includes a crop edit',
       { ...png(), hasSizeEdits: true },

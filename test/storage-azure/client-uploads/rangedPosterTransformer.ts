@@ -3,12 +3,6 @@ import type { UploadTransformer } from 'payload'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { registerUploadVariants } from 'payload'
-
-import {
-  mediaHeaderOnlyVideoSlug,
-  mediaVideoAllowListSlug,
-} from './collections/MediaHeaderOnlyVideo.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 export const posterPNGPath = path.resolve(dirname, '../../uploads/small.png')
@@ -28,15 +22,7 @@ export const resetPosterRecords = (): void => {
 export const rangedPosterTransformer: UploadTransformer = {
   slug: 'ranged-poster',
   mimeTypes: ['video/mp4'],
-  init: (config) =>
-    registerUploadVariants({
-      collections: {
-        [mediaHeaderOnlyVideoSlug]: { variants: [{ name: 'thumbnail' }] },
-        [mediaVideoAllowListSlug]: { variants: [{ name: 'thumbnail' }] },
-      },
-      config,
-      transformerSlug: 'ranged-poster',
-    }),
+  init: () => ({ variants: [{ name: 'thumbnail' }] }),
   transformVariant: async ({ signal, source }) => {
     let position = 0
 

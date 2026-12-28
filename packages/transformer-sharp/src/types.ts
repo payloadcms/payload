@@ -1,4 +1,4 @@
-import type { ImageSize, PayloadRequest, UploadCollectionSlug } from 'payload'
+import type { ImageSize, PayloadRequest } from 'payload'
 import type { FitEnum, ResizeOptions, Sharp, Metadata as SharpMetadata, SharpOptions } from 'sharp'
 
 /**
@@ -21,14 +21,24 @@ export type WithMetadata =
   | boolean
 
 /**
- * Image size options implemented by Payload's default Sharp image processor.
+ * Sharp processing options for a named image size.
  */
 export type SharpImageSizeOptions = {
   /**
    * @deprecated prefer position
    */
   crop?: string // comes from sharp package
+  /** Output format. Use `formatOptions` for other encoders or advanced options. */
+  format?: 'avif' | 'jpeg' | 'png' | 'webp'
   formatOptions?: ImageUploadFormatOptions
+  /**
+   * Policy when each target dimension exceeds the corresponding displayed dimension.
+   * `retain` keeps the displayed dimensions and applies the configured format and quality.
+   * @default 'skip'
+   */
+  onSmallerImage?: 'enlarge' | 'retain' | 'skip'
+  /** Quality from 1 to 100. Applies to the source format if no output format is supplied. */
+  quality?: number
   trimOptions?: ImageUploadTrimOptions
   /**
    * When an uploaded image is smaller than the defined image size, we have 3 options:
@@ -40,30 +50,16 @@ export type SharpImageSizeOptions = {
    * 3. `true`: if the image is smaller than the image size, return the original image
    */
   withoutEnlargement?: ResizeOptions['withoutEnlargement']
-} & Omit<ResizeOptions, 'withoutEnlargement'>
+} & Omit<ResizeOptions, 'height' | 'width' | 'withoutEnlargement'>
 
-declare module 'payload' {
-  interface RegisteredImageSizeOptions {
-    sharp: SharpImageSizeOptions
-  }
-}
+/** The target dimensions and Sharp resize options used by the variant processor. */
+export type SharpImageSize = Pick<ImageSize, 'height' | 'name' | 'width'> & SharpImageSizeOptions
 
-/**
- * A collection's Sharp-owned upload-time settings, authored via
- * `sharpTransformer({ collections: { <slug>: {...} } })`. `init()` writes a
- * narrowed, Sharp-agnostic projection of `variants`/`crop`/`focalPoint`
- * back onto the sanitized collection's `upload` config for core's own use (Admin UI,
- * field generation); this richer shape is what the transformer itself reads.
- */
-export type SharpCollectionConfig = {
+type SharpUploadOptions = {
   constructorOptions?: SharpOptions
-  crop?: boolean
-  focalPoint?: boolean
   formatOptions?: ImageUploadFormatOptions
   resizeOptions?: ResizeOptions
   trimOptions?: ImageUploadTrimOptions
-  /** Image sizes generated for each upload, stored under the document's `variants`. */
-  variants?: ImageSize[]
   withMetadata?: WithMetadata
 }
 
@@ -107,14 +103,6 @@ export type SharpDynamicDefaults = {
 }
 
 /**
- * Enables request-time resizing and tunes its limits. `collections` restricts it
- * to the listed upload collections; omit it to allow every upload collection.
- */
-export type SharpDynamicOptions = {
-  collections?: UploadCollectionSlug[]
-} & SharpDynamicDefaults
-
-/**
  * The result of parsing a request's dynamic resize query parameters.
  * `isRouted: false` means none of the recognized parameters were present at
  * all — an ordinary file read, not a dynamic transformation attempt.
@@ -137,18 +125,26 @@ export type DynamicResizeParseResult =
     }
 
 export type SharpTransformerOptions = {
-  /** Per-collection upload-time image processing settings. */
-  collections?: Partial<Record<UploadCollectionSlug, SharpCollectionConfig>>
   /**
-   * Request-time resizing via `?width=`/`?height=` on the file endpoint. `true`
-   * enables it with default limits for every upload collection; an object enables
-   * it with custom limits, optionally restricted to specific collections.
-   *
+   * Request-time resizing via `?width=` or `?height=` on the collection's file endpoint.
+   * Supply `true` for default limits or an object for custom limits.
    * @default false
    */
-  dynamic?: boolean | SharpDynamicOptions
+  dynamic?: boolean | SharpDynamicDefaults
   /** Inject a compatible custom Sharp build or version. Defaults to the bundled dependency. */
   sharp?: SharpDependency
   /** @default 'sharp' */
   slug?: string
-}
+  /** Processing overrides keyed by the names in the collection's `upload.imageSizes`. */
+  variants?: Record<
+    string,
+    {
+      admin?: never
+      generateImageName?: never
+      height?: never
+      name?: never
+      variants?: never
+      width?: never
+    } & SharpImageSizeOptions
+  >
+} & SharpUploadOptions

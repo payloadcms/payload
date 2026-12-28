@@ -1,6 +1,9 @@
+import * as qs from 'qs-esm'
+
 import type { Config } from '../config/types.js'
 
 import { formatAdminURL } from '../utilities/formatAdminURL.js'
+import { fileSelectionParams } from './fileSelectionParams.js'
 
 /**
  * Generates a file path or URL based on the provided parameters.
@@ -18,6 +21,7 @@ export function generateFilePathOrURL({
   filename,
   isOriginal,
   relative,
+  requestTimeVariant,
   serverURL,
   urlOrPath,
 }: {
@@ -26,6 +30,7 @@ export function generateFilePathOrURL({
   filename?: string
   isOriginal?: boolean
   relative: boolean
+  requestTimeVariant?: string
   serverURL?: string
   urlOrPath: string | undefined
 }): null | string {
@@ -37,10 +42,19 @@ export function generateFilePathOrURL({
   }
 
   if (filename) {
-    // local file url
+    const query =
+      isOriginal || requestTimeVariant
+        ? qs.stringify(
+            {
+              [fileSelectionParams.original]: isOriginal || undefined,
+              [fileSelectionParams.requestTimeVariant]: requestTimeVariant,
+            },
+            { addQueryPrefix: true },
+          )
+        : ''
     return formatAdminURL({
       apiRoute: config.routes?.api || '',
-      path: `/${collectionSlug}/file/${encodeURIComponent(filename)}${isOriginal ? '?original=true' : ''}`,
+      path: `/${collectionSlug}/file/${encodeURIComponent(filename)}${query}`,
       relative,
       serverURL: config.serverURL,
     })

@@ -1,6 +1,7 @@
 import type { Document, PayloadRequest } from '../../types/index.js'
 import type { PlannedTransformerPipeline } from '../transformers/planTransformerPipeline.js'
 
+import { getCollectionTransformers } from '../transformers/getCollectionTransformers.js'
 import { planTransformerPipeline } from '../transformers/planTransformerPipeline.js'
 import { getTransformKeyCoverageErrors } from './getTransformKeyCoverageErrors.js'
 
@@ -41,7 +42,7 @@ export async function planPersistedDefaultStages({
       req,
     },
     capability: 'handleRequest',
-    transformers: req.payload.config.upload?.transformers ?? [],
+    transformers: getCollectionTransformers({ collectionSlug, req }),
   })
 
   return {

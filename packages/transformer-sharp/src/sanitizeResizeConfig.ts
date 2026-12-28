@@ -1,4 +1,4 @@
-import type { ImageSize } from 'payload'
+import type { SharpImageSize } from './types.js'
 
 /**
  * Sanitize the resize config. If the resize config has the `withoutReduction`
@@ -8,7 +8,7 @@ import type { ImageSize } from 'payload'
  * @param resizeConfig - the resize config
  * @returns a sanitized resize config
  */
-export const sanitizeResizeConfig = (resizeConfig: ImageSize): ImageSize => {
+export const sanitizeResizeConfig = (resizeConfig: SharpImageSize): SharpImageSize => {
   if (resizeConfig.withoutReduction) {
     return {
       ...resizeConfig,

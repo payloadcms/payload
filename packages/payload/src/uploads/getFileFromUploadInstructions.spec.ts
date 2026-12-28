@@ -630,7 +630,7 @@ describe('getFileFromUploadInstructions', () => {
       variantOwners: [{ slug: 'blurhash', mimeTypes: ['image/png'], variantNames: ['blurhash'] }],
       variants: [{ name: 'blurhash' }],
     })
-    req.payload.config.upload.transformers = [
+    req.payload.collections.media.config.upload.transformers = [
       {
         slug: 'blurhash',
         mimeTypes: ['image/png'],

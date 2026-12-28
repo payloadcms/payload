@@ -10,55 +10,46 @@ pnpm add @payloadcms/transformer-sharp
 
 ## Usage
 
-Register `sharpTransformer()` under `upload.transformers` in your Payload Config:
+Register `sharpTransformer()` on each collection that uses it. Declare names, dimensions, and shared options in `upload.imageSizes`.
 
 ```ts
-import { buildConfig } from 'payload'
+import type { CollectionConfig } from 'payload'
+
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 
-export default buildConfig({
+export const Media: CollectionConfig = {
+  slug: 'media',
+  fields: [],
   upload: {
-    transformers: [sharpTransformer()],
+    imageSizes: [
+      { name: 'thumbnail', width: 320, height: 240, fit: 'cover' },
+      { name: 'card', width: 640, height: 480 },
+    ],
+    transformers: [
+      sharpTransformer({
+        resizeOptions: { width: 2048, height: 2048, withoutEnlargement: true },
+        variants: {
+          thumbnail: { format: 'webp', quality: 80 },
+          card: {
+            fit: 'contain',
+            background: '#f5f5f5',
+            position: 'bottom',
+            onSmallerImage: 'retain',
+          },
+        },
+      }),
+    ],
   },
-})
+}
 ```
 
-### Upload-time image processing
+Set main-file processing options directly on the transformer. Keep `crop` and `focalPoint` on the collection. Use `variants.<name>` for Sharp processing options such as `format`, `quality`, and `onSmallerImage`. The shared `fit: 'contain'` in `imageSizes` fits within the target without padding. For padding, set `fit: 'contain'` and `background` in the Sharp override and leave the shared `fit` unset. See [Sharp variant options](https://payloadcms.com/docs/upload/transformers#sharp-variants).
 
-Configure per-collection Sharp settings through `sharpTransformer({ collections })`:
-
-```ts
-sharpTransformer({
-  collections: {
-    media: {
-      variants: [
-        { name: 'thumbnail', width: 400, height: 300 },
-        { name: 'card', width: 768, height: 1024 },
-      ],
-      resizeOptions: { width: 2048, height: 2048, withoutEnlargement: true },
-      formatOptions: { format: 'webp' },
-      trimOptions: undefined,
-      constructorOptions: undefined,
-      withMetadata: false,
-      crop: true,
-      focalPoint: true,
-    },
-  },
-})
-```
-
-`variants`, `crop`, and `focalPoint` are also written back onto the collection's own sanitized `upload` config at startup (name/`admin`/`generateImageName` only, for `variants`), so the Admin Panel and generated types pick them up. Generated files are stored under each document's `variants` field.
-
-Sharp makes each variant from the retained original with Payload's `transformVariant` hook. Other transformers that accept the variant's file type then run on it, in `upload.transformers` order. See [Main file and variants](https://payloadcms.com/docs/upload/transformers#main-file-and-variants).
+Generated files are stored under each document's `variants` field.
 
 ### Dynamic (request-time) resizing
 
-Dynamic resizing is **disabled by default** — resize query parameters are ignored and the original file is served. Enable it for every upload collection, or only the ones that need it:
-
-```ts
-sharpTransformer({ dynamic: true })
-sharpTransformer({ dynamic: { collections: ['media'] } })
-```
+Set `dynamic: true` on the collection's Sharp transformer to enable request-time resizing. You can also pass an object to customize the limits.
 
 Once enabled, requesting a stored image with recognized query parameters resizes it on the fly, without storing the result:
 
@@ -73,7 +64,6 @@ Configure limits and defaults for these requests:
 ```ts
 sharpTransformer({
   dynamic: {
-    collections: ['media'], // omit to allow every upload collection
     fit: 'cover', // default
     position: 'center', // default
     maxWidth: 4096, // default

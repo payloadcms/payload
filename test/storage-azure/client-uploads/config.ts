@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, UploadTransformer } from 'payload'
 
 import { azureStorage } from '@payloadcms/storage-azure'
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
+import { withUploadConfig } from '../../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../../buildConfigWithDefaults.js'
 import { devUser } from '../../credentials.js'
 import { Media } from '../collections/Media.js'
@@ -39,6 +40,33 @@ const enableAzureClientUploads = (collection: CollectionConfig): CollectionConfi
   },
 })
 
+// Declines every upload, so a client upload of a type it lists must still not be read.
+const declining: UploadTransformer = {
+  slug: 'declining',
+  canTransform: () => false,
+  mimeTypes: ['audio/*'],
+  transformFile: () => Promise.reject(new Error('A declining transformer ran')),
+}
+
+const uppercaseText: UploadTransformer = {
+  slug: 'uppercase-text',
+  mimeTypes: ['text/plain'],
+  transformFile: async ({ file }) => ({
+    file: new File([(await file.text()).toUpperCase()], file.name, { type: file.type }),
+    status: 'complete',
+  }),
+}
+
+// Replaces a PNG, for a client upload whose type is found only after the full download.
+const replacePNG: UploadTransformer = {
+  slug: 'replace-png',
+  mimeTypes: ['image/png'],
+  transformFile: async ({ file }) => ({
+    file: new File([await readFile(smallPNGPath)], file.name, { type: 'image/png' }),
+    status: 'complete',
+  }),
+}
+
 dotenv.config({
   path: path.resolve(dirname, '../../plugin-cloud-storage/.env.emulated'),
 })
@@ -52,13 +80,34 @@ export default buildConfigWithDefaults({
       },
     },
     collections: [
-      enableAzureClientUploads(Media),
+      withUploadConfig({
+        collection: enableAzureClientUploads(Media),
+        upload: { transformers: [declining, uppercaseText] },
+      }),
       enableAzureClientUploads(MediaWithPrefix),
-      enableAzureClientUploads(MediaWithDocPrefix),
-      enableAzureClientUploads(MediaHeaderOnly),
-      enableAzureClientUploads(MediaHeaderOnlyWithSizes),
-      enableAzureClientUploads(MediaHeaderOnlyVideo),
-      enableAzureClientUploads(MediaVideoAllowList),
+      withUploadConfig({
+        collection: enableAzureClientUploads(MediaWithDocPrefix),
+        upload: { transformers: [sharpTransformer({ dynamic: true })] },
+      }),
+      withUploadConfig({
+        collection: enableAzureClientUploads(MediaHeaderOnly),
+        upload: { transformers: [sharpTransformer(), declining, uppercaseText, replacePNG] },
+      }),
+      withUploadConfig({
+        collection: enableAzureClientUploads(MediaHeaderOnlyWithSizes),
+        upload: {
+          imageSizes: [{ name: 'thumbnail', height: 300, width: 400 }],
+          transformers: [sharpTransformer()],
+        },
+      }),
+      withUploadConfig({
+        collection: enableAzureClientUploads(MediaHeaderOnlyVideo),
+        upload: { transformers: [rangedPosterTransformer] },
+      }),
+      withUploadConfig({
+        collection: enableAzureClientUploads(MediaVideoAllowList),
+        upload: { transformers: [rangedPosterTransformer] },
+      }),
       Users,
     ],
     storage: [
@@ -87,51 +136,6 @@ export default buildConfigWithDefaults({
     ],
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
-    },
-    upload: {
-      transformers: [
-        sharpTransformer({
-          collections: {
-            [mediaHeaderOnlyWithSizesSlug]: {
-              variants: [
-                {
-                  name: 'thumbnail',
-                  height: 300,
-                  width: 400,
-                },
-              ],
-            },
-          },
-          dynamic: { collections: [mediaWithDocPrefixSlug] },
-        }),
-        // Declines every upload, so a client upload of a type it lists must still not be read.
-        {
-          slug: 'declining',
-          canTransform: () => false,
-          mimeTypes: ['audio/*'],
-          transformFile: () => Promise.reject(new Error('A declining transformer ran')),
-        },
-        {
-          slug: 'uppercase-text',
-          mimeTypes: ['text/plain'],
-          transformFile: async ({ file }) => ({
-            file: new File([(await file.text()).toUpperCase()], file.name, { type: file.type }),
-            status: 'complete',
-          }),
-        },
-        // Replaces a PNG, for a client upload whose type is found only after the full download.
-        {
-          slug: 'replace-png',
-          canTransform: ({ collectionSlug }) => collectionSlug === mediaHeaderOnlySlug,
-          mimeTypes: ['image/png'],
-          transformFile: async ({ file }) => ({
-            file: new File([await readFile(smallPNGPath)], file.name, { type: 'image/png' }),
-            status: 'complete',
-          }),
-        },
-        // Makes a video poster from byte ranges of a client upload.
-        rangedPosterTransformer,
-      ],
     },
   },
   seed: async (payload) => {

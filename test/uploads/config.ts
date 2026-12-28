@@ -1,4 +1,4 @@
-import type { SharpCollectionConfig } from '@payloadcms/transformer-sharp'
+import type { SharpTransformerOptions } from '@payloadcms/transformer-sharp'
 import type { ImageSize } from 'payload'
 
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
@@ -6,6 +6,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import { getTestSuiteDir } from '../__helpers/shared/getTestSuiteDir.js'
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { AdminThumbnailFunction } from './collections/AdminThumbnailFunction/index.js'
 import { AdminThumbnailSize } from './collections/AdminThumbnailSize/index.js'
@@ -29,11 +30,9 @@ import { Uploads1 } from './collections/Upload1/index.js'
 import { Uploads2 } from './collections/Upload2/index.js'
 import { seed } from './seed.js'
 import {
-  adminThumbnailSizeSlug,
   allowListMediaSlug,
   animatedTypeMedia,
   audioSlug,
-  clientUploadTempFileSlug,
   constructorOptionsSlug,
   customFileNameMediaSlug,
   enlargeSlug,
@@ -78,294 +77,14 @@ const focalTestVariants: ImageSize[] = [
   { name: 'focalTest3', height: 300, width: 900 },
 ]
 
-const smallAndLargeGifVariants: ImageSize[] = [
-  {
-    name: 'small',
-    formatOptions: { format: 'gif', options: { quality: 90 } },
-    height: 100,
-    width: 100,
-  },
-  {
-    name: 'large',
-    formatOptions: { format: 'gif', options: { quality: 90 } },
-    height: 1000,
-    width: 1000,
-  },
+const gifImageSizes: ImageSize[] = [
+  { name: 'small', height: 100, width: 100 },
+  { name: 'large', height: 1000, width: 1000 },
 ]
-
-const sharpCollections: Record<string, SharpCollectionConfig> = {
-  [adminThumbnailSizeSlug]: {
-    variants: [
-      { name: 'small', height: 100, width: 100 },
-      { name: 'medium', height: 200, width: 200 },
-    ],
-  },
-  [clientUploadTempFileSlug]: {
-    variants: [{ name: 'thumbnail', height: 50, width: 50 }],
-  },
-  [fileAccessMediaSlug]: {
-    variants: [{ name: 'thumbnail', height: 100, width: 100 }],
-  },
-  'gif-resize': {
-    formatOptions: {
-      format: 'gif',
-    },
-    resizeOptions: {
-      height: 200,
-      position: 'center',
-      width: 200,
-    },
-    variants: smallAndLargeGifVariants,
-  },
-  'filename-compound-index': {
-    variants: smallAndLargeGifVariants,
-  },
-  'no-image-sizes': {
-    resizeOptions: {
-      height: 200,
-      position: 'center',
-      width: 200,
-    },
-  },
-  'object-fit': {
-    variants: [
-      { name: 'fitContain', fit: 'contain', height: 300, width: 400 },
-      { name: 'fitInside', fit: 'inside', height: 400, width: 300 },
-      { name: 'fitCover', fit: 'cover', height: 300, width: 900 },
-      { name: 'fitOutside', fit: 'outside', height: 200, width: 900 },
-    ],
-  },
-  'with-meta-data': {
-    variants: [{ name: 'sizeOne', height: 300, width: 400 }],
-    withMetadata: true,
-  },
-  'without-meta-data': {
-    variants: [{ name: 'sizeTwo', height: 400, width: 300 }],
-    withMetadata: false,
-  },
-  'with-only-jpeg-meta-data': {
-    variants: [{ name: 'sizeThree', height: 400, width: 300, withoutEnlargement: false }],
-    // eslint-disable-next-line @typescript-eslint/require-await
-    withMetadata: async ({ metadata }) => {
-      if (metadata.format === 'jpeg') {
-        return true
-      }
-      return false
-    },
-  },
-  'crop-only': {
-    focalPoint: false,
-    variants: focalTestVariants,
-  },
-  'focal-only': {
-    crop: false,
-    variants: focalTestVariants,
-  },
-  [imageSizesOnlySlug]: {
-    crop: false,
-    focalPoint: false,
-    variants: [
-      { name: 'sizeOne', height: 300, width: 400 },
-      { name: 'sizeTwo', height: 400, width: 300 },
-    ],
-  },
-  [focalNoSizesSlug]: {
-    crop: false,
-    focalPoint: true,
-  },
-  [mediaSlug]: {
-    formatOptions: {
-      format: 'png',
-      options: { quality: 90 },
-    },
-    variants: [
-      {
-        name: 'maintainedAspectRatio',
-        crop: 'center',
-        formatOptions: { format: 'png', options: { quality: 90 } },
-        height: undefined,
-        position: 'center',
-        width: 1024,
-      },
-      {
-        name: 'differentFormatFromMainImage',
-        formatOptions: { format: 'jpg', options: { quality: 90 } },
-        height: undefined,
-        width: 200,
-      },
-      { name: 'maintainedImageSize', height: undefined, width: undefined },
-      {
-        name: 'maintainedImageSizeWithNewFormat',
-        formatOptions: { format: 'jpg', options: { quality: 90 } },
-        height: undefined,
-        width: undefined,
-      },
-      { name: 'accidentalSameSize', height: 80, position: 'top', width: 320 },
-      { name: 'tablet', height: 480, width: 640 },
-      { name: 'mobile', crop: 'left top', height: 240, width: 320 },
-      { name: 'icon', height: 16, width: 16 },
-      ...focalTestVariants,
-      { name: 'focalTest4', height: 400, width: 300 },
-      { name: 'focalTest5', height: 600, width: 300 },
-      { name: 'focalTest6', height: 800, width: 300 },
-      { name: 'focalTest7', height: 300, width: 300 },
-      { name: 'undefinedHeight', width: 300 },
-    ],
-  },
-  [animatedTypeMedia]: {
-    resizeOptions: {
-      position: 'center',
-      width: 200,
-      height: 200,
-    },
-    variants: [
-      {
-        name: 'squareSmall',
-        width: 480,
-        height: 480,
-        position: 'centre',
-        withoutEnlargement: false,
-      },
-      { name: 'undefinedHeight', width: 300, height: undefined },
-      { name: 'undefinedWidth', width: undefined, height: 300 },
-      { name: 'undefinedAll', width: undefined, height: undefined },
-      { name: 'focalCrop', width: 300, height: 150, withoutEnlargement: false },
-    ],
-  },
-  [enlargeSlug]: {
-    variants: [
-      { name: 'accidentalSameSize', height: 80, width: 320, withoutEnlargement: false },
-      {
-        name: 'sameSizeWithNewFormat',
-        formatOptions: { format: 'jpg', options: { quality: 90 } },
-        height: 80,
-        width: 320,
-        withoutEnlargement: false,
-      },
-      { name: 'resizedLarger', height: 480, width: 640, withoutEnlargement: false },
-      { name: 'resizedSmaller', height: 50, width: 180 },
-      { name: 'widthLowerHeightLarger', fit: 'contain', height: 300, width: 300 },
-      {
-        name: 'undefinedHeightWithoutEnlargement',
-        width: 4000,
-        height: undefined,
-        withoutEnlargement: undefined,
-      },
-    ],
-  },
-  [withoutEnlargeSlug]: {
-    resizeOptions: {
-      width: 1000,
-      height: undefined,
-      fit: 'inside',
-      withoutEnlargement: true,
-    },
-  },
-  [reduceSlug]: {
-    variants: [
-      { name: 'accidentalSameSize', height: 80, width: 320, withoutEnlargement: false },
-      {
-        name: 'sameSizeWithNewFormat',
-        formatOptions: { format: 'jpg', options: { quality: 90 } },
-        height: 80,
-        width: 320,
-        withoutReduction: true,
-      },
-      { name: 'resizedLarger', height: 480, width: 640 },
-      { name: 'resizedSmaller', height: 50, width: 180, withoutReduction: true },
-    ],
-  },
-  'media-trim': {
-    trimOptions: 0,
-    variants: [
-      { name: 'trimNumber', height: undefined, trimOptions: 0, width: 1024 },
-      { name: 'trimString', height: undefined, trimOptions: 0, width: 1024 },
-      {
-        name: 'trimOptions',
-        height: undefined,
-        trimOptions: {
-          background: '#000000',
-          threshold: 50,
-        },
-        width: 1024,
-      },
-    ],
-  },
-  [customFileNameMediaSlug]: {
-    variants: [
-      {
-        name: 'custom',
-        height: 500,
-        width: 500,
-        generateImageName: ({ extension, height, width, sizeName }) =>
-          `${sizeName}-${width}x${height}.${extension}`,
-      },
-    ],
-  },
-  [constructorOptionsSlug]: {
-    constructorOptions: {
-      limitInputPixels: 100, // set lower than the collection upload fileSize limit default to test
-    },
-  },
-  [mediaWithImageSizeAdminPropsSlug]: {
-    variants: [
-      {
-        name: 'one',
-        height: 200,
-        width: 200,
-        admin: {
-          disabled: { column: true, filter: true },
-        },
-      },
-      {
-        name: 'two',
-        height: 300,
-        width: 300,
-        admin: {
-          disabled: { column: true },
-        },
-      },
-      {
-        name: 'three',
-        height: 400,
-        width: 400,
-        admin: {
-          disabled: { filter: true },
-        },
-      },
-      { name: 'four', height: 400, width: 300 },
-    ],
-  },
-  [mediaWithFieldsSlug]: {
-    crop: true,
-    variants: [
-      { name: 'thumbnail', width: 300, height: 300, crop: 'centre' },
-      { name: 'card', width: 768, height: 512 },
-      { name: 'hero', width: 1920, height: 1080 },
-      { name: 'carousel1', height: 100, width: 100 },
-      { name: 'carousel2', height: 100, width: 150 },
-      { name: 'carousel3', height: 150, width: 100 },
-      { name: 'carousel4', height: 120, width: 200 },
-      { name: 'carousel5', height: 200, width: 120 },
-      { name: 'carousel6', height: 250, width: 250 },
-      { name: 'carousel7', height: 180, width: 320 },
-      { name: 'carousel8', height: 320, width: 180 },
-      { name: 'carousel9', height: 300, width: 400 },
-      { name: 'carousel10', height: 400, width: 300 },
-      { name: 'carousel11', height: 200, width: 500 },
-      { name: 'carousel12', height: 500, width: 200 },
-      { name: 'carousel13', height: 360, width: 640 },
-      { name: 'carousel14', height: 640, width: 360 },
-      { name: 'carousel15', height: 128, width: 128 },
-      { name: 'carousel16', height: 96, width: 96 },
-      { name: 'carousel17', height: 64, width: 64 },
-      { name: 'carousel18', height: 450, width: 800 },
-      { name: 'carousel19', height: 800, width: 450 },
-      { name: 'carousel20', height: 1000, width: 1000 },
-    ],
-  },
+const gifVariantOptions: NonNullable<SharpTransformerOptions['variants']> = {
+  small: { formatOptions: { format: 'gif', options: { quality: 90 } } },
+  large: { formatOptions: { format: 'gif', options: { quality: 90 } } },
 }
-
 export default buildConfigWithDefaults({
   suite: 'uploads',
   config: {
@@ -479,6 +198,20 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/gif'],
           staticDir: path.resolve(dirname, './media-gif'),
+          imageSizes: gifImageSizes,
+          transformers: [
+            sharpTransformer({
+              formatOptions: {
+                format: 'gif',
+              },
+              resizeOptions: {
+                height: 200,
+                position: 'center',
+                width: 200,
+              },
+              variants: gifVariantOptions,
+            }),
+          ],
         },
         versions: false,
       },
@@ -497,6 +230,8 @@ export default buildConfigWithDefaults({
           filenameCompoundIndex: ['filename', 'alt'],
           mimeTypes: ['image/*'],
           staticDir: path.resolve(dirname, './media'),
+          imageSizes: gifImageSizes,
+          transformers: [sharpTransformer({ variants: gifVariantOptions })],
         },
         versions: false,
       },
@@ -506,6 +241,15 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, './no-image-sizes'),
+          transformers: [
+            sharpTransformer({
+              resizeOptions: {
+                height: 200,
+                position: 'center',
+                width: 200,
+              },
+            }),
+          ],
         },
         versions: false,
       },
@@ -515,6 +259,22 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, './object-fit'),
+          imageSizes: [
+            { name: 'fitContain', height: 300, width: 400 },
+            { name: 'fitInside', height: 400, width: 300 },
+            { name: 'fitCover', height: 300, width: 900 },
+            { name: 'fitOutside', height: 200, width: 900 },
+          ],
+          transformers: [
+            sharpTransformer({
+              variants: {
+                fitContain: { fit: 'contain' },
+                fitInside: { fit: 'inside' },
+                fitCover: { fit: 'cover' },
+                fitOutside: { fit: 'outside' },
+              },
+            }),
+          ],
         },
         versions: false,
       },
@@ -524,6 +284,8 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, './with-meta-data'),
+          imageSizes: [{ name: 'sizeOne', height: 300, width: 400 }],
+          transformers: [sharpTransformer({ withMetadata: true })],
         },
         versions: false,
       },
@@ -533,6 +295,8 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, './without-meta-data'),
+          imageSizes: [{ name: 'sizeTwo', height: 400, width: 300 }],
+          transformers: [sharpTransformer({ withMetadata: false })],
         },
         versions: false,
       },
@@ -541,6 +305,13 @@ export default buildConfigWithDefaults({
         fields: [],
         upload: {
           staticDir: path.resolve(dirname, './with-only-jpeg-meta-data'),
+          imageSizes: [{ name: 'sizeThree', height: 400, width: 300 }],
+          transformers: [
+            sharpTransformer({
+              variants: { sizeThree: { withoutEnlargement: false } },
+              withMetadata: ({ metadata }) => Promise.resolve(metadata.format === 'jpeg'),
+            }),
+          ],
         },
         versions: false,
       },
@@ -550,6 +321,9 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, './crop-only'),
+          focalPoint: false,
+          imageSizes: focalTestVariants,
+          transformers: [sharpTransformer()],
         },
         versions: false,
       },
@@ -559,6 +333,9 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, './focal-only'),
+          crop: false,
+          imageSizes: focalTestVariants,
+          transformers: [sharpTransformer()],
         },
         versions: false,
       },
@@ -567,6 +344,13 @@ export default buildConfigWithDefaults({
         fields: [],
         upload: {
           staticDir: path.resolve(dirname, './image-sizes-only'),
+          crop: false,
+          focalPoint: false,
+          imageSizes: [
+            { name: 'sizeOne', height: 300, width: 400 },
+            { name: 'sizeTwo', height: 400, width: 300 },
+          ],
+          transformers: [sharpTransformer()],
         },
         versions: false,
       },
@@ -576,6 +360,9 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, './focal-no-sizes'),
+          crop: false,
+          focalPoint: true,
+          transformers: [sharpTransformer()],
         },
         versions: false,
       },
@@ -595,6 +382,46 @@ export default buildConfigWithDefaults({
         upload: {
           staticDir: path.resolve(dirname, './media'),
           pasteURL: false,
+          imageSizes: [
+            { name: 'maintainedAspectRatio', height: undefined, width: 1024 },
+            { name: 'differentFormatFromMainImage', height: undefined, width: 200 },
+            { name: 'maintainedImageSize', height: undefined, width: undefined },
+            { name: 'maintainedImageSizeWithNewFormat', height: undefined, width: undefined },
+            { name: 'accidentalSameSize', height: 80, width: 320 },
+            { name: 'tablet', height: 480, width: 640 },
+            { name: 'mobile', height: 240, width: 320 },
+            { name: 'icon', height: 16, width: 16 },
+            ...focalTestVariants,
+            { name: 'focalTest4', height: 400, width: 300 },
+            { name: 'focalTest5', height: 600, width: 300 },
+            { name: 'focalTest6', height: 800, width: 300 },
+            { name: 'focalTest7', height: 300, width: 300 },
+            { name: 'undefinedHeight', width: 300 },
+          ],
+          transformers: [
+            sharpTransformer({
+              formatOptions: {
+                format: 'png',
+                options: { quality: 90 },
+              },
+              variants: {
+                maintainedAspectRatio: {
+                  crop: 'center',
+                  formatOptions: { format: 'png', options: { quality: 90 } },
+                  position: 'center',
+                },
+                differentFormatFromMainImage: {
+                  formatOptions: { format: 'jpg', options: { quality: 90 } },
+                },
+                maintainedImageSizeWithNewFormat: {
+                  formatOptions: { format: 'jpg', options: { quality: 90 } },
+                },
+                accidentalSameSize: { position: 'top' },
+                mobile: { crop: 'left top' },
+              },
+              dynamic: true,
+            }),
+          ],
         },
         versions: false,
       },
@@ -698,6 +525,26 @@ export default buildConfigWithDefaults({
         fields: [],
         upload: {
           staticDir: path.resolve(dirname, './media'),
+          imageSizes: [
+            { name: 'squareSmall', width: 480, height: 480 },
+            { name: 'undefinedHeight', width: 300, height: undefined },
+            { name: 'undefinedWidth', width: undefined, height: 300 },
+            { name: 'undefinedAll', width: undefined, height: undefined },
+            { name: 'focalCrop', width: 300, height: 150 },
+          ],
+          transformers: [
+            sharpTransformer({
+              resizeOptions: {
+                position: 'center',
+                width: 200,
+                height: 200,
+              },
+              variants: {
+                squareSmall: { position: 'centre', withoutEnlargement: false },
+                focalCrop: { withoutEnlargement: false },
+              },
+            }),
+          ],
         },
         versions: false,
       },
@@ -714,6 +561,28 @@ export default buildConfigWithDefaults({
             'audio/mpeg',
           ],
           staticDir: path.resolve(dirname, './media/enlarge'),
+          imageSizes: [
+            { name: 'accidentalSameSize', height: 80, width: 320 },
+            { name: 'sameSizeWithNewFormat', height: 80, width: 320 },
+            { name: 'resizedLarger', height: 480, width: 640 },
+            { name: 'resizedSmaller', height: 50, width: 180 },
+            { name: 'widthLowerHeightLarger', height: 300, width: 300 },
+            { name: 'undefinedHeightWithoutEnlargement', width: 4000, height: undefined },
+          ],
+          transformers: [
+            sharpTransformer({
+              variants: {
+                accidentalSameSize: { withoutEnlargement: false },
+                sameSizeWithNewFormat: {
+                  formatOptions: { format: 'jpg', options: { quality: 90 } },
+                  withoutEnlargement: false,
+                },
+                resizedLarger: { withoutEnlargement: false },
+                widthLowerHeightLarger: { fit: 'contain' },
+                undefinedHeightWithoutEnlargement: { withoutEnlargement: undefined },
+              },
+            }),
+          ],
         },
         versions: false,
       },
@@ -722,6 +591,16 @@ export default buildConfigWithDefaults({
         fields: [],
         upload: {
           staticDir: path.resolve(dirname, './media/without-enlarge'),
+          transformers: [
+            sharpTransformer({
+              resizeOptions: {
+                width: 1000,
+                height: undefined,
+                fit: 'inside',
+                withoutEnlargement: true,
+              },
+            }),
+          ],
         },
         versions: false,
       },
@@ -738,6 +617,24 @@ export default buildConfigWithDefaults({
             'audio/mpeg',
           ],
           staticDir: path.resolve(dirname, './media/reduce'),
+          imageSizes: [
+            { name: 'accidentalSameSize', height: 80, width: 320 },
+            { name: 'sameSizeWithNewFormat', height: 80, width: 320 },
+            { name: 'resizedLarger', height: 480, width: 640 },
+            { name: 'resizedSmaller', height: 50, width: 180 },
+          ],
+          transformers: [
+            sharpTransformer({
+              variants: {
+                accidentalSameSize: { withoutEnlargement: false },
+                sameSizeWithNewFormat: {
+                  formatOptions: { format: 'jpg', options: { quality: 90 } },
+                  withoutReduction: true,
+                },
+                resizedSmaller: { withoutReduction: true },
+              },
+            }),
+          ],
         },
         versions: false,
       },
@@ -747,6 +644,26 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, './media-trim'),
+          imageSizes: [
+            { name: 'trimNumber', height: undefined, width: 1024 },
+            { name: 'trimString', height: undefined, width: 1024 },
+            { name: 'trimOptions', height: undefined, width: 1024 },
+          ],
+          transformers: [
+            sharpTransformer({
+              trimOptions: 0,
+              variants: {
+                trimNumber: { trimOptions: 0 },
+                trimString: { trimOptions: 0 },
+                trimOptions: {
+                  trimOptions: {
+                    background: '#000000',
+                    threshold: 50,
+                  },
+                },
+              },
+            }),
+          ],
         },
         versions: false,
       },
@@ -756,6 +673,16 @@ export default buildConfigWithDefaults({
         upload: {
           mimeTypes: ['image/png', 'image/jpg', 'image/jpeg'],
           staticDir: path.resolve(dirname, `./${customFileNameMediaSlug}`),
+          imageSizes: [
+            {
+              name: 'custom',
+              height: 500,
+              width: 500,
+              generateImageName: ({ extension, height, width, sizeName }) =>
+                `${sizeName}-${width}x${height}.${extension}`,
+            },
+          ],
+          transformers: [sharpTransformer()],
         },
         versions: false,
       },
@@ -782,7 +709,16 @@ export default buildConfigWithDefaults({
       AnyImageTypeCollection,
       AdminThumbnailFunction,
       AdminThumbnailWithSearchQueries,
-      AdminThumbnailSize,
+      withUploadConfig({
+        collection: AdminThumbnailSize,
+        upload: {
+          imageSizes: [
+            { name: 'small', height: 100, width: 100 },
+            { name: 'medium', height: 200, width: 200 },
+          ],
+          transformers: [sharpTransformer()],
+        },
+      }),
       AdminUploadControl,
       AdminUploadFilePreviewSingle,
       AdminUploadFilePreviewMap,
@@ -999,12 +935,25 @@ export default buildConfigWithDefaults({
         fields: [],
         upload: {
           staticDir: path.resolve(dirname, './media'),
+          transformers: [
+            sharpTransformer({
+              constructorOptions: {
+                limitInputPixels: 100, // set lower than the collection upload fileSize limit default to test
+              },
+            }),
+          ],
         },
         versions: false,
       },
       BulkUploadsCollection,
       BulkUploadsHookErrorCollection,
-      ClientUploadTempFileCollection,
+      withUploadConfig({
+        collection: ClientUploadTempFileCollection,
+        upload: {
+          imageSizes: [{ name: 'thumbnail', height: 50, width: 50 }],
+          transformers: [sharpTransformer()],
+        },
+      }),
       SimpleRelationshipCollection,
       FileMimeType,
       {
@@ -1042,6 +991,34 @@ export default buildConfigWithDefaults({
         fields: [],
         upload: {
           staticDir: path.resolve(dirname, './media'),
+          imageSizes: [
+            {
+              name: 'one',
+              height: 200,
+              width: 200,
+              admin: {
+                disabled: { column: true, filter: true },
+              },
+            },
+            {
+              name: 'two',
+              height: 300,
+              width: 300,
+              admin: {
+                disabled: { column: true },
+              },
+            },
+            {
+              name: 'three',
+              height: 400,
+              width: 400,
+              admin: {
+                disabled: { filter: true },
+              },
+            },
+            { name: 'four', height: 400, width: 300 },
+          ],
+          transformers: [sharpTransformer()],
         },
         versions: false,
       },
@@ -1098,6 +1075,8 @@ export default buildConfigWithDefaults({
         },
         upload: {
           staticDir: path.resolve(dirname, `./${fileAccessMediaSlug}`),
+          imageSizes: [{ name: 'thumbnail', height: 100, width: 100 }],
+          transformers: [sharpTransformer()],
         },
         versions: true,
       },
@@ -1260,6 +1239,33 @@ export default buildConfigWithDefaults({
         ],
         upload: {
           staticDir: path.resolve(dirname, './media'),
+          crop: true,
+          imageSizes: [
+            { name: 'thumbnail', width: 300, height: 300 },
+            { name: 'card', width: 768, height: 512 },
+            { name: 'hero', width: 1920, height: 1080 },
+            { name: 'carousel1', height: 100, width: 100 },
+            { name: 'carousel2', height: 100, width: 150 },
+            { name: 'carousel3', height: 150, width: 100 },
+            { name: 'carousel4', height: 120, width: 200 },
+            { name: 'carousel5', height: 200, width: 120 },
+            { name: 'carousel6', height: 250, width: 250 },
+            { name: 'carousel7', height: 180, width: 320 },
+            { name: 'carousel8', height: 320, width: 180 },
+            { name: 'carousel9', height: 300, width: 400 },
+            { name: 'carousel10', height: 400, width: 300 },
+            { name: 'carousel11', height: 200, width: 500 },
+            { name: 'carousel12', height: 500, width: 200 },
+            { name: 'carousel13', height: 360, width: 640 },
+            { name: 'carousel14', height: 640, width: 360 },
+            { name: 'carousel15', height: 128, width: 128 },
+            { name: 'carousel16', height: 96, width: 96 },
+            { name: 'carousel17', height: 64, width: 64 },
+            { name: 'carousel18', height: 450, width: 800 },
+            { name: 'carousel19', height: 800, width: 450 },
+            { name: 'carousel20', height: 1000, width: 1000 },
+          ],
+          transformers: [sharpTransformer({ variants: { thumbnail: { crop: 'centre' } } })],
         },
       },
     ],
@@ -1270,9 +1276,6 @@ export default buildConfigWithDefaults({
       limits: {
         fileSize: 2_000_000, // 2MB
       },
-      transformers: [
-        sharpTransformer({ collections: sharpCollections, dynamic: { collections: [mediaSlug] } }),
-      ],
     },
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),

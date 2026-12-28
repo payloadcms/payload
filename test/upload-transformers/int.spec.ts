@@ -84,7 +84,95 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
     await restClient.login({ slug: usersSlug })
   })
 
+  test('applies native and Sharp fit settings to stored variants', async () => {
+    const data = await sharp({
+      create: { background: '#ff0000', channels: 3, height: 32, width: 64 },
+    })
+      .composite([
+        {
+          input: { create: { background: '#0000ff', channels: 3, height: 32, width: 32 } },
+          left: 32,
+          top: 0,
+        },
+      ])
+      .png()
+      .toBuffer()
+    const doc = await payload.create({
+      collection: outsideFitMediaSlug,
+      data: { _transforms: { focalPoint: { x: 100, y: 50 } } },
+      file: { name: 'sharp-sizes.png', data, mimetype: 'image/png', size: data.length },
+      overrideAccess: true,
+    })
+
+    expect(doc._transforms).toMatchObject({ focalPoint: { x: 100, y: 50 } })
+    expect(doc.variants).toMatchObject({
+      preview: { width: 24, height: 12 },
+      padded: { width: 24, height: 24 },
+      stretched: { width: 24, height: 24 },
+      leftCrop: { width: 24, height: 24 },
+      cover: { width: 24, height: 24 },
+      outside: { width: 48, height: 24 },
+      retained: {
+        width: 64,
+        height: 32,
+        mimeType: 'image/webp',
+        filename: expect.stringMatching(/\.webp$/),
+      },
+    })
+
+    // The source is red on the left and blue on the right. Only the padded size has white pixels.
+    const red = [255, 0, 0]
+    const blue = [0, 0, 255]
+    const samples = [
+      { name: 'padded', left: 2, top: 2, color: [255, 255, 255] },
+      { name: 'padded', left: 2, top: 20, color: red },
+      { name: 'stretched', left: 2, top: 2, color: red },
+      { name: 'stretched', left: 22, top: 22, color: blue },
+      { name: 'leftCrop', left: 20, top: 2, color: red },
+      { name: 'cover', left: 2, top: 2, color: blue },
+    ] as const
+
+    for (const { name, left, top, color } of samples) {
+      const filename = doc.variants?.[name]?.filename
+      const response = await restClient.GET(`/${outsideFitMediaSlug}/file/${filename}`)
+      expect(response.status).toBe(200)
+      const pixel = await sharp(Buffer.from(await response.arrayBuffer()))
+        .extract({ left, top, height: 1, width: 1 })
+        .removeAlpha()
+        .raw()
+        .toBuffer()
+      expect([...pixel], `${name} at (${left}, ${top})`).toEqual(color)
+    }
+  })
+
   test.describe('File transformers', () => {
+    test.for(['webp', 'avif'] as const)(
+      'should keep $0 files unchanged on a collection without transformers',
+      async (format) => {
+        const collection = 'plain-attachments'
+        const data = await sharp({
+          create: { background: '#860a17', channels: 3, height: 32, width: 48 },
+        })
+          .toFormat(format, { quality: 95 })
+          .toBuffer()
+
+        const doc = await uploadFixture({
+          collection,
+          file: {
+            name: `attachment.${format}`,
+            data,
+            mimetype: `image/${format}`,
+            size: data.length,
+          },
+        })
+        const response = await restClient.GET(`/${collection}/file/${doc.filename}?width=12`)
+
+        expect(response.status).toBe(200)
+        expect(Buffer.from(await response.arrayBuffer())).toEqual(data)
+        expect(transformerCallCounts.dynamicOnlySharp).toBe(0)
+      },
+    )
+
     test.for([
       {
         name: 'the original file without a recognized query',
@@ -456,22 +544,13 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
     })
   })
 
-  test.describe('Multiple Sharp instances', () => {
-    test('should generate variants configured on a Sharp instance registered after dynamic-only ones', async () => {
-      const doc = (await uploadFixture({
-        collection: variantMediaSlug,
-        fixture: 'image.png',
-      })) as unknown as {
-        variants: { thumbnail: { filename: null | string; width: null | number } }
-      }
+  test.describe('Collection-level Sharp transformers', () => {
+    test("uses only the collection's Sharp transformer to generate its thumbnail", async () => {
+      const doc = await uploadFixture({ collection: variantMediaSlug, fixture: 'image.png' })
 
-      expect(doc.variants.thumbnail.filename).toBe('image-100x100.png')
-      expect(doc.variants.thumbnail.width).toBe(100)
-    })
-
-    test('should not run an upload through Sharp instances that do not own its collection', async () => {
-      await uploadFixture({ collection: variantMediaSlug, fixture: 'image.png' })
-
+      expect(doc).toMatchObject({
+        variants: { thumbnail: { filename: 'image-100x100.png', width: 100 } },
+      })
       expect(transformerCallCounts.dynamicOnlySharp).toBe(0)
     })
 
@@ -521,7 +600,7 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       },
     )
 
-    test('should apply the crop with the fallback Sharp instance when plugins copy it with spread and by descriptors', async () => {
+    test('should apply the crop when the configured Sharp transformer is copied', async () => {
       const crop = { height: 20, width: 30, x: 0, y: 0 }
 
       const doc = await payload.create({
@@ -550,16 +629,15 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
       expect(recordedWatermarkRuns.map(({ type }) => type)).toEqual(['image/png', 'image/webp'])
     })
 
-    // Four Sharp instances are registered. If more than one ran, the upload would fail with
-    // "More than one transformer applies this key".
+    // These collections use distinct instances with the same slug.
     test.for([
       {
-        name: 'the third instance, which lists the collection',
+        name: 'the instance configured for variant media',
         collection: variantMediaSlug,
         variants: { thumbnail: { height: 100, width: 100 } },
       },
       {
-        name: 'the last instance, which lists the collection',
+        name: 'the instance configured for hook media',
         collection: hookVariantMediaSlug,
         variants: { card: { height: 300, width: 300 }, thumbnail: { height: 100, width: 100 } },
       },
@@ -710,9 +788,9 @@ test.suite('Upload transformers', { config: './config.ts' }, () => {
         collection: severalOwnersMediaSlug,
         fixture: 'test-pdf.pdf',
       })) as unknown as SeveralOwnersDoc
-      const coverOwner = payload.config.upload.transformers.find(
-        ({ slug }) => slug === 'pdf-cover',
-      )!
+      const coverOwner = (
+        payload.collections[severalOwnersMediaSlug].config.upload.transformers ?? []
+      ).find(({ slug }) => slug === 'pdf-cover')!
       const canTransform = vi
         .spyOn(coverOwner, 'canTransform')
         .mockImplementation(({ purpose }) =>

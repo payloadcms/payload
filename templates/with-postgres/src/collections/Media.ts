@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
 export const Media: CollectionConfig = {
   slug: 'media',
   access: {
@@ -12,5 +13,5 @@ export const Media: CollectionConfig = {
       required: true,
     },
   ],
-  upload: true,
+  upload: { transformers: [sharpTransformer()] },
 }

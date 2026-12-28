@@ -5,6 +5,7 @@ import type { PayloadRequest } from '../types/index.js'
 import type { StagedObject } from './fileVersioning/fileOperationManager.js'
 import type { StoredFileRole } from './fileVersioning/types.js'
 import type { SegmentedUploadCapability, UploadSessionTransferConfig } from './sessions/types.js'
+import type { UploadTransformer } from './transformers/types.js'
 
 export type OriginalFileData = {
   _objectKey?: string
@@ -91,30 +92,22 @@ type ImageSizeBase = {
   name: string
 }
 
+/** Target size and provider-independent settings for an image variant. */
+export type ImageSize = {
+  /**
+   * `cover` crops to the target frame. `contain` fits inside the frame without padding.
+   * @default 'cover'
+   */
+  fit?: 'contain' | 'cover'
+  height?: number
+  width?: number
+} & ImageSizeBase
+
 /**
- * Interface to be module-augmented by image processing providers.
- *
- * When no provider is registered, ImageSize carries no processor-specific options.
- * When one or more providers are registered (e.g. `@payloadcms/transformer-sharp`),
- * ImageSize uses the union of their registered options instead.
- *
- * @example
- * declare module 'payload' {
- *   interface RegisteredImageSizeOptions {
- *     myProvider: MyProviderImageSizeOptions
- *   }
- * }
+ * A variant that a transformer returns from `init` to register for the collection. When the
+ * name matches an entry in `upload.imageSizes`, Payload uses that entry's `admin` and
+ * `generateImageName` options. Any values returned by the transformer must match those options.
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Intentionally empty so image processing providers can augment it.
-export interface RegisteredImageSizeOptions {}
-
-type ImageSizeOptions = keyof RegisteredImageSizeOptions extends never
-  ? unknown
-  : RegisteredImageSizeOptions[keyof RegisteredImageSizeOptions]
-
-export type ImageSize = ImageSizeBase & ImageSizeOptions
-
-/** A variant that a transformer registers with `registerUploadVariants`. */
 export type UploadVariantRegistration = {
   /**
    * The saved `_transforms` keys that this variant is built from, for example `['focalPoint']`.
@@ -134,7 +127,7 @@ export type UploadVariantRegistration = {
    * planned variants hook.
    */
   usesTransformKeys?: string[]
-} & ImageSize
+} & ImageSizeBase
 
 export type GetAdminThumbnail = (args: { doc: Record<string, unknown> }) => false | null | string
 
@@ -356,6 +349,10 @@ export type UploadConfig = {
    */
   hideRemoveFile?: boolean
   /**
+   * Image variants for this collection. A transformer that accepts images must register each size name in `init`.
+   */
+  imageSizes?: ImageSize[]
+  /**
    * Restrict mimeTypes in the file picker. Array of valid mime types or mimetype wildcards
    * @example ['image/*', 'application/pdf']
    * @default undefined
@@ -393,6 +390,12 @@ export type UploadConfig = {
    * @experimental
    */
   transfer?: UploadSessionTransferConfig
+  /**
+   * File transformers for this collection, in processing order. Slugs must be unique within this
+   * collection.
+   * @see https://payloadcms.com/docs/upload/transformers
+   */
+  transformers?: UploadTransformer[]
   /**
    * Adapter-provided upload instructions.
    * @internal
@@ -490,7 +493,7 @@ export type checkFileRestrictionsParams = {
 }
 
 /**
- * A transformer that registered variants on a collection with `registerUploadVariants`.
+ * A transformer that registered variants on a collection.
  *
  * @experimental This shape can change in a minor release while transformers move onto the
  * planned variants hook.
@@ -513,18 +516,14 @@ export type SanitizedUploadConfig = {
   staticDir: UploadConfig['staticDir']
   /**
    * The transformers that registered `variants`, in the order they registered. Each variant name
-   * has at most one owner for a MIME type. Written at startup by `registerUploadVariants`.
+   * has at most one owner for a MIME type. Written at startup.
    *
    * @experimental This shape can change in a minor release while transformers move onto the
    * planned variants hook.
    */
   variantOwners?: VariantsOwner[]
-  /**
-   * The collection's image sizes, as written at startup by a registered transformer such as
-   * `sharpTransformer({ collections: { <slug>: { variants } } })`. Names and admin options
-   * only — not authored on the collection.
-   */
-  variants?: ImageSize[]
+  /** Variant names and shared options registered by the collection's transformers at startup. */
+  variants?: ImageSizeBase[]
 } & UploadConfig
 
 export type File = {

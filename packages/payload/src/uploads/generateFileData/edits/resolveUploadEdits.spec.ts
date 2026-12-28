@@ -27,7 +27,7 @@ const resolve = ({
     originalDoc,
     req: {
       file,
-      payload: { config: { upload: { transformers: [] } } },
+      payload: { collections: {} },
       query: uploadEdits ? { uploadEdits } : {},
       t: (key: string) => key,
     } as unknown as PayloadRequest,

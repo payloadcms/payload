@@ -2,6 +2,8 @@ import type { CollectionConfig } from 'payload'
 
 import { getPayload } from 'payload'
 
+import { mediaUploadConfig } from '../../../__helpers/shared/mediaUploadConfig.js'
+
 export const mediaSlug = 'media'
 
 export const MediaCollection: CollectionConfig = {
@@ -11,6 +13,6 @@ export const MediaCollection: CollectionConfig = {
     read: () => true,
   },
   fields: [],
-  upload: true,
+  upload: mediaUploadConfig,
   versions: false,
 }

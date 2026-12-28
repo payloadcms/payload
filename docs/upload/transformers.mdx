@@ -23,27 +23,27 @@ Payload core owns transformer configuration, ordering, access control, and stora
 
 ## Configuring transformers
 
-Transformers are configured once, globally, under `upload.transformers` in your Payload Config:
+Set `upload.transformers` on each collection that needs file processing. Payload runs the eligible transformers in the order you declare them.
 
 ```ts
-import { buildConfig } from 'payload'
+import type { CollectionConfig } from 'payload'
+
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 
-export default buildConfig({
-  collections: [/* ... */],
+export const Media: CollectionConfig = {
+  slug: 'media',
+  fields: [],
   upload: {
     transformers: [sharpTransformer()],
   },
-})
+}
 ```
 
-`upload.transformers` is the only transformer configuration surface — there is no per-collection or per-field transformer list. Each transformer decides, per request or per upload, which collections and MIME types it applies to.
-
-Every transformer must declare a unique, non-empty `slug`. Payload throws a startup error if two transformers share a slug, if a transformer's `mimeTypes` array is empty or contains a malformed pattern, or if a declared capability (`init`, `canTransform`, `transformFile`, `handleRequest`, `transformVariant`) isn't a function.
+Each collection has its own list. A transformer must have a non-empty `slug` that is unique within that collection. Payload validates MIME patterns, capabilities, and custom `_transforms` keys at startup. Plugins can add to a collection's list before Payload initializes its transformers.
 
 ### Registering a transformer changes the file endpoint
 
-As soon as `upload.transformers` contains any transformer, every request to a collection's file endpoint (`/api/<collection>/file/<filename>`) goes through the transformer-aware handler, even when no transformer ends up applying:
+When a collection has a transformer, every request to its file endpoint (`/api/<collection>/file/<filename>`) goes through the transformer-aware handler, even when no transformer ends up applying:
 
 - The requested file must belong to an upload document. A file that exists on disk but has no matching document returns `404`, where Payload 3.x would have served it.
 - For a file whose MIME type any transformer declares (every image, with `sharpTransformer()` registered), `access.read` is called up to twice per request — see [Access control](#access-control).
@@ -164,7 +164,7 @@ An older upload with no retained `original` is processed from its current main f
 
 ### Declaring custom `_transforms` keys
 
-A transformer can declare the custom keys that it reads, with `transformDefinitions`. Payload adds each key to the `_transforms` schema and to the generated `UploadTransforms` type. The schema's `description` becomes the JSDoc of the key. A definition does not decide which stage applies the key: a stage still claims it with `handledTransformKeys`.
+A transformer can declare the custom keys that it reads with `transformDefinitions`. Payload adds each key to the collection's `_transforms` schema and generated document type. The schema's `description` becomes the JSDoc of the key. A stage claims the key with `handledTransformKeys`.
 
 ```ts
 const watermarkTransformer: UploadTransformer = {
@@ -195,7 +195,7 @@ const watermarkTransformer: UploadTransformer = {
 
 Write the schema in JSON Schema draft 2020-12, the draft that Payload checks values with. Payload does not check rules from older drafts, such as draft 4's `required: true` on a property. Use a `required` array on the object instead. The `TransformValueSchema` type allows only draft 2020-12 rules.
 
-The definitions of all configured transformers apply to every upload collection. Payload checks them at startup, and fails if a key is a built-in key, if two transformers define the same key, or if a schema is not a usable JSON Schema.
+Definitions apply to the collection that registers the transformer. Payload rejects definitions at startup that reuse a built-in key, duplicate a key within the collection, or contain an invalid JSON Schema.
 
 Payload checks a declared key with its schema, then with its `validate`:
 
@@ -307,7 +307,11 @@ There is no whole-file read. A transformer that needs the whole file in memory m
   `variantName` is set. `sharpTransformer` does this.
 </Banner>
 
-Transformers only run on uploads whose full bytes are available. When a client uploads directly to cloud storage (`clientUploads`) on a collection with `disableLocalStorage`, Payload first reads only what it needs: the whole file when `upload.mimeTypes` restricts the allowed types and the file is not a video or ISO base media audio, the request carries a crop or resize edit, the file is an animated image, or the collection has Sharp `variants` or image adjustments (`resizeOptions`, `formatOptions`, and so on); otherwise only a header or nothing. Payload then plans the pipeline with the real `doc`. If a transformer accepts the upload (its `mimeTypes` match and its `canTransform`, if any, returns `true` or an object), Payload downloads the whole file before that transformer runs. `sharpTransformer` declines an upload when it has nothing to do: no saved crop, no `variants`, no image adjustments, and not an animated type. So a saved `focalPoint` alone does not cause a download. A transformer with [`transformVariant`](#the-transformvariant-capability-uploads-experimental) reads a video or ISO base media audio file by byte ranges from storage when no other transformer runs on the upload; otherwise Payload downloads the whole file before it runs. For a video or ISO base media audio file, Payload checks `upload.mimeTypes` and the file contents by byte ranges too: it finds the type from the first 4,100 bytes and checks the top-level ISO base media boxes. It downloads the whole file when these checks are not enough, for example when the bytes are another type or the box check needs more than 32 box-header reads beyond the first 4,100 bytes. A transformer that declines never causes a download, and a built-in key that neither upload nor request-time stages can apply fails validation. When request-time stages cover the saved keys, Payload retains the original and skips upload-time transformation; it does not download the whole file just to apply those keys.
+For a direct upload to cloud storage on a collection with `disableLocalStorage`, Payload first reads the bytes needed for file checks and dimensions. An image can start with a header probe, including a GIF, WebP, or AVIF on a collection without image processing. Payload reads the full file up front for certain file-content checks, crop or resize edits, and configured upload-time image adjustments or stored sizes.
+
+Payload plans the pipeline with the actual document. If an upload stage matches the file type and accepts the file through `canTransform`, Payload downloads the bytes before the stage runs. For example, Sharp can process an animated image when the collection registers it. A focal point change alone needs no download when no upload stage or stored variant uses it.
+
+A `transformVariant` hook can read a video or ISO base media audio file by byte ranges when no upload stage needs the full file. Payload can also identify these files by reading the first 4,100 bytes and check their top-level boxes by range. It downloads the complete file if those checks need more data or storage cannot supply the ranges. When request-time stages apply all saved edits, Payload retains the original for those requests.
 
 The stored `filename` is based on the returned `File`'s `name`. Its `mimeType` and extension come from the output bytes when their format can be detected, such as an image converted to WebP. Otherwise, as for text-like output like CSV or JSON, they come from the returned `File`'s `type` and `name`. Set both on the `File` you return when your transformer changes the format.
 
@@ -375,9 +379,9 @@ In phase 1, the [rules for saved keys](#applying-saved-_transforms-keys) apply t
 
 #### Sizes with no stored file
 
-Register sizes from the transformer's `init` with `registerUploadVariants`. Each collection must have uploads enabled, and each size needs a unique name that does not conflict with a built-in upload field or contain path separators. A transformer registers sizes on a collection once, and several transformers can register sizes on one collection (see [Several variants owners](#several-variants-owners)). Pass its configured `slug` as `transformerSlug`; Payload uses this to identify the owner when planning request-time sizes.
+Return `{ variants }` from the transformer's `init({ collection })`. Payload calls this function for each collection after plugins run and before it configures storage or upload fields. Give each variant a name that is safe to use in a file name and distinct from built-in upload fields. See [Several variants owners](#several-variants-owners).
 
-The transformer that registers a collection's sizes owns those sizes. Payload saves each owner on the collection's sanitized config as `upload.variantOwners`, a list of `{ slug, mimeTypes, variantNames }`. An owner with no `transformVariant` builds its variants at request time. For a MIME type that such an owner makes variants for, the first `sharpTransformer` steps aside on collections that no Sharp instance lists, when the owner can build the file at request time: its request-time stages build the file from the original and apply every saved key. The owner then builds each size when it is requested. The main file is built at request time only when a saved key that needs a stage, such as a crop, can be applied only by request-time stages. Then Payload stores only the original, and the owner also builds the main file when it is requested, so the main file and the sizes match. An owner that can build the file does not cause this alone: with no such key, for example with no saved crop, Payload stores the uploaded file as the main file. When the owner cannot build the file, for example because its `canTransform` declines it, Sharp applies the saved crop at upload. Uploads of other MIME types are not affected, and a Sharp instance that lists the collection still runs. When no upload stage applies a saved crop, the validation error for `_transforms.crop` names the owner and the reason, for example: `No configured transformer applies this key at upload. "cdn" builds the image/png variants of "media" on request, and the original file is not stored.` To fix it, store originals for the collection, or list the collection in `sharpTransformer({ collections })` so that Sharp applies the crop at upload.
+A variant owner that implements `handleRequest` without `transformVariant` builds its variants from the original when requested. When you save an edit that only such a transformer can apply, such as a crop, Payload can also build the main file at request time. Payload keeps the original so requests can apply the saved edit. If no stage can apply the edit, or the collection cannot store the original, Payload reports the reason when you try to save it.
 
 <Banner type="warning">
   When the saved crop is applied at request time, the stored main file is the
@@ -390,32 +394,52 @@ The transformer that registers a collection's sizes owns those sizes. Payload sa
 ```ts
 import type { UploadTransformer } from 'payload'
 
-import { registerUploadVariants } from 'payload'
-
 const cdnTransformer: UploadTransformer = {
   slug: 'cdn',
   mimeTypes: ['image/*'],
-  init: (config) =>
-    registerUploadVariants({
-      collections: {
-        media: { variants: [{ name: 'card' }, { name: 'thumbnail' }] },
-      },
-      config,
-      transformerSlug: 'cdn',
-    }),
+  init: ({ collection }) => ({
+    variants: collection.upload.imageSizes?.map(({ name }) => ({ name })),
+  }),
   // Add canTransform and handleRequest to build these sizes.
+}
+
+const Media = {
+  slug: 'media',
+  fields: [],
+  upload: {
+    imageSizes: [
+      {
+        name: 'card',
+        width: 640,
+        height: 480,
+        fit: 'contain',
+      },
+      { name: 'thumbnail', width: 320 },
+    ],
+    transformers: [cdnTransformer],
+  },
 }
 ```
 
-Registration adds the size names and admin options to the sanitized collection config. Keep image-service presets, such as dimensions and output formats, in your transformer configuration. In `handleRequest`, use `variantName` to select the preset and combine it with the saved edits and request parameters.
+At startup, Payload checks that each image size has a transformer that supports at least one image type the collection accepts. For example, a collection restricted to `image/png` cannot use a JPEG-only transformer for its `card` size. Payload calls `canTransform` when it processes an upload or request.
+
+For a name in `upload.imageSizes`, the registration can contain just the name and any `usesTransformKeys` that the provider needs. Payload takes `admin` and `generateImageName` from the collection's size. If the provider supplies either option, it must match the collection's value.
+
+In `handleRequest`, use `variantName` to find the size in `req.payload.collections[collectionSlug].config.upload.imageSizes`. Combine the size with saved edits and any request parameters your image service supports. Payload passes all [image size options](./overview#variants) to the provider as authored. Keep any service-specific settings in the transformer.
+
+A plugin that integrates an image service can attach its transformer and collection read hooks under the target collection's `upload.transformers` and `hooks`, respectively. Set file headers through `upload.modifyResponseHeaders` where applicable. Keep `upload.imageSizes` on the collection so the same size declarations work with Sharp or the image service.
 
 When upload processing does not store the sizes, their owner must participate in the `persisted-default` plan. Payload then writes an entry for each registered size with no stored file:
 
 - `filename` is the main file's name with the size name added and the original's extension, for example `photo-card.png`, changed when another file already uses that name. `generateImageName` is not used, because the size's dimensions are not known.
 - `_stored` is `false`. `width`, `height`, `filesize`, and `mimeType` are `null`.
-- The size's URL uses Payload's file route and runs phase 1 from the original, even when the main file is stored or the storage adapter normally returns direct URLs. `handleRequest` gets the size's name as `variantName`.
+- The size's URL includes its name, for example `/api/media/file/photo-card.png?payload-variant=card`. Payload runs phase 1 from the original, even when the main file is stored or the storage adapter normally returns direct URLs. `handleRequest` gets the size's name as `variantName`.
 
 Each save of a new file writes these entries again. A client upload (`clientUploads`) is not downloaded in full only because such sizes are declared.
+
+Use the URL from `doc.variants.card.url` and keep its query parameters. If you remove the size or its only transformer, the generated URL returns `404` before Payload opens storage. Older URLs that contain only a filename follow the collection's usual static file handling once the size leaves the schema.
+
+A saved crop can share its filename with the original. Payload checks the saved file metadata even after the last transformer is removed, so a request for the crop cannot return the original by mistake. Storage handlers reuse the document from this check. The original remains available through its own URL when read access allows it.
 
 Request-time sizes follow the same [saved-key rules](#applying-saved-_transforms-keys) as the main file, including the exception for unclaimed focal points and custom keys. When the saved keys can be applied only at request time, the owner of the sizes must also build them at request time. Otherwise the save fails before any file changes, and the error names each key that no stage can apply. For example, a `rotate` that only a request-time transformer applies cannot be saved on a collection whose sizes `sharpTransformer` stores.
 
@@ -428,7 +452,7 @@ Historical requests (`?version=<version-id>`) build request-time files from the 
 More than one transformer can register variants on a collection. For example, Sharp can own `thumbnail` and `card` for images while another transformer owns `thumbnail` for videos.
 
 - A variant name can have only one owner for each MIME type. Two patterns overlap when one MIME type matches both: `image/*` overlaps `image/jpeg`, and the universal wildcard (`*/*`) overlaps every pattern.
-- Two owners of one name must give it the same `admin` and `generateImageName` options.
+- Owners of a shared custom name must use matching `admin` and `generateImageName` options.
 - A transformer registers variants on a collection once.
 
 Payload throws a startup error when a rule is broken.
@@ -517,7 +541,7 @@ transformVariant: (args: {
   >
 ```
 
-Payload calls `transformVariant` once for each variant your transformer registered with [`registerUploadVariants`](#sizes-with-no-stored-file) for the file's MIME type. Return the variant's file. Payload then stores it. Never write to storage.
+Payload calls `transformVariant` once for each variant your transformer registered in [`init`](#sizes-with-no-stored-file) for the file's MIME type. Return the variant's file. Payload then stores it. Never write to storage.
 
 | Result                                          | What Payload does                                  |
 | ----------------------------------------------- | -------------------------------------------------- |
@@ -549,17 +573,10 @@ How the hook runs:
 ```ts
 import type { UploadTransformer } from 'payload'
 
-import { registerUploadVariants } from 'payload'
-
 const posterTransformer: UploadTransformer = {
   slug: 'poster',
   mimeTypes: ['video/mp4'],
-  init: (config) =>
-    registerUploadVariants({
-      collections: { media: { variants: [{ name: 'poster' }] } },
-      config,
-      transformerSlug: 'poster',
-    }),
+  init: () => ({ variants: [{ name: 'poster' }] }),
   transformVariant: async ({ originalSource, signal, variantName }) => {
     // extractFrame is your own code. It reads the stream and returns the frame as bytes.
     // Build from originalSource, so the later stages are applied to the poster once.
@@ -608,16 +625,9 @@ This example makes a square poster for a video, cropped around the saved focal p
 const squarePosterTransformer: UploadTransformer = {
   slug: 'square-poster',
   mimeTypes: ['video/mp4'],
-  init: (config) =>
-    registerUploadVariants({
-      collections: {
-        media: {
-          variants: [{ name: 'thumbnail', usesTransformKeys: ['focalPoint'] }],
-        },
-      },
-      config,
-      transformerSlug: 'square-poster',
-    }),
+  init: () => ({
+    variants: [{ name: 'thumbnail', usesTransformKeys: ['focalPoint'] }],
+  }),
   transformVariant: async ({ doc, originalSource, signal, variantName }) => {
     // extractSquareFrame is your own code. It crops a frame around the focal point.
     const frame = await extractSquareFrame({
@@ -672,86 +682,76 @@ This access check runs before any transformer executes, and before Payload resol
 
 ## `@payloadcms/transformer-sharp`
 
-`@payloadcms/transformer-sharp` is Payload's official Sharp-based transformer. Install it and register it once:
+Install Payload's Sharp transformer to resize and convert images on an upload collection.
 
 ```sh
 pnpm add @payloadcms/transformer-sharp
 ```
 
-```ts
-import { buildConfig } from 'payload'
-import { sharpTransformer } from '@payloadcms/transformer-sharp'
-
-export default buildConfig({
-  upload: {
-    transformers: [sharpTransformer()],
-  },
-})
-```
-
 ### Upload-time image processing
 
-Per-collection Sharp settings — `variants` (image sizes), `resizeOptions`, `formatOptions`, `trimOptions`, `constructorOptions`, `withMetadata`, `crop`, and `focalPoint` — are authored through `sharpTransformer({ collections })`, not on the collection's own `upload` config:
+Declare shared [image size options](./overview#variants) in `upload.imageSizes`. Add processing options to `sharpTransformer({ variants })` under a matching size name.
 
 ```ts
-import { buildConfig } from 'payload'
+import type { CollectionConfig } from 'payload'
+
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 
-export default buildConfig({
-  collections: [
-    {
-      slug: 'media',
-      upload: true,
-      fields: [],
-    },
-  ],
+export const Media: CollectionConfig = {
+  slug: 'media',
+  fields: [],
   upload: {
+    adminThumbnail: 'thumbnail',
+    imageSizes: [
+      {
+        name: 'thumbnail',
+        width: 320,
+        height: 240,
+        fit: 'cover',
+        admin: { disabled: { column: true } },
+        generateImageName: ({ extension, originalName, sizeName }) =>
+          `${originalName}-${sizeName}.${extension}`,
+      },
+      { name: 'hero', width: 1920 },
+    ],
     transformers: [
       sharpTransformer({
-        collections: {
-          media: {
-            variants: [
-              { name: 'thumbnail', width: 400, height: 300 },
-              { name: 'card', width: 768, height: 1024 },
-            ],
-            resizeOptions: {
-              width: 2048,
-              height: 2048,
-              withoutEnlargement: true,
-            },
-          },
+        resizeOptions: { width: 2048, height: 2048, withoutEnlargement: true },
+        variants: {
+          thumbnail: { format: 'webp', position: 'top', quality: 80 },
+          hero: { onSmallerImage: 'retain' },
         },
       }),
     ],
   },
-})
+}
 ```
 
-At startup, `sharpTransformer` writes a Sharp-agnostic projection of `variants` (name, `admin`, and `generateImageName` only), `crop`, and `focalPoint` back onto the collection's sanitized `upload` config, as `upload.variants`/`.crop`/`.focalPoint`. A `crop` or `focalPoint` set on `sharpTransformer` replaces the collection's own value; when it isn't set there, the collection's value is kept. So the Admin Panel, generated types, and the rest of core see the same sizes as before. Each generated size is stored on your documents under `variants.<name>`. `variants` exists only on the sanitized config: setting it (or the removed `imageSizes`) on the collection itself fails the build.
+Set `crop` and `focalPoint` on the collection's upload config. Set `constructorOptions`, `formatOptions`, `resizeOptions`, `trimOptions`, and `withMetadata` directly on `sharpTransformer`. Use `sharpTransformer()` for the default processing options. Setting `withMetadata` alone also runs Sharp on the main file.
 
-You can register more than one `sharpTransformer` (each with its own `slug`), for example to give different collections different dynamic-resize defaults. Each upload is processed by the instance whose `collections` lists that collection. The first instance also processes the collections that no instance lists. A collection listed in the `collections` of more than one instance throws at startup.
+Sharp applies the saved crop to the main file and makes each variant from the retained original. Sharp uses the saved focal point for cover crops when the size has no explicit position. With an explicit position or a fit such as Sharp's `outside`, Sharp uses the configured resize mode and position. A focal point change regenerates the variants that use it. Payload exposes the generated files at `doc.variants.<name>`. Stages that process a variant use the MIME type of the variant's output. See [Using saved keys in variants](#using-saved-keys-in-variants).
 
-`sharpTransformer` crops and adjusts the main file as a `transformFile` stage, and makes each of its `variants` from the retained original with `transformVariant`. The stage claims only `crop`. The sizes do not get the saved crop: they use only the focal point, so Sharp registers each size with `usesTransformKeys: ['focalPoint']`. A focal point change makes the sizes again, and a crop change or reset keeps the stored sizes (see [Using saved keys in variants](#using-saved-keys-in-variants)). A size gets the `File` type of the format that Sharp writes, for example `image/webp` for `formatOptions: { format: 'webp' }`. With `force: false`, Sharp can keep the original's format, and the size then gets the original's type. The stages that run on that size are planned for that type and not for the upload's type. Another transformer can own other variants on the same collection and MIME type; see [Several variants owners](#several-variants-owners). On collections that no Sharp instance lists, Sharp steps aside for an upload whose MIME type has a variants owner that builds its variants on request, when that owner can build the file at request time. See [Sizes with no stored file](#sizes-with-no-stored-file).
+#### Sharp variants
 
-`sharpTransformer` declines an upload when it has nothing to do: no saved crop, no `variants`, no image adjustments, and not an animated type. On a collection with no Sharp `variants`, a change to only the focal point keeps the stored file.
+Each override can use Sharp resize and encoding options, including `position`, `background`, `kernel`, `formatOptions`, and `trimOptions`. An override can also use the following options.
 
-See [Variants](./overview#variants) for what each Sharp-specific image size option does, and [Crop and Focal Point Selector](./overview#crop-and-focal-point-selector) for the Admin Panel behavior these settings control.
+| Option           | Description                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `format`         | Output format. Choose `avif`, `jpeg`, `png`, or `webp`. Use `formatOptions` for additional encoders.             |
+| `quality`        | Integer from 1 to 100. If no format is set, this applies to the source format when the encoder supports quality. |
+| `onSmallerImage` | `skip` leaves the variant empty, `retain` keeps the displayed dimensions, and `enlarge` permits upscaling.       |
+
+Sharp skips a smaller image by default. It compares the displayed dimensions, including rotation recorded in the image, with each specified target dimension. The image is smaller when every specified target dimension exceeds the corresponding displayed dimension. When retaining the displayed dimensions, Sharp still applies the configured format and quality.
+
+Set each option in one place. Use `fit` in `upload.imageSizes` for a shared frame or in the Sharp override for Sharp's resize modes. To add padding with Sharp, leave the shared `fit` unset and use `fit: 'contain'` and `background` in the override. For stretching, use `fit: 'fill'` in the override.
+
+Use one of `format` and `formatOptions.format`, one of `quality` and `formatOptions.options.quality`, and one of `onSmallerImage` and `withoutEnlargement`. You can use `quality` with `formatOptions.format`.
 
 ### Dynamic (request-time) resizing
 
 `sharpTransformer` can resize a stored image on the fly when it's requested with recognized query parameters, without storing the resized result. This is **disabled by default**: until you enable it, resize parameters are ignored and the original file is served. (Registering the transformer still changes the file endpoint in the ways described in [Registering a transformer changes the file endpoint](#registering-a-transformer-changes-the-file-endpoint).)
 
-Enable it with the `dynamic` option, either for every upload collection or only for the collections that need it:
-
-```ts
-// Every upload collection, with the default limits
-sharpTransformer({ dynamic: true })
-
-// Only the `media` collection
-sharpTransformer({ dynamic: { collections: ['media'] } })
-```
-
-A slug in `dynamic.collections` that isn't an upload-enabled collection throws at startup. For collections that aren't listed, resize parameters are ignored and the original file is served.
+Enable it for a collection by setting `dynamic: true` on the Sharp transformer in that collection's `upload.transformers`.
 
 Once enabled, request a file with any of these parameters:
 
@@ -788,7 +788,6 @@ Passing an object enables dynamic resizing and configures the defaults for every
 ```ts
 sharpTransformer({
   dynamic: {
-    collections: ['media'], // omit to allow every upload collection
     fit: 'cover', // default
     position: 'center', // default
     maxWidth: 4096, // default
@@ -805,7 +804,7 @@ As with every transformer, dynamic-resize output is never written back to storag
 
 Every dynamic-resize request decodes the full source image and encodes a new one, and the output is not cached. Anyone who can read a file can ask for it at any size within your limits, so on a publicly readable collection an unbounded stream of distinct sizes costs you CPU and memory on every request. Before enabling it, especially on public collections:
 
-1. **Enable it only where it's needed.** Prefer `dynamic: { collections: [...] }` over `dynamic: true`.
+1. **Enable it only where it's needed.** Set `dynamic` on the Sharp transformer for collections that need request-time resizing.
 
 2. **Restrict transformed reads in access control.** `req.fileTransform` is `true` while `access.read` decides whether a dynamic-transform request may proceed (see [Access control](#access-control)), and the request's query is available on `req.searchParams`. Use it to require a signed-in user, or to allow only the sizes your frontend actually uses:
 

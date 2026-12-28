@@ -1,12 +1,12 @@
 /* eslint vitest/no-standalone-expect: ["error", { "additionalTestBlockFunctions": ["test", "test.for"] }] -- Tests use the shared fixture wrapper. */
 import type { Payload, RequestContext } from 'payload'
 
-import { readdir, readFile, rm } from 'fs/promises'
+import { readdir, readFile, rm, writeFile } from 'fs/promises'
 import path from 'path'
 import { createPayloadRequest } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 // eslint-disable-next-line payload/no-relative-monorepo-imports -- Rename is a core operation tested before API wrappers.
 import { renameFileOperation } from '../../packages/payload/src/collections/operations/renameFile.js'
@@ -38,6 +38,11 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     await rm(restrictedDynamicMediaDir, { force: true, recursive: true })
   })
 
+  type MediaSlug =
+    | typeof dynamicMediaSlug
+    | typeof publicCloudMediaSlug
+    | typeof restrictedDynamicMediaSlug
+
   const createImage = async ({
     _transforms = { crop: savedCrop },
     collection = dynamicMediaSlug,
@@ -47,10 +52,7 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     prefix,
   }: {
     _transforms?: null | Record<string, unknown>
-    collection?:
-      | typeof dynamicMediaSlug
-      | typeof publicCloudMediaSlug
-      | typeof restrictedDynamicMediaSlug
+    collection?: MediaSlug
     context?: RequestContext
     name?: string
     payload: Payload
@@ -64,6 +66,13 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
       data: { _transforms, ...(prefix ? { prefix } : {}) },
       file: { name, data: bytes, mimetype: 'image/png', size: bytes.length },
     })
+  }
+
+  const getCard = ({ doc }: { doc: Awaited<ReturnType<typeof createImage>> }) => {
+    if (!('variants' in doc) || !doc.variants?.card) {
+      throw new Error('Expected a card variant')
+    }
+    return doc.variants.card
   }
 
   // Reads the saved row, so the check does not depend on how the API shows a missing value.
@@ -100,7 +109,7 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
   }) => {
     const created = await createImage({ collection: restrictedDynamicMediaSlug, payload })
 
-    expect(created.variants?.card).toMatchObject({ _stored: false, mimeType: null })
+    expect(getCard({ doc: created })).toMatchObject({ _stored: false, mimeType: null })
   })
 
   test('should reject an upload outside the MIME types the collection allows', async ({
@@ -137,6 +146,133 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
       true,
     )
     expect(created.original?.url).toMatch(/\?original=true$/)
+  })
+
+  test.for([true, false])(
+    'should keep explicit original and stored reads available after removing the last request-time transformer with versions=$0',
+    async (hasVersions, { payload, restClient }) => {
+      const virtual = await createImage({ payload })
+      const stored = await createImage({ _transforms: null, name: 'stored.png', payload })
+      expect(await readStoredFlag({ id: virtual.id, payload })).toBe(false)
+      expect(virtual.filename).toBe(virtual.original?.filename)
+      const collection = payload.collections[dynamicMediaSlug].config
+      const { transformers, variants } = collection.upload
+      const read = collection.access.read
+      const versions = collection.versions
+      collection.upload.transformers = []
+      collection.upload.variants = undefined
+      if (!hasVersions) {
+        collection.versions = undefined
+      }
+      const virtualPath = `/${dynamicMediaSlug}/file/${virtual.filename}` as const
+
+      try {
+        const bytes = await readFile(imageFixture)
+        const response = await restClient.GET(virtualPath)
+        expect.soft(response.status).toBe(404)
+        expect.soft(Buffer.from(await response.arrayBuffer()).equals(bytes)).toBe(false)
+        expect.soft(sourceReadCalls).not.toContain(virtual.filename)
+
+        const original = await restClient.GET(`${virtualPath}?original=true`)
+        expect(original.status).toBe(200)
+        expect(Buffer.from(await original.arrayBuffer())).toEqual(bytes)
+
+        const storedResponse = await restClient.GET(`/${dynamicMediaSlug}/file/${stored.filename}`)
+        expect(storedResponse.status).toBe(200)
+        expect(Buffer.from(await storedResponse.arrayBuffer())).toEqual(bytes)
+
+        await writeFile(path.join(dynamicMediaDir, 'external.png'), bytes)
+        const external = await restClient.GET(`/${dynamicMediaSlug}/file/external.png`)
+        expect(external.status).toBe(hasVersions ? 404 : 200)
+        expect(Buffer.from(await external.arrayBuffer()).equals(bytes)).toBe(!hasVersions)
+
+        collection.access.read = () => ({ id: { equals: virtual.id } })
+        expect((await restClient.GET(virtualPath)).status).toBe(404)
+        expect((await restClient.GET(`${virtualPath}?original=true`)).status).toBe(200)
+
+        collection.access.read = () => false
+        expect((await restClient.GET(virtualPath)).status).toBe(403)
+        expect((await restClient.GET(`${virtualPath}?original=true`)).status).toBe(403)
+      } finally {
+        collection.access.read = read
+        collection.upload.transformers = transformers
+        collection.upload.variants = variants
+        collection.versions = versions
+      }
+    },
+  )
+
+  test.for([true, false])(
+    'should keep request-time size URLs out of storage after removing the transformer with registration=$0',
+    async (registered, { payload, restClient }) => {
+      const virtual = await createImage({ payload })
+      const card = getCard({ doc: virtual })
+      expect(card).toMatchObject({ _stored: false, filename: 'photo-card.png' })
+      const url = new URL(card.url!, 'http://localhost')
+      const collection = payload.collections[dynamicMediaSlug].config
+      const { upload, versions } = collection
+      collection.versions = undefined
+      const { transformers, variants, variantOwners, imageSizes } = upload
+      upload.transformers = []
+      if (!registered) {
+        upload.variants = undefined
+        upload.variantOwners = undefined
+        upload.imageSizes = undefined
+      }
+
+      try {
+        // Keep testing plain filenames as long as the schema still identifies the size.
+        const filePath = `/${dynamicMediaSlug}/file/${card.filename}` as const
+        const params = registered ? new URLSearchParams() : url.searchParams
+        expect.soft((await restClient.GET(`${filePath}?${params}`)).status).toBe(404)
+        params.set('original', 'true')
+        expect.soft((await restClient.GET(`${filePath}?${params}`)).status).toBe(404)
+        expect.soft(sourceReadCalls).not.toContain(card.filename)
+      } finally {
+        collection.versions = versions
+        Object.assign(upload, { transformers, variants, variantOwners, imageSizes })
+      }
+    },
+  )
+
+  test('should reuse the file lookup for storage handlers and skip it for explicit local originals', async ({
+    payload,
+    restClient,
+  }) => {
+    const virtual = await createImage({ payload })
+    const stored = await createImage({ _transforms: null, name: 'stored.png', payload })
+    const collection = payload.collections[dynamicMediaSlug].config
+    const { upload, versions } = collection
+    const { handlers, transformers, variants } = upload
+    const found = vi.spyOn(payload.db, 'findOne')
+    const path = `/${dynamicMediaSlug}/file/${stored.filename}` as const
+    collection.versions = undefined
+    upload.transformers = []
+    upload.variants = undefined
+    let handlerID: number | string | undefined
+    upload.handlers = [
+      (_req, { doc }) => {
+        handlerID = doc?.id
+      },
+    ]
+    try {
+      expect((await restClient.GET(path)).status).toBe(200)
+      expect.soft(handlerID).toBe(stored.id)
+      upload.handlers = []
+      expect((await restClient.GET(path)).status).toBe(200)
+      expect((await restClient.GET(`/${dynamicMediaSlug}/file/${virtual.filename}`)).status).toBe(
+        404,
+      )
+      found.mockClear()
+      expect((await restClient.GET(`${path}?original=true`)).status).toBe(200)
+      expect(
+        found.mock.calls.filter(([query]) => query.collection === dynamicMediaSlug),
+      ).toHaveLength(0)
+    } finally {
+      found.mockRestore()
+      collection.versions = versions
+      Object.assign(upload, { handlers, transformers, variants })
+    }
   })
 
   test('should store the file when an upload-time and a request-time transformer both apply the crop', async ({
@@ -316,7 +452,7 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     async ([, _transforms], { payload }) => {
       const created = await createImage({ _transforms, payload })
 
-      expect(created.variants?.card).toMatchObject({
+      expect(getCard({ doc: created })).toMatchObject({
         _stored: false,
         filename: 'photo-card.png',
         filesize: null,
@@ -336,9 +472,9 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     async ([, _transforms, crop, height], { payload, restClient }) => {
       const created = await createImage({ _transforms, payload })
 
-      const response = await restClient.GET(
-        `/${dynamicMediaSlug}/file/${created.variants?.card?.filename}`,
-      )
+      const card = getCard({ doc: created })
+      const { search } = new URL(card.url!, 'http://localhost')
+      const response = await restClient.GET(`/${dynamicMediaSlug}/file/${card.filename}${search}`)
 
       expect(await sharp(Buffer.from(await response.arrayBuffer())).metadata()).toMatchObject({
         height,
@@ -360,7 +496,7 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
       payload,
     })
     const filePath =
-      `/${dynamicMediaSlug}/file/${created.variants?.card?.filename}?w=200&q=70` as const
+      `/${dynamicMediaSlug}/file/${getCard({ doc: created }).filename}?w=200&q=70` as const
     const headers = { 'x-test-sign-image': 'true' }
 
     expect((await restClient.GET(filePath, { auth: false, headers })).status).toBe(403)
@@ -383,7 +519,12 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
         width: 1600,
       },
       overrides: { quality: 70, width: 200 },
-      preset: { width: 400 },
+      preset: {
+        name: 'card',
+        fit: 'contain',
+        height: 300,
+        width: 400,
+      },
       variantName: 'card',
     })
     expect(requestCropCalls).toEqual([
@@ -406,7 +547,12 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
       focalPoint: nextFocalPoint,
       original: signedImagePlans[0]!.original,
       overrides: { quality: 70, width: 200 },
-      preset: { width: 400 },
+      preset: {
+        name: 'card',
+        fit: 'contain',
+        height: 300,
+        width: 400,
+      },
       variantName: 'card',
     })
     expect(sourceReadCalls).toHaveLength(0)
@@ -423,7 +569,7 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     const created = await createImage({ context: { isUploadStageEnabled: true }, payload })
 
     expect(await readStoredFlag({ id: created.id, payload })).toBe(false)
-    expect(created.variants?.card).toMatchObject({ _stored: false, filename: 'photo-card.png' })
+    expect(getCard({ doc: created })).toMatchObject({ _stored: false, filename: 'photo-card.png' })
   })
 
   test('should write a size entry with no stored file when an upload stage that does not own the size runs', async ({
@@ -435,7 +581,7 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
       payload,
     })
 
-    expect(created.variants?.card).toMatchObject({ _stored: false, filename: 'photo-card.png' })
+    expect(getCard({ doc: created })).toMatchObject({ _stored: false, filename: 'photo-card.png' })
   })
 
   test('should give a size a free name when another file already uses it', async ({ payload }) => {
@@ -443,13 +589,13 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
 
     const created = await createImage({ payload })
 
-    expect(created.variants?.card?.filename).toBe('photo-card-1.png')
+    expect(getCard({ doc: created }).filename).toBe('photo-card-1.png')
   })
 
   test('should name a size with no extension when the original has none', async ({ payload }) => {
     const created = await createImage({ name: 'photo', payload })
 
-    expect(created.variants?.card?.filename).toBe('photo-card')
+    expect(getCard({ doc: created }).filename).toBe('photo-card')
   })
 
   test('should rename a size with no stored file with the document', async ({ payload }) => {

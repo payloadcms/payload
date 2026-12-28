@@ -1,58 +1,36 @@
-import type { SharpCollectionConfig } from '@payloadcms/transformer-sharp'
-import type { ImageSize } from 'payload'
+import type { CollectionConfig, Config, ImageSize } from 'payload'
 
 import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import { describe, expect, test } from 'tstyche'
 
-type TestImageSizeOptions = {
-  fit?: 'provider-fit'
-  providerOption?: boolean
-  width?: number
-}
+type CollectionUpload = Exclude<NonNullable<CollectionConfig['upload']>, boolean>
 
-declare module 'payload' {
-  interface RegisteredImageSizeOptions {
-    testProvider: TestImageSizeOptions
-  }
-}
-
-type SharpVariant = NonNullable<SharpCollectionConfig['variants']>[number]
-
-describe('registered image size options', () => {
-  test('should accept the options registered by @payloadcms/transformer-sharp', () => {
-    expect<{
-      kernel: 'lanczos3'
-      name: string
-      withoutEnlargement: true
-    }>().type.toBeAssignableTo<ImageSize>()
+describe('image sizes when Sharp is installed', () => {
+  test('keeps the same processor-independent collection shape', () => {
+    expect<CollectionUpload['imageSizes']>().type.toBe<ImageSize[] | undefined>()
+    expect<'kernel' extends keyof ImageSize ? true : false>().type.toBe<false>()
+    expect<'withoutEnlargement' extends keyof ImageSize ? true : false>().type.toBe<false>()
+    expect<keyof ImageSize>().type.toBe<
+      'admin' | 'fit' | 'generateImageName' | 'height' | 'name' | 'width'
+    >()
+    expect<
+      'transformers' extends keyof NonNullable<Config['upload']> ? true : false
+    >().type.toBe<false>()
   })
 
-  test('should accept options from a third-party provider registered alongside sharp', () => {
-    expect<{
-      fit: 'provider-fit'
-      name: string
-      providerOption: true
-    }>().type.toBeAssignableTo<ImageSize>()
-  })
-
-  test('should apply registered options to sharp transformer variants', () => {
-    expect<SharpVariant>().type.toBe<ImageSize>()
-  })
-
-  test('should allow variants only at the collection level', () => {
+  test('allows processing options in a named override', () => {
     sharpTransformer({
-      collections: {
-        images: {
-          variants: [
-            { name: 'thumbnail', width: 100 },
-            {
-              name: 'preview',
-              // @ts-expect-error 'variants' does not exist in type 'ImageSize'
-              variants: [],
-            },
-          ],
-        },
+      variants: {
+        thumbnail: { format: 'avif', kernel: 'lanczos3', onSmallerImage: 'retain', quality: 75 },
       },
     })
+    sharpTransformer()
+  })
+
+  test('rejects dimensions and nested variants in a named override', () => {
+    type Overrides = NonNullable<Parameters<typeof sharpTransformer>[0]>['variants']
+
+    expect<{ thumbnail: { width: number } }>().type.not.toBeAssignableTo<Overrides>()
+    expect<{ thumbnail: { variants: [] } }>().type.not.toBeAssignableTo<Overrides>()
   })
 })

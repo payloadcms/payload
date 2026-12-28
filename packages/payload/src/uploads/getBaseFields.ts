@@ -1,10 +1,11 @@
 import type { CollectionConfig } from '../collections/config/types.js'
 import type { Config } from '../config/types.js'
-import type { Field } from '../fields/config/types.js'
+import type { Field, FieldHook } from '../fields/config/types.js'
 import type { SanitizedUploadConfig } from './types.js'
 
 import { generateFilePathOrURL } from './generateFilePathOrURL.js'
 import { shouldRequestOriginal } from './isOriginalFileRequest.js'
+import { isRequestTimeFile } from './isRequestTimeFile.js'
 import { mimeTypeValidator } from './mimeTypeValidator.js'
 import { getTransformStateSchema } from './transformState/transformStateSchema.js'
 import { validateTransformState } from './transformState/validateTransformState.js'
@@ -31,6 +32,29 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
   // `variants` only exists once a transformer (e.g. Sharp) has written it back during init.
   const uploadOptions: Partial<SanitizedUploadConfig> =
     typeof collection.upload === 'object' ? collection.upload : {}
+
+  const transformers = uploadOptions.transformers ?? []
+  const hasCustomTransforms = transformers.some(
+    ({ transformDefinitions }) => transformDefinitions?.length,
+  )
+  const transformSchemaURI = hasCustomTransforms
+    ? `payload://upload-transforms/${encodeURIComponent(collection.slug)}`
+    : 'payload://upload-transforms'
+
+  const variantURL =
+    ({ name, relative }: { name: string; relative: boolean }): FieldHook =>
+    ({ data, originalDoc, req, value }) => {
+      const variant = data?.variants?.[name] ?? originalDoc?.variants?.[name]
+      return generateFilePathOrURL({
+        collectionSlug: collection.slug,
+        config,
+        filename: variant?.filename || originalDoc?.variants?.[name]?.filename,
+        relative,
+        requestTimeVariant: isRequestTimeFile({ entry: variant }) ? name : undefined,
+        serverURL: req.payload.config.serverURL,
+        urlOrPath: value,
+      })
+    }
 
   const mimeType: Field = {
     name: 'mimeType',
@@ -59,19 +83,18 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
             return adminThumbnail({ doc: originalDoc })
           }
 
+          const thumbnail =
+            typeof adminThumbnail === 'string' ? originalDoc.variants?.[adminThumbnail] : undefined
           return generateFilePathOrURL({
             collectionSlug: collection.slug,
             config,
-            filename:
-              typeof adminThumbnail === 'string'
-                ? (originalDoc.variants?.[adminThumbnail]?.filename as string)
-                : undefined,
+            filename: thumbnail?.filename,
             relative: false,
+            requestTimeVariant: isRequestTimeFile({ entry: thumbnail })
+              ? adminThumbnail
+              : undefined,
             serverURL: req.payload.config.serverURL,
-            urlOrPath:
-              typeof adminThumbnail === 'string'
-                ? (originalDoc.variants?.[adminThumbnail]?.url as string)
-                : undefined,
+            urlOrPath: thumbnail?.url,
           })
         },
       ],
@@ -201,11 +224,11 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
           },
         ],
       },
-      interfaceName: 'UploadTransforms',
+      ...(hasCustomTransforms ? {} : { interfaceName: 'UploadTransforms' }),
       jsonSchema: {
-        fileMatch: ['payload://upload-transforms'],
-        schema: getTransformStateSchema({ transformers: config.upload?.transformers ?? [] }),
-        uri: 'payload://upload-transforms',
+        fileMatch: [transformSchemaURI],
+        schema: getTransformStateSchema({ transformers }),
+        uri: transformSchemaURI,
       },
       label: 'Transforms',
       validate: validateTransformState,
@@ -316,32 +339,8 @@ export const getBaseUploadFields = ({ collection, config }: Options): Field[] =>
                 ...disabledFromImageSize(size.admin),
               },
               hooks: {
-                afterRead: [
-                  ({ collection, data, originalDoc, req, value }) =>
-                    generateFilePathOrURL({
-                      collectionSlug: collection?.slug as string,
-                      config,
-                      filename:
-                        data?.variants?.[size.name]?.filename ||
-                        originalDoc?.variants?.[size.name]?.filename,
-                      relative: false,
-                      serverURL: req.payload.config.serverURL,
-                      urlOrPath: value,
-                    }),
-                ],
-                beforeChange: [
-                  ({ collection, data, originalDoc, req, value }) =>
-                    generateFilePathOrURL({
-                      collectionSlug: collection?.slug as string,
-                      config,
-                      filename:
-                        data?.variants?.[size.name]?.filename ||
-                        originalDoc?.variants?.[size.name]?.filename,
-                      relative: true,
-                      serverURL: req.payload.config.serverURL,
-                      urlOrPath: value,
-                    }),
-                ],
+                afterRead: [variantURL({ name: size.name, relative: false })],
+                beforeChange: [variantURL({ name: size.name, relative: true })],
               },
             },
             {

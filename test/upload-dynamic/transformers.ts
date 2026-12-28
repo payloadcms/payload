@@ -1,7 +1,6 @@
-import type { FileData, UploadTransformer } from 'payload'
+import type { FileData, ImageSize, UploadTransformer } from 'payload'
 import type { Sharp } from 'sharp'
 
-import { registerUploadVariants } from 'payload'
 import sharp from 'sharp'
 
 import {
@@ -32,7 +31,7 @@ export const signedImagePlans: {
   focalPoint: { x: number; y: number } | null
   original: FileData['original']
   overrides: { quality?: number; width?: number }
-  preset: { width: number } | null
+  preset: ImageSize | null
   variantName?: string
 }[] = []
 
@@ -61,6 +60,7 @@ export const requestCropTransformer: UploadTransformer = {
       : false
   },
   handleRequest: async ({
+    collectionSlug,
     doc,
     getOriginalFile,
     getSourceFile,
@@ -71,6 +71,10 @@ export const requestCropTransformer: UploadTransformer = {
   }) => {
     const { purpose } = options as { purpose: string }
     const crop = (doc._transforms as { crop?: Crop } | null)?.crop ?? null
+    const preset = req.payload.collections[collectionSlug]?.config.upload?.imageSizes?.find(
+      ({ name }) => name === variantName,
+    )
+    const width = preset?.width
 
     requestCropCalls.push({ crop, purpose, variantName })
 
@@ -87,7 +91,7 @@ export const requestCropTransformer: UploadTransformer = {
           (doc._transforms as { focalPoint?: { x: number; y: number } } | null)?.focalPoint ?? null,
         original: doc.original as FileData['original'],
         overrides,
-        preset: variantName === 'card' ? { width: 400 } : null,
+        preset: preset ?? null,
         variantName,
       })
 
@@ -114,7 +118,7 @@ export const requestCropTransformer: UploadTransformer = {
 
       return {
         response: await toImageResponse({
-          image: variantName === 'card' ? cropped.resize({ width: 400 }) : cropped,
+          image: width ? cropped.resize({ width }) : cropped,
           mimeType,
         }),
         status: 'continue',
@@ -133,17 +137,9 @@ export const requestCropTransformer: UploadTransformer = {
   },
   // Declares a `card` size, 400px wide, that is built on request, as a CDN transformer's size
   // presets would be.
-  init: (config) =>
-    registerUploadVariants({
-      collections: {
-        [dynamicMediaSlug]: { variants: [{ name: 'card' }] },
-        [restrictedDynamicMediaSlug]: { variants: [{ name: 'card' }] },
-        [versionedDynamicMediaSlug]: { variants: [{ name: 'card' }] },
-        [versionedCloudMediaSlug]: { variants: [{ name: 'card' }] },
-      },
-      config,
-      transformerSlug: 'request-crop',
-    }),
+  init: ({ collection }) => ({
+    variants: collection.upload.imageSizes?.map(({ name }) => ({ name })),
+  }),
   mimeTypes: ['image/*'],
 }
 
@@ -200,11 +196,6 @@ export const declinedArchiveTransformer: UploadTransformer = {
   slug: 'declined-archive',
   canTransform: () => false,
   handleRequest: () => Promise.resolve({ status: 'continue' }),
-  init: (config) =>
-    registerUploadVariants({
-      collections: { [versionedDynamicMediaSlug]: { variants: [{ name: 'archive' }] } },
-      config,
-      transformerSlug: 'declined-archive',
-    }),
+  init: () => ({ variants: [{ name: 'archive' }] }),
   mimeTypes: ['video/*'],
 }

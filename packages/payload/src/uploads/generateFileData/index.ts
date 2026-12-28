@@ -95,7 +95,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     return { data, files: [] }
   }
 
-  const hasTransformers = hasUploadTransformers({ req })
+  const hasTransformers = Boolean(collection.upload.transformers?.length)
   const incomingFileData: Document = isDuplicating ? originalDoc : data
   const currentFileData = (operation === 'update' ? originalDoc : incomingFileData) as
     | FileData
@@ -449,9 +449,6 @@ function createPipelineDoc({
   // Without transformers nothing reads or changes the doc, so a shallow copy is enough.
   return hasTransformers ? deepCopyObject(pipelineDoc) : { ...pipelineDoc }
 }
-
-const hasUploadTransformers = ({ req }: { req: PayloadRequest }): boolean =>
-  Boolean(req.payload.config.upload?.transformers?.length)
 
 /** Puts the incoming file's name, size and MIME type into the transformer `doc`. */
 function setIncomingFileFields({

@@ -11,7 +11,8 @@ import dotenv from 'dotenv'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
-import { storageMediaSharpOptions } from '../__helpers/shared/storageMediaSharpOptions.js'
+import { storageMediaUploadConfig } from '../__helpers/shared/storageMediaUploadConfig.js'
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { Media } from './collections/Media.js'
@@ -270,24 +271,54 @@ export function buildPluginCloudStorageIntConfig({
         },
       },
       collections: [
-        Media,
+        withUploadConfig({ collection: Media, upload: storageMediaUploadConfig() }),
         MediaWithCompositePrefixes,
         MediaWithCustomURL,
         MediaWithDisabledPlugin,
         MediaWithGenerateFileURL,
-        MediaWithOverwrite,
+        withUploadConfig({ collection: MediaWithOverwrite, upload: storageMediaUploadConfig() }),
         MediaWithPrefix,
         MediaWithThrowingHook,
         ReferencedCloudMedia,
         RestrictedMedia,
-        TestMetadata,
-        UnversionedCloudMedia,
+        withUploadConfig({
+          collection: TestMetadata,
+          upload: {
+            imageSizes: [{ name: 'thumbnail', width: 300 }],
+            transformers: [sharpTransformer({ formatOptions: { format: 'webp' } })],
+          },
+        }),
+        withUploadConfig({
+          collection: UnversionedCloudMedia,
+          upload: { transformers: [sharpTransformer()] },
+        }),
         Users,
-        VersionedCloudMedia,
-        VersionedConvertedCloudMedia,
-        VersionedPublicCloudMedia,
-        VersionedPublicVariantCloudMedia,
-        VersionedS3Media,
+        withUploadConfig({
+          collection: VersionedCloudMedia,
+          upload: { transformers: [sharpTransformer()] },
+        }),
+        withUploadConfig({
+          collection: VersionedConvertedCloudMedia,
+          upload: { transformers: [sharpTransformer({ formatOptions: { format: 'jpeg' } })] },
+        }),
+        withUploadConfig({
+          collection: VersionedPublicCloudMedia,
+          upload: { transformers: [sharpTransformer()] },
+        }),
+        withUploadConfig({
+          collection: VersionedPublicVariantCloudMedia,
+          upload: {
+            imageSizes: [{ name: 'small', width: 100 }],
+            transformers: [sharpTransformer()],
+          },
+        }),
+        withUploadConfig({
+          collection: VersionedS3Media,
+          upload: {
+            imageSizes: [{ name: 'small', width: 100 }],
+            transformers: [sharpTransformer()],
+          },
+        }),
       ],
       endpoints: r2UploadEndpoints,
       plugins: [testMetadataPlugin, versionedCloudPlugin, disabledStoragePlugin],
@@ -297,27 +328,6 @@ export function buildPluginCloudStorageIntConfig({
       },
       upload: {
         ...uploadOptions,
-        transformers: [
-          sharpTransformer({
-            collections: {
-              [mediaSlug]: storageMediaSharpOptions,
-              [mediaWithOverwriteSlug]: storageMediaSharpOptions,
-              [testMetadataSlug]: {
-                formatOptions: { format: 'webp' },
-                variants: [{ name: 'thumbnail', width: 300 }],
-              },
-              [versionedConvertedCloudMediaSlug]: {
-                formatOptions: { format: 'jpeg' },
-              },
-              [versionedPublicVariantCloudMediaSlug]: {
-                variants: [{ name: 'small', width: 100 }],
-              },
-              [versionedS3MediaSlug]: {
-                variants: [{ name: 'small', width: 100 }],
-              },
-            },
-          }),
-        ],
       },
     },
     seed: async (payload) => {

@@ -8,6 +8,7 @@ import path from 'path'
 import { APIError } from 'payload'
 import sharp from 'sharp'
 
+import { withUploadConfig } from '../../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../../buildConfigWithDefaults.js'
 import { devUser, regularUser } from '../../credentials.js'
 import { Users } from '../collections/Users.js'
@@ -72,7 +73,16 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname, '..'),
       },
     },
-    collections: [Videos, VideosWithDrafts, VideosMissingBucket, ImagesTransformed, Users],
+    collections: [
+      Videos,
+      VideosWithDrafts,
+      VideosMissingBucket,
+      withUploadConfig({
+        collection: ImagesTransformed,
+        upload: { transformers: [sharpTransformer({ sharp, formatOptions: { format: 'webp' } })] },
+      }),
+      Users,
+    ],
     localization: {
       defaultLocale: 'en',
       locales: ['en', 'de'],
@@ -123,12 +133,6 @@ export default buildConfigWithDefaults({
       sessions: {
         maxActive: maxActiveSessions,
       },
-      transformers: [
-        sharpTransformer({
-          collections: { [imagesTransformedSlug]: { formatOptions: { format: 'webp' } } },
-          sharp,
-        }),
-      ],
     },
   },
   seed: async (payload) => {

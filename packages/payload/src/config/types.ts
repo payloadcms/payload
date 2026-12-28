@@ -76,7 +76,6 @@ import type {
   UploadSessionsConfig,
   UploadSessionTransferConfig,
 } from '../uploads/sessions/types.js'
-import type { UploadTransformer } from '../uploads/transformers/types.js'
 import type { PayloadLogger } from '../utilities/logger.js'
 
 /**
@@ -881,13 +880,6 @@ export type GlobalUploadConfig = {
    * @experimental
    */
   transfer?: UploadSessionTransferConfig
-  /**
-   * Ordered list of file transformers. Every eligible transformer joins the pipeline
-   * for a given upload or dynamic request in declaration order. Slugs must be unique.
-   *
-   * @see https://payloadcms.com/docs/upload/transformers
-   */
-  transformers?: UploadTransformer[]
 } & FetchAPIFileUploadOptions
 
 export type ErrorResult = {
@@ -1950,8 +1942,7 @@ export interface SanitizedConfig
      * Deduped list of adapters used in the project
      */
     adapters: string[]
-  } & GlobalUploadConfig &
-    Required<Pick<GlobalUploadConfig, 'transformers'>>
+  } & GlobalUploadConfig
 }
 
 export type EditConfig = EditConfigWithoutRoot | EditConfigWithRoot

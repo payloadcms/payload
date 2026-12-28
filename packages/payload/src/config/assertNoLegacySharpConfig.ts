@@ -5,36 +5,27 @@ import { InvalidConfiguration } from '../errors/index.js'
 const REMOVED_UPLOAD_FIELDS = [
   'constructorOptions',
   'formatOptions',
-  'imageSizes',
   'resizeOptions',
   'trimOptions',
   'withMetadata',
 ]
 
 const MIGRATION_HINT =
-  'Run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer` to migrate automatically, or see https://payloadcms.com/docs/upload/transformers.'
+  'For static v3 Sharp settings, run `npx @payloadcms/codemod --transform migrate-sharp-to-transformer`.'
 
-/**
- * Payload 4.0 removed the top-level `sharp` config option and the Sharp-specific
- * per-collection `upload` options in favor of `@payloadcms/transformer-sharp`
- * registered under `upload.transformers`. Neither removal is caught by the type
- * system for JavaScript configs or configs built from untyped data, so without
- * this check an app upgrading from 3.x would boot with no indication that image
- * resizing had stopped.
- *
- * `upload.imageSizes` is included, and `upload.variants` is rejected too: image sizes are
- * authored as `sharpTransformer({ collections: { <slug>: { variants } } })`, which writes
- * `upload.variants` onto the sanitized config. A size declared on the collection itself would
- * otherwise build without error while every upload skips it.
- *
- * Every violation is collected and reported together, since a config can have
- * more than one and fixing them one at a time would take multiple build attempts.
- */
+/** Report removed upload options from JavaScript configs together, before transformers initialize. */
 export function assertNoLegacySharpConfig({ config }: { config: Config }): void {
   const errors: string[] = []
 
   if ('sharp' in config) {
     errors.push('The top-level `sharp` config option was removed in Payload 4.0.')
+  }
+
+  const hasGlobalTransformers = config.upload && 'transformers' in config.upload
+  if (hasGlobalTransformers) {
+    errors.push(
+      'Global `upload.transformers` was removed. Move each transformer to the corresponding collection under `upload.transformers`.',
+    )
   }
 
   for (const collection of config.collections ?? []) {
@@ -51,12 +42,15 @@ export function assertNoLegacySharpConfig({ config }: { config: Config }): void 
 
     if ('variants' in upload) {
       errors.push(
-        `Collection "${collection.slug}" sets \`upload.variants\`, which only a file transformer writes. Declare variants on the transformer instead, e.g. \`sharpTransformer({ collections: { "${collection.slug}": { variants } } })\`.`,
+        `Collection "${collection.slug}" sets \`upload.variants\`, which only a file transformer writes. Declare image sizes in \`upload.imageSizes\` and configure other variants on their transformer.`,
       )
     }
   }
 
   if (errors.length > 0) {
-    throw new InvalidConfiguration(`${errors.join(' ')} ${MIGRATION_HINT}`)
+    if (!hasGlobalTransformers) {
+      errors.push(MIGRATION_HINT)
+    }
+    throw new InvalidConfiguration(errors.join(' '))
   }
 }

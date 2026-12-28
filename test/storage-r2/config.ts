@@ -3,13 +3,13 @@ import type { GetPlatformProxyOptions } from 'wrangler'
 
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { r2Storage } from '@payloadcms/storage-r2'
-import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import dotenv from 'dotenv'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
 import { getTestSuiteDir } from '../__helpers/shared/getTestSuiteDir.js'
-import { storageMediaSharpOptions } from '../__helpers/shared/storageMediaSharpOptions.js'
+import { storageMediaUploadConfig } from '../__helpers/shared/storageMediaUploadConfig.js'
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { Media } from './collections/Media.js'
@@ -44,7 +44,13 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
-    collections: [Media, MediaWithPrefix, MediaClient, MediaContainer, Users],
+    collections: [
+      withUploadConfig({ collection: Media, upload: storageMediaUploadConfig() }),
+      MediaWithPrefix,
+      withUploadConfig({ collection: MediaClient, upload: storageMediaUploadConfig() }),
+      MediaContainer,
+      Users,
+    ],
     storage: [
       r2Storage({
         bucket: r2Bucket,
@@ -65,16 +71,6 @@ export default buildConfigWithDefaults({
     ],
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
-    },
-    upload: {
-      transformers: [
-        sharpTransformer({
-          collections: {
-            'media-client': storageMediaSharpOptions,
-            [mediaSlug]: storageMediaSharpOptions,
-          },
-        }),
-      ],
     },
   },
   seed: async (payload) => {

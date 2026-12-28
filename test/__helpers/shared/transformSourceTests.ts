@@ -16,7 +16,7 @@ const sourceImagePath = resolve(here, '../../uploads/image.png')
  * Registers an integration test proving a storage adapter hands transformers
  * the full, real object body: a request carrying an unsatisfiable `Range` and a
  * matching `If-None-Match` must still yield a `200` whose source hash equals the
- * original file. Requires `proveSourceHashTransformer` in `upload.transformers`,
+ * original file. Requires `proveSourceHashTransformer` in the collection's `upload.transformers`,
  * and `collection` must store the original unmodified (no `resizeOptions`).
  */
 export function runTransformReadsRealSourceTest({

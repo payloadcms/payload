@@ -8,6 +8,7 @@ import type { Document, JsonObject, PayloadRequest } from '../../types/index.js'
 import type { UploadTransformer } from '../transformers/types.js'
 import type { PixelCrop } from './cropUnits.js'
 
+import { getCollectionTransformers } from '../transformers/getCollectionTransformers.js'
 import { getTransformStateObjectSchema } from './transformStateSchema.js'
 
 type Dimensions = { height?: null | number; width?: null | number }
@@ -97,7 +98,7 @@ export async function getTransformDefinitionError({
 
   const values = transforms as JsonObject
 
-  for (const { transformDefinitions } of req.payload.config.upload?.transformers ?? []) {
+  for (const { transformDefinitions } of getCollectionTransformers({ collectionSlug, req })) {
     for (const { key, validate } of transformDefinitions ?? []) {
       // `hasOwn`: a key such as `toString` must not read the value from the prototype.
       if (
@@ -130,11 +131,14 @@ export async function getTransformDefinitionError({
  * The `_transforms` field validator. A value equal to the saved one is kept unchecked, so an
  * update that leaves `_transforms` out still saves after a definition's schema changed.
  */
-export const validateTransformState: Validate = (value, { data, previousValue, req }) =>
+export const validateTransformState: Validate = (
+  value,
+  { collectionSlug, data, previousValue, req },
+) =>
   isDeepStrictEqual(value, previousValue) ||
   (getTransformStateError({
     original: (data as { original?: Dimensions })?.original,
-    transformers: req.payload.config.upload?.transformers ?? [],
+    transformers: getCollectionTransformers({ collectionSlug, req }),
     value,
   })?.message ??
     true)

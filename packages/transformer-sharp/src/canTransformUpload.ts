@@ -2,43 +2,38 @@ import type { CanTransformArgs } from 'payload'
 
 import { canBuildAtRequest, getVariantOwners } from 'payload/internal'
 
-import type { SharpOwnership } from './sharpOwnership.js'
-import type { SharpCollectionConfig } from './types.js'
+import type { SharpTransformerOptions } from './types.js'
 
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { getSavedCrop } from './readSavedTransforms.js'
-import { ownsCollection } from './sharpOwnership.js'
 
-/**
- * Whether this Sharp instance runs on an upload. Several instances can be registered, and only
- * one may run, or two would claim the crop:
- * 1. It owns the collection (see `ownsCollection`).
- * 2. As the fallback, it steps aside when another transformer builds this file's variants at
- *    request time. That owner builds the main file too, and the two must match.
- * 3. It has work to do. Otherwise it declines, so it never causes a client-upload download.
- */
+/** Decide whether Sharp needs to process the main file at upload time. */
 export async function canTransformUpload({
   args,
-  collections,
-  ownership,
+  options,
 }: {
   args: CanTransformArgs
-  collections: Partial<Record<string, SharpCollectionConfig>>
-  ownership: SharpOwnership
+  options: SharpTransformerOptions
 }): Promise<boolean> {
-  const { collectionSlug, doc, mimeType } = args
+  const { collectionSlug, doc, mimeType, req } = args
+  const upload = req.payload.collections?.[collectionSlug]?.config.upload
+  const hasSharpSettings = Boolean(upload?.imageSizes?.length || hasSharpAdjustments({ options }))
 
-  if (!ownsCollection({ collections, collectionSlug, ownership })) {
+  if (!hasSharpSettings && (await isBuiltAtRequestByVariantsOwner({ args }))) {
     return false
   }
 
-  const collectionUpload = collections[collectionSlug]
+  return hasSharpSettings || !!getSavedCrop({ doc }) || ANIMATED_MIME_TYPES.includes(mimeType)
+}
 
-  if (!collectionUpload && (await isBuiltAtRequestByVariantsOwner({ args }))) {
-    return false
-  }
-
-  return hasWorkToDo({ collectionUpload: collectionUpload ?? {}, doc, mimeType })
+export function hasSharpAdjustments({ options }: { options: SharpTransformerOptions }): boolean {
+  return Boolean(
+    options.constructorOptions ||
+    options.formatOptions ||
+    options.resizeOptions ||
+    options.trimOptions ||
+    options.withMetadata,
+  )
 }
 
 /**
@@ -52,7 +47,7 @@ async function isBuiltAtRequestByVariantsOwner({
   args: CanTransformArgs
 }): Promise<boolean> {
   const upload = req.payload.collections?.[collectionSlug]?.config.upload
-  const transformers = req.payload.config.upload?.transformers ?? []
+  const transformers = upload?.transformers ?? []
   const requestTimeOwners = getVariantOwners({ mimeType, upload: upload || undefined }).filter(
     ({ slug }) =>
       typeof transformers.find((transformer) => transformer.slug === slug)?.transformVariant !==
@@ -76,24 +71,4 @@ async function isBuiltAtRequestByVariantsOwner({
   }
 
   return false
-}
-
-function hasWorkToDo({
-  collectionUpload,
-  doc,
-  mimeType,
-}: {
-  collectionUpload: SharpCollectionConfig
-  doc: CanTransformArgs['doc']
-  mimeType: string
-}): boolean {
-  return Boolean(
-    getSavedCrop({ doc }) ||
-    collectionUpload.resizeOptions ||
-    collectionUpload.formatOptions ||
-    collectionUpload.trimOptions ||
-    collectionUpload.constructorOptions ||
-    collectionUpload.variants?.length ||
-    ANIMATED_MIME_TYPES.includes(mimeType),
-  )
 }

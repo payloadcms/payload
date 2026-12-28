@@ -204,9 +204,9 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
     payload,
   }) => {
     const { created, selected } = await prepareHistory({ payload })
-    const transformer = payload.config.upload.transformers.find(
-      ({ slug }) => slug === 'request-crop',
-    )!
+    const transformer = (
+      payload.collections[versionedDynamicMediaSlug].config.upload.transformers ?? []
+    ).find(({ slug }) => slug === 'request-crop')!
     const beforeFiles = await readdir(versionedDynamicMediaDir)
     const before = await payload.db.findOne({
       collection: versionedDynamicMediaSlug,
@@ -498,9 +498,9 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
     payload,
     restClient,
   }) => {
-    const transformer = payload.config.upload.transformers.find(
-      ({ slug }) => slug === 'upload-crop',
-    )!
+    const transformer = (
+      payload.collections[versionedDynamicMediaSlug].config.upload.transformers ?? []
+    ).find(({ slug }) => slug === 'upload-crop')!
     const transformFile = transformer.transformFile!.bind(transformer)
 
     // The stored main is named `<original>-card`, the name a `card` variant built from the
@@ -684,9 +684,9 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
     payload,
   }) => {
     const { selected, selectedMain } = await prepareMixedHistory({ payload })
-    const transformer = payload.config.upload.transformers.find(
-      ({ slug }) => slug === 'request-crop',
-    )!
+    const transformer = (
+      payload.collections[versionedDynamicMediaSlug].config.upload.transformers ?? []
+    ).find(({ slug }) => slug === 'request-crop')!
     const upload = payload.collections[versionedDynamicMediaSlug].config.upload
     const variants = upload.variants
 
@@ -715,9 +715,9 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
     payload,
   }) => {
     const { created, selected } = await prepareMixedHistory({ payload })
-    const transformer = payload.config.upload.transformers.find(
-      ({ slug }) => slug === 'request-crop',
-    )!
+    const transformer = (
+      payload.collections[versionedDynamicMediaSlug].config.upload.transformers ?? []
+    ).find(({ slug }) => slug === 'request-crop')!
     const filesBefore = (await readdir(versionedDynamicMediaDir)).sort()
     const docBefore = await payload.db.findOne({
       collection: versionedDynamicMediaSlug,

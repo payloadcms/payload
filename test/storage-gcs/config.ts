@@ -1,11 +1,11 @@
 import { gcsStorage } from '@payloadcms/storage-gcs'
-import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import dotenv from 'dotenv'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
 import { proveSourceHashTransformer } from '../__helpers/shared/proveSourceHashTransformer.js'
-import { storageMediaSharpOptions } from '../__helpers/shared/storageMediaSharpOptions.js'
+import { storageMediaUploadConfig } from '../__helpers/shared/storageMediaUploadConfig.js'
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { Media } from './collections/Media.js'
@@ -21,17 +21,6 @@ import {
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-const uploadOptions = {
-  transformers: [
-    proveSourceHashTransformer,
-    sharpTransformer({
-      collections: {
-        [mediaSlug]: storageMediaSharpOptions,
-      },
-    }),
-  ],
-}
-
 // Load config to work with emulated services
 dotenv.config({
   path: path.resolve(dirname, '../plugin-cloud-storage/.env.emulated'),
@@ -45,7 +34,15 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
-    collections: [Media, MediaWithAlwaysInsertFields, MediaWithPrefix, Users],
+    collections: [
+      withUploadConfig({ collection: Media, upload: storageMediaUploadConfig() }),
+      MediaWithAlwaysInsertFields,
+      withUploadConfig({
+        collection: MediaWithPrefix,
+        upload: { transformers: [proveSourceHashTransformer] },
+      }),
+      Users,
+    ],
     storage: [
       gcsStorage({
         bucket: process.env.GCS_BUCKET,
@@ -78,7 +75,6 @@ export default buildConfigWithDefaults({
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
     },
-    upload: uploadOptions,
   },
   seed: async (payload) => {
     await payload.create({

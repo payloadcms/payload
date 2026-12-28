@@ -20,9 +20,10 @@ import { fileSelectionParams } from '../fileSelectionParams.js'
 import { resolveHistoricalFile } from '../fileVersioning/resolveHistoricalFile.js'
 import { getFileTypeFallback } from '../getFileTypeFallback.js'
 import { getFileExtension, isXmlMimeType } from '../getFileTypeIdentity.js'
+import { isOriginalFileRequest } from '../isOriginalFileRequest.js'
 import { parseRangeHeader } from '../parseRangeHeader.js'
 import { handleDynamicFileRequest } from '../transformers/handleDynamicFileRequest.js'
-import { resolveUploadDocument } from '../transformers/resolveUploadDocument.js'
+import { getRequestedFile, resolveUploadDocument } from '../transformers/resolveUploadDocument.js'
 import { uploadContentSecurityPolicy } from '../uploadContentSecurityPolicy.js'
 
 export const getFileHandler: PayloadHandler = async (req) => {
@@ -72,37 +73,62 @@ export const getFileHandler: PayloadHandler = async (req) => {
     })
   }
 
-  if (req.payload.config.upload.transformers.length > 0) {
+  if (collection.config.upload?.transformers?.length) {
     return handleDynamicFileRequest({ collection, filename, isOriginal, prefix, req })
   }
 
-  const accessResult = (await checkFileAccess({
+  const accessResult = await checkFileAccess({
     collection,
     filename,
     prefix,
     req,
-  }))!
+  })
 
   if (accessResult instanceof Response) {
     return accessResult
   }
 
-  const current = collection.config.versions
-    ? (accessResult ?? (await resolveUploadDocument({ collection, filename, prefix, req })))
-    : undefined
-
-  if (collection.config.versions && !current) {
+  // A size removed from the schema can no longer be matched by filename. A generated
+  // request-time URL must never fall through to storage as an unrelated static file.
+  if (req.searchParams?.has(fileSelectionParams.requestTimeVariant)) {
     throw new NotFound(req.t)
   }
 
-  return retrieveFileResponse({
-    collection,
-    doc: accessResult ?? current,
-    filename,
-    isOriginal,
-    prefix,
-    req,
-  })
+  const { upload, versions } = collection.config
+  // An explicit local original needs no lookup when there are no other file roles to check.
+  // A plain filename can still refer to a saved crop that shares the original's name.
+  if (!accessResult && !versions && !upload.handlers?.length && !upload.variants?.length) {
+    if (
+      !isOriginal &&
+      (await req.payload.db.findOne({
+        collection: collection.config.slug,
+        req,
+        select: { id: true },
+        where: { and: [{ filename: { equals: filename } }, { _stored: { equals: false } }] },
+      }))
+    ) {
+      throw new NotFound(req.t)
+    }
+    return retrieveFileResponse({ collection, filename, isOriginal, prefix, req })
+  }
+
+  // Reuse the authorized document for storage handlers so they can resolve the object's
+  // prefix and key without looking the document up again.
+  const current =
+    accessResult ?? (await resolveUploadDocument({ collection, filename, prefix, req }))
+  if (versions && !current) {
+    throw new NotFound(req.t)
+  }
+
+  if (
+    current &&
+    !isOriginalFileRequest({ doc: current, filename, isOriginal }) &&
+    getRequestedFile({ document: current, filename }).isBuiltAtRequest
+  ) {
+    throw new NotFound(req.t)
+  }
+
+  return retrieveFileResponse({ collection, doc: current, filename, isOriginal, prefix, req })
 }
 
 /**

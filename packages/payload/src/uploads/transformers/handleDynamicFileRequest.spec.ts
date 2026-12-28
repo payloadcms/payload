@@ -56,7 +56,7 @@ const makeTrackedResponse = () => {
 const makeReq = (): PayloadRequest =>
   ({
     payload: {
-      config: { upload: { transformers: [] } },
+      config: {},
       logger: { error: vi.fn() },
     },
   }) as unknown as PayloadRequest

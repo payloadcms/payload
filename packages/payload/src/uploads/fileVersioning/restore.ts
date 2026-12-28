@@ -229,7 +229,7 @@ async function assertRestoredTransformsValid({
   const error =
     getTransformStateError({
       original: selected.original,
-      transformers: req.payload.config.upload?.transformers ?? [],
+      transformers: collection.upload?.transformers ?? [],
       value: selected._transforms,
     }) ??
     (await getTransformDefinitionError({

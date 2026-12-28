@@ -2,11 +2,11 @@ import { fileURLToPath } from 'node:url'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 import { payloadCloudPlugin } from '@payloadcms/payload-cloud'
-import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import dotenv from 'dotenv'
 import path from 'path'
 
-import { storageMediaSharpOptions } from '../__helpers/shared/storageMediaSharpOptions.js'
+import { storageMediaUploadConfig } from '../__helpers/shared/storageMediaUploadConfig.js'
+import { withUploadConfig } from '../__helpers/shared/withUploadConfig.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { Documents } from './collections/Documents.js'
@@ -26,20 +26,20 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
-    collections: [Documents, Media, Users],
+    collections: [
+      Documents,
+      withUploadConfig({
+        collection: Media,
+        upload: storageMediaUploadConfig({ resizeMain: false }),
+      }),
+      Users,
+    ],
     plugins: [payloadCloudPlugin()],
     serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL,
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
     },
     upload: {
-      transformers: [
-        sharpTransformer({
-          collections: {
-            media: { variants: storageMediaSharpOptions.variants },
-          },
-        }),
-      ],
       useTempFiles: true,
     },
   },

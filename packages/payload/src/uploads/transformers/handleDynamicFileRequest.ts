@@ -33,9 +33,8 @@ import { withFileTransformAccessContext } from './withFileTransformAccessContext
  * MIME type (the primary file or the matched image size), enforce
  * transform-aware read access, then run every eligible transformer against a lazily-fetched
  * source: first the stages that apply the saved `_transforms` (only when no default file is
- * stored), then the stages that apply the request, each phase in declaration order. Called from `getFileHandler` only when at
- * least one transformer is configured — the zero-transformer path never reaches
- * this function.
+ * stored), then the stages that apply the request, each phase in declaration order.
+ * Historical files that are built at request time also use this handler.
  */
 export async function handleDynamicFileRequest({
   collection,
@@ -59,7 +58,11 @@ export async function handleDynamicFileRequest({
   const resolvedDocument =
     historicalDocument ?? (await resolveUploadDocument({ collection, filename, prefix, req }))
 
-  if (!resolvedDocument) {
+  const requestedVariant = req.searchParams?.get(fileSelectionParams.requestTimeVariant)
+  if (
+    !resolvedDocument ||
+    (requestedVariant && resolvedDocument.variants?.[requestedVariant]?.filename !== filename)
+  ) {
     // There's no mimeType to plan a pipeline from, so both access modes must pass
     // before admitting the file doesn't exist — otherwise the status code would leak
     // file existence to an access function keyed on req.fileTransform.
@@ -392,7 +395,7 @@ async function planRequestPipeline({
       plan = await planTransformerPipeline({
         args: { ...planArgs, operation: 'request', originalDoc: documentSnapshot, purpose },
         capability: 'handleRequest',
-        transformers: req.payload.config.upload.transformers,
+        transformers: collection.config.upload?.transformers ?? [],
       })
     }
 
@@ -519,7 +522,7 @@ async function authorizeDocument({
     getCandidateTransformers({
       capability: 'handleRequest',
       mimeType: getRequestedFile({ document: resolvedDocument, filename }).mimeType,
-      transformers: req.payload.config.upload.transformers,
+      transformers: collection.config.upload?.transformers ?? [],
     }).length > 0
 
   // A historical request without request parameters only applies the saved state, so it starts as

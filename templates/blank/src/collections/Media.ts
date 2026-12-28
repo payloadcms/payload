@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import { createFolderField, createTagField } from 'payload'
 
 export const Media: CollectionConfig = {
@@ -16,5 +17,5 @@ export const Media: CollectionConfig = {
     createFolderField({ relationTo: 'folders' }),
     createTagField({ relationTo: 'tags' }),
   ],
-  upload: true,
+  upload: { transformers: [sharpTransformer()] },
 }

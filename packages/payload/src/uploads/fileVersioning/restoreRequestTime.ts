@@ -50,7 +50,7 @@ export async function runRequestTimeFileRestore<T>({
   const transforms = selected._transforms
   const transformError = getTransformStateError({
     original,
-    transformers: req.payload.config.upload?.transformers ?? [],
+    transformers: collection.upload?.transformers ?? [],
     value: transforms,
   })
 
