@@ -50,6 +50,7 @@ import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQu
 import { getQueryDraftsSort } from '../../versions/drafts/getQueryDraftsSort.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
+import { canUpdateDraftStatus } from './utilities/canUpdateDraftStatus.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
 import { sanitizeSortQuery } from './utilities/sanitizeSortQuery.js'
 import { updateDocument } from './utilities/update.js'
@@ -81,6 +82,12 @@ export type Arguments<TSlug extends CollectionSlug> = {
   unpublishAllLocales?: boolean
   where: Where
 } & Pick<FindOptions<TSlug, SelectType>, 'select'>
+
+/**
+ * D1 allows 100 bound parameters per query. An ID can take two of them, as a number and as a string,
+ * and access control adds its own.
+ */
+const draftLookupBatchSize = 25
 
 export const updateOperation = async <
   TSlug extends CollectionSlug,
@@ -133,6 +140,12 @@ export const updateOperation = async <
         (args.publishAllLocales ?? !hasLocalizeStatusEnabled(initialCollectionConfig)),
       unpublishAllLocales: Boolean(args.unpublishAllLocales),
     })
+
+    // The status is written into `data` below, which must not reach the caller's object: when reused,
+    // it would look like an explicit request to publish.
+    if (initialAllLocalesPublicationStatus) {
+      args = { ...args, data: { ...args.data } }
+    }
 
     const initialAllLocalesPublicationIntent = normalizeAllLocalesPublicationStatus({
       data: args.data,
@@ -284,6 +297,7 @@ export const updateOperation = async <
     })
 
     let docs
+    const latestDocsByID = new Map<number | string, DataFromCollectionSlug<TSlug>>()
 
     if (hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)) {
       const versionsWhere = appendVersionToQueryKey(fullWhere)
@@ -311,6 +325,42 @@ export const updateOperation = async <
       })
 
       docs = query.docs
+
+      // The documents above are the published ones. Publishing means publishing the pending
+      // drafts, as `updateByID` does, so start from the latest version of each document.
+      if (
+        hasDraftsEnabled(collectionConfig) &&
+        bulkUpdateData?._status === 'published' &&
+        docs.length > 0
+      ) {
+        const ids = docs.map(({ id }) => id)
+
+        for (let i = 0; i < ids.length; i += draftLookupBatchSize) {
+          const { docs: latestDocs } = await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
+            collection: collectionConfig.slug,
+            limit: 0,
+            locale: locale!,
+            pagination: false,
+            req,
+            where: appendVersionToQueryKey(
+              appendNonTrashedFilter({
+                enableTrash: collectionConfig.trash,
+                trash,
+                // Access applies to the draft as well. `where` does not: it has already selected the
+                // documents, and the draft may have changed the fields it queries.
+                where: combineQueries(
+                  { id: { in: ids.slice(i, i + draftLookupBatchSize) } },
+                  accessResult!,
+                ),
+              }),
+            ),
+          })
+
+          for (const latestDoc of latestDocs) {
+            latestDocsByID.set(latestDoc.id, latestDoc)
+          }
+        }
+      }
     }
 
     const sharedGeneratedFileData =
@@ -344,6 +394,23 @@ export const updateOperation = async <
         let docShouldCommit = false
         if (req.payload.db.bulkOperationsSingleTransaction) {
           docShouldCommit = await initTransaction(req)
+        }
+
+        // Publish the pending draft, unless the user cannot change its status
+        const latestDoc = latestDocsByID.get(id)
+        if (
+          latestDoc &&
+          (await canUpdateDraftStatus<TSlug>({
+            allLocalesPublicationStatus,
+            collectionConfig,
+            data: bulkUpdateData,
+            draftDoc: latestDoc,
+            locale: locale!,
+            overrideAccess: overrideAccess!,
+            req,
+          }))
+        ) {
+          docWithLocales = latestDoc
         }
 
         const documentFile = req.file ? { ...req.file } : undefined
