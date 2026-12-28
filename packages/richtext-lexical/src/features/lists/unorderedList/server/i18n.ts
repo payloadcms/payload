@@ -11,7 +11,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'Неподреден списък',
   },
   cs: {
-    label: 'Neuspořádaný seznam',
+    label: 'Odrážkový seznam',
   },
   da: {
     label: 'Usorteret Liste',
