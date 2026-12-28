@@ -40,7 +40,7 @@ There are four main types of Hooks in Payload:
 
 ## Root Hooks
 
-Root Hooks are not associated with any specific Collection, Global, or Field. They are useful for globally-oriented side effects, such as when an error occurs at the application level.
+Root Hooks are not associated with any specific Collection, Global, or Field. They are useful for globally-oriented side effects, such as when an error occurs at the application level, or when Payload starts or reloads its config.
 
 To add Root Hooks, use the `hooks` property in your [Payload Config](/docs/configuration/overview):
 
@@ -59,9 +59,11 @@ export default buildConfig({
 
 The following options are available:
 
-| Option           | Description                                            |
-| ---------------- | ------------------------------------------------------ |
-| **`afterError`** | Runs after an error occurs in the Payload application. |
+| Option               | Description                                                           |
+| -------------------- | --------------------------------------------------------------------- |
+| **`afterError`**     | Runs after an error occurs in the Payload application.                |
+| **`afterInit`**      | Runs after Payload initializes, right after `onInit`.                 |
+| **`afterHotReload`** | Runs in development after the config changed and Payload reloaded it. |
 
 ### afterError
 
@@ -92,6 +94,48 @@ The following arguments are provided to the `afterError` Hook:
 | **`req`**           | The `PayloadRequest` object that extends [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request). Contains currently authenticated `user` and the Local API instance `payload`. |
 | **`collection`**    | The [Collection](../configuration/collections) in which this Hook is running against. This will be `undefined` if the hook is executed from a non-collection endpoint or GraphQL.               |
 | **`result`**        | The formatted error result object, available if the hook is executed from a REST context.                                                                                                       |
+
+### afterInit
+
+The `afterInit` Hook runs once Payload has initialized, right after [`onInit`](../configuration/overview). Unlike `onInit`, it is an array, so plugins can add their own hooks without wrapping the existing ones.
+
+Like `onInit`, it is skipped when Payload is initialized with `disableOnInit: true`. The migration and `generate:db-schema` commands do this, so `afterInit` does not run for them.
+
+```ts
+import { buildConfig } from 'payload'
+
+export default buildConfig({
+  // ...
+  hooks: {
+    afterInit: [
+      async ({ payload }) => {
+        // Do something
+      },
+    ],
+  },
+})
+```
+
+### afterHotReload
+
+The `afterHotReload` Hook runs in development whenever you change your config and Payload reloads it. It does not run on startup, so use `afterInit` as well if you need both. This is useful for keeping files that are derived from your config up to date while you work.
+
+```ts
+import { buildConfig } from 'payload'
+
+export default buildConfig({
+  // ...
+  hooks: {
+    afterHotReload: [
+      async ({ payload }) => {
+        // payload.config is the reloaded config
+      },
+    ],
+  },
+})
+```
+
+The reload waits for this hook before it serves the next request, so keep it fast. For heavy work, start a child process with `payload.bin()` or don't await your work.
 
 ## Awaited vs. non-blocking hooks
 

@@ -134,6 +134,36 @@ describe('Auth', () => {
         .not.toContain('create-first-user')
     })
 
+    test('should show setup fields during first-user setup and omit them from login config', async ({
+      page,
+    }) => {
+      const { admin } = getRoutes({})
+
+      await page.goto(formatAdminURL({ adminRoute, path: admin.routes.createFirstUser, serverURL }))
+      const editor = page
+        .locator('.rich-text-lexical .ContentEditable__root[data-lexical-editor="true"]')
+        .first()
+
+      await expect(editor).toBeEditable()
+
+      const user = await payload.create({
+        collection: slug,
+        data: {
+          collection: slug,
+          email: devUser.email,
+          password: devUser.password,
+          roles: ['admin'],
+        },
+      })
+
+      await page.goto(url.login)
+      const loginConfig = page.locator('#unauthenticated-client-config')
+
+      await expect(loginConfig).toContainText('"unauthenticated": true')
+      await expect(loginConfig).not.toContainText('shouldNotShowInClientConfigUnlessAuthenticated')
+      await payload.delete({ id: user.id, collection: slug })
+    })
+
     test('richText field should should not be readOnly in create first user view', async () => {
       const {
         admin: {

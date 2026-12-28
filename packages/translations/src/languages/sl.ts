@@ -602,6 +602,8 @@ export const slTranslations: DefaultTranslationsObject = {
     draft: 'Osnutek',
     draftHasPublishedVersion: 'Osnutek (ima objavljeno različico)',
     draftSavedSuccessfully: 'Osnutek uspešno shranjen.',
+    duplicateScheduledEvent:
+      'Ta dogodek je že načrtovan za ta čas. Izberite drug čas ali izbrišite obstoječi dogodek.',
     lastSavedAgo: 'Nazadnje shranjeno pred {{distance}}',
     modifiedOnly: 'Samo spremenjeno',
     moreVersions: 'Več različic...',
@@ -628,6 +630,7 @@ export const slTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrni na objavljeno',
     revertUnsuccessful: 'Razveljavitev ni uspela. Ni najdenih predhodno objavljenih verzij.',
     saveDraft: 'Shrani osnutek',
+    scheduleAs: 'Načrtuj kot',
     scheduledSuccessfully: 'Uspešno načrtovano.',
     schedulePublish: 'Razporedi objavo',
     selectLocales: 'Izberite jezike za prikaz',

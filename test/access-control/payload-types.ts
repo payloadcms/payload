@@ -97,6 +97,7 @@ export interface Config {
     regression2: Regression2;
     hooks: Hook;
     'auth-collection': AuthCollection;
+    'owned-documents': OwnedDocument;
     'read-restricted': ReadRestricted;
     'differentiated-trash': DifferentiatedTrash;
     'restricted-trash': RestrictedTrash;
@@ -153,6 +154,7 @@ export interface Config {
     regression2: Regression2Select<false> | Regression2Select<true>;
     hooks: HooksSelect<false> | HooksSelect<true>;
     'auth-collection': AuthCollectionSelect<false> | AuthCollectionSelect<true>;
+    'owned-documents': OwnedDocumentsSelect<false> | OwnedDocumentsSelect<true>;
     'read-restricted': ReadRestrictedSelect<false> | ReadRestrictedSelect<true>;
     'differentiated-trash': DifferentiatedTrashSelect<false> | DifferentiatedTrashSelect<true>;
     'restricted-trash': RestrictedTrashSelect<false> | RestrictedTrashSelect<true>;
@@ -256,6 +258,7 @@ export interface AuthCollectionAuthOperations {
  */
 export interface Titleblock {
   title?: string | null;
+  privateTitle?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'titleblock';
@@ -356,6 +359,34 @@ export interface RelationRestricted {
   rank?: number | null;
   post?: (string | null) | Post;
   postLabel?: string | null;
+  unrestrictedDoc?: (string | null) | Unrestricted;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "unrestricted".
+ */
+export interface Unrestricted {
+  id: string;
+  name?: string | null;
+  hiddenName?: string | null;
+  restrictedName?: string | null;
+  reference?: (string | null) | PostReference;
+  info?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  userRestrictedDocs?: (string | UserRestrictedCollection)[] | null;
+  userRestrictedDoc?: (string | null) | UserRestrictedCollection;
+  fullyRestrictedDocs?: (string | FullyRestricted)[] | null;
+  restrictedUserDocs?: (string | CanCreateNotUpdateCollection)[] | null;
+  restrictedRelatedItems?: {
+    docs?: (string | FullyRestricted)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  createNotUpdateDocs?: (string | CanCreateNotUpdateCollection)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -367,6 +398,7 @@ export interface PostReference {
   id: string;
   post?: (string | Post)[] | null;
   singlePost?: (string | null) | Post;
+  postTitle?: string | null;
   joinedPosts?: {
     docs?: (string | Post)[];
     hasNextPage?: boolean;
@@ -398,33 +430,7 @@ export interface PostReference {
   };
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "unrestricted".
- */
-export interface Unrestricted {
-  id: string;
-  name?: string | null;
-  hiddenName?: string | null;
-  restrictedName?: string | null;
-  reference?: (string | null) | PostReference;
-  info?: {
-    title?: string | null;
-    description?: string | null;
-  };
-  userRestrictedDocs?: (string | UserRestrictedCollection)[] | null;
-  userRestrictedDoc?: (string | null) | UserRestrictedCollection;
-  fullyRestrictedDocs?: (string | FullyRestricted)[] | null;
-  restrictedUserDocs?: (string | CanCreateNotUpdateCollection)[] | null;
-  restrictedRelatedItems?: {
-    docs?: (string | FullyRestricted)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  createNotUpdateDocs?: (string | CanCreateNotUpdateCollection)[] | null;
-  updatedAt: string;
-  createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -592,15 +598,36 @@ export interface FieldsAndTopAccess {
  */
 export interface BlocksFieldAccess {
   id: string;
+  rows?:
+    | {
+        children?:
+          | {
+              allowCodeChanges?: boolean | null;
+              code?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
   title: string;
   editableBlocks?:
-    | {
-        title?: string | null;
-        content?: string | null;
-        id?: string | null;
-        blockName?: string | null;
-        blockType: 'testBlock';
-      }[]
+    | (
+        | {
+            title?: string | null;
+            content?: string | null;
+            privateTitle?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testBlock';
+          }
+        | {
+            title?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'restrictedBlock';
+          }
+      )[]
     | null;
   readOnlyBlocks?:
     | {
@@ -625,8 +652,32 @@ export interface BlocksFieldAccess {
       | null;
     tabReadOnlyBlockRefs?: Titleblock[] | null;
   };
+  blockTypeRows?:
+    | (
+        | {
+            value?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'lockedValueBlock';
+          }
+        | {
+            value?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'openValueBlock';
+          }
+      )[]
+    | null;
+  arrayRowsWithBlockType?:
+    | {
+        blockType?: string | null;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -936,6 +987,44 @@ export interface AuthCollection {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owned-documents".
+ */
+export interface OwnedDocument {
+  id: string;
+  owner?: string | null;
+  ownerNotes?: string | null;
+  details?: {
+    ownerNotes?: string | null;
+  };
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "read-restricted".
  */
 export interface ReadRestricted {
@@ -1236,6 +1325,10 @@ export interface PayloadLockedDocument {
         value: string | AuthCollection;
       } | null)
     | ({
+        relationTo: 'owned-documents';
+        value: string | OwnedDocument;
+      } | null)
+    | ({
         relationTo: 'read-restricted';
         value: string | ReadRestricted;
       } | null)
@@ -1411,12 +1504,14 @@ export interface PostsSelect<T extends boolean = true> {
 export interface PostReferencesSelect<T extends boolean = true> {
   post?: T;
   singlePost?: T;
+  postTitle?: T;
   joinedPosts?: T;
   joinedPostsMany?: T;
   polymorphicJoinedPosts?: T;
   joinedPostsPolymorphicOn?: T;
   updatedAt?: T;
   createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1451,6 +1546,7 @@ export interface RelationRestrictedSelect<T extends boolean = true> {
   rank?: T;
   post?: T;
   postLabel?: T;
+  unrestrictedDoc?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1608,6 +1704,18 @@ export interface FieldsAndTopAccessSelect<T extends boolean = true> {
  * via the `definition` "blocks-field-access_select".
  */
 export interface BlocksFieldAccessSelect<T extends boolean = true> {
+  rows?:
+    | T
+    | {
+        children?:
+          | T
+          | {
+              allowCodeChanges?: T;
+              code?: T;
+              id?: T;
+            };
+        id?: T;
+      };
   title?: T;
   editableBlocks?:
     | T
@@ -1617,6 +1725,14 @@ export interface BlocksFieldAccessSelect<T extends boolean = true> {
           | {
               title?: T;
               content?: T;
+              privateTitle?: T;
+              id?: T;
+              blockName?: T;
+            };
+        restrictedBlock?:
+          | T
+          | {
+              title?: T;
               id?: T;
               blockName?: T;
             };
@@ -1652,8 +1768,34 @@ export interface BlocksFieldAccessSelect<T extends boolean = true> {
             };
         tabReadOnlyBlockRefs?: T | {};
       };
+  blockTypeRows?:
+    | T
+    | {
+        lockedValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+        openValueBlock?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  arrayRowsWithBlockType?:
+    | T
+    | {
+        blockType?: T;
+        value?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1821,6 +1963,23 @@ export interface AuthCollectionSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "owned-documents_select".
+ */
+export interface OwnedDocumentsSelect<T extends boolean = true> {
+  owner?: T;
+  ownerNotes?: T;
+  details?:
+    | T
+    | {
+        ownerNotes?: T;
+      };
+  content?: T;
+  metadata?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

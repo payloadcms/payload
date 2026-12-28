@@ -209,6 +209,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
    * `undefined` on 'create' operation
    */
   originalDoc?: T
+  /** Whether access control is being overridden for this operation */
+  overrideAccess?: boolean
   req: PayloadRequest
 }) => any
 

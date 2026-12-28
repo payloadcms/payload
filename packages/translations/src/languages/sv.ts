@@ -604,6 +604,8 @@ export const svTranslations: DefaultTranslationsObject = {
     draft: 'Utkast',
     draftHasPublishedVersion: 'Utkast (har publicerad version)',
     draftSavedSuccessfully: 'Utkastet sparades',
+    duplicateScheduledEvent:
+      'Den här händelsen är redan schemalagd för den här tiden. Välj en annan tid eller ta bort den befintliga händelsen.',
     lastSavedAgo: 'Senast sparad för {{distance}} sedan',
     modifiedOnly: 'Endast ändringar',
     moreVersions: 'Fler versioner...',
@@ -630,6 +632,7 @@ export const svTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Återställ publicerad',
     revertUnsuccessful: 'Återställning misslyckades. Ingen tidigare publicerad version hittades.',
     saveDraft: 'Spara utkast',
+    scheduleAs: 'Schemalägg som',
     scheduledSuccessfully: 'Schemalagt',
     schedulePublish: 'Schemalägg publicering',
     selectLocales: 'Välj språk att visa',

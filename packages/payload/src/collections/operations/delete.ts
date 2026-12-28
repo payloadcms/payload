@@ -11,6 +11,7 @@ import type {
 } from '../config/types.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
+import { cloneWhere } from '../../database/cloneWhere.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
@@ -85,8 +86,10 @@ export const deleteOperation = async <
       select: incomingSelect,
       showHiddenFields,
       trash = false,
-      where,
+      where: incomingWhere,
     } = args
+
+    const where = cloneWhere(incomingWhere)
 
     if (!where) {
       throw new APIError("Missing 'where' query of documents to delete.", httpStatus.BAD_REQUEST)
@@ -102,13 +105,6 @@ export const deleteOperation = async <
       accessResult = await executeAccess({ req }, collectionConfig.access.delete)
     }
 
-    await validateQueryPaths({
-      collectionConfig,
-      overrideAccess: overrideAccess!,
-      req,
-      where,
-    })
-
     let fullWhere = combineQueries(where, accessResult!)
 
     // Exclude trashed documents when trash: false
@@ -119,6 +115,13 @@ export const deleteOperation = async <
     })
 
     sanitizeWhereQuery({ fields: collectionConfig.flattenedFields, payload, where: fullWhere })
+
+    await validateQueryPaths({
+      collectionConfig,
+      overrideAccess: overrideAccess!,
+      req,
+      where,
+    })
 
     const select = sanitizeSelect({
       fields: collectionConfig.flattenedFields,
@@ -140,7 +143,7 @@ export const deleteOperation = async <
 
     const errors: BulkOperationResult<TSlug, TSelect>['errors'] = []
 
-    const promises = docs.map(async (doc) => {
+    const deleteDocument = async ({ doc }: { doc: (typeof docs)[number] }) => {
       let result
 
       const { id } = doc
@@ -311,18 +314,17 @@ export const deleteOperation = async <
         })
       }
       return null
-    })
+    }
 
-    // Process sequentially when using single transaction mode to avoid shared state issues
-    // Process in parallel when using one transaction for better performance
     let awaitedDocs
     if (req.payload.db.bulkOperationsSingleTransaction) {
+      // Each delete must finish using req.transactionID before the next one starts.
       awaitedDocs = []
-      for (const promise of promises) {
-        awaitedDocs.push(await promise)
+      for (const doc of docs) {
+        awaitedDocs.push(await deleteDocument({ doc }))
       }
     } else {
-      awaitedDocs = await Promise.all(promises)
+      awaitedDocs = await Promise.all(docs.map((doc) => deleteDocument({ doc })))
     }
 
     // /////////////////////////////////////

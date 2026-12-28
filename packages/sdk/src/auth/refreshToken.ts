@@ -3,6 +3,8 @@ import type { AuthCollectionSlug, PayloadTypesShape } from 'payload'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromAuthSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type RefreshOptions<T extends PayloadTypesShape, TSlug extends AuthCollectionSlug<T>> = {
   collection: TSlug
 }
@@ -26,7 +28,7 @@ export async function refreshToken<
   const response = await sdk.request({
     init,
     method: 'POST',
-    path: `/${options.collection}/refresh-token`,
+    path: `/${encodePathSegment({ segment: options.collection })}/refresh-token`,
   })
 
   return response.json()

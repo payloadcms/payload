@@ -1092,9 +1092,10 @@ export const sdk = new PayloadSDK({
     }
     const request = new Request(url, init)
 
+    // Next.js passes catch-all route segments decoded, so decode the SDK's encoded segments
     const params = {
       params: Promise.resolve({
-        slug: slugs.split('/'),
+        slug: slugs.split('/').map((segment) => decodeURIComponent(segment)),
       }),
     }
 

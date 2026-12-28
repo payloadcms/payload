@@ -614,6 +614,8 @@ export const nlTranslations: DefaultTranslationsObject = {
     draft: 'Concept',
     draftHasPublishedVersion: 'Concept (heeft gepubliceerde versie)',
     draftSavedSuccessfully: 'Concept succesvol bewaard.',
+    duplicateScheduledEvent:
+      'Deze gebeurtenis is al gepland voor dit tijdstip. Kies een ander tijdstip of verwijder de bestaande gebeurtenis.',
     lastSavedAgo: 'Laatst opgeslagen {{distance}} geleden',
     modifiedOnly: 'Alleen gewijzigd',
     moreVersions: 'Meer versies...',
@@ -640,6 +642,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Terugdraaien naar gepubliceerde versie',
     revertUnsuccessful: 'Herstel mislukt. Geen eerder gepubliceerde versie gevonden.',
     saveDraft: 'Bewaar concept',
+    scheduleAs: 'Plannen als',
     scheduledSuccessfully: 'Succesvol gepland.',
     schedulePublish: 'Publicatie plannen',
     selectLocales: 'Selecteer talen om weer te geven',

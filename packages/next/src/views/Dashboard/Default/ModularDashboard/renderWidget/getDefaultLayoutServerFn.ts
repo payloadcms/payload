@@ -24,10 +24,6 @@ export const getDefaultLayoutHandler: ServerFunction<
   GetDefaultLayoutServerFnArgs,
   Promise<GetDefaultLayoutServerFnReturnType>
 > = async ({ cookies, locale, permissions, req, user }) => {
-  if (!req.user) {
-    throw new Error('Unauthorized')
-  }
-
   const { defaultLayout = [], widgets = [] } = req.payload.config.admin.dashboard || {}
   const { importMap } = req.payload
 

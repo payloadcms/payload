@@ -600,6 +600,8 @@ export const isTranslations: DefaultTranslationsObject = {
     draft: 'Drög',
     draftHasPublishedVersion: 'Drög (hafa birt útgáfu)',
     draftSavedSuccessfully: 'Drög vistuð með góðum árangri.',
+    duplicateScheduledEvent:
+      'Þessi viðburður er þegar áætlaður á þessum tíma. Veldu annan tíma eða eyddu núverandi viðburði.',
     lastSavedAgo: 'Síðast vistað {{distance}} síðan',
     modifiedOnly: 'Aðeins breytt',
     moreVersions: 'Fleiri útgáfur...',
@@ -626,6 +628,7 @@ export const isTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Snúa til baka í útgefið',
     revertUnsuccessful: 'Endurheimt ekki hægt. Engin fyrri útgáfu fannst.',
     saveDraft: 'Vista drög',
+    scheduleAs: 'Tímasetja sem',
     scheduledSuccessfully: 'Áætlað.',
     schedulePublish: 'Áætla útgáfu',
     selectLocales: 'Veldu staðfærslur til að birta',

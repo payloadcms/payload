@@ -603,6 +603,8 @@ export const daTranslations: DefaultTranslationsObject = {
     draft: 'Kladde',
     draftHasPublishedVersion: 'Udkast (har offentliggjort version)',
     draftSavedSuccessfully: 'Kladde gemt.',
+    duplicateScheduledEvent:
+      'Denne begivenhed er allerede planlagt til dette tidspunkt. Vælg et andet tidspunkt, eller slet den eksisterende begivenhed.',
     lastSavedAgo: 'Sidst gemt {{distance}}',
     modifiedOnly: 'Kun ændret',
     moreVersions: 'Flere versioner...',
@@ -629,6 +631,7 @@ export const daTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Tilbagerul til offentliggjort',
     revertUnsuccessful: 'Gendan mislykkedes. Ingen tidligere offentliggjort version fundet.',
     saveDraft: 'Gem kladde',
+    scheduleAs: 'Planlæg som',
     scheduledSuccessfully: 'Planlagt med succes.',
     schedulePublish: 'Planlæg offentliggørelse',
     selectLocales: 'Vælg lokaliteter, der skal vises',

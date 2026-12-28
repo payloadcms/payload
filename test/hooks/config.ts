@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'path'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
-import type { SanitizedConfig } from 'payload'
+import type { Payload, SanitizedConfig } from 'payload'
 
 import { APIError } from 'payload'
 
@@ -28,6 +28,9 @@ import TransformHooks from './collections/Transform/index.js'
 import Users, { seedHooksUsers } from './collections/Users/index.js'
 import { ValueCollection } from './collections/Value/index.js'
 import { DataHooksGlobal } from './globals/Data/index.js'
+
+export const afterInitPayloads: Payload[] = []
+export const afterHotReloadPayloads: Payload[] = []
 
 export const HooksConfig: Promise<SanitizedConfig> = buildConfigWithDefaults({
   admin: {
@@ -67,6 +70,16 @@ export const HooksConfig: Promise<SanitizedConfig> = buildConfigWithDefaults({
   ],
   hooks: {
     afterError: [() => console.log('Running afterError hook')],
+    afterHotReload: [
+      ({ payload }) => {
+        afterHotReloadPayloads.push(payload)
+      },
+    ],
+    afterInit: [
+      ({ payload }) => {
+        afterInitPayloads.push(payload)
+      },
+    ],
   },
   onInit: async (payload) => {
     await seedHooksUsers(payload)

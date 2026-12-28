@@ -644,8 +644,7 @@ describe('Relationships', () => {
           expect(query2.totalDocs).toStrictEqual(2)
         })
 
-        // all operator is not supported in Postgres yet for any fields
-        mongoIt('should query using "all" by hasMany relationship field', async () => {
+        it('should query using "all" by hasMany relationship field', async () => {
           const movie1 = await payload.create({
             collection: 'movies',
             data: {},
@@ -681,8 +680,178 @@ describe('Relationships', () => {
             },
           })
 
-          // eslint-disable-next-line vitest/no-standalone-expect
           expect(query1.totalDocs).toStrictEqual(1)
+        })
+
+        it('should query using "all" on and through a hasMany relationship like MongoDB', async () => {
+          const movie1 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+          const movie2 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+
+          const [directorWithFirst, directorWithSecond, directorWithBoth] = await Promise.all(
+            [[movie1.id], [movie2.id], [movie1.id, movie2.id]].map((movies) =>
+              payload.create({
+                collection: 'directors',
+                data: { movies },
+              }),
+            ),
+          )
+
+          // Holds both movies only across two related directors
+          await payload.create({
+            collection: 'directors',
+            data: { directors: [directorWithFirst.id, directorWithSecond.id] },
+          })
+          const heldByOneDirector = await payload.create({
+            collection: 'directors',
+            data: { directors: [directorWithBoth.id] },
+          })
+
+          const findIDs = async (path: string) => {
+            const { docs } = await payload.find({
+              collection: 'directors',
+              depth: 0,
+              where: { [path]: { all: [movie1.id, movie2.id] } },
+            })
+
+            return docs.map(({ id }) => id)
+          }
+
+          expect(await findIDs('movies')).toEqual([directorWithBoth.id])
+          // One related director must hold every movie, as MongoDB runs `$all` inside the
+          // related collection.
+          expect(await findIDs('directors.movies')).toEqual([heldByOneDirector.id])
+        })
+
+        it('should query using "all" through a hasOne relationship', async () => {
+          const movieA = await payload.create({
+            collection: 'movies',
+            data: { name: 'All A' },
+          })
+          const movieB = await payload.create({
+            collection: 'movies',
+            data: { name: 'All B' },
+          })
+
+          const directorOfA = await payload.create({
+            collection: 'directors',
+            data: { movie: movieA.id },
+          })
+          await payload.create({
+            collection: 'directors',
+            data: { movie: movieB.id },
+          })
+
+          const single = await payload.find({
+            collection: 'directors',
+            depth: 0,
+            where: {
+              'movie.name': {
+                all: ['All A'],
+              },
+            },
+          })
+
+          const multiple = await payload.find({
+            collection: 'directors',
+            depth: 0,
+            where: {
+              'movie.name': {
+                all: ['All A', 'All B'],
+              },
+            },
+          })
+
+          expect(single.docs.map(({ id }) => id)).toEqual([directorOfA.id])
+          expect(multiple.docs).toHaveLength(0)
+        })
+
+        it('should read related documents in the path locale with all like with equals', async () => {
+          const director = await payload.create({
+            collection: 'directors',
+            data: { localized: 'All English' },
+            locale: 'en',
+          })
+
+          await payload.update({
+            id: director.id,
+            collection: 'directors',
+            data: { localized: 'All Deutsch' },
+            locale: 'de',
+          })
+
+          await payload.create({
+            collection: 'blocks',
+            data: {
+              blocks: [{ blockType: 'some', directors: [director.id] }],
+            },
+            locale: 'de',
+          })
+
+          // The relationship is read in `de`, and so is the related document.
+          const findIDs = async (operator: 'all' | 'equals') => {
+            const { docs } = await payload.find({
+              collection: 'blocks',
+              depth: 0,
+              locale: 'en',
+              where: {
+                'blocks.directors.de.localized':
+                  operator === 'all' ? { all: ['All Deutsch'] } : { equals: 'All Deutsch' },
+              },
+            })
+
+            return docs.map(({ id }) => id).sort()
+          }
+
+          expect(await findIDs('all')).toEqual(await findIDs('equals'))
+        })
+
+        it('should query using "all" through a relationship in blocks', async () => {
+          const movie1 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+          const movie2 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+
+          const [directorWithFirst, directorWithSecond, directorWithBoth] = await Promise.all(
+            [[movie1.id], [movie2.id], [movie1.id, movie2.id]].map((movies) =>
+              payload.create({
+                collection: 'directors',
+                data: { movies },
+              }),
+            ),
+          )
+
+          const createBlocksDoc = (directors: (number | string)[]) =>
+            payload.create({
+              collection: 'blocks',
+              data: {
+                blocks: [{ blockType: 'some', directors }],
+              },
+            })
+
+          await createBlocksDoc([directorWithFirst.id, directorWithSecond.id])
+          const heldByOneDirector = await createBlocksDoc([directorWithBoth.id])
+
+          const { docs } = await payload.find({
+            collection: 'blocks',
+            depth: 0,
+            where: {
+              'blocks.directors.movies': {
+                all: [movie1.id, movie2.id],
+              },
+            },
+          })
+
+          expect(docs.map(({ id }) => id)).toEqual([heldByOneDirector.id])
         })
 
         it('should query using "in" by hasMany relationship field', async () => {
@@ -1706,6 +1875,187 @@ describe('Relationships', () => {
         expect(result.blocks[0]?.directors[1].id).toBe(director2.id)
       })
     })
+
+    describe('With array rows that hold hasMany fields', () => {
+      let directors: Director[]
+
+      beforeEach(async () => {
+        directors = await Promise.all(
+          ['a', 'b', 'c'].map((name) =>
+            payload.create({ collection: 'directors', data: { name } }),
+          ),
+        )
+      })
+
+      it('should not let a row appended at a removed row index inherit its relationships', async () => {
+        const movie = await payload.create({
+          collection: 'movies',
+          data: {
+            array: directors.map((director) => ({ director: [director.id] })),
+          },
+        })
+
+        // Remove the middle row, leaving index 2 unoccupied
+        await payload.update({
+          id: movie.id,
+          collection: 'movies',
+          data: {
+            array: [{ director: [directors[0].id] }, { director: [directors[2].id] }],
+          },
+        })
+
+        const result = await payload.update({
+          id: movie.id,
+          collection: 'movies',
+          data: {
+            array: [{ director: [directors[0].id] }, { director: [directors[2].id] }, {}],
+          },
+          depth: 0,
+        })
+
+        // Mongo omits the key entirely for a row that was never given a value, Postgres returns []
+        expect(result.array[2].director ?? []).toStrictEqual([])
+      })
+
+      it('should not let a row appended at a removed row index inherit its hasMany texts', async () => {
+        const movie = await payload.create({
+          collection: 'movies',
+          data: {
+            array: [{ tags: ['a'] }, { tags: ['b'] }, { tags: ['c'] }],
+          },
+        })
+
+        await payload.update({
+          id: movie.id,
+          collection: 'movies',
+          data: {
+            array: [{ tags: ['a'] }, { tags: ['c'] }],
+          },
+        })
+
+        const result = await payload.update({
+          id: movie.id,
+          collection: 'movies',
+          data: {
+            array: [{ tags: ['a'] }, { tags: ['c'] }, {}],
+          },
+        })
+
+        expect(result.array[2].tags ?? []).toStrictEqual([])
+      })
+
+      it('should keep relationships of surviving rows when a row is removed', async () => {
+        const movie = await payload.create({
+          collection: 'movies',
+          data: {
+            array: directors.map((director) => ({ director: [director.id] })),
+          },
+        })
+
+        const result = await payload.update({
+          id: movie.id,
+          collection: 'movies',
+          data: {
+            array: [{ director: [directors[0].id] }, { director: [directors[2].id] }],
+          },
+          depth: 0,
+        })
+
+        expect(result.array).toHaveLength(2)
+        expect(result.array[0].director).toStrictEqual([directors[0].id])
+        expect(result.array[1].director).toStrictEqual([directors[2].id])
+      })
+    })
+    describe('With blocks that hold hasMany fields', () => {
+      let directors: Director[]
+
+      beforeEach(async () => {
+        directors = await Promise.all(
+          ['a', 'b'].map((name) => payload.create({ collection: 'directors', data: { name } })),
+        )
+      })
+
+      const twoBlocks = () =>
+        directors.map((director) => ({ blockType: 'some' as const, directors: [director.id] }))
+
+      it('should not let a block appended at a removed block index inherit its relationships', async () => {
+        const doc = await payload.create({
+          collection: 'blocks',
+          data: { blocks: twoBlocks() },
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: 'blocks',
+          data: { blocks: [{ blockType: 'some', directors: [directors[0].id] }] },
+        })
+
+        const result = await payload.update({
+          id: doc.id,
+          collection: 'blocks',
+          data: {
+            blocks: [{ blockType: 'some', directors: [directors[0].id] }, { blockType: 'some' }],
+          },
+          depth: 0,
+        })
+
+        expect(result.blocks[0]?.directors).toStrictEqual([directors[0].id])
+        expect(result.blocks[1]?.directors ?? []).toStrictEqual([])
+      })
+
+      it('should not let blocks added after emptying the list inherit relationships', async () => {
+        const doc = await payload.create({
+          collection: 'blocks',
+          data: { blocks: twoBlocks() },
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: 'blocks',
+          data: { blocks: [] },
+        })
+
+        const result = await payload.update({
+          id: doc.id,
+          collection: 'blocks',
+          data: { blocks: [{ blockType: 'some' }, { blockType: 'some' }] },
+          depth: 0,
+        })
+
+        expect(result.blocks.map((block) => block.directors ?? [])).toStrictEqual([[], []])
+      })
+
+      it('should clear removed block relationships when writing through db.updateOne', async () => {
+        const doc = await payload.create({
+          collection: 'blocks',
+          data: { blocks: twoBlocks() },
+        })
+
+        // The raw, locale-keyed document can be written straight back through the adapter, the
+        // same write `payload.update` reaches after hooks and validation.
+        const rawDoc = await payload.db.findOne({
+          collection: 'blocks',
+          where: { id: { equals: doc.id } },
+        })
+
+        await payload.db.updateOne({
+          id: doc.id,
+          collection: 'blocks',
+          data: { blocks: [rawDoc.blocks[0]] },
+        })
+
+        const result = await payload.update({
+          id: doc.id,
+          collection: 'blocks',
+          data: {
+            blocks: [{ blockType: 'some', directors: [directors[0].id] }, { blockType: 'some' }],
+          },
+          depth: 0,
+        })
+
+        expect(result.blocks[1]?.directors ?? []).toStrictEqual([])
+      })
+    })
   })
 
   describe('Polymorphic Relationships', () => {
@@ -1772,8 +2122,7 @@ describe('Relationships', () => {
       expect(queryTwo.docs).toHaveLength(1)
     })
 
-    // all operator is not supported in Postgres yet for any fields
-    mongoIt('should allow REST all querying on polymorphic relationships', async () => {
+    it('should allow REST all querying on polymorphic relationships', async () => {
       const movie = await payload.create({
         collection: 'movies',
         data: {
@@ -1802,8 +2151,36 @@ describe('Relationships', () => {
         })
         .then((res) => res.json())
 
-      // eslint-disable-next-line vitest/no-standalone-expect
       expect(queryOne.docs).toHaveLength(1)
+    })
+
+    it('should match nothing when an all value on a polymorphic relationship is not an ID', async () => {
+      const movie = await payload.create({
+        collection: 'movies',
+        data: {
+          name: 'Pulp Fiction 3',
+        },
+      })
+      await payload.create({
+        collection: polymorphicRelationshipsSlug,
+        data: {
+          polymorphic: {
+            relationTo: 'movies',
+            value: movie.id,
+          },
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: polymorphicRelationshipsSlug,
+        where: {
+          'polymorphic.value': {
+            all: [movie.id, 'not-an-id'],
+          },
+        },
+      })
+
+      expect(docs).toHaveLength(0)
     })
 
     it('should allow querying on polymorphic relationships with an object syntax', async () => {

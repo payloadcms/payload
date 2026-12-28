@@ -1,9 +1,9 @@
-import type { FilterQuery } from 'mongoose'
+import type { QueryFilter } from 'mongoose'
 import type { FlattenedField, Operator, PathToQuery, Payload } from 'payload'
 
 import { Types } from 'mongoose'
 import { APIError, escapeRegExp, getFieldByPath, getLocalizedPaths } from 'payload'
-import { isNestedRelationshipQuery, validOperatorSet } from 'payload/shared'
+import { getDateOnlyComparison, isNestedRelationshipQuery, validOperatorSet } from 'payload/shared'
 
 import type { MongooseAdapter } from '../index.js'
 import type { OperatorMapKey } from './operatorMap.js'
@@ -259,6 +259,30 @@ export async function buildSearchParam({
     throw new APIError(`Invalid value for "${operator}" on path "${path}": expected a string.`, 400)
   }
 
+  const dateOnlyComparison =
+    paths.length === 1
+      ? getDateOnlyComparison({
+          config: payload.config,
+          field,
+          operator,
+          value: val,
+        })
+      : undefined
+
+  if (dateOnlyComparison && path) {
+    const range = Object.fromEntries(
+      dateOnlyComparison.constraints.map((constraint) => [
+        operatorMap[constraint.operator],
+        constraint.value,
+      ]),
+    )
+
+    return {
+      path,
+      value: dateOnlyComparison.isNegated ? { $not: range } : range,
+    }
+  }
+
   if (path) {
     const sanitizedQueryValue = sanitizeQueryValue({
       field,
@@ -404,7 +428,7 @@ export async function buildSearchParam({
           continue
         }
 
-        const subQuery = relationshipQuery.value as FilterQuery<any>
+        const subQuery = relationshipQuery.value as QueryFilter<any>
         const result = await SubModel.find(subQuery, subQueryOptions)
 
         const $in = result.map((doc) => doc._id)

@@ -602,6 +602,8 @@ export const csTranslations: DefaultTranslationsObject = {
     draft: 'Koncept',
     draftHasPublishedVersion: 'Koncept (má publikovanou verzi)',
     draftSavedSuccessfully: 'Koncept úspěšně uložen.',
+    duplicateScheduledEvent:
+      'Tato událost je již naplánována na tento čas. Vyberte jiný čas nebo odstraňte stávající událost.',
     lastSavedAgo: 'Naposledy uloženo před {{distance}}',
     modifiedOnly: 'Pouze upraveno',
     moreVersions: 'Více verzí...',
@@ -628,6 +630,7 @@ export const csTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrátit se k publikovanému',
     revertUnsuccessful: 'Vrácení neúspěšné. Nebyla nalezena žádná dříve publikovaná verze.',
     saveDraft: 'Uložit koncept',
+    scheduleAs: 'Naplánovat jako',
     scheduledSuccessfully: 'Úspěšně naplánováno.',
     schedulePublish: 'Naplánovat publikaci',
     selectLocales: 'Vyberte místní verze pro zobrazení',

@@ -605,6 +605,8 @@ export const lvTranslations: DefaultTranslationsObject = {
     draft: 'Melnraksts',
     draftHasPublishedVersion: 'Projekts (ir publicēta versija)',
     draftSavedSuccessfully: 'Melnraksts veiksmīgi saglabāts.',
+    duplicateScheduledEvent:
+      'Šis notikums jau ir ieplānots šajā laikā. Izvēlieties citu laiku vai dzēsiet esošo notikumu.',
     lastSavedAgo: 'Pēdējo reizi saglabāts pirms {{distance}}',
     modifiedOnly: 'Tikai modificētie',
     moreVersions: 'Vairāk versijas...',
@@ -631,6 +633,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Atgriezt uz publicēto',
     revertUnsuccessful: 'Atcelšana neveiksmīga. Neatradās iepriekš publicēta versija.',
     saveDraft: 'Saglabāt melnrakstu',
+    scheduleAs: 'Ieplānot kā',
     scheduledSuccessfully: 'Veiksmīgi ieplānots.',
     schedulePublish: 'Ieplānot publicēšanu',
     selectLocales: 'Izvēlēties lokalizācijas, ko rādīt',

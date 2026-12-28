@@ -10,6 +10,13 @@ import { describe, expect, it } from 'vitest'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+// Raw Drizzle selects can hit a replica before it has replayed the writes in these tests.
+const primaryDb = ({ payload }: { payload: BasePayload }): PostgresDB => {
+  const adapter = payload.db as PostgresAdapter
+
+  return adapter.primaryDrizzle ?? adapter.drizzle
+}
+
 const describePostgres = process.env.PAYLOAD_DATABASE?.startsWith('postgres')
   ? describe
   : describe.skip
@@ -110,7 +117,7 @@ describePostgres('postgres vector custom column', () => {
 
     const similarity = sql<number>`1 - (${cosineDistance(payload.db.tables.posts.embedding, catEmbedding)})`
 
-    const db = payload.db.drizzle as PostgresDB
+    const db = primaryDb({ payload })
 
     const res = await db
       .select()
@@ -230,7 +237,7 @@ describePostgres('postgres vector custom column', () => {
 
     const distance = sql<number>`(${l2Distance(payload.db.tables.posts.embedding, catEmbedding)})`
 
-    const db = payload.db.drizzle as PostgresDB
+    const db = primaryDb({ payload })
 
     const res = await db
       .select()
@@ -340,7 +347,7 @@ describePostgres('postgres vector custom column', () => {
 
     const similarity = sql<number>`1 - (${jaccardDistance(payload.db.tables.posts.embedding, catEmbedding)})`
 
-    const db = payload.db.drizzle as PostgresDB
+    const db = primaryDb({ payload })
 
     const res = await db
       .select()

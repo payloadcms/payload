@@ -603,6 +603,8 @@ export const jaTranslations: DefaultTranslationsObject = {
     draft: 'ドラフト',
     draftHasPublishedVersion: 'ドラフト（公開版が存在する）',
     draftSavedSuccessfully: '下書きは正常に保存されました。',
+    duplicateScheduledEvent:
+      'このイベントはすでにこの日時に予定されています。別の日時を選択するか、既存のイベントを削除してください。',
     lastSavedAgo: '{{distance}}前に最後に保存されました',
     modifiedOnly: '変更済みのみ',
     moreVersions: 'さらに多くのバージョン...',
@@ -630,6 +632,7 @@ export const jaTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       '元に戻すことができませんでした。以前に公開されたバージョンが見つかりませんでした。',
     saveDraft: 'ドラフトを保存',
+    scheduleAs: '予約実行後のステータス',
     scheduledSuccessfully: '正常にスケジュールされました。',
     schedulePublish: 'スケジュール公開',
     selectLocales: '表示するロケールを選択',

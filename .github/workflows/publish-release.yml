@@ -48,7 +48,7 @@ jobs:
           NPM_CONFIG_PROVENANCE: true
 
   # Runs after publish so an SBOM failure never blocks npm. "Re-run failed jobs"
-  # retries only these jobs; release-ci (and its draft notes PATCH) does not run again.
+  # retries only these jobs; release-ci (and its GitHub release) does not run again.
   generate-sboms:
     name: generate-sboms
     needs: publish
@@ -95,7 +95,7 @@ jobs:
         with:
           name: sboms-${{ github.ref_name }}
           path: ${{ runner.temp }}/sboms
-      - name: Attach SBOMs to draft release
+      - name: Attach SBOMs to release
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
