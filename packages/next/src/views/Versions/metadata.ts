@@ -37,9 +37,9 @@ export const generateVersionsViewMetadata: GenerateEditViewMetadata = async ({
     metaToUse = {
       ...(config.admin.meta || {}),
       description: t('version:viewingVersions', {
-        documentTitle: data?.[useAsTitle],
-        entitySlug: collectionConfig.slug,
-      }),
+        documentTitle: titleFromData ?? '',
+        entityLabel,
+      }).trim(),
       title: `${t('version:versions')}${titleFromData ? ` - ${titleFromData}` : ''} - ${entityLabel}`,
       ...(collectionConfig?.admin.meta || {}),
       ...(collectionConfig?.admin?.components?.views?.edit?.versions?.meta || {}),
@@ -49,7 +49,7 @@ export const generateVersionsViewMetadata: GenerateEditViewMetadata = async ({
   if (globalConfig) {
     metaToUse = {
       ...(config.admin.meta || {}),
-      description: t('version:viewingVersionsGlobal', { entitySlug: globalConfig.slug }),
+      description: t('version:viewingVersionsGlobal', { entityLabel }),
       title: `${t('version:versions')} - ${entityLabel}`,
       ...((globalConfig?.admin.meta || {}) as MetaConfig),
       ...((globalConfig?.admin?.components?.views?.edit?.versions?.meta || {}) as MetaConfig),
