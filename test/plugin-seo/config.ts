@@ -6,7 +6,6 @@ import type {
   GenerateDescription,
   GenerateImage,
   GenerateTitle,
-  GenerateURL,
 } from '@payloadcms/plugin-seo/types'
 import type { Field } from 'payload'
 
@@ -32,6 +31,7 @@ const generateTitle: GenerateTitle<Page> = async ({ doc, req }) => {
       id: doc.id,
       collection: pagesSlug,
       disableErrors: true,
+      overrideAccess: true,
       trash: true,
     })
 
@@ -49,12 +49,7 @@ const generateImage: GenerateImage<Page> = () => {
   return 'generated-image'
 }
 
-const generateURL: GenerateURL<Page> = ({ doc, locale }) => {
-  return `https://yoursite.com/${locale ? locale + '/' : ''}${doc?.slug || ''}`
-}
-
 export default buildConfigWithDefaults({
-  suite: 'plugin-seo',
   config: {
     admin: {
       importMap: {
@@ -115,7 +110,6 @@ export default buildConfigWithDefaults({
         generateDescription,
         generateImage,
         generateTitle,
-        generateURL,
         globals: [siteSettingsSlug],
         tabbedUI: true,
         uploadsCollection: 'media',
@@ -132,6 +126,7 @@ export default buildConfigWithDefaults({
         email: devUser.email,
         password: devUser.password,
       },
+      overrideAccess: true,
     })
 
     await payload.create({
@@ -140,6 +135,7 @@ export default buildConfigWithDefaults({
         email: 'editor@example.com',
         password: 'test',
       },
+      overrideAccess: true,
     })
 
     await payload.create({
@@ -148,8 +144,10 @@ export default buildConfigWithDefaults({
         email: 'non-admin@example.com',
         password: 'test',
       },
+      overrideAccess: true,
     })
 
     await seed(payload)
   },
+  suite: 'plugin-seo',
 })

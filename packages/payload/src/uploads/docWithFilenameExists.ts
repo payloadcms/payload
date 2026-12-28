@@ -1,7 +1,10 @@
 import type { PayloadRequest, Where } from '../types/index.js'
 
+import { buildFilenameWhere } from './transformers/resolveUploadDocument.js'
+
 type Args = {
   collectionSlug: string
+  excludeDocumentID?: number | string
   filename: string
   matchAnyPrefix?: boolean
   path: string
@@ -11,6 +14,7 @@ type Args = {
 
 export const docWithFilenameExists = async ({
   collectionSlug,
+  excludeDocumentID,
   filename,
   matchAnyPrefix = false,
   prefix,
@@ -21,25 +25,22 @@ export const docWithFilenameExists = async ({
   const hasPrefixField = (collection?.fields ?? []).some(
     (field) => 'name' in field && field.name === 'prefix',
   )
-  const filenameCondition: Where = {
-    or: [
-      {
-        filename: {
-          equals: filename,
-        },
-      },
-      ...(upload && typeof upload === 'object' && upload.imageSizes
-        ? upload.imageSizes.map(({ name }) => ({
-            [`sizes.${name}.filename`]: { equals: filename },
-          }))
-        : []),
-    ],
+  const filenameCondition = buildFilenameWhere({
+    filename,
+    variants: upload && typeof upload === 'object' ? upload.variants : undefined,
+  })
+
+  const constraints: Where[] = [filenameCondition]
+
+  if (!matchAnyPrefix && typeof prefix === 'string' && hasPrefixField) {
+    constraints.push({ prefix: { equals: prefix } })
   }
 
-  const where: Where =
-    !matchAnyPrefix && typeof prefix === 'string' && hasPrefixField
-      ? { and: [filenameCondition, { prefix: { equals: prefix } }] }
-      : filenameCondition
+  if (excludeDocumentID !== undefined) {
+    constraints.push({ id: { not_equals: excludeDocumentID } })
+  }
+
+  const where: Where = constraints.length > 1 ? { and: constraints } : filenameCondition
 
   const doc = await req.payload.db.findOne({
     collection: collectionSlug,

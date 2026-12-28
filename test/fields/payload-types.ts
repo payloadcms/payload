@@ -64,22 +64,99 @@ export type SupportedTimezones =
   | 'UTC';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_FD47D92F".
+ * via the `definition` "UploadTransforms".
  */
-export type LexicalNodes_FD47D92F =
+export type UploadTransforms = {
+  /**
+   * Time range on the original, in milliseconds. Start inclusive, end exclusive.
+   */
+  clip?: {
+    endMs: number;
+    startMs: number;
+  };
+  /**
+   * Rectangle in original-file pixels, applied before resize and encoding.
+   */
+  crop?: {
+    height: number;
+    width: number;
+    x: number;
+    y: number;
+  };
+  /**
+   * Encoding settings for the output format. Does not select the format.
+   */
+  encoding?: {
+    [k: string]: unknown;
+  };
+  /**
+   * Mirror the image on one or both axes.
+   */
+  flip?: {
+    horizontal?: boolean;
+    vertical?: boolean;
+  };
+  /**
+   * Preferred point as percentages of the original, from 0 to 100.
+   */
+  focalPoint?: {
+    x: number;
+    y: number;
+  };
+  /**
+   * Keep or remove metadata embedded in the output file.
+   */
+  metadataPolicy?: {
+    mode: 'preserve' | 'strip';
+  };
+  /**
+   * One-based, inclusive page range on the original document.
+   */
+  pageRange?: {
+    endPage: number;
+    startPage: number;
+  };
+  /**
+   * Video frame to use as the poster, in milliseconds on the original.
+   */
+  posterFrame?: {
+    timestampMs: number;
+  };
+  /**
+   * Target size for visual media.
+   */
+  resize?: {
+    fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
+    height?: number;
+    width?: number;
+    withoutEnlargement?: boolean;
+  };
+  /**
+   * Clockwise rotation in degrees.
+   */
+  rotate?: {
+    angle: number;
+  };
+  [k: string]: unknown;
+} | null;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_E2336CF4".
+ */
+export type LexicalNodes_E2336CF4 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_FD47D92F>
+  | SerializedParagraphNode<LexicalNodes_E2336CF4>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_FD47D92F>
+  | SerializedHeadingNode<LexicalNodes_E2336CF4>
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalNodes_FD47D92F>
-  | SerializedListNode<LexicalNodes_FD47D92F>
-  | SerializedListItemNode<LexicalNodes_FD47D92F>
-  | SerializedAutoLinkNode<LexicalNodes_FD47D92F, LexicalLinkFields_0A7E9EC0>
-  | SerializedLinkNode<LexicalNodes_FD47D92F, LexicalLinkFields_0A7E9EC0>
+  | SerializedQuoteNode<LexicalNodes_E2336CF4>
+  | SerializedListNode<LexicalNodes_E2336CF4>
+  | SerializedListItemNode<LexicalNodes_E2336CF4>
+  | SerializedAutoLinkNode<LexicalNodes_E2336CF4, LexicalLinkFields_55CDBFD1>
+  | SerializedLinkNode<LexicalNodes_E2336CF4, LexicalLinkFields_55CDBFD1>
   | SerializedRelationshipNode<
       | 'users'
       | 'select-versions-fields'
@@ -108,6 +185,10 @@ export type LexicalNodes_FD47D92F =
       | 'slug-fields'
       | 'slug-field-access'
       | 'slug-autosave'
+      | 'slug-localized-required'
+      | 'slug-localized-required-siblings'
+      | 'slug-localized-required-nested-group'
+      | 'slug-localized-required-nested-tab'
       | 'tabs-fields-2'
       | 'tabs-fields'
       | 'text-fields'
@@ -124,17 +205,17 @@ export type LexicalNodes_FD47D92F =
     >;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_DA189A21".
+ * via the `definition` "LexicalNodes_0691B1E3".
  */
-export type LexicalNodes_DA189A21 =
+export type LexicalNodes_0691B1E3 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_DA189A21>
+  | SerializedParagraphNode<LexicalNodes_0691B1E3>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'uploads'>
   | SerializedUploadNode<'uploads2'>
-  | SerializedQuoteNode<LexicalNodes_DA189A21>
+  | SerializedQuoteNode<LexicalNodes_0691B1E3>
   | SerializedRelationshipNode<
       | 'users'
       | 'select-versions-fields'
@@ -163,6 +244,10 @@ export type LexicalNodes_DA189A21 =
       | 'slug-fields'
       | 'slug-field-access'
       | 'slug-autosave'
+      | 'slug-localized-required'
+      | 'slug-localized-required-siblings'
+      | 'slug-localized-required-nested-group'
+      | 'slug-localized-required-nested-tab'
       | 'tabs-fields-2'
       | 'tabs-fields'
       | 'text-fields'
@@ -177,11 +262,23 @@ export type LexicalNodes_DA189A21 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_DA189A21, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_DA189A21, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_DA189A21>
-  | SerializedListItemNode<LexicalNodes_DA189A21>
-  | SerializedHeadingNode<LexicalNodes_DA189A21>;
+  | SerializedAutoLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_0691B1E3, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_0691B1E3>
+  | SerializedListItemNode<LexicalNodes_0691B1E3>
+  | SerializedHeadingNode<LexicalNodes_0691B1E3>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_3DE324E4".
+ */
+export type LexicalNodes_3DE324E4 =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_3DE324E4>
+  | SerializedListNode<LexicalNodes_3DE324E4>
+  | SerializedListItemNode<LexicalNodes_3DE324E4>
+  | SerializedHeadingNode<LexicalNodes_3DE324E4, 'h2' | 'h3' | 'h4'>;
 
 export interface Config {
   auth: {
@@ -189,8 +286,10 @@ export interface Config {
   };
   blocks: {
     ConfigBlockTest: ConfigBlockTest;
+    conditionalReference: ConditionalReference;
     localizedTextReference: LocalizedTextReference;
     localizedTextReference2: LocalizedTextReference2;
+    sharedBlock: SharedBlock_DC815DED;
   };
   collections: {
     users: User;
@@ -220,6 +319,10 @@ export interface Config {
     'slug-fields': SlugField;
     'slug-field-access': SlugFieldAccess;
     'slug-autosave': SlugAutosave;
+    'slug-localized-required': SlugLocalizedRequired;
+    'slug-localized-required-siblings': SlugLocalizedRequiredSibling;
+    'slug-localized-required-nested-group': SlugLocalizedRequiredNestedGroup;
+    'slug-localized-required-nested-tab': SlugLocalizedRequiredNestedTab;
     'tabs-fields-2': TabsFields2;
     'tabs-fields': TabsField;
     'text-fields': TextField;
@@ -236,6 +339,7 @@ export interface Config {
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
+    'payload-llm-instructions': PayloadLlmInstruction;
   };
   collectionsJoins: {};
   collectionsSelect: {
@@ -266,6 +370,10 @@ export interface Config {
     'slug-fields': SlugFieldsSelect<false> | SlugFieldsSelect<true>;
     'slug-field-access': SlugFieldAccessSelect<false> | SlugFieldAccessSelect<true>;
     'slug-autosave': SlugAutosaveSelect<false> | SlugAutosaveSelect<true>;
+    'slug-localized-required': SlugLocalizedRequiredSelect<false> | SlugLocalizedRequiredSelect<true>;
+    'slug-localized-required-siblings': SlugLocalizedRequiredSiblingsSelect<false> | SlugLocalizedRequiredSiblingsSelect<true>;
+    'slug-localized-required-nested-group': SlugLocalizedRequiredNestedGroupSelect<false> | SlugLocalizedRequiredNestedGroupSelect<true>;
+    'slug-localized-required-nested-tab': SlugLocalizedRequiredNestedTabSelect<false> | SlugLocalizedRequiredNestedTabSelect<true>;
     'tabs-fields-2': TabsFields2Select<false> | TabsFields2Select<true>;
     'tabs-fields': TabsFieldsSelect<false> | TabsFieldsSelect<true>;
     'text-fields': TextFieldsSelect<false> | TextFieldsSelect<true>;
@@ -282,6 +390,7 @@ export interface Config {
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
+    'payload-llm-instructions': PayloadLlmInstructionsSelect<false> | PayloadLlmInstructionsSelect<true>;
   };
   db: {
     defaultIDType: string;
@@ -291,9 +400,11 @@ export interface Config {
   globalsSelect: {};
   locale: 'en' | 'es';
   widgets: {
+    welcome: WelcomeWidget;
     collections: CollectionsWidget;
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
+    'upload-dropzone': UploadDropzoneWidget;
   };
   user: User;
   jobs: {
@@ -331,6 +442,26 @@ export interface ConfigBlockTest {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ConditionalReference".
+ */
+export interface ConditionalReference {
+  testBlocks?: TestBlock[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'conditionalReference';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TestBlock".
+ */
+export interface TestBlock {
+  testField?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'testBlock';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LocalizedTextReference".
  */
 export interface LocalizedTextReference {
@@ -350,12 +481,32 @@ export interface LocalizedTextReference2 {
   blockType: 'localizedTextReference2';
 }
 /**
+ * Multiple blocks resolve to the `SharedBlock` interface with different fields, so a content hash is appended to keep the generated types stable and unambiguous. Set a unique `interfaceName` on the block to choose the name yourself. See https://payloadcms.com/docs/typescript/generating-types#block-interface-name-collisions
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SharedBlock_DC815DED".
+ */
+export interface SharedBlock_DC815DED {
+  globalText?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sharedBlock';
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: string;
   canViewConditionalField?: boolean | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -363,6 +514,7 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -370,6 +522,13 @@ export interface User {
         id: string;
         createdAt?: string | null;
         expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -381,6 +540,15 @@ export interface User {
  */
 export interface SelectVersionsField {
   id: string;
+  customJSON?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   hasMany?: ('a' | 'b' | 'c' | 'd')[] | null;
   array?:
     | {
@@ -389,6 +557,14 @@ export interface SelectVersionsField {
       }[]
     | null;
   blocks?: Block[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -414,7 +590,7 @@ export interface ArrayField {
     text: string;
     anotherText?: string | null;
     localizedText?: string | null;
-    richTextField?: LexicalRichText<LexicalNodes_FD47D92F> | null;
+    richTextField?: LexicalRichText<LexicalNodes_E2336CF4> | null;
     subArray?:
       | {
           text?: string | null;
@@ -511,6 +687,14 @@ export interface ArrayField {
         text?: string | null;
       }[]
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -559,6 +743,14 @@ export interface BlockField {
   blockWithLabels?: Text[] | null;
   deduplicatedBlocks?: ConfigBlockTest[] | null;
   deduplicatedBlocks2?: ConfigBlockTest[] | null;
+  sharedBlocks?: SharedBlock[] | null;
+  configuration?: ConditionalReference[] | null;
+  showConditionalFields?: boolean | null;
+  conditionalGroup?: {
+    conditionalConfiguration?: ConditionalReference[] | null;
+  };
+  showInlineBlocks?: boolean | null;
+  testBlocks?: TestBlock[] | null;
   localizedReferencesLocalizedBlock?: LocalizedTextReference[] | null;
   localizedReferences?: LocalizedTextReference2[] | null;
   /**
@@ -572,6 +764,14 @@ export interface BlockField {
   enabledBlocks?: string | null;
   blocksWithDynamicFilterOptions?: (BlockOne | BlockTwo | BlockThree)[] | null;
   blocksWithFilterOptions?: (BlockFour | BlockFive | BlockSix)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -581,7 +781,7 @@ export interface BlockField {
  */
 export interface ContentBlock {
   text: string;
-  richText?: LexicalRichText<LexicalNodes_DA189A21> | null;
+  richText?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
@@ -653,7 +853,7 @@ export interface TabsBlock {
  */
 export interface LocalizedContentBlock {
   text: string;
-  richText?: LexicalRichText<LexicalNodes_DA189A21> | null;
+  richText?: LexicalRichText<LexicalNodes_0691B1E3> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'localizedContent';
@@ -834,6 +1034,7 @@ export interface TextField {
   disabledTextField?: string | null;
   localizedText?: string | null;
   localizedRequiredText: string;
+  localizedCustomValidate?: string | null;
   /**
    * en description
    */
@@ -860,6 +1061,14 @@ export interface TextField {
       }[]
     | null;
   blocks?: BlockWithText[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -882,6 +1091,16 @@ export interface Text {
   id?: string | null;
   blockName?: string | null;
   blockType: 'text';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SharedBlock".
+ */
+export interface SharedBlock {
+  inlineText?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sharedBlock';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1002,6 +1221,14 @@ export interface CheckboxField {
   checkbox: boolean;
   checkboxNotRequired?: boolean | null;
   checkboxRequiresTrue?: boolean | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1017,6 +1244,14 @@ export interface CodeField {
   html?: string | null;
   css?: string | null;
   codeWithPadding?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1050,6 +1285,14 @@ export interface CollapsibleField {
         id?: string | null;
       }[]
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1069,7 +1312,7 @@ export interface ConditionalLogic {
   customFieldWithHOC?: string | null;
   customClientFieldWithCondition?: string | null;
   customServerFieldWithCondition?: string | null;
-  conditionalRichText?: LexicalRichText<LexicalNodes_FD47D92F> | null;
+  conditionalRichText?: LexicalRichText<LexicalNodes_E2336CF4> | null;
   userConditional?: string | null;
   parentGroup?: {
     enableParentGroupFields?: boolean | null;
@@ -1120,6 +1363,14 @@ export interface ConditionalLogic {
         id?: string | null;
       }[]
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1151,6 +1402,14 @@ export interface BlockWithRadioCondition {
  */
 export interface CustomId {
   id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1165,6 +1424,14 @@ export interface CustomIdNested {
   id: number;
   title: string;
   description?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1174,6 +1441,14 @@ export interface CustomIdNested {
  */
 export interface CustomTabId {
   id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1183,6 +1458,14 @@ export interface CustomTabId {
  */
 export interface CustomRowId {
   id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1238,6 +1521,14 @@ export interface DateField {
   dateWithTimezoneNoDefault_tz?: ('America/New_York' | 'Europe/London' | 'UTC') | null;
   dateWithTimezoneWithDisabledColumns?: string | null;
   dateWithTimezoneWithDisabledColumns_tz?: SupportedTimezones;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1279,6 +1570,14 @@ export interface DuplicateField {
     | null;
   disabledLocalizedText?: string | null;
   disabledHookText?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1314,6 +1613,14 @@ export interface EmailField {
   beforeAndAfterInput?: string | null;
   disableListColumnText?: string | null;
   disableListFilterText?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1325,6 +1632,14 @@ export interface RadioField {
   id: string;
   radio: 'one' | 'two' | 'three';
   radioWithJsxLabelOption?: ('one' | 'two' | 'three') | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1439,6 +1754,26 @@ export interface GroupField {
   deeplyNestedGroup?: {
     insideNestedUnnamedGroup?: string | null;
   };
+  /**
+   * Static group description
+   */
+  groupWithStaticDescription?: {
+    text?: string | null;
+  };
+  groupWithFunctionDescription?: {
+    text?: string | null;
+  };
+  groupWithEmptyDescription?: {
+    text?: string | null;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1474,6 +1809,14 @@ export interface RowField {
         id?: string | null;
       }[]
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1553,6 +1896,14 @@ export interface IndexedField {
         id?: string | null;
       }[]
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1594,6 +1945,14 @@ export interface JsonField {
     | number
     | boolean
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1622,6 +1981,14 @@ export interface NumberField {
       }[]
     | null;
   blocks?: BlockWithNumber[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1663,6 +2030,14 @@ export interface PointField {
      */
     point?: [number, number] | null;
   };
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1749,6 +2124,16 @@ export interface RelationshipField {
     relationTo: 'text-fields';
     value: string | TextField;
   } | null;
+  relationToCollapsible?: (string | null) | CollapsibleField;
+  relationToGroup?: (string | null) | GroupField;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1781,6 +2166,14 @@ export interface SelectField {
   selectWithFilteredOptions?: ('one' | 'two' | 'three') | null;
   disallowOption2?: boolean | null;
   selectAsyncFilterOptions?: ('one' | 'two' | 'three') | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1799,6 +2192,14 @@ export interface SlugField {
   readOnlySlug?: string | null;
   sourcelessSlug?: string | null;
   test?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1813,6 +2214,14 @@ export interface SlugFieldAccess {
   localizedTitle?: string | null;
   localizedSlug: string;
   sourcelessSlug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1826,9 +2235,103 @@ export interface SlugAutosave {
   slug: string;
   localizedTitle?: string | null;
   localizedSlug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required".
+ */
+export interface SlugLocalizedRequired {
+  id: string;
+  title: string;
+  slug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required-siblings".
+ */
+export interface SlugLocalizedRequiredSibling {
+  id: string;
+  title: string;
+  optionalTitle?: string | null;
+  body: string;
+  sharedSlug: string;
+  optionalSlug: string;
+  fallbackSlug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required-nested-group".
+ */
+export interface SlugLocalizedRequiredNestedGroup {
+  id: string;
+  title: string;
+  content: {
+    slug: string;
+  };
+  slug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required-nested-tab".
+ */
+export interface SlugLocalizedRequiredNestedTab {
+  id: string;
+  title: string;
+  content: {
+    slug: string;
+  };
+  slug: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1845,6 +2348,14 @@ export interface TabsFields2 {
         id?: string | null;
       }[]
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1929,6 +2440,14 @@ export interface TabsField {
   nestedTab?: {
     text?: string | null;
   };
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1979,6 +2498,14 @@ export interface TextareaField {
   fieldWithDefaultValue?: string | null;
   dependentOnFieldWithDefaultValue?: string | null;
   defaultValueFromReq?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1990,6 +2517,14 @@ export interface Upload {
   id: string;
   text?: string | null;
   media?: (string | null) | Upload;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1999,6 +2534,19 @@ export interface Upload {
   filesize?: number | null;
   width?: number | null;
   height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
   focalX?: number | null;
   focalY?: number | null;
 }
@@ -2010,6 +2558,14 @@ export interface Uploads2 {
   id: string;
   text?: string | null;
   media?: (string | null) | Uploads2;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -2019,6 +2575,19 @@ export interface Uploads2 {
   filesize?: number | null;
   width?: number | null;
   height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
   focalX?: number | null;
   focalY?: number | null;
 }
@@ -2029,6 +2598,14 @@ export interface Uploads2 {
 export interface Uploads3 {
   id: string;
   media?: (string | null) | Uploads3;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -2038,6 +2615,19 @@ export interface Uploads3 {
   filesize?: number | null;
   width?: number | null;
   height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
   focalX?: number | null;
   focalY?: number | null;
 }
@@ -2049,6 +2639,14 @@ export interface UploadsMulti {
   id: string;
   text?: string | null;
   media?: (string | Upload)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2068,6 +2666,14 @@ export interface UploadsPoly {
         relationTo: 'uploads2';
         value: string | Uploads2;
       } | null);
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2090,6 +2696,14 @@ export interface UploadsMultiPoly {
           }
       )[]
     | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2103,6 +2717,14 @@ export interface UploadsRestricted {
   uploadWithoutRestriction?: (string | null) | Upload;
   uploadWithAllowCreateFalse?: (string | null) | Upload;
   uploadMultipleWithAllowCreateFalse?: (string | Upload)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2113,6 +2735,14 @@ export interface UploadsRestricted {
 export interface UiField {
   id: string;
   text: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2249,6 +2879,22 @@ export interface PayloadLockedDocument {
         value: string | SlugAutosave;
       } | null)
     | ({
+        relationTo: 'slug-localized-required';
+        value: string | SlugLocalizedRequired;
+      } | null)
+    | ({
+        relationTo: 'slug-localized-required-siblings';
+        value: string | SlugLocalizedRequiredSibling;
+      } | null)
+    | ({
+        relationTo: 'slug-localized-required-nested-group';
+        value: string | SlugLocalizedRequiredNestedGroup;
+      } | null)
+    | ({
+        relationTo: 'slug-localized-required-nested-tab';
+        value: string | SlugLocalizedRequiredNestedTab;
+      } | null)
+    | ({
         relationTo: 'tabs-fields-2';
         value: string | TabsFields2;
       } | null)
@@ -2340,10 +2986,34 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-llm-instructions".
+ */
+export interface PayloadLlmInstruction {
+  id: string;
+  entitySlug: string;
+  title?: string | null;
+  entityType: 'collection' | 'global';
+  additionalInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  systemInstructions?: LexicalRichText<LexicalNodes_3DE324E4> | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
   canViewConditionalField?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -2351,6 +3021,7 @@ export interface UsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -2359,6 +3030,11 @@ export interface UsersSelect<T extends boolean = true> {
         id?: T;
         createdAt?: T;
         expiresAt?: T;
+        refreshCount?: T;
+        refreshedAt?: T;
+        label?: T;
+        type?: T;
+        metadata?: T;
       };
 }
 /**
@@ -2366,6 +3042,7 @@ export interface UsersSelect<T extends boolean = true> {
  * via the `definition` "select-versions-fields_select".
  */
 export interface SelectVersionsFieldsSelect<T extends boolean = true> {
+  customJSON?: T;
   hasMany?: T;
   array?:
     | T
@@ -2384,6 +3061,8 @@ export interface SelectVersionsFieldsSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2498,6 +3177,8 @@ export interface ArrayFieldsSelect<T extends boolean = true> {
         id?: T;
         text?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2702,6 +3383,36 @@ export interface BlockFieldsSelect<T extends boolean = true> {
       };
   deduplicatedBlocks?: T | {};
   deduplicatedBlocks2?: T | {};
+  sharedBlocks?:
+    | T
+    | {
+        sharedBlock?:
+          | T
+          | {
+              inlineText?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  configuration?: T | {};
+  showConditionalFields?: T;
+  conditionalGroup?:
+    | T
+    | {
+        conditionalConfiguration?: T | {};
+      };
+  showInlineBlocks?: T;
+  testBlocks?:
+    | T
+    | {
+        testBlock?:
+          | T
+          | {
+              testField?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
   localizedReferencesLocalizedBlock?: T | {};
   localizedReferences?: T | {};
   groupedBlocks?:
@@ -2798,6 +3509,8 @@ export interface BlockFieldsSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2943,6 +3656,8 @@ export interface CheckboxFieldsSelect<T extends boolean = true> {
   checkbox?: T;
   checkboxNotRequired?: T;
   checkboxRequiresTrue?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2957,6 +3672,8 @@ export interface CodeFieldsSelect<T extends boolean = true> {
   html?: T;
   css?: T;
   codeWithPadding?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2997,6 +3714,8 @@ export interface CollapsibleFieldsSelect<T extends boolean = true> {
         innerCollapsible?: T;
         id?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3088,6 +3807,8 @@ export interface ConditionalLogicSelect<T extends boolean = true> {
             };
         id?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3097,6 +3818,8 @@ export interface ConditionalLogicSelect<T extends boolean = true> {
  */
 export interface CustomIdSelect<T extends boolean = true> {
   id?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3108,6 +3831,8 @@ export interface CustomIdNestedSelect<T extends boolean = true> {
   id?: T;
   title?: T;
   description?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3117,6 +3842,8 @@ export interface CustomIdNestedSelect<T extends boolean = true> {
  */
 export interface CustomTabIdSelect<T extends boolean = true> {
   id?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3126,6 +3853,8 @@ export interface CustomTabIdSelect<T extends boolean = true> {
  */
 export interface CustomRowIdSelect<T extends boolean = true> {
   id?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3190,6 +3919,8 @@ export interface DateFieldsSelect<T extends boolean = true> {
   dateWithTimezoneNoDefault_tz?: T;
   dateWithTimezoneWithDisabledColumns?: T;
   dateWithTimezoneWithDisabledColumns_tz?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3231,6 +3962,8 @@ export interface DuplicateFieldsSelect<T extends boolean = true> {
       };
   disabledLocalizedText?: T;
   disabledHookText?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3252,6 +3985,8 @@ export interface EmailFieldsSelect<T extends boolean = true> {
   beforeAndAfterInput?: T;
   disableListColumnText?: T;
   disableListFilterText?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3262,6 +3997,8 @@ export interface EmailFieldsSelect<T extends boolean = true> {
 export interface RadioFieldsSelect<T extends boolean = true> {
   radio?: T;
   radioWithJsxLabelOption?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3404,6 +4141,23 @@ export interface GroupFieldsSelect<T extends boolean = true> {
     | {
         insideNestedUnnamedGroup?: T;
       };
+  groupWithStaticDescription?:
+    | T
+    | {
+        text?: T;
+      };
+  groupWithFunctionDescription?:
+    | T
+    | {
+        text?: T;
+      };
+  groupWithEmptyDescription?:
+    | T
+    | {
+        text?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3459,6 +4213,8 @@ export interface RowFieldsSelect<T extends boolean = true> {
         rightArrayChild?: T;
         id?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3495,6 +4251,8 @@ export interface IndexedFieldsSelect<T extends boolean = true> {
         text?: T;
         id?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3510,6 +4268,8 @@ export interface JsonFieldsSelect<T extends boolean = true> {
         jsonWithinGroup?: T;
       };
   customJSON?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3547,6 +4307,8 @@ export interface NumberFieldsSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3563,6 +4325,8 @@ export interface PointFieldsSelect<T extends boolean = true> {
     | {
         point?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3599,6 +4363,10 @@ export interface RelationshipFieldsSelect<T extends boolean = true> {
   relationshipDrawerHasManyPolymorphic?: T;
   relationshipDrawerWithAllowCreateFalse?: T;
   relationshipDrawerWithFilterOptions?: T;
+  relationToCollapsible?: T;
+  relationToGroup?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3634,6 +4402,8 @@ export interface SelectFieldsSelect<T extends boolean = true> {
   selectWithFilteredOptions?: T;
   disallowOption2?: T;
   selectAsyncFilterOptions?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3651,6 +4421,8 @@ export interface SlugFieldsSelect<T extends boolean = true> {
   readOnlySlug?: T;
   sourcelessSlug?: T;
   test?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3664,6 +4436,8 @@ export interface SlugFieldAccessSelect<T extends boolean = true> {
   localizedTitle?: T;
   localizedSlug?: T;
   sourcelessSlug?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3676,9 +4450,73 @@ export interface SlugAutosaveSelect<T extends boolean = true> {
   slug?: T;
   localizedTitle?: T;
   localizedSlug?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required_select".
+ */
+export interface SlugLocalizedRequiredSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required-siblings_select".
+ */
+export interface SlugLocalizedRequiredSiblingsSelect<T extends boolean = true> {
+  title?: T;
+  optionalTitle?: T;
+  body?: T;
+  sharedSlug?: T;
+  optionalSlug?: T;
+  fallbackSlug?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required-nested-group_select".
+ */
+export interface SlugLocalizedRequiredNestedGroupSelect<T extends boolean = true> {
+  title?: T;
+  content?:
+    | T
+    | {
+        slug?: T;
+      };
+  slug?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "slug-localized-required-nested-tab_select".
+ */
+export interface SlugLocalizedRequiredNestedTabSelect<T extends boolean = true> {
+  title?: T;
+  content?:
+    | T
+    | {
+        slug?: T;
+      };
+  slug?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3696,6 +4534,8 @@ export interface TabsFields2Select<T extends boolean = true> {
             };
         id?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3791,6 +4631,8 @@ export interface TabsFieldsSelect<T extends boolean = true> {
     | {
         text?: T;
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3825,6 +4667,7 @@ export interface TextFieldsSelect<T extends boolean = true> {
   disabledTextField?: T;
   localizedText?: T;
   localizedRequiredText?: T;
+  localizedCustomValidate?: T;
   i18nText?: T;
   defaultString?: T;
   defaultEmptyString?: T;
@@ -3858,6 +4701,8 @@ export interface TextFieldsSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3880,6 +4725,8 @@ export interface TextareaFieldsSelect<T extends boolean = true> {
   fieldWithDefaultValue?: T;
   dependentOnFieldWithDefaultValue?: T;
   defaultValueFromReq?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3890,6 +4737,8 @@ export interface TextareaFieldsSelect<T extends boolean = true> {
 export interface UploadsSelect<T extends boolean = true> {
   text?: T;
   media?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -3899,6 +4748,21 @@ export interface UploadsSelect<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
   focalX?: T;
   focalY?: T;
 }
@@ -3909,6 +4773,8 @@ export interface UploadsSelect<T extends boolean = true> {
 export interface Uploads2Select<T extends boolean = true> {
   text?: T;
   media?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -3918,6 +4784,21 @@ export interface Uploads2Select<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
   focalX?: T;
   focalY?: T;
 }
@@ -3927,6 +4808,8 @@ export interface Uploads2Select<T extends boolean = true> {
  */
 export interface Uploads3Select<T extends boolean = true> {
   media?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -3936,6 +4819,21 @@ export interface Uploads3Select<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+  _stored?: T;
+  _transforms?: T;
+  original?:
+    | T
+    | {
+        filename?: T;
+        url?: T;
+        mimeType?: T;
+        filesize?: T;
+        width?: T;
+        height?: T;
+        prefix?: T;
+        _objectKey?: T;
+        _stored?: T;
+      };
   focalX?: T;
   focalY?: T;
 }
@@ -3946,6 +4844,8 @@ export interface Uploads3Select<T extends boolean = true> {
 export interface UploadsMultiSelect<T extends boolean = true> {
   text?: T;
   media?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3956,6 +4856,8 @@ export interface UploadsMultiSelect<T extends boolean = true> {
 export interface UploadsPolySelect<T extends boolean = true> {
   text?: T;
   media?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3966,6 +4868,8 @@ export interface UploadsPolySelect<T extends boolean = true> {
 export interface UploadsMultiPolySelect<T extends boolean = true> {
   text?: T;
   media?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3978,6 +4882,8 @@ export interface UploadsRestrictedSelect<T extends boolean = true> {
   uploadWithoutRestriction?: T;
   uploadWithAllowCreateFalse?: T;
   uploadMultipleWithAllowCreateFalse?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3987,6 +4893,8 @@ export interface UploadsRestrictedSelect<T extends boolean = true> {
  */
 export interface UiFieldsSelect<T extends boolean = true> {
   text?: T;
+  createdBy?: T;
+  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -4029,6 +4937,32 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-llm-instructions_select".
+ */
+export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
+  id?: T;
+  entitySlug?: T;
+  title?: T;
+  entityType?: T;
+  additionalInstructions?: T;
+  systemInstructions?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "welcome_widget".
+ */
+export interface WelcomeWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4075,6 +5009,10 @@ export interface CollectionQueryWidget {
       | 'slug-fields'
       | 'slug-field-access'
       | 'slug-autosave'
+      | 'slug-localized-required'
+      | 'slug-localized-required-siblings'
+      | 'slug-localized-required-nested-group'
+      | 'slug-localized-required-nested-tab'
       | 'tabs-fields-2'
       | 'tabs-fields'
       | 'text-fields'
@@ -4137,6 +5075,10 @@ export interface ActivityWidget {
           | 'slug-fields'
           | 'slug-field-access'
           | 'slug-autosave'
+          | 'slug-localized-required'
+          | 'slug-localized-required-siblings'
+          | 'slug-localized-required-nested-group'
+          | 'slug-localized-required-nested-tab'
           | 'tabs-fields-2'
           | 'tabs-fields'
           | 'text-fields'
@@ -4151,6 +5093,16 @@ export interface ActivityWidget {
           | 'ui-fields'
         )[]
       | null;
+  };
+  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "upload-dropzone_widget".
+ */
+export interface UploadDropzoneWidget {
+  data?: {
+    excludedCollections?: ('uploads' | 'uploads2' | 'uploads3')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -4168,12 +5120,13 @@ export interface MyBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_0A7E9EC0".
+ * via the `definition` "LexicalLinkFields_55CDBFD1".
  */
-export interface LexicalLinkFields_0A7E9EC0 {
+export interface LexicalLinkFields_55CDBFD1 {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {
+    frontendURL?: string | null;
     relationTo: string;
     value:
       | string
@@ -4205,6 +5158,7 @@ export interface SerializedLexicalElementBase<TChildren> {
   indent: number;
   textFormat?: number;
   textStyle?: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -4217,6 +5171,7 @@ export interface SerializedTextNode {
   mode: LexicalTextMode;
   style: string;
   text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -4227,11 +5182,13 @@ export interface SerializedTabNode {
   mode: LexicalTextMode;
   style: string;
   text: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
 export interface SerializedLineBreakNode {
   type: 'linebreak';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 
@@ -4244,11 +5201,13 @@ export interface SerializedParagraphNode<TChildren> extends SerializedLexicalEle
 export type SerializedBlockNode<TFields extends { blockType: string }> = TFields extends unknown ? {
   type: 'block';
   format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
   fields: { id: string; blockName?: string | null } & Omit<TFields, 'id' | 'blockName'>;
 } : never;
 export type SerializedInlineBlockNode<TFields extends { blockType: string }> = TFields extends unknown ? {
   type: 'inlineBlock';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
   fields: { id: string } & Omit<TFields, 'id'>;
 } : never;
@@ -4265,6 +5224,7 @@ export type SerializedUploadNode<TSlugs extends keyof Config['collections'], TFi
   type: 'upload';
   format: LexicalElementFormat;
   id: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
   fields: TFields;
 } & {
@@ -4295,6 +5255,7 @@ export interface SerializedListItemNode<TChildren> extends SerializedLexicalElem
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;
@@ -4315,6 +5276,7 @@ export interface SerializedAutoLinkNode<TChildren, TFields = LexicalLinkFields> 
 export type SerializedRelationshipNode<TSlugs extends keyof Config['collections']> = {
   type: 'relationship';
   format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 } & {
   [TSlug in TSlugs]: {
@@ -4331,12 +5293,14 @@ export interface LexicalRichText<TNode> {
     format: LexicalElementFormat;
     indent: number;
     type: 'root';
+    /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
     version: number;
   };
 }
 
 export interface SerializedHorizontalRuleNode {
   type: 'horizontalrule';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 }
 

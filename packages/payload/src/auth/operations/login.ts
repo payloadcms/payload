@@ -17,14 +17,15 @@ import {
 } from '../../errors/index.js'
 import { commitTransaction, Forbidden, initTransaction } from '../../index.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
+import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
 import { sanitizeInternalFields } from '../../utilities/sanitizeInternalFields.js'
 import { applyUserReadAccess } from '../applyUserReadAccess.js'
-import { getFieldsToSign } from '../getFieldsToSign.js'
+import { createAuthToken } from '../createAuthToken.js'
 import { getLoginOptions } from '../getLoginOptions.js'
+import { getUserAgentLabel } from '../getUserAgentLabel.js'
 import { isUserLocked } from '../isUserLocked.js'
-import { jwtSign } from '../jwt.js'
-import { addSessionToUser, revokeSession } from '../sessions.js'
+import { revokeSession } from '../sessions.js'
 import { authenticateLocalStrategy } from '../strategies/local/authenticate.js'
 import { generatePasswordSaltHash } from '../strategies/local/generatePasswordSaltHash.js'
 import { incrementLoginAttempts } from '../strategies/local/incrementLoginAttempts.js'
@@ -32,6 +33,8 @@ import { resetLoginAttempts } from '../strategies/local/resetLoginAttempts.js'
 
 export type LoginResult<TSlug extends AuthCollectionSlug> = {
   exp?: number
+  /** With `auth.refreshTokens`, trades for a new token after this one expires. */
+  refreshToken?: string
   token?: string
   user?: AuthRuntimeFields & DataFromCollectionSlug<TSlug>
 }
@@ -75,6 +78,8 @@ export const loginOperation = async <TSlug extends AuthCollectionSlug>(
 ): Promise<LoginResult<TSlug>> => {
   let args = incomingArgs
 
+  assertNoValidationWrite(args.req)
+
   if (args.collection.config.auth.disableLocalStrategy) {
     throw new Forbidden(args.req.t)
   }
@@ -96,10 +101,7 @@ export const loginOperation = async <TSlug extends AuthCollectionSlug>(
     depth,
     overrideAccess = false,
     req,
-    req: {
-      payload,
-      payload: { secret },
-    },
+    req: { payload },
     showHiddenFields,
   } = args
 
@@ -220,7 +222,11 @@ export const loginOperation = async <TSlug extends AuthCollectionSlug>(
 
   const authenticatedHash = user.hash
   const authenticatedSalt = user.salt
-  const authResult = await authenticateLocalStrategy({ doc: user, password })
+  const authResult = await authenticateLocalStrategy({
+    doc: user,
+    password,
+    passwordHashIterations: payload.config.auth.passwordHashIterations,
+  })
   user = sanitizeInternalFields(user)
 
   const maxLoginAttemptsEnabled = args.collection.config.auth.maxLoginAttempts > 0
@@ -277,23 +283,16 @@ export const loginOperation = async <TSlug extends AuthCollectionSlug>(
       })
     }
 
-    const fieldsToSignArgs: Parameters<typeof getFieldsToSign>[0] = {
+    const { exp, refreshToken, token, ...session } = await createAuthToken({
+      type: 'login',
       collectionConfig,
       email: sanitizedEmail!,
-      user,
-    }
-
-    const session = await addSessionToUser({
-      collectionConfig,
-      payload,
+      label: getUserAgentLabel({ userAgent: req.headers?.get('User-Agent') }),
       req,
+      shouldCreateRefreshToken: Boolean(collectionConfig.auth.refreshTokens),
       user,
     })
     sid = session.sid
-
-    if (sid) {
-      fieldsToSignArgs.sid = sid
-    }
 
     if (
       authResult.shouldUpdatePasswordHash &&
@@ -326,8 +325,6 @@ export const loginOperation = async <TSlug extends AuthCollectionSlug>(
       }
     }
 
-    const fieldsToSign = getFieldsToSign(fieldsToSignArgs)
-
     if (maxLoginAttemptsEnabled) {
       await resetLoginAttempts({
         collection: collectionConfig,
@@ -352,12 +349,6 @@ export const loginOperation = async <TSlug extends AuthCollectionSlug>(
           })) || user
       }
     }
-
-    const { exp, token } = await jwtSign({
-      fieldsToSign,
-      secret,
-      tokenExpiration: collectionConfig.auth.tokenExpiration,
-    })
 
     req.user = user
 
@@ -393,6 +384,7 @@ export const loginOperation = async <TSlug extends AuthCollectionSlug>(
 
     let result: LoginResult<TSlug> = {
       exp,
+      refreshToken,
       token,
       user: userWithReadAccess,
     }
@@ -419,6 +411,8 @@ export const loginOperation = async <TSlug extends AuthCollectionSlug>(
 
     return result
   } catch (error: unknown) {
+    // The password was right, but the login failed afterwards, e.g. in a `beforeLogin` hook, so
+    // remove the session it started
     if (sid) {
       await revokeSession({
         collectionConfig,

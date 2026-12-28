@@ -86,8 +86,8 @@ export function iterateConfig({
   addToImportMap(config.admin?.components?.providers)
 
   // Sidebar tabs
-  if (config.admin?.components?.sidebar?.tabs?.length) {
-    for (const tab of config.admin.components.sidebar.tabs) {
+  if (config.admin?.components?.sidebar?.tabs?.items?.length) {
+    for (const tab of config.admin.components.sidebar.tabs.items) {
       addToImportMap(tab.components.Icon)
       addToImportMap(tab.components.Content)
     }

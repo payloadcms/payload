@@ -49,6 +49,7 @@ export const Posts: CollectionConfig = {
       description: true,
     },
   },
+  generateFrontendURL: ({ doc }) => (doc.slug ? `/posts/${encodeURIComponent(doc.slug)}` : null),
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
@@ -152,9 +153,6 @@ export const Posts: CollectionConfig = {
 
             MetaDescriptionField({}),
             PreviewField({
-              // if the `generateUrl` function is configured
-              hasGenerateFn: true,
-
               // field paths to match the target field for data
               titlePath: 'meta.title',
               descriptionPath: 'meta.description',

@@ -46,6 +46,7 @@ The following options are available:
 | `logout.Button`   | The button displayed in the sidebar that logs the user out. [More details](#logoutbutton).                                                                               |
 | `Nav`             | Contains the sidebar / mobile menu in its entirety. [More details](#nav).                                                                                                |
 | `settingsMenu`    | An array of Custom Components to inject into a popup menu accessible via a gear icon above the logout button. [More details](#settingsmenu).                             |
+| `sidebar.tabs`    | Tabs to add to the sidebar, and the order to show them in. [More details](#sidebartabs).                                                                                 |
 | `providers`       | Custom [React Context](https://react.dev/learn/scaling-up-with-reducer-and-context) providers that will wrap the entire Admin Panel. [More details](./custom-providers). |
 | `views`           | Override or create new views within the Admin Panel. [More details](./custom-views).                                                                                     |
 
@@ -381,6 +382,52 @@ export default function MyCustomNav() {
   )
 }
 ```
+
+### sidebar.tabs
+
+The `sidebar.tabs` property adds tabs to the sidebar of the built-in Nav, and sets the order of the tabs. The sidebar always has a built-in Collections tab, with the slug `nav`. [Hierarchy](../hierarchy/overview) collections also add a tab each, with the slug `hierarchy-<collection-slug>`.
+
+To add tabs or change their order, use the `admin.components.sidebar.tabs` property in your Payload Config:
+
+```ts
+import { buildConfig } from 'payload'
+
+export default buildConfig({
+  // ...
+  admin: {
+    // highlight-start
+    components: {
+      sidebar: {
+        tabs: {
+          order: ['hierarchy-tags', 'nav'],
+          items: [
+            {
+              slug: 'reports',
+              label: 'Reports',
+              components: {
+                Content: '/path/to/your/component#ReportsTab',
+                Icon: '/path/to/your/component#ReportsIcon',
+              },
+            },
+          ],
+        },
+      },
+    },
+    // highlight-end
+  },
+})
+```
+
+The following options are available:
+
+| Option  | Description                                                                                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `items` | The tabs to add. Each tab needs a `slug` and `components.Content` and `components.Icon`. You can also set a `label` and `disabled`. The slug `nav` is reserved.                |
+| `order` | Tab slugs in the order to show them. Tabs that are not in the list come after the listed tabs, in their default order. Payload throws an error for a slug that matches no tab. |
+
+The first tab is active until the user selects a different tab. Payload saves the user's selection in their preferences.
+
+To replace a tab that a hierarchy collection adds, add a tab to `items` with the same slug.
 
 ### graphics.Icon
 

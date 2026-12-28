@@ -13,6 +13,7 @@ import type {
   TransformCollectionWithSelect,
 } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
 import { resolveFileFromOptions } from '../utilities/resolveFileFromOptions.js'
 
 export type CreateOptions<
@@ -77,7 +78,7 @@ export async function create<
     init,
     json: options.data,
     method: 'POST',
-    path: `/${options.collection}`,
+    path: `/${encodePathSegment({ segment: options.collection })}`,
   })
 
   const json = await response.json()

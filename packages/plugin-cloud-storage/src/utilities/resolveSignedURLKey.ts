@@ -9,6 +9,8 @@ import type { UploadReference } from '../types.js'
 import { buildUploadPrefix, buildUploadStoragePathData } from './buildStoragePathData.js'
 
 type Args = {
+  /** Signed into the receipt and returned to the upload handler as `uploadReference.adapterData`. */
+  adapterData?: Record<string, unknown>
   collectionPrefix?: string
   collectionSlug: string
   docPrefix?: string
@@ -35,6 +37,7 @@ type Args = {
  * beneath the configured collection prefix.
  */
 export async function resolveSignedURLKey({
+  adapterData,
   collectionPrefix = '',
   collectionSlug,
   docPrefix,
@@ -47,8 +50,6 @@ export async function resolveSignedURLKey({
   storageFilePath: string
   uploadReference: UploadReference
 }> {
-  // Sanitize with the same helper generateFileData uses for the DB filename so the storage key
-  // and doc.filename stay in sync (#16694).
   const sanitizedFilename = await getSafeFileName({
     collectionSlug,
     desiredFilename: getSanitizedUploadFilename(filename),
@@ -78,6 +79,7 @@ export async function resolveSignedURLKey({
     prefix: sanitizedDocPrefix,
     signedReceipt: createClientUploadReceipt({
       _objectKey,
+      ...(adapterData !== undefined && { adapterData }),
       collectionSlug,
       filename: sanitizedFilename,
       filePrefix: sanitizedDocPrefix,

@@ -4,11 +4,11 @@ import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import { pagesSlug, postsSlug } from './shared.js'
+import { pagesSlug, postsSlug, secondarySearchSlug } from './shared.js'
 
 let token: string
 
-test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
+test.suite('@payloadcms/plugin-search', { config: './config.ts' }, () => {
   test.beforeEach(async ({ restClient }) => {
     const data = await restClient
       .POST('/users/login', {
@@ -31,6 +31,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           exists: true,
         },
       },
+      overrideAccess: true,
     })
     await Promise.all([
       payload.delete({
@@ -41,6 +42,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
             exists: true,
           },
         },
+        overrideAccess: true,
       }),
       payload.delete({
         collection: pagesSlug,
@@ -50,8 +52,114 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
             exists: true,
           },
         },
+        overrideAccess: true,
       }),
     ])
+  })
+
+  test.describe('multiple search indexes', () => {
+    test.for(['en', 'es'] as const)(
+      'should sync a published document to both indexes in %s',
+      async (locale, { payload }) => {
+        const post = await payload.create({
+          overrideAccess: true,
+          collection: postsSlug,
+          data: {
+            slug: `shared-${locale}`,
+            _status: 'published',
+            title: 'Shared post',
+          },
+          locale,
+        })
+
+        for (const collection of ['search', secondarySearchSlug] as const) {
+          const { docs } = await payload.find({
+            overrideAccess: true,
+            collection,
+            depth: 0,
+            fallbackLocale: false,
+            locale,
+            where: {
+              'doc.relationTo': { equals: postsSlug },
+              'doc.value': { equals: post.id },
+            },
+          })
+
+          expect(docs).toHaveLength(1)
+          expect(docs[0].doc).toEqual({
+            relationTo: postsSlug,
+            value: post.id,
+          })
+          expect(docs[0].slug).toBe(`shared-${locale}`)
+        }
+      },
+    )
+
+    test('should update the existing document in both indexes', async ({ payload }) => {
+      const post = await payload.create({
+        overrideAccess: true,
+        collection: postsSlug,
+        data: {
+          slug: 'original-en',
+          _status: 'published',
+          title: 'Original post',
+        },
+        locale: 'en',
+      })
+
+      const searchDocIDs = new Map<string, number | string>()
+
+      for (const collection of ['search', secondarySearchSlug] as const) {
+        const { docs } = await payload.find({
+          overrideAccess: true,
+          collection,
+          depth: 0,
+          where: {
+            'doc.relationTo': { equals: postsSlug },
+            'doc.value': { equals: post.id },
+          },
+        })
+
+        expect(docs).toHaveLength(1)
+        searchDocIDs.set(collection, docs[0].id)
+      }
+
+      for (const locale of ['en', 'es'] as const) {
+        await payload.update({
+          overrideAccess: true,
+          id: post.id,
+          collection: postsSlug,
+          data: { slug: `updated-${locale}`, _status: 'published', title: 'Updated post' },
+          locale,
+        })
+      }
+
+      for (const [collection, title] of [
+        ['search', 'Updated post'],
+        [secondarySearchSlug, 'Secondary: Updated post'],
+      ] as const) {
+        const { docs } = await payload.find({
+          overrideAccess: true,
+          collection,
+          depth: 0,
+          fallbackLocale: false,
+          locale: 'all',
+          where: {
+            'doc.relationTo': { equals: postsSlug },
+            'doc.value': { equals: post.id },
+          },
+        })
+
+        expect(docs).toHaveLength(1)
+        expect(docs[0].doc).toEqual({ relationTo: postsSlug, value: post.id })
+        expect(docs[0].id).toBe(searchDocIDs.get(collection))
+        expect(docs[0].title).toMatchObject({ en: title, es: title })
+        expect(docs[0].slug).toMatchObject({
+          en: 'updated-en',
+          es: 'updated-es',
+        })
+      }
+    })
   })
 
   test('should add a search collection', async ({ payload }) => {
@@ -59,9 +167,18 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       collection: 'search',
       depth: 0,
       limit: 1,
+      overrideAccess: true,
     })
 
     expect(search).toBeTruthy()
+  })
+
+  test('should not inject authorship fields into the internal search collection', ({ payload }) => {
+    const fields = payload.collections['search'].config.fields
+    const names = fields.filter((f) => 'name' in f).map((f) => (f as { name: string }).name)
+
+    expect(names).not.toContain('createdBy')
+    expect(names).not.toContain('updatedBy')
   })
 
   test('should sync published pages to the search collection', async ({ payload }) => {
@@ -72,6 +189,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         excerpt: 'This is a test page',
         title: 'Hello, world!',
       },
+      overrideAccess: true,
     })
 
     const { docs: results } = await payload.find({
@@ -82,6 +200,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: pageToSync.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(results).toHaveLength(1)
@@ -98,6 +217,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         excerpt: 'This is a test page',
         title: 'Hello, world!',
       },
+      overrideAccess: true,
     })
 
     // wait for the search document to be potentially created
@@ -112,6 +232,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: draftPage.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(results).toHaveLength(0)
@@ -126,6 +247,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         _status: 'published',
         title: 'Published title!',
       },
+      overrideAccess: true,
     })
 
     // wait for the search document to be potentially created
@@ -140,6 +262,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: publishedPage.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(results).toHaveLength(1)
@@ -153,6 +276,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         _status: 'draft',
         title: 'Draft title!',
       },
+      overrideAccess: true,
     })
 
     // This should remain with the published content
@@ -164,6 +288,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: publishedPage.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(updatedResults).toHaveLength(1)
@@ -175,6 +300,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         _status: 'draft',
         title: 'Drafted again',
       },
+      overrideAccess: true,
     })
 
     // Should now be deleted given we've unpublished the page
@@ -186,6 +312,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: publishedPage.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(deletedResults).toHaveLength(0)
@@ -199,6 +326,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         excerpt: 'This is a test page',
         title: 'Hello, world!',
       },
+      overrideAccess: true,
     })
 
     const { docs: results } = await payload.find({
@@ -209,6 +337,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: pageToReceiveUpdates.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(results).toHaveLength(1)
@@ -223,6 +352,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         excerpt: 'This is a test page (updated)',
         title: 'Hello, world! (updated)',
       },
+      overrideAccess: true,
     })
 
     // wait for the search document to be potentially updated
@@ -238,6 +368,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: pageToReceiveUpdates.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(updatedResults).toHaveLength(1)
@@ -256,6 +387,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         excerpt: 'This is a test page',
         title: 'Hello, world!',
       },
+      overrideAccess: true,
     })
 
     // wait for the search document to be created
@@ -270,6 +402,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: page.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(results).toHaveLength(1)
@@ -278,6 +411,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
     await payload.delete({
       id: page.id,
       collection: 'pages',
+      overrideAccess: true,
     })
 
     // wait for the search document to be potentially deleted
@@ -292,6 +426,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: results[0].id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(deletedResults).toHaveLength(0)
@@ -303,11 +438,13 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
     const custom_id_1 = await payload.create({
       collection: 'custom-ids-1',
       data: { id: 'custom_id' },
+      overrideAccess: true,
     })
 
     await payload.create({
       collection: 'custom-ids-2',
       data: { id: 'custom_id' },
+      overrideAccess: true,
     })
 
     await wait(200)
@@ -319,11 +456,12 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       where: { 'doc.value': { equals: 'custom_id' } },
       limit: 1,
       sort: 'createdAt',
+      overrideAccess: true,
     })
 
     expect(docBefore.doc.relationTo).toBe('custom-ids-1')
 
-    await payload.delete({ collection: 'custom-ids-1', id: custom_id_1.id })
+    await payload.delete({ collection: 'custom-ids-1', id: custom_id_1.id, overrideAccess: true })
 
     await wait(200)
 
@@ -334,6 +472,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       where: { 'doc.value': { equals: 'custom_id' } },
       limit: 1,
       sort: 'createdAt',
+      overrideAccess: true,
     })
 
     expect(docAfter.doc.relationTo).toBe('custom-ids-2')
@@ -348,6 +487,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         slug: 'es',
       },
       locale: 'es',
+      overrideAccess: true,
     })
 
     await payload.update({
@@ -359,6 +499,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         slug: 'en',
       },
       locale: 'en',
+      overrideAccess: true,
     })
 
     const syncedSearchData = await payload.find({
@@ -373,6 +514,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           },
         ],
       },
+      overrideAccess: true,
     })
 
     expect(syncedSearchData.docs[0].slug).toEqual('es')
@@ -390,6 +532,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
     await payload.create({
       collection: 'users',
       data: testCreds,
+      overrideAccess: true,
     })
 
     const testUserRes = await restClient.POST(`/users/login`, {
@@ -453,6 +596,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         title: 'post_1',
         _status: 'published',
       },
+      overrideAccess: true,
     })
 
     await wait(200)
@@ -463,9 +607,10 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         title: 'post_2',
         _status: 'published',
       },
+      overrideAccess: true,
     })
 
-    const { docs } = await payload.find({ collection: 'search' })
+    const { docs } = await payload.find({ collection: 'search', overrideAccess: true })
 
     await wait(200)
 
@@ -487,6 +632,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           in: docs.map((doc) => doc.id),
         },
       },
+      overrideAccess: true,
     })
 
     // Should have no docs with these ID
@@ -502,6 +648,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           title: 'Test page title',
           _status: 'published',
         },
+        overrideAccess: true,
       }),
       payload.create({
         collection: postsSlug,
@@ -509,6 +656,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           title: 'Test page title',
           _status: 'published',
         },
+        overrideAccess: true,
       }),
     ])
 
@@ -516,6 +664,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
 
     const { totalDocs: totalBeforeReindex } = await payload.count({
       collection: 'search',
+      overrideAccess: true,
     })
 
     const endpointRes = await restClient.POST(`/search/reindex`, {
@@ -531,6 +680,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
 
     const { totalDocs: totalAfterReindex } = await payload.count({
       collection: 'search',
+      overrideAccess: true,
     })
 
     expect(totalAfterReindex).toBe(totalBeforeReindex)
@@ -544,14 +694,17 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       payload.create({
         collection: postsSlug,
         data: { title: 'Post one', _status: 'published' },
+        overrideAccess: true,
       }),
       payload.create({
         collection: postsSlug,
         data: { title: 'Post two', _status: 'published' },
+        overrideAccess: true,
       }),
       payload.create({
         collection: pagesSlug,
         data: { title: 'Page one', _status: 'published' },
+        overrideAccess: true,
       }),
     ])
 
@@ -579,6 +732,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       collection: postsSlug,
       data: { title: 'Locale test post', _status: 'published', slug: 'post-slug-en' },
       locale: 'en',
+      overrideAccess: true,
     })
 
     await payload.update({
@@ -586,18 +740,21 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       id: postId,
       data: { slug: 'post-slug-es' },
       locale: 'es',
+      overrideAccess: true,
     })
     await payload.update({
       collection: postsSlug,
       id: postId,
       data: { slug: 'post-slug-de' },
       locale: 'de',
+      overrideAccess: true,
     })
 
     // Create a page so both collections are reindexed together, exercising the multi-collection path
     await payload.create({
       collection: pagesSlug,
       data: { title: 'Locale test page', _status: 'published' },
+      overrideAccess: true,
     })
 
     const endpointRes = await restClient.POST(`/search/reindex`, {
@@ -613,6 +770,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       where: {
         and: [{ 'doc.relationTo': { equals: postsSlug } }, { 'doc.value': { equals: postId } }],
       },
+      overrideAccess: true,
     })
 
     expect(searchDocs).toHaveLength(1)
@@ -620,9 +778,24 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
     const searchDocId = searchDocs[0]!.id
 
     const [enDoc, esDoc, deDoc] = await Promise.all([
-      payload.findByID({ collection: 'search', id: searchDocId, locale: 'en' }),
-      payload.findByID({ collection: 'search', id: searchDocId, locale: 'es' }),
-      payload.findByID({ collection: 'search', id: searchDocId, locale: 'de' }),
+      payload.findByID({
+        collection: 'search',
+        id: searchDocId,
+        locale: 'en',
+        overrideAccess: true,
+      }),
+      payload.findByID({
+        collection: 'search',
+        id: searchDocId,
+        locale: 'es',
+        overrideAccess: true,
+      }),
+      payload.findByID({
+        collection: 'search',
+        id: searchDocId,
+        locale: 'de',
+        overrideAccess: true,
+      }),
     ])
 
     // With localization fallback: true, a missing locale update would silently fall back to 'en'
@@ -640,6 +813,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           title: 'Test page published',
           _status: 'published',
         },
+        overrideAccess: true,
       }),
       payload.create({
         collection: pagesSlug,
@@ -647,6 +821,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           title: 'Test page draft',
           _status: 'draft',
         },
+        overrideAccess: true,
       }),
     ])
 
@@ -654,6 +829,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
 
     const { totalDocs: totalBeforeReindex } = await payload.count({
       collection: 'search',
+      overrideAccess: true,
     })
 
     expect(totalBeforeReindex).toBe(1)
@@ -671,6 +847,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
 
     const { totalDocs: totalAfterReindex } = await payload.count({
       collection: 'search',
+      overrideAccess: true,
     })
 
     expect(totalAfterReindex).toBe(totalBeforeReindex)
@@ -693,6 +870,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         _status: 'published',
         slug: 'test-en',
       },
+      overrideAccess: true,
     })
     await payload.update({
       collection: postsSlug,
@@ -702,6 +880,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         _status: 'published',
         slug: 'test-es',
       },
+      overrideAccess: true,
     })
     await payload.update({
       collection: postsSlug,
@@ -711,6 +890,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         _status: 'published',
         slug: 'test-de',
       },
+      overrideAccess: true,
     })
 
     const {
@@ -729,6 +909,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       pagination: false,
       limit: 1,
       depth: 0,
+      overrideAccess: true,
     })
 
     expect(postBeforeReindex?.slug).not.toBeFalsy()
@@ -760,6 +941,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       pagination: false,
       limit: 1,
       depth: 0,
+      overrideAccess: true,
     })
 
     expect(postAfterReindex?.slug).not.toBeFalsy()
@@ -775,6 +957,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
         excerpt: 'This post will be soft deleted',
         _status: 'published',
       },
+      overrideAccess: true,
     })
 
     // Wait for the search document to be created
@@ -789,6 +972,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: publishedPost.id,
         },
       },
+      overrideAccess: true,
     })
 
     expect(initialSearchResults).toHaveLength(1)
@@ -801,6 +985,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       data: {
         deletedAt: new Date().toISOString(),
       },
+      overrideAccess: true,
     })
 
     // Wait for the search plugin to sync the trashed document
@@ -816,6 +1001,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           equals: publishedPost.id,
         },
       },
+      overrideAccess: true,
     })
 
     // The search document should still exist
@@ -826,6 +1012,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       collection: postsSlug,
       id: publishedPost.id,
       trash: true, // permanently delete
+      overrideAccess: true,
     })
   })
 
@@ -842,6 +1029,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           syncEnglishOnly: true,
         },
         locale: 'en',
+        overrideAccess: true,
       })
 
       // Query for ALL search docs with locale: 'all' to see total count
@@ -853,6 +1041,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
             equals: enDoc.id,
           },
         },
+        overrideAccess: true,
       })
 
       // Should only have 1 search doc total (English only)
@@ -868,6 +1057,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
             equals: enDoc.id,
           },
         },
+        overrideAccess: true,
       })
 
       expect(docs).toHaveLength(1)
@@ -883,6 +1073,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       await payload.delete({
         collection: 'filtered-locales',
         id: enDoc.id,
+        overrideAccess: true,
       })
     })
 
@@ -898,6 +1089,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           title: 'Test Post for All Locales',
         },
         locale: 'en',
+        overrideAccess: true,
       })
 
       // Update the post in Spanish locale
@@ -909,6 +1101,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           _status: 'published',
           title: 'Test Post para Todos los Locales',
         },
+        overrideAccess: true,
       })
 
       // Update the post in German locale
@@ -920,6 +1113,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           _status: 'published',
           title: 'Testbeitrag für alle Sprachen',
         },
+        overrideAccess: true,
       })
 
       // Query for search doc with locale: 'all'
@@ -931,6 +1125,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
             equals: post.id,
           },
         },
+        overrideAccess: true,
       })
 
       // Should have 1 search doc with all locales embedded
@@ -945,6 +1140,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       await payload.delete({
         collection: postsSlug,
         id: post.id,
+        overrideAccess: true,
       })
     })
 
@@ -959,6 +1155,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
           syncEnglishOnly: false,
         },
         locale: 'en',
+        overrideAccess: true,
       })
 
       // Verify search doc exists for English
@@ -970,6 +1167,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
             equals: doc.id,
           },
         },
+        overrideAccess: true,
       })
       expect(enSearchDocs).toHaveLength(1)
 
@@ -982,6 +1180,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
             equals: doc.id,
           },
         },
+        overrideAccess: true,
       })
       expect(esSearchDocs).toHaveLength(1)
 
@@ -994,6 +1193,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
             equals: doc.id,
           },
         },
+        overrideAccess: true,
       })
       expect(deSearchDocs).toHaveLength(1)
 
@@ -1001,6 +1201,7 @@ test.suite({ config: './config.ts' })('@payloadcms/plugin-search', () => {
       await payload.delete({
         collection: 'filtered-locales',
         id: doc.id,
+        overrideAccess: true,
       })
     })
   })

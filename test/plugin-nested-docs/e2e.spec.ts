@@ -9,6 +9,7 @@ import type { Config, Page as PayloadPage } from './payload-types.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
 import { initPage } from '../__setup/e2e/initPage.js'
+import { regularUser } from '../credentials.js'
 import { TEST_TIMEOUT_LONG } from '../playwright.config.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -44,7 +45,8 @@ describe('Nested Docs Plugin', () => {
           parent,
           title,
         },
-      }) as unknown as Promise<PayloadPage>
+        overrideAccess: true,
+      })
     }
 
     const parentPage = await createPage({ slug: 'parent-slug' })
@@ -147,5 +149,78 @@ describe('Nested Docs Plugin', () => {
       await page.goto(url.edit(childID))
       await expect(page.locator(slugClass).nth(0)).toHaveValue('child-updated-draft')
     })
+  })
+})
+
+describe('Category breadcrumbs', () => {
+  let sdk: Awaited<ReturnType<typeof initPayloadE2ENoConfig<Config>>>['payload']
+  let categoryURL: AdminUrlUtil
+  let sectionID: string
+  let articleID: string
+
+  beforeAll(async () => {
+    const { payload, serverURL } = await initPayloadE2ENoConfig<Config>({ dirname })
+    sdk = payload
+    categoryURL = new AdminUrlUtil(serverURL, 'categories')
+  })
+
+  const createCategory = (data: { name: string; owner?: string }) =>
+    sdk.create({
+      collection: 'categories',
+      data,
+      overrideAccess: true,
+    })
+
+  test.beforeEach(async ({ page }) => {
+    const archive = await createCategory({ name: 'Archive' })
+    const section = await createCategory({ name: 'Guides', owner: archive.id })
+    sectionID = section.id
+    articleID = (await createCategory({ name: 'Article', owner: section.id })).id
+    const { email, password } = regularUser
+    await expect(
+      await page.request.post(`${categoryURL.serverURL}/api/users/login`, {
+        data: { email, password },
+      }),
+    ).toBeOK()
+    await initPage({ page, serverURL: categoryURL.serverURL })
+  })
+
+  async function renameCategory({ id, name, page }: { id: string; name: string; page: Page }) {
+    await page.goto(categoryURL.edit(id))
+    await page.locator('#field-name').fill(name)
+    await page.locator('#action-save').click()
+    await expect(page.locator('.payload-toast-container')).toContainText('successfully')
+  }
+
+  async function readTrail({ id }: { id: string }) {
+    const { docs } = await sdk.find({
+      collection: 'categories',
+      depth: 0,
+      overrideAccess: true,
+      where: { id: { equals: id } },
+    })
+    return docs[0]?.categorization?.map(({ doc, label, url }) => ({ doc, label, url }))
+  }
+
+  test('should save the readable breadcrumb trail when editing a child', async ({ page }) => {
+    await renameCategory({ page, id: articleID, name: 'Introduction' })
+    await expect
+      .poll(() => readTrail({ id: articleID }))
+      .toEqual([
+        { doc: sectionID, label: 'Guides', url: '/Guides' },
+        { doc: articleID, label: 'Introduction', url: '/Guides/Introduction' },
+      ])
+  })
+
+  test('should refresh the readable child trail when renaming its parent', async ({ page }) => {
+    const chapter = await createCategory({ name: 'Chapter', owner: articleID })
+    await renameCategory({ page, id: articleID, name: 'Handbook' })
+    await expect
+      .poll(() => readTrail({ id: chapter.id }))
+      .toEqual([
+        { doc: sectionID, label: 'Guides', url: '/Guides' },
+        { doc: articleID, label: 'Handbook', url: '/Guides/Handbook' },
+        { doc: chapter.id, label: 'Chapter', url: '/Guides/Handbook/Chapter' },
+      ])
   })
 })

@@ -1,6 +1,7 @@
 import type { Column } from 'drizzle-orm'
 
 import { type FlattenedField, getFieldByPath, type Where } from 'payload'
+import { hasDraftsEnabled } from 'payload/shared'
 import toSnakeCase from 'to-snake-case'
 
 import type { DrizzleAdapter, GenericTable } from '../types.js'
@@ -9,7 +10,9 @@ import { isUUIDType } from '../utilities/isUUIDType.js'
 import { sanitizePathSegment } from '../utilities/sanitizePathSegment.js'
 
 export type ScalarWhereField = {
+  columnPath?: string
   field: FlattenedField
+  isLocalized?: boolean
   isUUID: boolean
   type: 'scalar'
 }
@@ -31,7 +34,7 @@ export type PolymorphicJoinWherePlan = Map<string, WherePathPlan>
  * whether the path uses a scalar column or a has-many select value table. A field may be absent
  * from some target collections; those branches compare against SQL NULL or an empty JSON array.
  *
- * Paths are marked as invalid when their storage shapes conflict, require localized or separate-row
+ * Paths are marked as invalid when their storage shapes conflict, require separate-row
  * traversal, have no matching field, lack a required column, or collide after path flattening.
  *
  * @returns A plan keyed by each unique schema path in `where`.
@@ -40,10 +43,12 @@ export type PolymorphicJoinWherePlan = Map<string, WherePathPlan>
 export const createPolymorphicJoinWherePlan = ({
   adapter,
   collections,
+  readDraftChildren,
   where,
 }: {
   adapter: DrizzleAdapter
   collections: string[]
+  readDraftChildren?: boolean
   where: Where
 }): PolymorphicJoinWherePlan => {
   const collectionContexts = collections.map((collection) => {
@@ -53,14 +58,19 @@ export const createPolymorphicJoinWherePlan = ({
       throw new Error(`Unknown polymorphic join collection "${collection}"`)
     }
 
-    const tableName = adapter.tableNameMap.get(toSnakeCase(collection))
+    const readLatestChildVersion = Boolean(readDraftChildren && hasDraftsEnabled(collectionConfig))
+    const tableName = adapter.tableNameMap.get(
+      readLatestChildVersion
+        ? `_${toSnakeCase(collection)}${adapter.versionsSuffix}`
+        : toSnakeCase(collection),
+    )
     const table = tableName ? (adapter.tables[tableName] as GenericTable | undefined) : undefined
 
     if (!table) {
       throw new Error(`Polymorphic join collection "${collection}" has no database table`)
     }
 
-    return { collection, collectionConfig, table }
+    return { collection, collectionConfig, readLatestChildVersion, table, tableName }
   })
   const schemaPathsByColumnPath = new Map<string, Set<string>>()
   const schemaPaths = new Set(getWhereSchemaPaths(where))
@@ -83,14 +93,20 @@ export const createPolymorphicJoinWherePlan = ({
     let hasUnsupportedFieldShape = false
     const scalarQueryValueSignatures = new Set<string>()
 
-    for (const { collection, collectionConfig, table } of collectionContexts) {
+    for (const {
+      collection,
+      collectionConfig,
+      readLatestChildVersion,
+      table,
+      tableName,
+    } of collectionContexts) {
       const fieldAtPath = getFieldByPath({
         fields: collectionConfig.flattenedFields,
         path: schemaPath,
       })
 
       if (schemaPath === 'id') {
-        const idColumn = table['id'] as Column | undefined
+        const idColumn = table[readLatestChildVersion ? 'parent' : 'id'] as Column | undefined
 
         if (!idColumn) {
           hasUnsupportedFieldShape = true
@@ -98,6 +114,7 @@ export const createPolymorphicJoinWherePlan = ({
           scalarQueryValueSignatures.add(`id:${idColumn.getSQLType()}`)
           fieldsByCollection.set(collection, {
             type: 'scalar',
+            ...(readLatestChildVersion && { columnPath: 'parent' }),
             field:
               fieldAtPath?.field ??
               ({
@@ -126,15 +143,17 @@ export const createPolymorphicJoinWherePlan = ({
 
       isFieldPresent = true
 
-      if (
-        fieldAtPath.pathHasLocalized ||
-        pathHasSeparateRows({ fields: collectionConfig.flattenedFields, path: schemaPath })
-      ) {
+      if (pathHasSeparateRows({ fields: collectionConfig.flattenedFields, path: schemaPath })) {
         hasUnsupportedFieldShape = true
         continue
       }
 
       if (fieldAtPath.field.type === 'select' && fieldAtPath.field.hasMany) {
+        if (fieldAtPath.pathHasLocalized) {
+          hasUnsupportedFieldShape = true
+          continue
+        }
+
         hasManySelect = true
         fieldsByCollection.set(collection, {
           type: 'hasManySelect',
@@ -143,7 +162,11 @@ export const createPolymorphicJoinWherePlan = ({
         continue
       }
 
-      const fieldColumn = table[columnPath] as Column | undefined
+      const fieldTable = fieldAtPath.pathHasLocalized
+        ? adapter.tables[`${tableName}${adapter.localesSuffix}`]
+        : table
+      const sourceColumnPath = readLatestChildVersion ? `version_${columnPath}` : columnPath
+      const fieldColumn = fieldTable?.[sourceColumnPath] as Column | undefined
 
       if (!fieldColumn) {
         hasUnsupportedFieldShape = true
@@ -152,7 +175,9 @@ export const createPolymorphicJoinWherePlan = ({
 
       fieldsByCollection.set(collection, {
         type: 'scalar',
+        ...(readLatestChildVersion && { columnPath: sourceColumnPath }),
         field: fieldAtPath.field,
+        ...(fieldAtPath.pathHasLocalized && { isLocalized: true }),
         isUUID: fieldColumn.columnType === 'PgUUID',
       })
       scalarQueryValueSignatures.add(

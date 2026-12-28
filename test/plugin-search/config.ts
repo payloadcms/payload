@@ -13,6 +13,7 @@ import { Pages } from './collections/Pages.js'
 import { Posts } from './collections/Posts.js'
 import { Users } from './collections/Users.js'
 import { seed } from './seed/index.js'
+import { pagesSlug, postsSlug, secondarySearchSlug } from './shared.js'
 
 export default buildConfigWithDefaults({
   suite: 'plugin-search',
@@ -116,6 +117,25 @@ export default buildConfigWithDefaults({
           return false
         },
       }),
+      searchPlugin<Config>({
+        beforeSync: ({ originalDoc, searchDoc }) => ({
+          ...searchDoc,
+          slug: originalDoc.slug,
+          title: `Secondary: ${originalDoc.title}`,
+        }),
+        collections: [pagesSlug, postsSlug],
+        searchOverrides: {
+          slug: secondarySearchSlug,
+          fields: ({ defaultFields }) => [
+            ...defaultFields,
+            {
+              name: 'slug',
+              type: 'text',
+              localized: true,
+            },
+          ],
+        },
+      }),
     ],
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
@@ -128,6 +148,7 @@ export default buildConfigWithDefaults({
         email: devUser.email,
         password: devUser.password,
       },
+      overrideAccess: true,
     })
 
     await seed(payload)

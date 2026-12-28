@@ -5,11 +5,14 @@ import type { TypeWithVersion } from '../../versions/types.js'
 import type { SanitizedGlobalConfig } from '../config/types.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
+import { cloneWhere } from '../../database/cloneWhere.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
+import { NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
+import { hasVersionsEnabled } from '../../utilities/getVersionsConfig.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeInternalFields } from '../../utilities/sanitizeInternalFields.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
@@ -43,10 +46,16 @@ export const findVersionsOperation = async <T extends TypeWithVersion<T>>(
     select: incomingSelect,
     showHiddenFields,
     sort,
-    where,
+    where: incomingWhere,
   } = args
+
+  const where = cloneWhere(incomingWhere)
   const req = args.req!
   const { fallbackLocale, locale, payload } = req
+
+  if (!hasVersionsEnabled(globalConfig)) {
+    throw new NotFound(req.t)
+  }
 
   const versionFields = buildVersionGlobalFields(payload.config, globalConfig, true)
 
@@ -57,14 +66,6 @@ export const findVersionsOperation = async <T extends TypeWithVersion<T>>(
   const accessResults = !overrideAccess
     ? await executeAccess({ slug: globalConfig.slug, req }, globalConfig.access.readVersions)
     : true
-
-  await validateQueryPaths({
-    globalConfig,
-    overrideAccess: overrideAccess!,
-    req,
-    versionFields,
-    where: where!,
-  })
 
   await validateSortQuery({
     globalConfig,
@@ -77,6 +78,14 @@ export const findVersionsOperation = async <T extends TypeWithVersion<T>>(
   const fullWhere = combineQueries(where!, accessResults)
 
   sanitizeWhereQuery({ fields: versionFields, payload, where: fullWhere })
+
+  await validateQueryPaths({
+    globalConfig,
+    overrideAccess: overrideAccess!,
+    req,
+    versionFields,
+    where: where!,
+  })
 
   const select = sanitizeSelect({
     fields: buildVersionGlobalFields(payload.config, globalConfig, true),

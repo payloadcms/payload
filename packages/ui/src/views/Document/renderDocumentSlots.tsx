@@ -17,6 +17,7 @@ import type {
   StaticDescription,
   UnpublishButtonServerPropsOnly,
   UploadFilePreviewClientProps,
+  UploadToolbarActionsServerPropsOnly,
   ViewDescriptionClientProps,
   ViewDescriptionServerPropsOnly,
 } from 'payload'
@@ -26,6 +27,7 @@ import { hasDraftsEnabled, matchMimeType } from 'payload/shared'
 import { RenderServerComponent } from '../../elements/RenderServerComponent/index.js'
 // eslint-disable-next-line payload/no-imports-from-exports-dir -- Server component must reference exports/client bundle for proper client boundary in prod builds
 import { ViewDescription } from '../../exports/client/index.js'
+import { filterLLMInstructionsMenuItems } from '../../utilities/filterLLMInstructionsMenuItems.js'
 import { getDocumentPermissions } from '../../utilities/getDocumentPermissions.js'
 
 export const renderDocumentSlots: (args: {
@@ -38,7 +40,7 @@ export const renderDocumentSlots: (args: {
   permissions: SanitizedPermissions
   req: PayloadRequest
   user?: PayloadRequest['user']
-}) => DocumentSlots = (args) => {
+}) => Promise<DocumentSlots> = async (args) => {
   const {
     id,
     collectionConfig,
@@ -51,7 +53,7 @@ export const renderDocumentSlots: (args: {
     user,
   } = args
 
-  const components: DocumentSlots = {} as DocumentSlots
+  const components: DocumentSlots = {}
 
   const unsavedDraftWithValidations = undefined
 
@@ -92,9 +94,17 @@ export const renderDocumentSlots: (args: {
     })
   }
 
-  const EditMenuItems = collectionConfig?.admin?.components?.edit?.editMenuItems
+  const EditMenuItems = await filterLLMInstructionsMenuItems({
+    collectionSlug: collectionConfig?.slug,
+    globalSlug: globalConfig?.slug,
+    menuItems:
+      collectionConfig?.admin?.components?.edit?.editMenuItems ||
+      globalConfig?.admin?.components?.edit?.editMenuItems,
+    permissions,
+    req,
+  })
 
-  if (EditMenuItems) {
+  if (EditMenuItems?.length) {
     components.EditMenuItems = RenderServerComponent({
       Component: EditMenuItems,
       importMap: req.payload.importMap,
@@ -236,6 +246,15 @@ export const renderDocumentSlots: (args: {
     })
   }
 
+  const toolbarActions = collectionConfig?.upload?.admin?.components?.toolbarActions
+  if (id && toolbarActions?.length) {
+    components.UploadToolbarActions = RenderServerComponent({
+      Component: toolbarActions,
+      importMap: req.payload.importMap,
+      serverProps: serverProps satisfies UploadToolbarActionsServerPropsOnly,
+    })
+  }
+
   const filePreviewConfig = collectionConfig?.upload?.admin?.components?.filePreview
   if (collectionConfig?.upload && filePreviewConfig) {
     const mimeType = (doc?.mimeType as string) ?? ''
@@ -262,7 +281,7 @@ export const renderDocumentSlots: (args: {
           height: doc?.height,
           mimeType,
           width: doc?.width,
-        } as UploadFilePreviewClientProps,
+        },
         Component: filePreviewComponent,
         importMap: req.payload.importMap,
         serverProps,
@@ -309,7 +328,7 @@ export const renderDocumentSlotsHandler: ServerFunction<{
         width: true,
       },
     })
-    doc = result as Record<string, unknown>
+    doc = result
   }
 
   return renderDocumentSlots({

@@ -2,13 +2,14 @@ import type { ReadableStream } from 'node:stream/web'
 
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 import type { PayloadRequest } from '../types/index.js'
+import type { UploadTransformer } from './transformers/types.js'
 import type { SanitizedUploadConfig, UploadEdits, UploadInstructions } from './types.js'
 
 import { APIError } from '../errors/APIError.js'
@@ -16,9 +17,12 @@ import { sanitizeFilename } from '../utilities/sanitizeFilename.js'
 import { sanitizeUploadPrefix } from '../utilities/sanitizeUploadPrefix.js'
 import { verifyClientUploadReceipt } from './clientUploadReceipt.js'
 import { docWithFilenameExists } from './docWithFilenameExists.js'
+import { normalizeStorageKey } from './fileVersioning/naming.js'
 import { getFileContentRequirement, HEADER_PROBE_BYTE_LENGTH } from './getFileContentRequirement.js'
 import { getImageSize } from './getImageSize.js'
+import { getHookVariantOwners } from './getVariantOwners.js'
 import { hasCropOrResizeEdit } from './hasCropOrResizeEdit.js'
+import { holdUploadSessionObject } from './sessions/holdUploadSessionObject.js'
 import { getStagedFile } from './stagedUpload.js'
 
 export const getFileFromUploadInstructions = async ({
@@ -30,6 +34,10 @@ export const getFileFromUploadInstructions = async ({
   file: UploadInstructions['file']
   req: PayloadRequest
 }): Promise<NonNullable<PayloadRequest['file']>> => {
+  if (req.context) {
+    delete req.context._payloadVerifiedProviderOriginal
+  }
+
   if (
     !file ||
     typeof file !== 'object' ||
@@ -53,7 +61,18 @@ export const getFileFromUploadInstructions = async ({
   }
 
   const uploadConfig = req.payload.collections[collectionSlug]!.config.upload
+  const clientData = getClientData({ uploadReference: file.uploadReference })
   let allowOverwrite = false
+  let providerFilename = file.filename
+  let verifiedOriginal:
+    | {
+        _objectKey?: string
+        filename: string
+        key: string
+        prefix?: string
+        signedReceipt: string
+      }
+    | undefined
 
   if (uploadConfig?.uploadInstructions?.requiresUploadReceipt) {
     const signedReceipt =
@@ -65,12 +84,64 @@ export const getFileFromUploadInstructions = async ({
       signedReceipt,
     })
     allowOverwrite = receipt.allowOverwrite === true
+    let storageFilePath: string
+
+    try {
+      storageFilePath = normalizeStorageKey({ key: receipt.storageFilePath })
+    } catch {
+      throw new APIError('Invalid upload reference.', 400)
+    }
+
+    const isReceiptForUploadedFilename = path.posix.basename(storageFilePath) === file.filename
+    const expectedKeySuffix = [receipt.filePrefix, receipt._objectKey, file.filename]
+      .filter(Boolean)
+      .join('/')
+
+    if (
+      (!allowOverwrite &&
+        (!receipt._objectKey ||
+          !isReceiptForUploadedFilename ||
+          !`/${storageFilePath}`.endsWith(`/${expectedKeySuffix}`))) ||
+      ('prefix' in file.uploadReference && file.uploadReference.prefix !== receipt.filePrefix) ||
+      ('_objectKey' in file.uploadReference &&
+        file.uploadReference._objectKey !== receipt._objectKey)
+    ) {
+      throw new APIError('Invalid upload reference.', 400)
+    }
+
+    if (receipt.uploadSessionID !== undefined) {
+      await holdUploadSessionObject({ id: receipt.uploadSessionID, req })
+    }
+
+    providerFilename = file.filename
+    if (!allowOverwrite) {
+      verifiedOriginal = {
+        _objectKey: receipt._objectKey,
+        filename: file.filename,
+        key: storageFilePath,
+        prefix: receipt.filePrefix,
+        signedReceipt: signedReceipt as string,
+      }
+    }
     file = {
       ...file,
       uploadReference: {
         _objectKey: receipt._objectKey,
+        ...(receipt.adapterData && { adapterData: receipt.adapterData }),
+        ...(clientData && { clientData }),
         prefix: receipt.filePrefix,
         signedReceipt,
+      },
+    }
+  } else {
+    const { _objectKey, prefix, signedReceipt } = file.uploadReference
+    file = {
+      ...file,
+      uploadReference: {
+        ...(_objectKey !== undefined && { _objectKey }),
+        ...(clientData && { clientData }),
+        ...(prefix !== undefined && { prefix }),
+        ...(signedReceipt !== undefined && { signedReceipt }),
       },
     }
   }
@@ -117,15 +188,42 @@ export const getFileFromUploadInstructions = async ({
   }
 
   const contentRequirement = getFileContentRequirement({
+    filename: providerFilename,
     hasSizeEdits: requestHasSizeEdits(req),
+    hasVariantsBuiltOnRequest: !hasUploadTimeVariants({
+      mimeType: file.mimeType,
+      transformers: req.payload.config.upload?.transformers ?? [],
+      uploadConfig,
+    }),
     mimeType: file.mimeType,
     uploadConfig,
   })
+  const providerFile = { ...file, filename: providerFilename }
+  const rememberVerifiedOriginal = () => {
+    if (verifiedOriginal) {
+      req.context ??= {}
+      req.context._payloadVerifiedProviderOriginal = verifiedOriginal
+    }
+  }
 
   // Nothing downstream reads this file's content - use the client-reported metadata directly
   // instead of re-downloading a file that, for a chunked upload, can be far larger than
   // the server's available memory or disk.
   if (contentRequirement === 'none') {
+    const response = await fetchUploadResponse({
+      collectionSlug,
+      file: providerFile,
+      rangeHeader: file.size > 0 ? 'bytes=0-0' : undefined,
+      req,
+      uploadConfig,
+    })
+    assertProviderFileSize({ expectedSize: file.size, response })
+    const prefix = await readBoundedPrefix({ maxBytes: 1, response })
+    if (file.size > 0 && prefix.length === 0) {
+      throw new APIError('Uploaded source is not readable.', 400)
+    }
+    rememberVerifiedOriginal()
+
     return {
       name: file.filename,
       data: Buffer.alloc(0),
@@ -136,23 +234,30 @@ export const getFileFromUploadInstructions = async ({
   }
 
   if (contentRequirement === 'header') {
-    const headerFile = await fetchHeaderOnly({ collectionSlug, file, req, uploadConfig })
+    const headerFile = await fetchHeaderOnly({
+      collectionSlug,
+      file: providerFile,
+      req,
+      uploadConfig,
+    })
     if (headerFile) {
-      return headerFile
+      rememberVerifiedOriginal()
+      return { ...headerFile, name: file.filename }
     }
     // The header wasn't enough to determine the image's dimensions - fall through to a full fetch.
   }
 
-  const response = await fetchUploadResponse({ collectionSlug, file, req, uploadConfig })
-
-  const tempFilePath = await streamResponseToTempFile({ req, response })
-  req.context ??= {}
-  req.context._payloadClientUploadTempFile = true
+  const { contentType, tempFilePath } = await downloadToTempFile({
+    collectionSlug,
+    file: providerFile,
+    req,
+  })
+  rememberVerifiedOriginal()
 
   return {
     name: file.filename,
     data: Buffer.alloc(0),
-    mimetype: response.headers.get('Content-Type') || file.mimeType,
+    mimetype: contentType || file.mimeType,
     size: file.size,
     tempFilePath,
     uploadReference: file.uploadReference,
@@ -160,10 +265,117 @@ export const getFileFromUploadInstructions = async ({
 }
 
 /**
+ * Downloads the whole file of a client upload that `getFileFromUploadInstructions` returned
+ * without its full contents. `generateFileData` calls this when a transformer accepts the upload,
+ * because only then is the document available to `canTransform`.
+ */
+export const fetchFullClientUpload = async ({
+  collectionSlug,
+  file,
+  req,
+}: {
+  collectionSlug: string
+  file: NonNullable<PayloadRequest['file']>
+  req: PayloadRequest
+}): Promise<NonNullable<PayloadRequest['file']>> => {
+  if (!file.uploadReference) {
+    throw new APIError('Upload has no complete file or upload reference.', 400)
+  }
+
+  // Download by the name the object was stored under. Something earlier in the operation, such
+  // as a hook, can rename the request file, so a verified receipt's filename comes first.
+  const verifiedOriginal = req.context?._payloadVerifiedProviderOriginal as
+    | { filename?: string }
+    | undefined
+
+  const { contentType, tempFilePath } = await downloadToTempFile({
+    collectionSlug,
+    file: {
+      filename: verifiedOriginal?.filename ?? file.name,
+      mimeType: file.mimetype,
+      size: file.size,
+      uploadReference: file.uploadReference as UploadInstructions['file']['uploadReference'],
+    },
+    req,
+  })
+
+  // The storage provider's content type wins over the type the client claimed, on purpose: it
+  // describes the stored object. The check after the download can still change it from the bytes.
+  return { ...file, data: Buffer.alloc(0), mimetype: contentType || file.mimetype, tempFilePath }
+}
+
+const downloadToTempFile = async ({
+  collectionSlug,
+  file,
+  req,
+}: {
+  collectionSlug: string
+  file: UploadInstructions['file']
+  req: PayloadRequest
+}): Promise<{ contentType: null | string; tempFilePath: string }> => {
+  const response = await fetchUploadResponse({
+    collectionSlug,
+    file,
+    req,
+    uploadConfig: req.payload.collections[collectionSlug]!.config.upload,
+  })
+
+  const tempFilePath = await streamResponseToTempFile({ req, response })
+  if ((await stat(tempFilePath)).size !== file.size) {
+    await rm(tempFilePath, { force: true })
+    throw new APIError('Uploaded source size does not match the declared size.', 400)
+  }
+  req.context ??= {}
+  req.context._payloadClientUploadTempFile = true
+
+  return { contentType: response.headers.get('Content-Type'), tempFilePath }
+}
+
+const reservedUploadReferenceKeys = new Set([
+  '_objectKey',
+  'adapterData',
+  'clientData',
+  'prefix',
+  'signedReceipt',
+])
+
+/**
+ * Collects the fields the client added to `uploadReference`. Payload never reads them, so
+ * adapters must verify them before use.
+ */
+const getClientData = ({
+  uploadReference,
+}: {
+  uploadReference: Record<string, unknown>
+}): Record<string, unknown> | undefined => {
+  const entries = Object.entries(uploadReference).filter(
+    ([key]) => !reservedUploadReferenceKeys.has(key),
+  )
+
+  return entries.length ? Object.fromEntries(entries) : undefined
+}
+
+/**
+ * Whether a transformer stores this file's variants at upload, so they are built from the
+ * uploaded bytes: a hook owner for the file's MIME type. Otherwise each variant is built from the
+ * original when it is requested.
+ */
+const hasUploadTimeVariants = ({
+  mimeType,
+  transformers,
+  uploadConfig,
+}: {
+  mimeType: string
+  transformers: UploadTransformer[]
+  uploadConfig: SanitizedUploadConfig
+}): boolean => getHookVariantOwners({ mimeType, transformers, upload: uploadConfig }).length > 0
+
+/**
  * Whether the request's `uploadEdits` query param carries a crop or resize edit - reads the raw
  * `req.query.uploadEdits`, since a full parse (with its `data`/`originalDoc` focal-point
- * fallback, done in generateFileData.ts) isn't available yet at this point in the request
- * lifecycle.
+ * fallback, done in generateFileData/) isn't available yet at this point in the request
+ * lifecycle. Saved `_transforms` keys are not checked here: whether a stage applies them is known
+ * only after planning, so generateFileData decides that download.
  */
 const requestHasSizeEdits = (req: PayloadRequest): boolean => {
   const uploadEdits = req.query?.uploadEdits
@@ -171,7 +383,7 @@ const requestHasSizeEdits = (req: PayloadRequest): boolean => {
     return false
   }
 
-  return hasCropOrResizeEdit(uploadEdits as UploadEdits)
+  return hasCropOrResizeEdit(uploadEdits)
 }
 
 /**
@@ -198,8 +410,9 @@ const fetchHeaderOnly = async ({
     req,
     uploadConfig,
   })
+  assertProviderFileSize({ expectedSize: file.size, response })
 
-  const headerBuffer = await readBoundedPrefix(response, HEADER_PROBE_BYTE_LENGTH)
+  const headerBuffer = await readBoundedPrefix({ maxBytes: HEADER_PROBE_BYTE_LENGTH, response })
 
   try {
     await getImageSize({
@@ -223,25 +436,50 @@ const fetchHeaderOnly = async ({
   }
 }
 
+const assertProviderFileSize = ({
+  expectedSize,
+  response,
+}: {
+  expectedSize: number
+  response: Response
+}): void => {
+  const contentRange = response.headers.get('Content-Range')
+  const reportedSize =
+    response.status === 206
+      ? contentRange?.match(/^bytes \d+-\d+\/(\d+)$/)?.[1]
+      : response.headers.get('Content-Length')
+
+  if (
+    reportedSize === undefined ||
+    reportedSize === null ||
+    Number(reportedSize) !== expectedSize
+  ) {
+    throw new APIError('Uploaded source size does not match the declared size.', 400)
+  }
+}
+
 /**
  * Runs the collection's upload handlers, following a single redirect if one is returned.
  * `rangeHeader`, when passed, is a best-effort hint - handlers that ignore it simply return the
- * full file, which callers must still bound their own reads against.
+ * full file, which callers must still bound their own reads against. `signal`, when passed,
+ * replaces the request signal that the handlers see and also aborts the redirect fetch.
  */
-const fetchUploadResponse = async ({
+export const fetchUploadResponse = async ({
   collectionSlug,
   file,
   rangeHeader,
   req,
+  signal,
   uploadConfig,
 }: {
   collectionSlug: string
   file: UploadInstructions['file']
   rangeHeader?: string
   req: PayloadRequest
+  signal?: AbortSignal
   uploadConfig: SanitizedUploadConfig
 }): Promise<Response> => {
-  const scopedReq = rangeHeader ? withRangeHeader(req, rangeHeader) : req
+  const scopedReq = rangeHeader || signal ? withReadOptions({ rangeHeader, req, signal }) : req
 
   let response: null | Response = null
   let error: unknown
@@ -282,28 +520,58 @@ const fetchUploadResponse = async ({
   if (response.status >= 300 && response.status < 400) {
     const redirectUrl = response.headers.get('Location')
     if (redirectUrl) {
-      response = await fetch(redirectUrl)
+      response = await fetch(redirectUrl, {
+        ...(rangeHeader && { headers: { Range: rangeHeader } }),
+        ...(signal && { signal }),
+      })
     }
+  }
+
+  if (!response.ok) {
+    throw new APIError('Uploaded source is not readable.', 400)
   }
 
   return response
 }
 
 /**
- * Overrides `req.headers` with a `Range` header while leaving the real incoming request
- * untouched. Uses a Proxy, rather than cloning `req`, because `req` is a native `Request`
- * instance at runtime - accessors like `.signal` are brand-checked against `req`'s internal
- * slots, so a plain clone (e.g. `Object.create(req)`) throws once a handler reads one of them.
- * Forwarding reads through `Reflect.get(req, prop, req)` keeps `this` bound to the real `req`
- * so those accessors keep working.
+ * Overrides `req.headers` with a `Range` header, and `req.signal` with a signal that also aborts
+ * with `signal`, while leaving the real incoming request untouched. Uses a Proxy, rather than
+ * cloning `req`, because `req` is a native `Request` instance at runtime - accessors like
+ * `.signal` are brand-checked against `req`'s internal slots, so a plain clone (e.g.
+ * `Object.create(req)`) throws once a handler reads one of them. Forwarding reads through
+ * `Reflect.get(req, prop, req)` keeps `this` bound to the real `req` so those accessors keep
+ * working.
  */
-const withRangeHeader = (req: PayloadRequest, rangeHeader: string): PayloadRequest => {
+const withReadOptions = ({
+  rangeHeader,
+  req,
+  signal,
+}: {
+  rangeHeader?: string
+  req: PayloadRequest
+  signal?: AbortSignal
+}): PayloadRequest => {
   const headers = new Headers(req.headers)
-  headers.set('range', rangeHeader)
+
+  if (rangeHeader) {
+    headers.set('range', rangeHeader)
+  }
+
+  const scopedSignal =
+    signal && req.signal ? AbortSignal.any([req.signal, signal]) : (signal ?? req.signal)
 
   return new Proxy(req, {
     get(target, prop) {
-      return prop === 'headers' ? headers : Reflect.get(target, prop, target)
+      if (prop === 'headers') {
+        return headers
+      }
+
+      if (prop === 'signal') {
+        return scopedSignal
+      }
+
+      return Reflect.get(target, prop, target)
     },
   })
 }
@@ -312,7 +580,13 @@ const withRangeHeader = (req: PayloadRequest, rangeHeader: string): PayloadReque
  * Reads at most `maxBytes` from the response body, then cancels the reader - so a handler that
  * ignores the range hint and starts streaming the whole file is still cut short on our end.
  */
-const readBoundedPrefix = async (response: Response, maxBytes: number): Promise<Buffer> => {
+const readBoundedPrefix = async ({
+  maxBytes,
+  response,
+}: {
+  maxBytes: number
+  response: Response
+}): Promise<Buffer> => {
   if (!response.body) {
     return Buffer.alloc(0)
   }

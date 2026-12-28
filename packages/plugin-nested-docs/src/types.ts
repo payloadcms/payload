@@ -32,6 +32,12 @@ export type NestedDocsPluginConfig = {
   generateLabel?: GenerateLabel
   generateURL?: GenerateURL
   /**
+   * Preserve legacy full breadcrumbs and URLs by bypassing ancestor read access.
+   * This can expose restricted ancestor data through readable descendants.
+   * Otherwise, breadcrumb reads follow the initiating operation's access mode.
+   */
+  overrideAccess?: boolean
+  /**
    * Should be supplied if using an alternative field name for the 'parent' field in collections
    */
   parentFieldSlug?: string

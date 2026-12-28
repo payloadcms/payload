@@ -52,18 +52,15 @@ export const handleCreatedOrUpdated: HandleCreatedOrUpdated = async (args) => {
     )
 
     // First, search for an existing document in Payload
-    const payloadQuery = await payload.find({
+    const foundDoc = (await payload.findOne({
       collection: collectionSlug,
-      limit: 1,
-      pagination: false,
+      overrideAccess: true,
       where: {
         stripeID: {
           equals: stripeID,
         },
       },
-    })
-
-    const foundDoc = payloadQuery.docs[0] as any
+    })) as any
 
     // combine all properties of the Stripe doc and match their respective fields within the document
     let syncedData = getSyncedFields({
@@ -91,18 +88,15 @@ export const handleCreatedOrUpdated: HandleCreatedOrUpdated = async (args) => {
       if (isAuthCollection) {
         try {
           if (stripeDoc?.email) {
-            const authQuery = await payload.find({
+            authDoc = (await payload.findOne({
               collection: collectionSlug,
-              limit: 1,
-              pagination: false,
+              overrideAccess: true,
               where: {
                 email: {
                   equals: stripeDoc.email,
                 },
               },
-            })
-
-            authDoc = authQuery.docs[0] as any
+            })) as any
 
             if (authDoc) {
               if (logs) {
@@ -117,6 +111,7 @@ export const handleCreatedOrUpdated: HandleCreatedOrUpdated = async (args) => {
                   id: authDoc.id,
                   collection: collectionSlug,
                   data: syncedData,
+                  overrideAccess: true,
                 })
 
                 if (logs) {
@@ -167,6 +162,7 @@ export const handleCreatedOrUpdated: HandleCreatedOrUpdated = async (args) => {
               passwordConfirm: password,
             },
             disableVerificationEmail: isAuthCollection ? true : undefined,
+            overrideAccess: true,
           })
 
           if (logs) {
@@ -193,6 +189,7 @@ export const handleCreatedOrUpdated: HandleCreatedOrUpdated = async (args) => {
           id: foundDoc.id,
           collection: collectionSlug,
           data: syncedData,
+          overrideAccess: true,
         })
 
         if (logs) {

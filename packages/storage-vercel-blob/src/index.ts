@@ -24,7 +24,8 @@ export type VercelBlobStorageOptions = {
   access?: 'public'
 
   /**
-   * Add a random suffix to the uploaded file name in Vercel Blob storage
+   * Must be false or omitted for enabled adapters with configured collections.
+   * Payload requires exact storage paths and allocates unique object folders.
    *
    * @default false
    */
@@ -39,6 +40,10 @@ export type VercelBlobStorageOptions = {
 
   /**
    * Upload directly to Vercel Blob instead of through Payload.
+   *
+   * Files at or above the upload session threshold (64MB by default) use resumable upload
+   * sessions instead: each segment is uploaded to a temporary blob, and an interrupted upload
+   * continues from the segments Vercel Blob already has.
    */
   clientUploads?: ClientUploadsConfig
 
@@ -130,6 +135,12 @@ export const vercelBlobStorage: VercelBlobStorageFactory = (
           enabled: false,
           useCompositePrefixes: options.useCompositePrefixes,
         })(incomingConfig)
+      }
+
+      if (options.addRandomSuffix && storageAdapter.collections.length > 0) {
+        throw new Error(
+          'Vercel Blob addRandomSuffix must be false. Payload requires exact storage paths and already allocates unique object folders.',
+        )
       }
 
       const adapter = createVercelBlobAdapter({

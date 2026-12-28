@@ -8,6 +8,7 @@ import type {
 import type { ExportConfig, ImportExportPluginConfig, Limit } from '../types.js'
 import type { Export } from './createExport.js'
 
+import { getSubmittedFormValues } from '../utilities/getSubmittedFormValues.js'
 import { resolveLimit } from '../utilities/resolveLimit.js'
 import { createExport } from './createExport.js'
 import { getFields } from './getFields.js'
@@ -56,6 +57,8 @@ export const getExportCollection = ({
           collectionSlugs,
         },
       },
+      // Files here are data, not media, so a table suits them better than a grid of thumbnails.
+      defaultDocumentLayout: 'table',
       disableCopyToLocale: true,
       group: false,
       useAsTitle: 'name',
@@ -120,14 +123,24 @@ export const getExportCollection = ({
       FALLBACK_BATCH_SIZE
 
     await createExport({
-      ...exportData,
+      name: exportData.name,
       batchSize,
+      collectionSlug: exportData.collectionSlug,
       debug,
+      drafts: exportData.drafts,
       exportCollection: collectionConfig.slug,
+      exportDoc: getSubmittedFormValues({ formData: exportData }),
+      fields: exportData.fields,
+      format: exportData.format,
+      limit: exportData.limit,
+      locale: exportData.locale,
       maxLimit,
+      page: exportData.page,
       req,
+      sort: exportData.sort,
       userCollection: user?.collection,
       userID: user?.id,
+      where: exportData.where,
     })
   })
 
@@ -182,6 +195,7 @@ export const getExportCollection = ({
 
     await req.payload.jobs.queue({
       input,
+      overrideAccess: true,
       task: 'createCollectionExport',
     })
   })
