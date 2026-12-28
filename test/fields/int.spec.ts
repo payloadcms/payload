@@ -5507,7 +5507,12 @@ describe('Fields', () => {
 
     it('should apply both bounds of a date-only range on the same field', async () => {
       const documents = await Promise.all(
-        ['2027-05-01T00:00:00.000Z', '2027-05-15T12:00:00.000Z', '2027-06-01T00:00:00.000Z'].map(
+        [
+          '2027-04-30T00:00:00.000Z',
+          '2027-05-01T00:00:00.000Z',
+          '2027-05-15T12:00:00.000Z',
+          '2027-06-01T00:00:00.000Z',
+        ].map(
           (dayOnly) =>
             payload.create({
               collection: dateFieldsSlug,
@@ -5527,7 +5532,7 @@ describe('Fields', () => {
           return result.docs.map(({ id }) => id).filter((id) => documentIDs.has(id))
         }
 
-        const expectedIDs = [documents[0]!.id, documents[1]!.id]
+        const expectedIDs = [documents[1]!.id, documents[2]!.id]
         const ascending = await findTestIDs({
           dayOnly: {
             greater_than_equal: '2027-05-01',
