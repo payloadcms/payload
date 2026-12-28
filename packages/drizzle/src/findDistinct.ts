@@ -123,6 +123,7 @@ export const findDistinct: FindDistinct = async function (this: DrizzleAdapter, 
       column: selectFields['_selected'],
       db,
       joins,
+      locale: args.locale,
       tableName,
       where,
     })

@@ -188,6 +188,7 @@ export const findMany = async function find({
     totalDocs = await adapter.countDistinct({
       db,
       joins,
+      locale,
       tableName,
       where,
     })
