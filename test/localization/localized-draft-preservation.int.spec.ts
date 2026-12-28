@@ -8,6 +8,7 @@ import {
 } from './helpers/publishLocales.js'
 import {
   allFieldsLocalizedSlug,
+  customUpdatedBySlug,
   defaultLocale,
   localizedStatusSharedGlobalSlug,
   publicationFieldAccessGlobalSlug,
@@ -191,12 +192,49 @@ test.suite('Localized draft preservation', { config: './config.ts' }, () => {
   test('should preserve other collection locale statuses when a different user saves a localized draft', async ({
     payload,
   }) => {
-    const doc = await publishSharedCollectionLocales({ payload })
-    const user = await payload.create({
+    const author = await payload.create({
+      collection: 'users',
+      data: { email: 'localized-draft-author@example.com', password: 'test' },
+      overrideAccess: true,
+    })
+    const editor = await payload.create({
       collection: 'users',
       data: { email: 'localized-draft-editor@example.com', password: 'test' },
       overrideAccess: true,
     })
+
+    const doc = await payload.create({
+      collection: allFieldsLocalizedSlug,
+      data: {
+        _status: 'published',
+        nonLocalizedGroup: { nonLocalizedText: 'shared published' },
+        text: 'english published',
+      },
+      locale: defaultLocale,
+      overrideAccess: true,
+      user: { ...author, collection: 'users' },
+    })
+
+    await payload.update({
+      id: doc.id,
+      collection: allFieldsLocalizedSlug,
+      data: { _status: 'published', text: 'spanish published' },
+      locale: spanishLocale,
+      overrideAccess: true,
+      user: { ...author, collection: 'users' },
+    })
+
+    const published = await payload.findByID({
+      id: doc.id,
+      collection: allFieldsLocalizedSlug,
+      depth: 0,
+      locale: 'all',
+      overrideAccess: true,
+    })
+
+    expect(published.updatedBy).toEqual({ relationTo: 'users', value: author.id })
+    expect(published._status!.en).toBe('published')
+    expect(published._status!.es).toBe('published')
 
     await payload.update({
       id: doc.id,
@@ -205,19 +243,71 @@ test.suite('Localized draft preservation', { config: './config.ts' }, () => {
       draft: true,
       locale: spanishLocale,
       overrideAccess: true,
-      user: { ...user, collection: 'users' },
+      user: { ...editor, collection: 'users' },
     })
 
     const draft = await payload.findByID({
       id: doc.id,
       collection: allFieldsLocalizedSlug,
+      depth: 0,
       draft: true,
       locale: 'all',
       overrideAccess: true,
     })
 
-    expect(draft.updatedBy).toMatchObject({ relationTo: 'users' })
+    expect(draft.updatedBy).toEqual({ relationTo: 'users', value: editor.id })
     expect(draft._status!.en).toBe('published')
+    expect(draft._status!.es).toBe('draft')
+  })
+
+  test('should draft all locales when a custom shared updatedBy field changes', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: customUpdatedBySlug,
+      data: { _status: 'published', title: 'English published', updatedBy: 'A' },
+      locale: defaultLocale,
+      overrideAccess: true,
+    })
+
+    await payload.update({
+      id: doc.id,
+      collection: customUpdatedBySlug,
+      data: { _status: 'published', title: 'Spanish published' },
+      locale: spanishLocale,
+      overrideAccess: true,
+    })
+
+    const published = await payload.findByID({
+      id: doc.id,
+      collection: customUpdatedBySlug,
+      locale: 'all',
+      overrideAccess: true,
+    })
+
+    expect(published.updatedBy).toBe('A')
+    expect(published._status!.en).toBe('published')
+    expect(published._status!.es).toBe('published')
+
+    await payload.update({
+      id: doc.id,
+      collection: customUpdatedBySlug,
+      data: { _status: 'draft', updatedBy: 'B' },
+      draft: true,
+      locale: spanishLocale,
+      overrideAccess: true,
+    })
+
+    const draft = await payload.findByID({
+      id: doc.id,
+      collection: customUpdatedBySlug,
+      draft: true,
+      locale: 'all',
+      overrideAccess: true,
+    })
+
+    expect(draft.updatedBy).toBe('B')
+    expect(draft._status!.en).toBe('draft')
     expect(draft._status!.es).toBe('draft')
   })
 

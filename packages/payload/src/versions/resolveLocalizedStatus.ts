@@ -2,7 +2,7 @@ import type { SanitizedConfig, SanitizedLocalizationConfig } from '../config/typ
 import type { Field } from '../fields/config/types.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 
-import { fieldAffectsData } from '../fields/config/types.js'
+import { isUpdatedByAuthorshipField } from '../fields/baseFields/authorship/index.js'
 import { mergeLocalizedData } from '../utilities/mergeLocalizedData.js'
 import { hasNonLocalizedDataChanged } from './drafts/hasNonLocalizedDataChanged.js'
 import { mergeLocalizedStatus } from './mergeLocalizedStatus.js'
@@ -74,8 +74,8 @@ export const resolveLocalizedStatus = async ({
       }),
       before: existingDoc,
       configBlockReferences,
-      // `updatedBy` is stamped with the saving user, so it is not a shared content change.
-      fields: fields.filter((field) => !fieldAffectsData(field) || field.name !== 'updatedBy'),
+      // The authorship field is stamped with the saving user, so it is not a shared content change.
+      fields: fields.filter((field) => !isUpdatedByAuthorshipField({ field })),
     })
 
   if (shouldApplyAllLocalesStatusChange) {
