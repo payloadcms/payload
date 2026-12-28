@@ -70,6 +70,34 @@ describe('email-resend', () => {
     expect(result).toStrictEqual({ id: 'test-id' })
   })
 
+  describe('html and text', () => {
+    it('should leave text out when only html is given, so Resend generates it', async () => {
+      mockFetch({ id: 'test-id' })
+
+      await adapter().sendEmail({ from, to, subject, html: '<p>Hello</p>' })
+
+      const body = getRequestBody()
+      expect(body.html).toStrictEqual('<p>Hello</p>')
+      expect(body).not.toHaveProperty('text')
+    })
+
+    it('should leave html out when only text is given', async () => {
+      mockFetch({ id: 'test-id' })
+
+      await adapter().sendEmail({ from, to, subject, text })
+
+      expect(getRequestBody()).not.toHaveProperty('html')
+    })
+
+    it('should keep an empty text, which turns off the generated plain-text version', async () => {
+      mockFetch({ id: 'test-id' })
+
+      await adapter().sendEmail({ from, to, subject, html: '<p>Hello</p>', text: '' })
+
+      expect(getRequestBody().text).toStrictEqual('')
+    })
+  })
+
   describe('attachments', () => {
     it('should pass path-only attachments through', async () => {
       mockFetch({ id: 'test-id' })
@@ -157,6 +185,38 @@ describe('email-resend', () => {
       })
 
       expect(getRequestBody().attachments).toStrictEqual([{ filename: 'file.txt', content }])
+    })
+
+    it('should send cid and contentType as content_id and content_type', async () => {
+      mockFetch({ id: 'test-id' })
+
+      await adapter().sendEmail({
+        from,
+        to,
+        subject,
+        html: '<img src="cid:logo" /><img src="cid:chart" /><img src="cid:banner" />',
+        attachments: [
+          { filename: 'logo.png', content: 'iVBORw0KGgo=', cid: 'logo', contentType: 'image/png' },
+          {
+            filename: 'chart.png',
+            content: Buffer.from('png'),
+            cid: 'chart',
+            contentType: 'image/png',
+          },
+          {
+            filename: 'banner.png',
+            path: 'https://example.com/banner.png',
+            cid: 'banner',
+            contentType: 'image/png',
+          },
+        ],
+      })
+
+      expect(getRequestBody().attachments).toMatchObject([
+        { content_id: 'logo', content_type: 'image/png' },
+        { content_id: 'chart', content_type: 'image/png' },
+        { content_id: 'banner', content_type: 'image/png' },
+      ])
     })
   })
 
