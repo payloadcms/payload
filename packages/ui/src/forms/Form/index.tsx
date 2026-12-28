@@ -29,6 +29,7 @@ import { useUploadHandlers } from '../../providers/UploadHandlers/index.js'
 import {
   BackgroundProcessingContext,
   DocumentFormContext,
+  FieldsEditableWhileProcessingContext,
   FormContext,
   FormFieldsContext,
   FormWatchContext,
@@ -38,6 +39,7 @@ import {
   SubmittedContext,
   SuccessfulSubmitCountContext,
 } from './context.js'
+import { applyHeldEdits, takeHeldEdits } from './editsDuringSave.js'
 import { getSaveOptions } from './getSaveOptions.js'
 import { initContextState } from './initContextState.js'
 import { useFormState } from './useFormState.js'
@@ -111,6 +113,7 @@ export const Form: React.FC<FormProps> = (props) => {
   const {
     backgroundProcessing,
     disabledBySubmission,
+    fieldsEditableWhileProcessing,
     processing,
     restoreRequestState,
     setBackgroundProcessing,
@@ -347,6 +350,13 @@ export const Form: React.FC<FormProps> = (props) => {
     setIsMounted(true)
   }, [])
 
+  const hasAppliedHeldEditsRef = useRef(false)
+
+  // Read when the initial state arrives, without making a new document ID reset the form.
+  const takeHeldEditsForDocument = useEffectEvent(() =>
+    isDocumentForm ? takeHeldEdits({ id, collectionSlug }) : undefined,
+  )
+
   useEffect(() => {
     if (initialState) {
       // Restore after replacing the context, so the submit guard sees the restored disabled state immediately.
@@ -358,11 +368,17 @@ export const Form: React.FC<FormProps> = (props) => {
       resetSequenceRef.current += 1
       resetQueue()
       restoreRequestState()
+
+      // Edits made while this document's create sent its file come back as unsaved changes.
+      const heldEdits = takeHeldEditsForDocument()
+
       dispatchFields({
         type: 'REPLACE_STATE',
         optimize: false,
-        state: initialState,
+        state: heldEdits ? applyHeldEdits({ edits: heldEdits, state: initialState }) : initialState,
       })
+
+      hasAppliedHeldEditsRef.current = Boolean(heldEdits)
     }
   }, [initialState, dispatchFields, resetQueue, restoreRequestState])
 
@@ -382,6 +398,14 @@ export const Form: React.FC<FormProps> = (props) => {
   useEffect(() => {
     handleLocaleChange()
   }, [locale])
+
+  // Held edits are unsaved changes. Runs after the locale effect, which clears `modified` on mount.
+  useEffect(() => {
+    if (hasAppliedHeldEditsRef.current) {
+      hasAppliedHeldEditsRef.current = false
+      setModified(true)
+    }
+  }, [initialState, setModified])
 
   const classes = [className, baseClass].filter(Boolean).join(' ')
 
@@ -453,16 +477,18 @@ export const Form: React.FC<FormProps> = (props) => {
             <SubmittedContext value={submitted}>
               <InitializingContext value={!isMounted || isInitializing}>
                 <ProcessingContext value={processing}>
-                  <BackgroundProcessingContext value={backgroundProcessing}>
-                    <ModifiedContext value={isModified}>
-                      {/* eslint-disable-next-line @eslint-react/no-context-provider */}
-                      <FormFieldsContext.Provider value={fieldsContextValue}>
-                        <SuccessfulSubmitCountContext value={successfulSubmitCount}>
-                          {children}
-                        </SuccessfulSubmitCountContext>
-                      </FormFieldsContext.Provider>
-                    </ModifiedContext>
-                  </BackgroundProcessingContext>
+                  <FieldsEditableWhileProcessingContext value={fieldsEditableWhileProcessing}>
+                    <BackgroundProcessingContext value={backgroundProcessing}>
+                      <ModifiedContext value={isModified}>
+                        {/* eslint-disable-next-line @eslint-react/no-context-provider */}
+                        <FormFieldsContext.Provider value={fieldsContextValue}>
+                          <SuccessfulSubmitCountContext value={successfulSubmitCount}>
+                            {children}
+                          </SuccessfulSubmitCountContext>
+                        </FormFieldsContext.Provider>
+                      </ModifiedContext>
+                    </BackgroundProcessingContext>
+                  </FieldsEditableWhileProcessingContext>
                 </ProcessingContext>
               </InitializingContext>
             </SubmittedContext>

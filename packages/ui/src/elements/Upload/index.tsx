@@ -455,6 +455,8 @@ const UploadComponent: React.FC<UploadComponentProps> = (props) => {
                 aria-label={t('general:cancel')}
                 buttonStyle="ghost"
                 className={`${baseClass}__remove`}
+                // The file stays as sent while a save sends it, even though other fields can change.
+                disabled={isFormSubmitting}
                 icon="x"
                 onClick={handleFileRemoval}
                 round
@@ -471,7 +473,7 @@ const UploadComponent: React.FC<UploadComponentProps> = (props) => {
                   label={t('upload:fileName')}
                   onChange={handleFileNameChange}
                   path="filename"
-                  readOnly={hasUploadSession}
+                  readOnly={hasUploadSession || isFormSubmitting}
                   value={filename || value.name}
                 />
                 <UploadActions

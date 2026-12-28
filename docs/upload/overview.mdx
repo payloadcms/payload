@@ -606,7 +606,9 @@ When a save includes a file, the Admin shows the transfer in the save's toast: "
 
 Progress counts the bytes the browser has sent: to Payload for regular uploads, or to the storage provider for [client uploads](/docs/upload/storage-adapters#upload-instructions). It does not include image resizing, hooks, or database writes, which happen while the toast shows "Processing and saving". Reaching 100% does not mean the document is saved; a hook or validation error can still fail the save.
 
-Leaving the document page while a save sends its file does not cancel it. The toast shows the result with a link to the saved document. If you reopen the same document in that tab, your next save waits for the upload save to finish. Reloading or closing the tab would interrupt the upload, so the browser asks first.
+On the document page you can keep editing fields while a file uploads. Save and the file stay locked until the save ends. Edits made during the upload stay unsaved, even when the Admin opens a newly created document. Press Save again to keep them. Fields stay locked in drawers and in collections with autosave.
+
+Leaving the document page while a save sends its file does not cancel it. The toast shows the result with a link to the saved document. If you reopen the same document in that tab, your next save waits for the upload save to finish. Reloading or closing the tab would interrupt the upload, so the browser asks first. The Admin also asks before you leave with unsaved edits.
 
 In a drawer, confirming that you want to discard changes cancels a save that has not yet sent its document request.
 
