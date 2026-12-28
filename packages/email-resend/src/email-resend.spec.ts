@@ -317,7 +317,7 @@ describe('email-resend', () => {
         apiKey,
         defaultFromAddress,
         defaultFromName,
-        getIdempotencyKey: (message) => message.messageId,
+        getIdempotencyKey: ({ message }) => message.messageId,
       })({ payload: mockPayload }).sendEmail({
         from,
         messageId: 'welcome-42',

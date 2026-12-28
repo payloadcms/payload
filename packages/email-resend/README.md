@@ -42,7 +42,7 @@ export default buildConfig({
     defaultFromAddress: 'dev@payloadcms.com',
     defaultFromName: 'Payload CMS',
     apiKey: process.env.RESEND_API_KEY || '',
-    getIdempotencyKey: (message) => message.messageId,
+    getIdempotencyKey: ({ message }) => message.messageId,
   }),
 })
 

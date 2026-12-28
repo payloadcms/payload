@@ -14,7 +14,7 @@ export type ResendAdapterArgs = {
    *
    * @see https://resend.com/docs/dashboard/emails/idempotency-keys
    */
-  getIdempotencyKey?: (message: SendEmailOptions) => string | undefined
+  getIdempotencyKey?: (args: { message: SendEmailOptions }) => string | undefined
   /**
    * Override all emails to be sent to this address.
    * Useful for testing.
@@ -55,7 +55,7 @@ export const resendAdapter = (args: ResendAdapterArgs): ResendAdapter => {
         defaultFromName,
       )
 
-      const idempotencyKey = args.getIdempotencyKey?.(message)
+      const idempotencyKey = args.getIdempotencyKey?.({ message })
 
       if (idempotencyKey?.trim() === '') {
         throw new APIError('Error sending email: getIdempotencyKey returned an empty key', 400)
