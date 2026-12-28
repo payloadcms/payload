@@ -3,6 +3,9 @@ import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { Payload } from '../index.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 
+import { APIError } from '../errors/APIError.js'
+import { ValidationError } from '../errors/ValidationError.js'
+
 type Args<TData extends JsonObject> = {
   collection?: SanitizedCollectionConfig
   global?: SanitizedGlobalConfig
@@ -93,6 +96,16 @@ export async function updateLatestVersion<TData extends JsonObject>({
       req,
     })
   } catch (err) {
+    // An APIError is a deliberate refusal (for example a wrapped adapter
+    // rejecting a save made from a stale copy), not the concurrent-write
+    // race the fallback below is for. Rethrow it instead of falling through
+    // to createVersion, which would save anyway. ValidationError is the
+    // exception: the Drizzle adapter raises it when concurrent saves collide
+    // on the locale unique index, which is exactly the race the fallback
+    // handles, so it must not be rethrown.
+    if (err instanceof APIError && !(err instanceof ValidationError)) {
+      throw err
+    }
     versionUpdateFailed = true
     payload.logger.warn({
       err,
