@@ -56,6 +56,7 @@ const nextSuites: TestConfig[] = [
   { file: 'folders', shards: 1 },
   { file: 'group-by', shards: 1 },
   { file: 'hierarchy', shards: 1 },
+  { file: 'hierarchy-deletion', shards: 1 },
   { file: 'hooks', shards: 1 },
   // TODO: Enable parallel mode again when ensureCompilationIsDone is extracted into a playwright hook. Otherwise,
   // it runs multiple times in parallel, for each single test, which causes the tests to fail occasionally in CI.

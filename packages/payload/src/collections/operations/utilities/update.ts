@@ -32,6 +32,8 @@ import { afterChange } from '../../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../../fields/hooks/beforeValidate/index.js'
+import { cascadeHierarchyTrash } from '../../../hierarchy/cascadeHierarchyDeletion.js'
+import { recordHierarchyTrash } from '../../../hierarchy/hierarchyOperationScope.js'
 import { deepCopyObjectSimple, saveVersion } from '../../../index.js'
 import { deleteAssociatedFiles } from '../../../uploads/deleteAssociatedFiles.js'
 import { runLocalFileUpdate } from '../../../uploads/fileVersioning/archive.js'
@@ -161,6 +163,7 @@ export const updateDocument = async <
     req,
   })
 
+  const wasTrashed = Boolean(docWithLocales.deletedAt)
   const originalDoc = await afterRead({
     collection: collectionConfig,
     context: req.context,
@@ -492,29 +495,35 @@ export const updateDocument = async <
 
     let resultWithLocales: JsonObject = result
 
+    let appliedTrash = false
     if (!isSavingDraft) {
-      // Ensure updatedAt date is always updated
-      dataToUpdate.updatedAt = new Date().toISOString()
-      if (localizedPublishData) {
-        // Single-locale publish: save filtered data to main doc but keep full locale data for
-        // the version so draft fetches (replaceWithDraftIfAvailable) return complete data.
-        await req.payload.db.updateOne({
+      // Collection and field hooks can both cancel a trash request. Use the final write data.
+      if (collectionConfig.hierarchy && collectionConfig.trash && dataToUpdate.deletedAt) {
+        await cascadeHierarchyTrash({
           id,
-          collection: collectionConfig.slug,
-          data: dataToUpdate,
-          locale,
+          collection: collectionConfig,
+          deletedAt: dataToUpdate.deletedAt,
+          overrideAccess,
+          overrideLock,
           req,
-        })
-        resultWithLocales = { ...result, updatedAt: dataToUpdate.updatedAt }
-      } else {
-        resultWithLocales = await req.payload.db.updateOne({
-          id,
-          collection: collectionConfig.slug,
-          data: dataToUpdate,
-          locale,
-          req,
+          wasTrashed,
         })
       }
+
+      // Ensure updatedAt date is always updated
+      dataToUpdate.updatedAt = new Date().toISOString()
+      const stored = await req.payload.db.updateOne({
+        id,
+        collection: collectionConfig.slug,
+        data: dataToUpdate,
+        locale,
+        req,
+      })
+      appliedTrash = Boolean(dataToUpdate.deletedAt && stored.deletedAt)
+      // A single-locale publish still versions the full document.
+      resultWithLocales = localizedPublishData
+        ? { ...result, updatedAt: dataToUpdate.updatedAt }
+        : stored
     }
 
     // /////////////////////////////////////
@@ -608,6 +617,10 @@ export const updateDocument = async <
             select,
           })) || result
       }
+    }
+
+    if (appliedTrash) {
+      await recordHierarchyTrash({ id, collectionSlug: collectionConfig.slug, req })
     }
 
     return result as TransformCollectionWithSelect<TSlug, TSelect>

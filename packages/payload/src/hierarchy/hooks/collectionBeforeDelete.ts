@@ -1,33 +1,27 @@
-/**
- * beforeDelete Hook Responsibilities:
- * - Delete child folders when parent is deleted (cascade delete)
- * - Set context flag for deletion tracking
- */
-
 import type { CollectionBeforeDeleteHook } from '../../index.js'
 
-type Args = {
-  /**
-   * The name of the field that contains the parent document ID
-   */
-  parentFieldName: string
-}
+import { Locked } from '../../errors/index.js'
+import { getLockedDocumentIds } from '../../utilities/checkDocumentLockStatus.js'
+import { cascadeHierarchyDeletion } from '../cascadeHierarchyDeletion.js'
 
-export const hierarchyCollectionBeforeDelete =
-  ({ parentFieldName }: Args): CollectionBeforeDeleteHook =>
-  async ({ id, collection, req }) => {
-    req.context = req.context || {}
-    req.context.isDeleting = true
-
-    // Delete all child folders (cascade delete)
-    await req.payload.delete({
-      collection: collection.slug,
-      overrideAccess: true,
+export const hierarchyCollectionBeforeDelete: CollectionBeforeDeleteHook = async ({
+  id,
+  collection,
+  overrideAccess,
+  overrideLock,
+  req,
+}) => {
+  // By-ID deletes check locks after beforeDelete. Protect related rows before any writes.
+  if (overrideLock === false) {
+    const locked = await getLockedDocumentIds({
+      collectionSlug: collection.slug,
+      ids: [id],
+      overrideLock,
       req,
-      where: {
-        [parentFieldName]: {
-          equals: id,
-        },
-      },
     })
+    if (locked.has(String(id))) {
+      throw new Locked(`Document with ID ${id} is currently locked and cannot be deleted.`)
+    }
   }
+  await cascadeHierarchyDeletion({ id, collection, overrideAccess, overrideLock, req })
+}
