@@ -3,15 +3,10 @@ import type { CollectionSlug, PayloadRequest, SanitizedCollectionConfig } from '
 export type Breadcrumb = {
   doc: string
   label: string
+  /** The slugs of the doc and its parents joined with `/`, such as `/parent/child`. */
+  path?: string
   url?: string
 }
-
-export type GenerateURL = (
-  docs: Array<Record<string, unknown>>,
-  currentDoc: Record<string, unknown>,
-  collection: SanitizedCollectionConfig,
-  req: PayloadRequest,
-) => string
 
 export type GenerateLabel = (
   docs: Array<Record<string, unknown>>,
@@ -30,7 +25,6 @@ export type NestedDocsPluginConfig = {
    */
   collections: CollectionSlug[]
   generateLabel?: GenerateLabel
-  generateURL?: GenerateURL
   /**
    * Preserve legacy full breadcrumbs and URLs by bypassing ancestor read access.
    * This can expose restricted ancestor data through readable descendants.
@@ -41,4 +35,9 @@ export type NestedDocsPluginConfig = {
    * Should be supplied if using an alternative field name for the 'parent' field in collections
    */
   parentFieldSlug?: string
+  /**
+   * The field whose values are joined to build the `path` of each breadcrumb
+   * @default 'slug'
+   */
+  slugFieldSlug?: string
 }

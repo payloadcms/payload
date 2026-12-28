@@ -24,7 +24,7 @@ export const getParents = async (
   req: PayloadRequest,
   pluginConfig: Pick<
     NestedDocsPluginConfig,
-    'generateLabel' | 'generateURL' | 'overrideAccess' | 'parentFieldSlug'
+    'generateLabel' | 'overrideAccess' | 'parentFieldSlug'
   >,
   collection: CollectionConfig,
   doc: Record<string, unknown>,

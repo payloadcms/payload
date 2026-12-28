@@ -2602,6 +2602,35 @@ The codemod removes it for you:
 npx @payloadcms/codemod --transform remove-seo-has-generate-fn
 ```
 
+### Nested Docs plugin: `generateURL` removed
+
+The `generateURL` option of `nestedDocsPlugin` and its `GenerateURL` type have been removed. The `url` of each breadcrumb now comes from the [`generateFrontendURL`](/docs/configuration/collections#frontend-url) of the collection, which receives the document with its computed breadcrumbs. Each breadcrumb also has a `path` with the slugs of the document and its parents joined with `/`:
+
+```diff
+  // payload.config.ts
+  nestedDocsPlugin({
+    collections: ['pages'],
+-   generateURL: (docs) => docs.reduce((url, doc) => `${url}/${doc.slug}`, ''),
+  })
+
+  // collections/Pages.ts
+  export const Pages: CollectionConfig = {
+    slug: 'pages',
++   generateFrontendURL: ({ doc }) => doc.breadcrumbs?.at(-1)?.path ?? null,
+    fields: [
+      // ...
+    ],
+  }
+```
+
+The codemod removes `generateURL` from inline `nestedDocsPlugin` configs and leaves a TODO comment in its place, but it can't move the logic for you:
+
+```sh
+npx @payloadcms/codemod --transform remove-nested-docs-generate-url
+```
+
+Its notes list every file to finish by hand, including files that import the `GenerateURL` type or pass the options through a spread.
+
 ### API keys created before v3.46.0 must be regenerated ([#16628](https://github.com/payloadcms/payload/pull/16628))
 
 The sha1 HMAC fallback for API key authentication has been removed. API keys are now matched exclusively against the sha256 index. Any API key that was created before v3.46.0 and never re-saved will no longer authenticate.

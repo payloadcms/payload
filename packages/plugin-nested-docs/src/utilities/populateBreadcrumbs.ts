@@ -1,8 +1,8 @@
 import type { Data, Document, PayloadRequest, SanitizedCollectionConfig } from 'payload'
 
-import { ValidationError } from 'payload'
+import { generateFrontendURL, ValidationError } from 'payload'
 
-import type { Breadcrumb, GenerateLabel, GenerateURL } from '../types.js'
+import type { Breadcrumb, GenerateLabel } from '../types.js'
 
 import { canOverrideBreadcrumbAccess } from './breadcrumbAccess.js'
 import { formatBreadcrumb } from './formatBreadcrumb.js'
@@ -13,22 +13,22 @@ type Args = {
   collection: SanitizedCollectionConfig
   data: Data
   generateLabel?: GenerateLabel
-  generateURL?: GenerateURL
   originalDoc?: Document
   overrideAccess?: boolean
   parentFieldName?: string
   req: PayloadRequest
+  slugFieldName?: string
 }
 export const populateBreadcrumbs = async ({
   breadcrumbsFieldName = 'breadcrumbs',
   collection,
   data,
   generateLabel,
-  generateURL,
   originalDoc,
   overrideAccess,
   parentFieldName = 'parent',
   req,
+  slugFieldName = 'slug',
 }: Args): Promise<Data> => {
   const newData = data
 
@@ -91,10 +91,27 @@ export const populateBreadcrumbs = async ({
       collection,
       docs: allParentDocuments.slice(0, i + 1),
       generateLabel,
-      generateURL,
       req,
+      slugFieldName,
     }),
   )
+
+  if (collection.generateFrontendURL) {
+    await Promise.all(
+      breadcrumbs.map(async (breadcrumb, i) => {
+        const frontendURL = await generateFrontendURL({
+          collection: collection.slug,
+          doc: {
+            ...allParentDocuments[i],
+            [breadcrumbsFieldName]: breadcrumbs.slice(0, i + 1),
+          },
+          req,
+        })
+
+        breadcrumb.url = frontendURL ?? undefined
+      }),
+    )
+  }
 
   newData[breadcrumbsFieldName] = breadcrumbs
 

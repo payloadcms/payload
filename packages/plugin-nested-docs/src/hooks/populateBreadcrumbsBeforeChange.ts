@@ -12,9 +12,9 @@ export const populateBreadcrumbsBeforeChange =
       collection,
       data,
       generateLabel: pluginConfig.generateLabel,
-      generateURL: pluginConfig.generateURL,
       originalDoc,
       overrideAccess: pluginConfig.overrideAccess || overrideAccess,
       parentFieldName: pluginConfig.parentFieldSlug,
       req,
+      slugFieldName: pluginConfig.slugFieldSlug,
     })

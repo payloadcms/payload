@@ -29,13 +29,11 @@ export default buildConfigWithDefaults({
       nestedDocsPlugin({
         collections: ['pages'],
         generateLabel: (_, doc) => doc.title as string,
-        generateURL: (docs) => docs.reduce((url, doc) => `${url}/${doc.slug}`, ''),
       }),
       nestedDocsPlugin({
         breadcrumbsFieldSlug: 'categorization',
         collections: ['categories'],
         generateLabel: (_, doc) => doc.name as string,
-        generateURL: (docs) => docs.reduce((url, doc) => `${url}/${doc.name}`, ''),
         parentFieldSlug: 'owner',
       }),
     ],

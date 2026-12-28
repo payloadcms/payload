@@ -1,1 +1,1 @@
-export type { Breadcrumb, GenerateLabel, GenerateURL, NestedDocsPluginConfig } from '../types.js'
+export type { Breadcrumb, GenerateLabel, NestedDocsPluginConfig } from '../types.js'
