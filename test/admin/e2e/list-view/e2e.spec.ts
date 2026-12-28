@@ -1727,8 +1727,12 @@ describe('List View', () => {
       await page.goto(postsUrl.list)
 
       const paginator = page.locator('.paginator')
-      await expect(paginator.getByRole('button', { name: 'Previous table page' })).toBeVisible()
-      await expect(paginator.getByRole('button', { name: 'Next table page' })).toBeVisible()
+      await expect(paginator.locator('.clickable-arrow--left')).toHaveAccessibleName(
+        'Previous table page',
+      )
+      await expect(paginator.locator('.clickable-arrow--right')).toHaveAccessibleName(
+        'Next table page',
+      )
 
       await deleteAllPosts()
     })
