@@ -5505,6 +5505,58 @@ describe('Fields', () => {
       }
     })
 
+    it('should apply both bounds of a date-only range on the same field', async () => {
+      const documents = await Promise.all(
+        [
+          '2027-04-30T00:00:00.000Z',
+          '2027-05-01T00:00:00.000Z',
+          '2027-05-15T12:00:00.000Z',
+          '2027-06-01T00:00:00.000Z',
+        ].map(
+          (dayOnly) =>
+            payload.create({
+              collection: dateFieldsSlug,
+              data: { ...dateDoc, dayOnly },
+            }),
+        ),
+      )
+
+      try {
+        const documentIDs = new Set(documents.map(({ id }) => id))
+        const findTestIDs = async (where: Record<string, Record<string, string>>) => {
+          const result = await payload.find({
+            collection: dateFieldsSlug,
+            where,
+          })
+
+          return result.docs.map(({ id }) => id).filter((id) => documentIDs.has(id))
+        }
+
+        const expectedIDs = [documents[1]!.id, documents[2]!.id]
+        const ascending = await findTestIDs({
+          dayOnly: {
+            greater_than_equal: '2027-05-01',
+            less_than_equal: '2027-05-31',
+          },
+        })
+        const descending = await findTestIDs({
+          dayOnly: {
+            less_than_equal: '2027-05-31',
+            greater_than_equal: '2027-05-01',
+          },
+        })
+
+        expect(ascending).toHaveLength(2)
+        expect(ascending).toEqual(expect.arrayContaining(expectedIDs))
+        expect(descending).toHaveLength(2)
+        expect(descending).toEqual(expect.arrayContaining(expectedIDs))
+      } finally {
+        await Promise.all(
+          documents.map(({ id }) => payload.delete({ collection: dateFieldsSlug, id })),
+        )
+      }
+    })
+
     it('should use the sole supported timezone for calendar-day boundaries', () => {
       const comparison = getDateOnlyComparison({
         config: payload.config,
