@@ -290,6 +290,7 @@ export const createExport = async (args: CreateExportArgs) => {
     let columnsFinalized = false
 
     const encoder = new TextEncoder()
+    let hasWrittenJSONRows = false
     let isFirstBatch = true
     let currentBatchPage = adjustedPage
     let fetched = 0
@@ -459,13 +460,12 @@ export const createExport = async (args: CreateExportArgs) => {
           // Convert each filtered/flattened row into JSON string
           const batchJSON = batchRowsToWrite.map((row) => JSON.stringify(row)).join(',')
 
-          if (isFirstBatch) {
-            this.push(encoder.encode('[' + batchJSON))
-          } else {
-            this.push(encoder.encode(',' + batchJSON))
-          }
+          const hasRows = batchRowsToWrite.length > 0
+          const separator = hasWrittenJSONRows && hasRows ? ',' : ''
+          this.push(encoder.encode((isFirstBatch ? '[' : separator) + batchJSON))
+          hasWrittenJSONRows ||= hasRows
 
-          if (exportHooks?.after && batchRowsToWrite.length > 0) {
+          if (exportHooks?.after && hasRows) {
             await exportHooks.after({
               batchNumber: streamBatchNumber,
               data: batchRowsToWrite,
