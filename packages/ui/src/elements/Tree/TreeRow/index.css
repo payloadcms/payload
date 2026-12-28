@@ -1,0 +1,85 @@
+@layer payload-default {
+  .tree-row {
+    --tree-toggle-slot-width: var(--tree-toggle-width, var(--spacer-3));
+    --tree-toggle-slot-height: var(--tree-toggle-width, var(--spacer-4));
+    --tree-toggle-gap: var(--spacer-1);
+    --tree-indent: calc(var(--tree-toggle-slot-width) + var(--tree-toggle-gap));
+    --tree-content-offset: 0px;
+
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-inline-start: calc(
+      var(--tree-indent-level) * var(--tree-indent) + var(--tree-gutter, 0px) +
+        var(--tree-content-offset)
+    );
+
+    &[data-layout='connected'] {
+      --tree-content-offset: var(--spacer-3);
+      --tree-toggle-center: calc(var(--tree-content-offset) + var(--tree-toggle-slot-width) / 2);
+      --tree-connector-offset: calc(
+        var(--spacer-3) + var(--tree-toggle-slot-width) / 2 - var(--tree-indent)
+      );
+      --tree-arm-length: calc(
+        var(--tree-content-offset) - var(--tree-connector-offset) - var(--tree-toggle-gap)
+      );
+
+      &[data-variant='continuation'] {
+        --tree-content-offset: calc(var(--spacer-3) + var(--spacer-2-5));
+      }
+
+      &[data-variant='group'] > .tree-row__toggle-slot {
+        margin-inline-start: calc(var(--tree-indent) * -1);
+      }
+
+      > .tree-row__toggle-slot[data-leaf] {
+        flex-basis: var(--spacer-1);
+        margin-inline-end: 0;
+      }
+    }
+
+    &[data-variant='group'] {
+      min-block-size: calc(var(--spacer-4) * 2);
+
+      > .tree-row__toggle-slot {
+        position: relative;
+        z-index: 1;
+      }
+    }
+
+    > .tree-row__toggle-slot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 var(--tree-toggle-slot-width);
+      min-inline-size: 0;
+      min-block-size: var(--tree-toggle-slot-height);
+      margin-inline-end: var(--tree-toggle-gap);
+    }
+  }
+
+  .tree-row__default-toggle.btn {
+    --tree-default-toggle-size: var(--tree-toggle-width, calc(var(--spacer-4) - var(--spacer-1)));
+
+    inline-size: var(--tree-default-toggle-size);
+    block-size: var(--tree-default-toggle-size);
+    min-inline-size: var(--tree-default-toggle-size);
+    min-block-size: var(--tree-default-toggle-size);
+    padding: 0;
+    border-radius: var(--radius-medium);
+  }
+
+  .tree-row__toggle-icon {
+    display: flex;
+
+    &:dir(rtl) {
+      transform: scaleX(-1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tree-row__toggle-slot .icon--spinner {
+      animation: none;
+    }
+  }
+}

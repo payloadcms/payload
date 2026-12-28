@@ -271,6 +271,9 @@ export {
   useListRelationships,
 } from '../../elements/Table/RelationshipProvider/index.js'
 export { Table } from '../../elements/Table/index.js'
+export { TreeRow } from '../../elements/Tree/TreeRow/index.js'
+export type { TreeRowToggleProps } from '../../elements/Tree/TreeRow/index.js'
+export type { TreePosition, TreeRowLayout, TreeRowVariant } from '../../elements/Tree/types.js'
 export { DefaultCell } from '../../elements/Table/DefaultCell/index.js'
 export { Thumbnail } from '../../elements/Thumbnail/index.js'
 export { ThumbnailCard } from '../../elements/ThumbnailCard/index.js'
