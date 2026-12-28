@@ -7,7 +7,7 @@ export const sk: GenericTranslationsObject = {
     autoGenerate: 'Automaticky generovať',
     bestPractices: 'najlepšie postupy',
     characterCount: '{{current}}/{{minLength}}-{{maxLength}} znakov, ',
-    charactersLeftOver: '{{characters}} znakov navyše',
+    charactersLeftOver: 'Zostáva {{characters}} znakov',
     charactersToGo: 'Ešte {{characters}} znakov',
     charactersTooMany: '{{characters}} znakov navyše',
     checksPassing: '{{current}}/{{max}} kontrol prešlo',

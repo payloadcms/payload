@@ -83,7 +83,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'Упорядоченный список',
   },
   sk: {
-    label: 'Zoradený zoznam',
+    label: 'Číslovaný zoznam',
   },
   sl: {
     label: 'Urejen seznam',
