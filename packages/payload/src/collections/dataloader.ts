@@ -48,6 +48,15 @@ const batchAndLoadDocs =
 
     const batchByFindArgs: Record<string, string[]> = {}
 
+    // Index the original keys once so each returned doc can be placed in O(1)
+    // instead of scanning every key with findIndex
+    const keyIndexes = new Map<string, number>()
+    keys.forEach((key, index) => {
+      if (!keyIndexes.has(key)) {
+        keyIndexes.set(key, index)
+      }
+    })
+
     for (const key of keys) {
       const [
         transactionID,
@@ -84,7 +93,11 @@ const batchAndLoadDocs =
       const sanitizedID = idType === 'number' ? parseFloat(id) : id
 
       if (isValidID(sanitizedID, idType)) {
-        batchByFindArgs[batchKey] = [...(batchByFindArgs[batchKey] || []), sanitizedID]
+        if (batchByFindArgs[batchKey]) {
+          batchByFindArgs[batchKey].push(sanitizedID)
+        } else {
+          batchByFindArgs[batchKey] = [sanitizedID]
+        }
       }
     }
 
@@ -149,9 +162,9 @@ const batchAndLoadDocs =
           showHiddenFields,
           transactionID: req.transactionID!,
         })
-        const docsIndex = keys.findIndex((key) => key === docKey)
+        const docsIndex = keyIndexes.get(docKey)
 
-        if (docsIndex > -1) {
+        if (docsIndex !== undefined) {
           docs[docsIndex] = doc
         }
       }
