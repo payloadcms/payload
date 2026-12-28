@@ -39,6 +39,7 @@ import type { SQLiteRaw } from 'drizzle-orm/sqlite-core/query-builders/raw'
 import type { QueryResult } from 'pg'
 
 import type { DrizzleResolvedOperator, Operators } from './queries/operatorMap.js'
+import type { convertPathToJSONTraversal } from './sqlite/createJSONQuery/convertPathToJSONTraversal.js'
 
 export type PostgresDB = NodePgDatabase<Record<string, unknown>>
 
@@ -118,11 +119,13 @@ export type Execute<T> = (args: {
 export type Insert = (args: {
   db: DrizzleTransaction | LibSQLDatabase | PostgresDB
   onConflictDoUpdate?: unknown
+  /** Return storage rows in input order when the caller cannot distinguish their positions. */
+  returningInOrder?: boolean
   tableName: string
   values: Record<string, unknown> | Record<string, unknown>[]
 }) => Promise<Record<string, unknown>[]>
 
-export type RequireDrizzleKit = () => {
+export type RequireDrizzleKit = () => Promise<{
   generateDrizzleJson: (
     args: Record<string, unknown>,
   ) => DrizzleSnapshotJSON | Promise<DrizzleSnapshotJSON>
@@ -135,7 +138,7 @@ export type RequireDrizzleKit = () => {
     extensionsFilter?: string[],
   ) => Promise<{ apply; hasDataLoss; warnings }>
   upSnapshot?: (snapshot: Record<string, unknown>) => DrizzleSnapshotJSON
-}
+}>
 
 export type Migration = {
   down: ({
@@ -195,6 +198,8 @@ export type RawTable = {
   indexes?: Record<string, RawIndex>
   name: string
 }
+
+export type RawTableKind = 'companion' | 'field' | 'root'
 
 /**
  * Abstract SQL foreign key that later gets converted by database specific implementation to Drizzle
@@ -348,8 +353,7 @@ export interface BaseBlocksToJsonEntityToMigrate {
   originalData: Record<string, any>
 }
 
-export interface CollectionOrVersionBlocksToJsonEntityToMigrate
-  extends BaseBlocksToJsonEntityToMigrate {
+export interface CollectionOrVersionBlocksToJsonEntityToMigrate extends BaseBlocksToJsonEntityToMigrate {
   id: number | string
   slug: string
   type: 'collection' | 'collectionVersion' | 'globalVersion'
@@ -442,7 +446,7 @@ export type DrizzleQueryConfig = {
 export interface DrizzleAdapter extends BaseDatabaseAdapter {
   blocksAsJSON?: boolean
   blocksToJsonMigrator?: BlocksToJsonMigrator
-  convertPathToJSONTraversal?: (incomingSegments: string[]) => string
+  convertPathToJSONTraversal?: typeof convertPathToJSONTraversal
   countDistinct: CountDistinct
   createJSONQuery: (args: CreateJSONQueryArgs) => string
   defaultDrizzleSnapshot: Record<string, unknown>
@@ -484,6 +488,13 @@ export interface DrizzleAdapter extends BaseDatabaseAdapter {
   primaryDrizzle?: PostgresDB
   push: boolean
   rawRelations: Record<string, Record<string, RawRelation>>
+  /**
+   * What each table in `rawTables` was built for while the schema is built: a collection or global
+   * (`root`), an array, block or `hasMany` select field (`field`), or a `_rels`, `_texts`,
+   * `_numbers` or `_locales` table of its parent (`companion`).
+   * @internal
+   */
+  rawTableKinds?: Map<string, RawTableKind>
   rawTables: Record<string, RawTable>
   /**
    * How long (ms) after a write to route reads to the primary instead of a
@@ -508,6 +519,26 @@ export interface DrizzleAdapter extends BaseDatabaseAdapter {
       resolve: () => Promise<void>
     }
   }
+  /**
+   * Table names used by two tables when neither is a companion table, such as two arrays whose
+   * names convert to the same snake_case name. The later table replaces the earlier one, as it
+   * always has, and Payload warns about these names.
+   * @internal
+   */
+  sharedTableNames?: Set<string>
+  /**
+   * Array and `hasMany` select table names that turned out to equal a companion table of their
+   * parent (`_rels`, `_texts`, `_numbers`, `_locales`) while the schema was built. The schema is
+   * then built again with the names from `subTableNameReplacements`, until no new clashes are found.
+   * @internal
+   */
+  subTableNameClashes?: Set<string>
+  /**
+   * Maps each name in `subTableNameClashes` to a name no other table uses or starts with.
+   * Kept across builds; `createTableName` uses it on every build after the first.
+   * @internal
+   */
+  subTableNameReplacements?: Map<string, string>
   tableNameMap: Map<string, string>
   tables: Record<string, any>
   transactionOptions: unknown

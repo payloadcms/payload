@@ -1,15 +1,16 @@
 import type { Config, Field, GroupField, PayloadRequest, TabsField } from 'payload'
 
-import { canAccessAdmin, definePlugin, executeAccess, Forbidden, UnauthorizedError } from 'payload'
+import {
+  canAccessAdmin,
+  definePlugin,
+  executeAccess,
+  Forbidden,
+  traverseFields,
+  UnauthorizedError,
+} from 'payload'
 import { deepMergeSimple } from 'payload/shared'
 
-import type {
-  GenerateDescription,
-  GenerateImage,
-  GenerateTitle,
-  GenerateURL,
-  SEOPluginConfig,
-} from './types.js'
+import type { GenerateDescription, GenerateImage, GenerateTitle, SEOPluginConfig } from './types.js'
 
 import { MetaDescriptionField } from './fields/MetaDescription/index.js'
 import { MetaImageField } from './fields/MetaImage/index.js'
@@ -37,9 +38,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
             }),
           ]
         : []),
-      PreviewField({
-        hasGenerateFn: typeof pluginConfig?.generateURL === 'function',
-      }),
+      PreviewField({}),
     ]
 
     const seoFields: GroupField[] = [
@@ -57,8 +56,13 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
     ]
 
     const collectionConfigBySlug = new Map<string, NonNullable<Config['collections']>[number]>()
+    const collectionGenerationTargetSlugs = new Set(pluginConfig.collections ?? [])
     for (const c of config.collections ?? []) {
       collectionConfigBySlug.set(c.slug, c)
+
+      if (hasSEOGenerationField({ config, fields: c.fields })) {
+        collectionGenerationTargetSlugs.add(c.slug)
+      }
     }
     const globalConfigBySlug = new Map<string, NonNullable<Config['globals']>[number]>()
     for (const g of config.globals ?? []) {
@@ -80,7 +84,7 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
       }
 
       const collectionConfig =
-        data.collectionSlug && pluginConfig.collections?.includes(data.collectionSlug)
+        data.collectionSlug && collectionGenerationTargetSlugs.has(data.collectionSlug)
           ? collectionConfigBySlug.get(data.collectionSlug)
           : undefined
       const globalConfig =
@@ -322,34 +326,6 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
               req,
             })
 
-            const result = pluginConfig.generateURL
-              ? await pluginConfig.generateURL({
-                  ...data,
-                  collectionConfig,
-                  globalConfig,
-                  req,
-                } satisfies Parameters<GenerateURL>[0])
-              : ''
-            return new Response(JSON.stringify({ result }), { status: 200 })
-          },
-          method: 'post',
-          path: '/plugin-seo/generate-url',
-        },
-        {
-          handler: async (req) => {
-            await authorizeGenerate({ req })
-
-            const data: Omit<
-              Parameters<GenerateTitle>[0],
-              'collectionConfig' | 'globalConfig' | 'req'
-            > = await req.json?.()
-
-            const reqData = data ?? req.data
-            const { collectionConfig, globalConfig } = await authorizeGenerateTarget({
-              data: reqData,
-              req,
-            })
-
             const result = pluginConfig.generateImage
               ? await pluginConfig.generateImage({
                   ...data,
@@ -417,6 +393,53 @@ export const seoPlugin = definePlugin<SEOPluginConfig>({
     }
   },
 })
+
+const hasSEOGenerationField = ({
+  config,
+  fields,
+}: {
+  config: Config
+  fields: Field[]
+}): boolean => {
+  let hasGenerationField = false
+
+  traverseFields({
+    callback: ({ field }) => {
+      if (!('admin' in field)) {
+        return
+      }
+
+      const fieldComponent = field.admin?.components?.Field
+      const generationProp =
+        fieldComponent && typeof fieldComponent === 'object'
+          ? seoGenerationComponentProps[
+              fieldComponent.path as keyof typeof seoGenerationComponentProps
+            ]
+          : undefined
+
+      if (
+        generationProp &&
+        (fieldComponent as { clientProps?: Record<string, unknown> }).clientProps?.[
+          generationProp
+        ] === true
+      ) {
+        hasGenerationField = true
+
+        return true
+      }
+    },
+    config,
+    fields,
+  })
+
+  return hasGenerationField
+}
+
+const seoGenerationComponentProps = {
+  '@payloadcms/plugin-seo/client#MetaDescriptionComponent': 'hasGenerateDescriptionFn',
+  '@payloadcms/plugin-seo/client#MetaImageComponent': 'hasGenerateImageFn',
+  '@payloadcms/plugin-seo/client#MetaTitleComponent': 'hasGenerateTitleFn',
+} as const
 
 const authorizeGenerate = async ({ req }: { req: PayloadRequest }): Promise<void> => {
   if (!req.user) {

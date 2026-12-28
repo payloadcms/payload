@@ -5,12 +5,15 @@ import type {
   IDTypeForCollectionSlug,
   UploadCollectionSlug,
 } from 'payload'
+import type { instructionsCollectionSlug } from 'payload/shared'
 
+import type { JSONSchemaHashKeyFn } from '../../../types/jsonSchemaHashKey.js'
 import type { LexicalElementFormat } from '../../../types/nodeTypes.js'
 import type { JSONSchemaFn } from '../../typesServer.js'
 import type { RelationshipFeatureServerProps } from './index.js'
 
 import { formatSchema, versionSchema } from '../../../types/jsonSchemaHelpers.js'
+import { getCollectionFilterHashKey } from '../shared/filterEnabledRelationshipCollections.js'
 
 export type RelationshipData = {
   [TCollectionSlug in CollectionSlug]: {
@@ -20,13 +23,23 @@ export type RelationshipData = {
 }[CollectionSlug]
 
 /**
- * Exclude upload collection slugs. This matches runtime behavior, as well as the json schema.
+ * Collections Payload always creates with `enableRichTextRelationship: false`, so the json schema
+ * never lists them.
  */
-export type NonUploadCollectionSlug = [Exclude<CollectionSlug, UploadCollectionSlug>] extends [
-  never,
-]
+type RelationshipDisabledCollectionSlug = typeof instructionsCollectionSlug
+
+type RelationshipCollectionSlug = Exclude<
+  Exclude<CollectionSlug, UploadCollectionSlug>,
+  RelationshipDisabledCollectionSlug
+>
+
+/**
+ * Exclude upload collection slugs and built-in collections that disable rich text relationships.
+ * This matches runtime behavior, as well as the json schema.
+ */
+export type NonUploadCollectionSlug = [RelationshipCollectionSlug] extends [never]
   ? CollectionSlug
-  : Exclude<CollectionSlug, UploadCollectionSlug>
+  : RelationshipCollectionSlug
 
 export type SerializedRelationshipNode<TSlugs extends CollectionSlug = NonUploadCollectionSlug> = {
   [TSlug in TSlugs]: {
@@ -36,6 +49,7 @@ export type SerializedRelationshipNode<TSlugs extends CollectionSlug = NonUpload
 }[TSlugs] & {
   format: LexicalElementFormat
   type: 'relationship'
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number
 }
 
@@ -43,6 +57,7 @@ export type SerializedRelationshipNode<TSlugs extends CollectionSlug = NonUpload
 const SERIALIZED_RELATIONSHIP_NODE_TS = `export type SerializedRelationshipNode<TSlugs extends keyof Config['collections']> = {
   type: 'relationship';
   format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 } & {
   [TSlug in TSlugs]: {
@@ -55,6 +70,7 @@ const SERIALIZED_RELATIONSHIP_NODE_TS = `export type SerializedRelationshipNode<
 const SERIALIZED_RELATIONSHIP_NODE_INPUT_TS = `export type SerializedRelationshipNodeInput<TSlugs extends keyof Config['collections']> = {
   type: 'relationship';
   format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
   version: number;
 } & {
   [TSlug in TSlugs]: {
@@ -90,7 +106,7 @@ export const createRelationshipNodeJSONSchema =
               },
           version: versionSchema,
         },
-        required: ['format', 'relationTo', 'type', 'value', 'version'],
+        required: ['format', 'relationTo', 'type', 'value'],
       }
     })
 
@@ -103,7 +119,7 @@ export const createRelationshipNodeJSONSchema =
           type: { type: 'string', const: 'relationship' },
           version: versionSchema,
         },
-        required: ['type', 'version'],
+        required: ['type'],
       }
     } else {
       const slugUnion = enabledCollectionSlugs.map((slug) => `'${slug}'`).join(' | ')
@@ -114,3 +130,12 @@ export const createRelationshipNodeJSONSchema =
 
     return schema
   }
+
+export const createRelationshipNodeJSONSchemaHashKey =
+  (props: RelationshipFeatureServerProps): JSONSchemaHashKeyFn =>
+  ({ variant }) => ({
+    ...getCollectionFilterHashKey(props),
+    // Without collections, the node is the same for input and output. Hash it as the output node so
+    // the output union keeps its name when the first collection is added.
+    variant: props.enabledCollectionSlugs.length ? variant : 'output',
+  })

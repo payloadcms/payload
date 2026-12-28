@@ -1,6 +1,6 @@
 import type { CollectionSlug, Config, SanitizedCollectionConfig, SanitizedConfig } from 'payload'
 
-import { describe, beforeAll, it, expect } from 'vitest'
+import { describe, beforeEach, it, expect } from 'vitest'
 
 import { sanitizeConfig } from 'payload'
 
@@ -15,7 +15,7 @@ let stationsConfig: SanitizedCollectionConfig
 // `defaultSort` of `['-featured', 'name']` must produce all three keys.
 const expectedSortSpec = { featured: -1, name: 1, createdAt: -1 }
 
-const getAdapter = (): MongooseAdapter => {
+const getAdapter = (disableFallbackSort = false): MongooseAdapter => {
   const connectionsConfig = config.collections.find((c) => c.slug === 'connections')!
 
   return {
@@ -25,7 +25,7 @@ const getAdapter = (): MongooseAdapter => {
         collection: { name: 'connections' },
       },
     },
-    disableFallbackSort: false,
+    disableFallbackSort,
     payload: {
       collections: {
         connections: { config: connectionsConfig },
@@ -35,6 +35,7 @@ const getAdapter = (): MongooseAdapter => {
     },
     useJoinAggregations: true,
     versions: {},
+    // The test only builds the aggregation, without a live Mongo adapter.
   } as unknown as MongooseAdapter
 }
 
@@ -56,7 +57,7 @@ const getLookup = (
 }
 
 describe('buildJoinAggregation multi-key sort', () => {
-  beforeAll(() => {
+  beforeEach(() => {
     config = sanitizeConfig({
       collections: [
         {
@@ -84,6 +85,13 @@ describe('buildJoinAggregation multi-key sort', () => {
               on: 'station',
               type: 'join',
             },
+            {
+              collection: ['connections'],
+              defaultSort: ['name', '-id', '-relationTo'],
+              name: 'connectionsPolyByID',
+              on: 'station',
+              type: 'join',
+            },
           ],
           slug: 'stations',
         },
@@ -107,7 +115,7 @@ describe('buildJoinAggregation multi-key sort', () => {
       $sort: Record<string, 1 | -1>
     }
 
-    expect(sortStage.$sort).toStrictEqual(expectedSortSpec)
+    expect(Object.entries(sortStage.$sort)).toStrictEqual(Object.entries(expectedSortSpec))
   })
 
   it('should apply every key of a multi-key sort in the polymorphic join $sort, $project and $sortArray stages', async () => {
@@ -123,7 +131,9 @@ describe('buildJoinAggregation multi-key sort', () => {
       $sort: Record<string, 1 | -1>
     }
 
-    expect(sortStage.$sort).toStrictEqual(expectedSortSpec)
+    expect(Object.entries(sortStage.$sort)).toStrictEqual(
+      Object.entries({ ...expectedSortSpec, _id: 1 }),
+    )
 
     const projectStage = lookup.pipeline.find((stage) => '$project' in stage) as {
       $project: Record<string, unknown>
@@ -144,8 +154,37 @@ describe('buildJoinAggregation multi-key sort', () => {
         (stage as { $set: Record<string, unknown> }).$set['connectionsPolyJoin.docs'] !== undefined,
     ) as { $set: Record<string, { $sortArray: { sortBy: Record<string, 1 | -1> } }> }
 
-    expect(sortArrayStage.$set['connectionsPolyJoin.docs']!.$sortArray.sortBy).toStrictEqual(
-      expectedSortSpec,
-    )
+    expect(
+      Object.entries(sortArrayStage.$set['connectionsPolyJoin.docs']!.$sortArray.sortBy),
+    ).toStrictEqual(Object.entries({ ...expectedSortSpec, relationTo: 1, _id: 1 }))
+  })
+
+  it('should preserve explicitly requested directions for polymorphic tiebreaker keys', async () => {
+    const aggregation = await buildJoinAggregation({
+      adapter: getAdapter(true),
+      collection: 'stations' as CollectionSlug,
+      collectionConfig: stationsConfig,
+    })
+
+    const lookup = getLookup(aggregation, 'connectionsPolyByID.docs.connections')
+    const sortStage = lookup.pipeline.find((stage) => '$sort' in stage) as {
+      $sort: Record<string, 1 | -1>
+    }
+    const explicitSort = { name: 1, _id: -1, relationTo: -1 }
+    expect(Object.entries(sortStage.$sort)).toStrictEqual(Object.entries(explicitSort))
+
+    const projectStage = lookup.pipeline.find((stage) => '$project' in stage) as {
+      $project: Record<string, unknown>
+    }
+    expect(projectStage.$project).toStrictEqual({ name: 1, relationTo: 1, value: '$_id' })
+
+    const sortArrayStage = aggregation.find(
+      (stage) =>
+        '$set' in stage &&
+        (stage as { $set: Record<string, unknown> }).$set['connectionsPolyByID.docs'] !== undefined,
+    ) as { $set: Record<string, { $sortArray: { sortBy: Record<string, 1 | -1> } }> }
+    expect(
+      Object.entries(sortArrayStage.$set['connectionsPolyByID.docs']!.$sortArray.sortBy),
+    ).toStrictEqual(Object.entries(explicitSort))
   })
 })

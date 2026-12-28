@@ -69,7 +69,9 @@ export const buildJoinAggregation = async ({
   }
 
   for (const join of polymorphicJoinsConfig) {
-    if (projection && !projection[join.joinPath]) {
+    const as = versions ? `version.${join.joinPath}` : join.joinPath
+
+    if (projection && !projection[as]) {
       continue
     }
 
@@ -85,6 +87,7 @@ export const buildJoinAggregation = async ({
       where: whereJoin = {},
     } = joins?.[join.joinPath] || {}
 
+    const pageEnd = (page || 1) * limitJoin
     const aggregatedFields: FlattenedField[] = []
     for (const collectionSlug of join.field.collection) {
       const { collectionConfig } = getCollection({ adapter, collectionSlug })
@@ -112,25 +115,37 @@ export const buildJoinAggregation = async ({
       where: whereJoin,
     })
 
-    // buildSortParam always returns at least 1 key. $sort and $sortArray.sortBy
-    // both accept multi-key specs, so include every key instead of only the first.
     const sortSpec = buildMultiKeySortSpec(sort)
-
-    // Sort keys that don't need to be projected because they are already present:
-    // _id is always included in $project output and relationTo is projected explicitly.
     const projectSortProperties = Object.keys(sortSpec).filter(
-      (sortProperty) => sortProperty !== '_id' && sortProperty !== 'relationTo',
+      (property) => property !== '_id' && property !== 'relationTo',
     )
 
     const aliases: string[] = []
-
-    const as = join.joinPath
 
     for (const collectionSlug of join.field.collection) {
       const alias = `${as}.docs.${collectionSlug}`
       aliases.push(alias)
 
-      const basePipeline = [
+      const { collectionConfig, Model } = getCollection({ adapter, collectionSlug })
+      const readLatestChildVersion =
+        (draftsEnabled || versions) && hasDraftsEnabled(collectionConfig)
+      const JoinModel = readLatestChildVersion ? adapter.versions[collectionSlug] : Model
+
+      if (!JoinModel) {
+        throw new APIError(`Join Model was not found for ${collectionSlug}`)
+      }
+
+      const basePipeline: Exclude<PipelineStage, PipelineStage.Merge | PipelineStage.Out>[] = [
+        ...(readLatestChildVersion
+          ? [
+              { $match: { latest: true } },
+              {
+                $replaceRoot: {
+                  newRoot: { $mergeObjects: ['$version', { _id: '$parent' }] },
+                },
+              },
+            ]
+          : []),
         {
           $addFields: {
             relationTo: {
@@ -139,43 +154,36 @@ export const buildJoinAggregation = async ({
           },
         },
         {
-          $match: {
-            $and: [
-              {
-                $expr: {
-                  $eq: [`$${join.field.on}`, '$$root_id_'],
-                },
-              },
-              $match,
-            ],
-          },
+          $match,
         },
       ]
-
-      const { Model: JoinModel } = getCollection({ adapter, collectionSlug })
 
       aggregate.push({
         $lookup: {
           as: alias,
+          foreignField: readLatestChildVersion ? `version.${join.field.on}` : join.field.on,
           from: JoinModel.collection.name,
-          let: {
-            root_id_: '$_id',
-          },
+          localField: versions ? 'parent' : '_id',
           pipeline: [
             ...basePipeline,
             {
-              $sort: sortSpec,
+              $sort: {
+                ...sortSpec,
+                ...('_id' in sortSpec ? {} : { _id: 1 }),
+              },
             },
-            {
-              // Unfortunately, we can't use $skip here because we can lose data, instead we do $slice then
-              $limit: page ? page * limitJoin : limitJoin,
-            },
+            ...(limitJoin > 0
+              ? [
+                  {
+                    // Unfortunately, we can't use $skip here because we can lose data, instead we do $slice then
+                    $limit: pageEnd + 1,
+                  },
+                ]
+              : []),
             {
               $project: {
                 value: '$_id',
-                ...Object.fromEntries(
-                  projectSortProperties.map((sortProperty) => [sortProperty, 1]),
-                ),
+                ...Object.fromEntries(projectSortProperties.map((property) => [property, 1])),
                 relationTo: 1,
               },
             },
@@ -187,10 +195,9 @@ export const buildJoinAggregation = async ({
         aggregate.push({
           $lookup: {
             as: `${as}.totalDocs.${alias}`,
+            foreignField: readLatestChildVersion ? `version.${join.field.on}` : join.field.on,
             from: JoinModel.collection.name,
-            let: {
-              root_id_: '$_id',
-            },
+            localField: versions ? 'parent' : '_id',
             pipeline: [
               ...basePipeline,
               {
@@ -232,7 +239,11 @@ export const buildJoinAggregation = async ({
         [`${as}.docs`]: {
           $sortArray: {
             input: `$${as}.docs`,
-            sortBy: sortSpec,
+            sortBy: {
+              ...sortSpec,
+              ...('relationTo' in sortSpec ? {} : { relationTo: 1 }),
+              ...('_id' in sortSpec ? {} : { _id: 1 }),
+            },
           },
         },
       },
@@ -242,19 +253,24 @@ export const buildJoinAggregation = async ({
 
     aggregate.push({
       $addFields: {
-        [`${as}.hasNextPage`]: {
-          $gt: [{ $size: `$${as}.docs` }, limitJoin || Number.MAX_VALUE],
-        },
+        [`${as}.hasNextPage`]:
+          limitJoin > 0
+            ? {
+                $gt: [{ $size: `$${as}.docs` }, pageEnd],
+              }
+            : false,
       },
     })
 
-    aggregate.push({
-      $set: {
-        [`${as}.docs`]: {
-          $slice: [`$${as}.docs`, ...sliceValue],
+    if (limitJoin > 0) {
+      aggregate.push({
+        $set: {
+          [`${as}.docs`]: {
+            $slice: [`$${as}.docs`, ...sliceValue],
+          },
         },
-      },
-    })
+      })
+    }
   }
 
   for (const slug of Object.keys(joinConfig)) {
@@ -320,8 +336,6 @@ export const buildJoinAggregation = async ({
         sort: useDrafts ? getQueryDraftsSort({ collectionConfig, sort: sortJoin }) : sortJoin,
         timestamps: true,
       })
-      // buildSortParam always returns at least 1 key. $sort accepts a multi-key
-      // spec, so include every key instead of only the first.
       const sortSpec = buildMultiKeySortSpec(sort)
 
       const $match = await JoinModel.buildQuery({
@@ -505,18 +519,7 @@ export const buildJoinAggregation = async ({
   return aggregate
 }
 
-/**
- * Converts the sort record produced by {@link buildSortParam} into a MongoDB
- * sort spec covering every sort key. buildSortParam returns each requested key
- * (plus a fallback tiebreaker), so passing only the first key to `$sort` or
- * `$sortArray` would silently drop the remaining keys.
- */
-const buildMultiKeySortSpec = (sort: Record<string, string>): Record<string, -1 | 1> => {
-  const sortSpec: Record<string, -1 | 1> = {}
-
-  for (const [sortProperty, sortDirection] of Object.entries(sort)) {
-    sortSpec[sortProperty] = sortDirection === 'asc' ? 1 : -1
-  }
-
-  return sortSpec
-}
+const buildMultiKeySortSpec = (sort: Record<string, string>): Record<string, -1 | 1> =>
+  Object.fromEntries(
+    Object.entries(sort).map(([property, direction]) => [property, direction === 'asc' ? 1 : -1]),
+  )

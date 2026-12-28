@@ -20,7 +20,6 @@ import type { DocumentDrawerContextType } from '../DocumentDrawer/Provider.js'
 
 import { useFormInitializing, useFormProcessing } from '../../forms/Form/context.js'
 import { useElementHeightVariable } from '../../hooks/useElementHeightVariable.js'
-import { MoreIcon } from '../../icons/More/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 import { useEditDepth } from '../../providers/EditDepth/index.js'
@@ -34,6 +33,7 @@ import { DeleteDocument } from '../DeleteDocument/index.js'
 import { DuplicateDocument } from '../DuplicateDocument/index.js'
 import { LivePreviewToggler } from '../LivePreview/Toggler/index.js'
 import { Locked } from '../Locked/index.js'
+import { MoreButton } from '../MoreButton/index.js'
 import { PermanentlyDeleteButton } from '../PermanentlyDeleteButton/index.js'
 import { Popup, PopupList } from '../Popup/index.js'
 import { PreviewButton } from '../PreviewButton/index.js'
@@ -49,7 +49,7 @@ import './index.css'
 
 const baseClass = 'doc-controls'
 
-export const DocumentControls: React.FC<{
+type DocumentControlsProps = {
   readonly apiURL: string
   readonly BeforeDocumentControls?: React.ReactNode
   readonly BeforeDocumentMeta?: React.ReactNode
@@ -92,7 +92,9 @@ export const DocumentControls: React.FC<{
    * - `drawerHeaderActions`: only the action buttons, rendered in the document drawer header.
    */
   readonly variant?: 'default' | 'drawerHeaderActions'
-}> = (props) => {
+}
+
+export const DocumentControls: React.FC<DocumentControlsProps> = (props) => {
   const {
     id,
     slug,
@@ -208,9 +210,9 @@ export const DocumentControls: React.FC<{
 
   const showDotMenu = Boolean(
     !disableActions &&
-      (EditMenuItems ||
-        (collectionConfig && id && (hasCreatePermission || hasDeletePermission)) ||
-        (globalConfig && (globalHasDraftsEnabled || localization))),
+    (EditMenuItems ||
+      (collectionConfig && id && (hasCreatePermission || hasDeletePermission)) ||
+      (globalConfig && (globalHasDraftsEnabled || localization))),
   )
   const collectionAutosaveEnabled = hasAutosaveEnabled(collectionConfig)
   const globalAutosaveEnabled = hasAutosaveEnabled(globalConfig)
@@ -372,22 +374,16 @@ export const DocumentControls: React.FC<{
         </div>
         {showDotMenu && !readOnlyForIncomingUser && (
           <Popup
+            button={
+              <MoreButton aria-label={`${t('general:moreOptions')}: ${t('general:document')}`} />
+            }
             buttonClassName={`${baseClass}__popup-button`}
+            buttonType="custom"
             caret={false}
             className={`${baseClass}__popup`}
             disabled={initializing || processing}
             horizontalAlign="right"
-            renderButton={({ active, ...buttonProps }) => (
-              <Button
-                {...buttonProps}
-                aria-label={t('general:moreOptions')}
-                buttonStyle="ghost"
-                className={`${baseClass}__popup-button`}
-                icon={<MoreIcon />}
-                selected={active}
-                size="medium"
-              />
-            )}
+            popupType="menu"
             verticalAlign="bottom"
           >
             <PopupList.ButtonGroup>

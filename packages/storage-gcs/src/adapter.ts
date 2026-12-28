@@ -2,13 +2,16 @@ import type { Storage } from '@google-cloud/storage'
 import type {
   Adapter,
   ClientUploadsConfig,
+  DeleteFile,
   GeneratedAdapter,
 } from '@payloadcms/plugin-cloud-storage/types'
 
+import { copyGcsFile } from './copyFile.js'
 import { deleteFile } from './deleteFile.js'
 import { generateUploadInstructions } from './generateUploadInstructions.js'
 import { generateURL } from './generateURL.js'
 import { getFile } from './getFile.js'
+import { createSegmentedUpload } from './segmentedUpload.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateGcsAdapterArgs {
@@ -26,8 +29,17 @@ export function createGcsAdapter({
   getStorageClient,
   useCompositePrefixes = false,
 }: CreateGcsAdapterArgs): Adapter {
+  const deleteStoredFile: DeleteFile = ({ storageFilePath }) =>
+    deleteFile({ bucket, client: getStorageClient(), storageFilePath })
+
+  const clientUploadsAccess = typeof clientUploads === 'object' ? clientUploads.access : undefined
+
   return ({ collection, prefix = '' }): GeneratedAdapter => ({
     name: 'gcs',
+
+    copyFile: ({ from, req, to }) =>
+      copyGcsFile({ acl, bucket, client: getStorageClient(), from, req, to }),
+    deleteFile: deleteStoredFile,
 
     generateURL: ({ filename, prefix: urlPrefix = '' }) =>
       generateURL({
@@ -42,22 +54,24 @@ export function createGcsAdapter({
     uploadInstructions: {
       enabled: Boolean(clientUploads),
       generate: generateUploadInstructions({
-        access: typeof clientUploads === 'object' ? clientUploads.access : undefined,
+        access: clientUploadsAccess,
         bucket,
         collectionPrefix: prefix,
         getStorageClient,
         useCompositePrefixes,
       }),
       requiresUploadReceipt: true,
+      segmented: createSegmentedUpload({
+        access: clientUploadsAccess,
+        bucket,
+        collectionPrefix: prefix,
+        getStorageClient,
+        useCompositePrefixes,
+      }),
       useInAdmin: true,
     },
 
-    handleDelete: ({ storageFilePath }) =>
-      deleteFile({
-        bucket,
-        client: getStorageClient(),
-        storageFilePath,
-      }),
+    handleDelete: deleteStoredFile,
 
     handleUpload: async ({ data, file, storageFilePath }) => {
       await uploadFile({
@@ -72,7 +86,10 @@ export function createGcsAdapter({
       return data
     },
 
-    staticHandler: (req, { doc, headers, params: { filename, uploadReference } }) =>
+    staticHandler: (
+      req,
+      { doc, headers, params: { filename, isOriginal, operation, uploadReference } },
+    ) =>
       getFile({
         bucket,
         client: getStorageClient(),
@@ -81,6 +98,8 @@ export function createGcsAdapter({
         doc,
         filename,
         incomingHeaders: headers,
+        isOriginal,
+        operation,
         req,
         uploadReference,
         useCompositePrefixes,

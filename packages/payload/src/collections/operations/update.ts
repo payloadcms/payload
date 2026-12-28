@@ -1,9 +1,6 @@
 import type { DeepPartial } from 'ts-essentials'
 
-import { status as httpStatus } from 'http-status'
-import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
-import path from 'node:path'
 
 import type { AccessResult } from '../../config/types.js'
 import type { PayloadRequest, PopulateType, SelectType, Sort, Where } from '../../types/index.js'
@@ -16,13 +13,24 @@ import type {
 } from '../config/types.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
+import { cloneWhere } from '../../database/cloneWhere.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { validateSortQuery } from '../../database/queryValidation/validateSortQuery.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
 import { APIError } from '../../errors/index.js'
 import { type CollectionSlug, type FindOptions } from '../../index.js'
-import { generateFileData } from '../../uploads/generateFileData.js'
+import { copyTempFileForDocument } from '../../uploads/copyTempFileForDocument.js'
+import { createSharedClientUploadDownload } from '../../uploads/createSharedClientUploadDownload.js'
+import { runCloudFileUpdate } from '../../uploads/fileVersioning/cloudStorage.js'
+import {
+  abortFileOperationScope,
+  beginFileOperationScope,
+  completeFileOperationScope,
+  shareFileOperationScope,
+} from '../../uploads/fileVersioning/fileOperationManager.js'
+import { withLegacyCloudUploadFileData } from '../../uploads/fileVersioning/storedFiles.js'
+import { generateFileData } from '../../uploads/generateFileData/index.js'
 import {
   getLocalizedUploadProperties,
   getUploadDestination,
@@ -31,8 +39,10 @@ import {
 } from '../../uploads/sanitizeUploadData.js'
 import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
+import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from '../../utilities/getVersionsConfig.js'
+import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
 import { isErrorPublic } from '../../utilities/isErrorPublic.js'
 import { isolateObjectProperty } from '../../utilities/isolateObjectProperty.js'
@@ -45,7 +55,6 @@ import {
   reconcileAllLocalesPublicationStatus,
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
-import { buildVersionCollectionFields } from '../../versions/buildCollectionFields.js'
 import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQueryKey.js'
 import { getQueryDraftsSort } from '../../versions/drafts/getQueryDraftsSort.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
@@ -88,9 +97,16 @@ export const updateOperation = async <
   incomingArgs: Arguments<TSlug>,
 ): Promise<BulkOperationResult<TSlug, TSelect>> => {
   let args = incomingArgs
+  const hasFileOperationScope = Boolean(args.collection.config.upload)
+
+  assertNoValidationWrite(args.req)
 
   if (args.collection.config.disableBulkEdit && !args.overrideAccess) {
     throw new APIError(`Collection ${args.collection.config.slug} has disabled bulk edit`, 403)
+  }
+
+  if (hasFileOperationScope) {
+    beginFileOperationScope({ req: args.req })
   }
 
   try {
@@ -169,8 +185,10 @@ export const updateOperation = async <
       sort: incomingSort,
       trash = false,
       unpublishAllLocales: unpublishAllLocalesArg,
-      where,
+      where: incomingWhere,
     } = args
+
+    const where = cloneWhere(incomingWhere)
 
     if (!where) {
       throw new APIError("Missing 'where' query of documents to update.", httpStatus.BAD_REQUEST)
@@ -220,13 +238,6 @@ export const updateOperation = async <
       )
     }
 
-    await validateQueryPaths({
-      collectionConfig,
-      overrideAccess: overrideAccess!,
-      req,
-      where,
-    })
-
     // /////////////////////////////////////
     // Retrieve documents
     // /////////////////////////////////////
@@ -259,6 +270,13 @@ export const updateOperation = async <
 
     sanitizeWhereQuery({ fields: collectionConfig.flattenedFields, payload, where: fullWhere })
 
+    await validateQueryPaths({
+      collectionConfig,
+      overrideAccess: overrideAccess!,
+      req,
+      where,
+    })
+
     const sort = sanitizeSortQuery({
       fields: collection.config.flattenedFields,
       sort: incomingSort || collectionConfig.defaultSort,
@@ -275,14 +293,6 @@ export const updateOperation = async <
 
     if (hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)) {
       const versionsWhere = appendVersionToQueryKey(fullWhere)
-
-      await validateQueryPaths({
-        collectionConfig: collection.config,
-        overrideAccess: overrideAccess!,
-        req,
-        versionFields: buildVersionCollectionFields(payload.config, collection.config, true),
-        where: appendVersionToQueryKey(where),
-      })
 
       const query = await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
         collection: collectionConfig.slug,
@@ -309,24 +319,26 @@ export const updateOperation = async <
       docs = query.docs
     }
 
-    const sharedGeneratedFileData =
-      !collectionConfig.upload || (overrideAccess && Boolean(req.file))
-        ? await generateFileData({
-            collection,
-            config,
-            data: bulkUpdateData,
-            operation: 'update',
-            overwriteExistingFiles,
-            req,
-            throwOnMissingFile: false,
-          })
-        : null
+    const sharedGeneratedFileData = !collectionConfig.upload
+      ? await generateFileData({
+          collection,
+          config,
+          data: bulkUpdateData,
+          operation: 'update',
+          overwriteExistingFiles,
+          req,
+          throwOnMissingFile: false,
+        })
+      : null
 
     const errors: BulkOperationResult<TSlug, TSelect>['errors'] = []
+    const sharedClientUploadDownload = createSharedClientUploadDownload()
 
-    const processDocument = async (docWithLocales: (typeof docs)[number]) => {
+    const processDocument = async (incomingDoc: (typeof docs)[number]) => {
+      let docWithLocales = incomingDoc
       const { id } = docWithLocales
       let documentTempFilePath: string | undefined
+      let documentReq = req
 
       try {
         // Each document gets its own transaction when singleTransaction is enabled
@@ -336,21 +348,29 @@ export const updateOperation = async <
         }
 
         const documentFile = req.file ? { ...req.file } : undefined
-        if (collectionConfig.upload && !overrideAccess && documentFile?.tempFilePath) {
-          const extension = path.extname(documentFile.tempFilePath)
-          documentTempFilePath = path.join(
-            path.dirname(documentFile.tempFilePath),
-            `${path.basename(documentFile.tempFilePath, extension)}-${randomUUID()}${extension}`,
-          )
-          await fs.copyFile(documentFile.tempFilePath, documentTempFilePath)
+        if (collectionConfig.upload && documentFile?.tempFilePath) {
+          documentTempFilePath = await copyTempFileForDocument({
+            tempFilePath: documentFile.tempFilePath,
+          })
           documentFile.tempFilePath = documentTempFilePath
         }
 
-        let documentReq = req
         if (collectionConfig.upload && sharedGeneratedFileData === null) {
           documentReq = isolateObjectProperty(req, ['file', 'payloadUploadSizes'])
+          // A document that commits its own transaction must not roll back files committed by
+          // earlier documents, so it only shares the operation's file scope inside one transaction.
+          if (!docShouldCommit) {
+            shareFileOperationScope({ owner: req, req: documentReq })
+          }
           documentReq.file = documentFile
           documentReq.payloadUploadSizes = {}
+        }
+        if (collectionConfig.upload?.fileOperations) {
+          docWithLocales = await withLegacyCloudUploadFileData({
+            collection: collectionConfig,
+            doc: docWithLocales,
+            req: documentReq,
+          })
         }
         const generatedFileData =
           sharedGeneratedFileData ??
@@ -366,6 +386,7 @@ export const updateOperation = async <
                   : locale,
               localizedProperties: getLocalizedUploadProperties(collectionConfig.flattenedFields),
             }),
+            fetchFullClientUpload: sharedClientUploadDownload.fetchFullClientUpload,
             operation: 'update',
             originalDoc: docWithLocales,
             overwriteExistingFiles,
@@ -386,17 +407,18 @@ export const updateOperation = async <
         // ///////////////////////////////////////////////
         // Update document, runs all document level hooks
         // ///////////////////////////////////////////////
-        let updatedDoc = await updateDocument({
+        const documentData = copyDataWithFreshRowIDs({
+          config,
+          data: generatedFileData.data,
+          existingDoc: docWithLocales,
+          fields: collectionConfig.fields,
+        })
+        const updateArgs = {
           id,
           autosave,
           collectionConfig,
           config,
-          data: copyDataWithFreshRowIDs({
-            config,
-            data: generatedFileData.data,
-            existingDoc: docWithLocales,
-            fields: collectionConfig.fields,
-          }),
+          data: documentData,
           depth: depth!,
           docWithLocales,
           draftArg,
@@ -410,9 +432,22 @@ export const updateOperation = async <
           publishAllLocales,
           req: documentReq,
           select: select!,
+          shouldManageLocalFiles: true,
           showHiddenFields: showHiddenFields!,
           unpublishAllLocales,
-        })
+        } as const
+        const write = () => updateDocument(updateArgs)
+        let updatedDoc = collectionConfig.upload.fileOperations
+          ? await runCloudFileUpdate({
+              id,
+              collection: collectionConfig,
+              current: incomingDoc,
+              data: updateArgs.data,
+              files: generatedFileData.files,
+              req: documentReq,
+              write,
+            })
+          : await write()
 
         // /////////////////////////////////////
         // Add collection property for auth collections
@@ -423,7 +458,7 @@ export const updateOperation = async <
         }
 
         if (docShouldCommit) {
-          await commitTransaction(req)
+          await commitTransaction(documentReq)
         }
 
         return updatedDoc
@@ -431,7 +466,7 @@ export const updateOperation = async <
         const isPublic = error instanceof Error ? isErrorPublic(error, config) : false
 
         if (req.payload.db.bulkOperationsSingleTransaction) {
-          await killTransaction(req)
+          await killTransaction(documentReq)
         }
         errors.push({
           id,
@@ -439,10 +474,18 @@ export const updateOperation = async <
           message: error instanceof Error ? error.message : 'Unknown error',
         })
       } finally {
-        if (documentTempFilePath) {
-          await fs.rm(documentTempFilePath, { force: true }).catch((error) => {
-            req.payload.logger.error({ err: error, msg: 'Failed to remove temp file copy' })
-          })
+        // generateFileData can replace the document's file with its copy of the shared client
+        // upload download. That copy is only on the document's request, so the operation
+        // cleanup misses it.
+        const downloadedTempFilePath =
+          documentReq !== req ? documentReq.file?.tempFilePath : undefined
+
+        for (const tempFilePath of new Set([documentTempFilePath, downloadedTempFilePath])) {
+          if (tempFilePath) {
+            await fs.rm(tempFilePath, { force: true }).catch((error) => {
+              req.payload.logger.error({ err: error, msg: 'Failed to remove temp file copy' })
+            })
+          }
         }
       }
       return null
@@ -453,16 +496,22 @@ export const updateOperation = async <
     // (`req.file`); metadata-only bulk updates use isolated per-document request state and can
     // stay parallel. Other bulk updates retain their existing parallel behavior.
     const processSequentially =
-      req.payload.db.bulkOperationsSingleTransaction ||
-      Boolean(collectionConfig.upload && !overrideAccess && req.file)
+      req.payload.db.bulkOperationsSingleTransaction || Boolean(collectionConfig.upload && req.file)
     let awaitedDocs: (DataFromCollectionSlug<TSlug> | null)[]
-    if (processSequentially) {
-      awaitedDocs = []
-      for (const doc of docs) {
-        awaitedDocs.push(await processDocument(doc))
+    try {
+      if (processSequentially) {
+        awaitedDocs = []
+        for (const doc of docs) {
+          awaitedDocs.push(await processDocument(doc))
+        }
+      } else {
+        awaitedDocs = await Promise.all(docs.map(processDocument))
       }
-    } else {
-      awaitedDocs = await Promise.all(docs.map(processDocument))
+    } finally {
+      // Each document removes its own copy; the shared download is removed once here.
+      await sharedClientUploadDownload.removeSharedDownload().catch((error) => {
+        req.payload.logger.error({ err: error, msg: 'Failed to remove temp file' })
+      })
     }
 
     await unlinkTempFiles({
@@ -495,6 +544,10 @@ export const updateOperation = async <
       await commitTransaction(req)
     }
 
+    if (hasFileOperationScope) {
+      await completeFileOperationScope({ req })
+    }
+
     // @ts-expect-error - vestiges of when tsconfig was not strict. Feel free to improve
     return result
   } catch (error: unknown) {
@@ -506,6 +559,9 @@ export const updateOperation = async <
       args.req.payload.logger.error({ err: unlinkError, msg: 'Failed to remove temp file' })
     })
     await killTransaction(args.req)
+    if (hasFileOperationScope) {
+      await abortFileOperationScope({ req: args.req })
+    }
     throw error
   }
 }

@@ -29,6 +29,12 @@ export type AfterReadArgs<T extends JsonObject> = {
   req: PayloadRequest
   select?: SelectType
   showHiddenFields: boolean
+  /**
+   * Controls whether field hooks run. Read access control runs either way.
+   *
+   * @default true
+   */
+  triggerHooks?: boolean
 }
 
 /**
@@ -59,6 +65,7 @@ export async function afterRead<T extends JsonObject>(args: AfterReadArgs<T>): P
     req,
     select,
     showHiddenFields,
+    triggerHooks,
   } = args
 
   const fieldPromises: Promise<void>[] = []
@@ -101,6 +108,7 @@ export async function afterRead<T extends JsonObject>(args: AfterReadArgs<T>): P
     selectMode: select ? getSelectMode(select) : undefined,
     showHiddenFields,
     siblingDoc: incomingDoc,
+    triggerHooks,
   })
 
   /**

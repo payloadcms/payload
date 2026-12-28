@@ -2,6 +2,8 @@ import type { CollectionSlug, PayloadTypesShape, TypedLocale, Where } from 'payl
 
 import type { PayloadSDK } from '../index.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type CountOptions<T extends PayloadTypesShape, TSlug extends CollectionSlug<T>> = {
   /**
    * the Collection slug to operate against.
@@ -31,7 +33,7 @@ export async function count<T extends PayloadTypesShape, TSlug extends Collectio
     args: options,
     init,
     method: 'GET',
-    path: `/${options.collection}/count`,
+    path: `/${encodePathSegment({ segment: options.collection })}/count`,
   })
 
   return response.json()

@@ -71,6 +71,63 @@ describe('SVG inspection', () => {
     expect(inspectSvg(content)).toMatchObject({ isSafe: false, isSvg: true, isValid: true })
   })
 
+  it.each(['ISO-2022-JP', 'Shift_JIS', 'x-reference'])(
+    'should reject SVG content declared as %s',
+    (encoding) => {
+      expect(
+        inspectSvg(
+          Buffer.from(
+            `<?xml version="1.0" encoding="${encoding}"?><svg xmlns="http://www.w3.org/2000/svg"/>`,
+          ),
+        ),
+      ).toMatchObject({ hasUnsupportedEncoding: true, isSafe: false, isSvg: true, isValid: true })
+    },
+  )
+
+  it.each(['UTF-8', 'ISO-8859-1', 'US-ASCII', 'windows-1252'])(
+    'should accept SVG content declared as %s',
+    (encoding) => {
+      expect(
+        validateSvg(
+          Buffer.from(
+            `<?xml version="1.0" encoding="${encoding}"?><svg xmlns="http://www.w3.org/2000/svg"/>`,
+          ),
+        ),
+      ).toBe(true)
+    },
+  )
+
+  it('should identify SVG roots as decoded with their declared encoding', async () => {
+    const content = Buffer.concat([
+      Buffer.from('<?xml version="1.0" encoding="ISO-2022-JP"?><s'),
+      Buffer.from([0x1b, 0x28, 0x42]),
+      Buffer.from('vg xmlns="http://www.w3.org/2000/svg"/>'),
+    ])
+    const filePath = await writeTempFile(content)
+
+    expect(inspectSvg(content)).toMatchObject({ isSafe: false, isSvg: true })
+    await expect(inspectSvgFile(filePath, { highWaterMark: 3 })).resolves.toMatchObject({
+      isSafe: false,
+      isSvg: true,
+    })
+  })
+
+  it('should treat XML in an undecodable declared encoding as SVG', () => {
+    expect(
+      inspectSvg(
+        Buffer.from('<?xml version="1.0" encoding="x-reference"?><feed xmlns="urn:example"/>'),
+      ),
+    ).toMatchObject({ isSafe: false, isSvg: true })
+  })
+
+  it('should keep identifying non-SVG XML in other declared encodings', () => {
+    expect(
+      inspectSvg(
+        Buffer.from('<?xml version="1.0" encoding="Shift_JIS"?><feed xmlns="urn:example"/>'),
+      ),
+    ).toMatchObject({ hasUnsupportedEncoding: true, isSvg: false, isValid: true })
+  })
+
   it('should accept ordinary SVG content and external resources', () => {
     expect(
       validateSvg(
