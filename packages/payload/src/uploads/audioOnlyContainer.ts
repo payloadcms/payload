@@ -23,6 +23,7 @@ const MAX_EBML_SKIPPED_CLUSTERS = 100_000
 // A file-wide bound, because an unknown-size Cluster requires walking each of its children.
 const MAX_EBML_CLUSTER_CHILDREN = 1_000_000
 const MAX_TEMP_FILE_READS = 10_000
+const READS_BEFORE_YIELD = 4096
 
 // Elements that can appear inside a WebM or Matroska Cluster, including global elements.
 const EBML_CLUSTER_CHILDREN = new Set([
@@ -497,7 +498,17 @@ const inspectSource = async ({
   size?: number
   tempFilePath?: string
 }): Promise<boolean> => {
-  const inspect = detectedMime === 'video/webm' ? isAudioOnlyWebM : isAudioOnlyISO
+  const inspectContainer = detectedMime === 'video/webm' ? isAudioOnlyWebM : isAudioOnlyISO
+  const inspect = (containerSize: number, reader: ReadAt): Promise<boolean> => {
+    let reads = 0
+    return inspectContainer(containerSize, async (position, length) => {
+      // Buffered and in memory reads resolve as microtasks, so let other tasks run periodically.
+      if (++reads % READS_BEFORE_YIELD === 0) {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+      }
+      return reader(position, length)
+    })
+  }
 
   if (readAt && typeof size === 'number') {
     return inspect(size, readAt)
