@@ -451,6 +451,59 @@ describe('generateFileData', () => {
 
       expect(data).toMatchObject({ filename: 'document-1.pdf' })
     })
+
+    it.for([
+      { disableLocalStorage: true, original: 'photo.png' },
+      { disableLocalStorage: false, original: 'photo-1.png' },
+    ])(
+      'names a transformed original $original when disableLocalStorage is $disableLocalStorage',
+      async ({ disableLocalStorage, original }) => {
+        await fs.writeFile(path.join(staticDir, 'photo.png'), 'an unrelated local file')
+
+        const { data } = await generateFileData({
+          collection: createCollection({
+            disableLocalStorage,
+            // Managed cloud storage keeps the original of a transformed upload.
+            fileOperations: disableLocalStorage ? {} : undefined,
+            staticDir,
+          }),
+          config: {} as SanitizedConfig,
+          data: {},
+          operation: 'create',
+          overwriteExistingFiles: false,
+          req: {
+            file: {
+              data: PNG_SIGNATURE,
+              mimetype: 'image/png',
+              name: 'photo.png',
+              size: PNG_SIGNATURE.length,
+            },
+            payload: {
+              collections: { media: { config: { fields: [], upload: {} } } },
+              config: {
+                routes: { api: '/api' },
+                upload: {
+                  transformers: [
+                    {
+                      slug: 'to-gif',
+                      mimeTypes: ['image/png'],
+                      transformFile: async () => ({
+                        file: new File([GIF_SIGNATURE], 'photo.gif', { type: 'image/gif' }),
+                        status: 'complete',
+                      }),
+                    },
+                  ],
+                },
+              },
+              db: { findOne: vi.fn(async () => null) },
+              logger: { error: vi.fn() },
+            },
+          } as unknown as PayloadRequest,
+        })
+
+        expect(data).toMatchObject({ filename: 'photo.gif', original: { filename: original } })
+      },
+    )
   })
 })
 
