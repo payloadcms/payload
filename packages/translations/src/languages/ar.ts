@@ -257,7 +257,7 @@ export const arTranslations: DefaultTranslationsObject = {
     swapRelationship: 'تبديل العلاقة',
     swapUpload: 'تبديل المحتوى المرفوع',
     textToDisplay: 'النصّ الذي تريد إظهاره',
-    toggleBlock: 'Toggle block',
+    toggleBlock: 'توسيع وحدة المحتوى أو طيّها',
     uploadNewLabel: 'رفع {{label}} جديد',
   },
   general: {
@@ -578,7 +578,7 @@ export const arTranslations: DefaultTranslationsObject = {
     moveTo: 'الانتقال إلى...',
     moveToRoot: 'الانتقال إلى الجذر',
     noParent: 'لا والدين',
-    noResults: 'No results for "{{query}}"',
+    noResults: 'لا توجد نتائج للبحث عن «{{query}}»',
     removeFrom: 'إزالة من {{label}}',
     searchLabel: 'البحث {{label}}',
     searchResults: 'تم العثور على {{count}}',
