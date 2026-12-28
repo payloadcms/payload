@@ -6,6 +6,7 @@ import type { checkFileRestrictionsParams, FileAllowList } from './types.js'
 import { ValidationError } from '../errors/index.js'
 import { validateMimeType } from '../utilities/validateMimeType.js'
 import { validatePDF } from '../utilities/validatePDF.js'
+import { audioMimeForAudioOnlyContainer } from './audioOnlyContainer.js'
 import { getFileTypeFallback } from './getFileTypeFallback.js'
 import {
   getFileExtension,
@@ -66,6 +67,7 @@ export const checkFileRestrictions = async ({
   collection,
   file,
   hasValidISOBaseMediaBoxes,
+  readUploadBytes,
   req,
 }: checkFileRestrictionsParams): Promise<{ ext: string; mime: string } | undefined> => {
   const errors: string[] = []
@@ -234,6 +236,21 @@ export const checkFileRestrictions = async ({
         req.payload.logger.warn(
           `File buffer returned no detectable MIME type for ${file.name}. Falling back to extension-based validation.`,
         )
+      }
+    }
+
+    if (detected && !validateMimeType(detected.mime, configMimeTypes)) {
+      const audioDetected = await audioMimeForAudioOnlyContainer({
+        data: file.data,
+        detectedExt: detected.ext,
+        detectedMime: detected.mime,
+        readAt: readUploadBytes,
+        size: file.size,
+        tempFilePath: isTempFile ? tempFilePath : undefined,
+      })
+
+      if (audioDetected && validateMimeType(audioDetected.mime, configMimeTypes)) {
+        detected = audioDetected
       }
     }
 

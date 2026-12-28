@@ -131,6 +131,13 @@ export async function getCheckedClientUploadSource({
     collection,
     file: { ...file, data: firstBytes },
     hasValidISOBaseMediaBoxes: boxCheck === undefined ? undefined : boxCheck === 'valid',
+    readUploadBytes: async (position, length) =>
+      Buffer.from(
+        await fileSource.readFileBytes({
+          numberOfBytes: length,
+          startByte: position,
+        }),
+      ),
     req,
   })
 

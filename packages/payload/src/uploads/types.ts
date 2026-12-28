@@ -486,6 +486,11 @@ export type checkFileRestrictionsParams = {
    * upload whose `file.data` holds only its first bytes. Set, it replaces the check of `file.data`.
    */
   hasValidISOBaseMediaBoxes?: boolean
+  /**
+   * Reads any byte range of a client upload whose `file.data` holds only its first bytes. Set, the
+   * audio-only container check uses these reads instead of `file.data`.
+   */
+  readUploadBytes?: (position: number, length: number) => Promise<Buffer>
   req: PayloadRequest
 }
 
