@@ -130,11 +130,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     canWaitForFile: operation === 'create' && !req.file,
   })
   let uploadEdits = edits.uploadEdits
-  let pipelineDoc = createPipelineDoc({
-    doc: docToSave,
-    edits,
-    hasTransformers,
-  })
+  let pipelineDoc = createPipelineDoc({ doc: docToSave, edits, hasTransformers })
   const declaredChecks = createDeclaredTransformChecks({
     collectionSlug: collection.slug,
     isSupplied: (data as Document | undefined)?._transforms !== undefined,
@@ -303,10 +299,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   // `resolveUploadEdits` drops `crop` from a duplicate before this, even with no claimer. A copy
   // made from the source's original keeps every key.
   if (isDuplicating && source.type !== 'duplicatedOriginal' && pipelineDoc._transforms) {
-    pipelineDoc._transforms = withoutAppliedKeys({
-      stages,
-      transforms: pipelineDoc._transforms,
-    })
+    pipelineDoc._transforms = withoutAppliedKeys({ stages, transforms: pipelineDoc._transforms })
     // No stage has run yet, so originalDoc is made again without the dropped keys.
     pipelineOriginalDoc = createOriginalDoc({ doc: pipelineDoc })
   }
@@ -315,7 +308,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   // its content checks read it, read it by byte ranges. Otherwise download it only when a stage
   // or a check needs its bytes, which `canTransform` decides here with the real document.
   const mimeTypeBeforeRangeCheck = file.mimetype
-  const rangedSource = shouldReadClientUploadByRanges({
+  let rangedSource = shouldReadClientUploadByRanges({
     collection,
     file,
     stages,
@@ -331,15 +324,16 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
       mimeType: file.mimetype,
       pipelineOriginalDoc,
     })
+
+    // A transformer for the detected audio type needs the whole file.
+    if (stages.pipeline.length > 0) {
+      rangedSource = undefined
+      file.mimetype = mimeTypeBeforeRangeCheck
+    }
   }
 
   if (!rangedSource && needsFullClientUpload({ collection, file, stages })) {
-    const download = await downloadClientUpload({
-      collection,
-      fetchFullClientUpload,
-      file,
-      req,
-    })
+    const download = await downloadClientUpload({ collection, fetchFullClientUpload, file, req })
     file = download.file
 
     // The plan was made for the probe's MIME type. Make it again for the checked type. No stage
@@ -356,10 +350,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   }
 
   // The doc now has the file's final name, size and MIME type, and no stage has run yet.
-  await declaredChecks.checkSupplied({
-    doc: pipelineDoc,
-    originalDoc: pipelineOriginalDoc,
-  })
+  await declaredChecks.checkSupplied({ doc: pipelineDoc, originalDoc: pipelineOriginalDoc })
 
   // 4. Run the transformers, and build the file fields and the files to store.
   let output: Awaited<ReturnType<typeof buildUploadOutput>>
@@ -380,10 +371,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
       currentFileData,
       documentID,
       file,
-      focalPoint: {
-        hasChange: hasFocalPointChange,
-        value: uploadEdits?.focalPoint,
-      },
+      focalPoint: { hasChange: hasFocalPointChange, value: uploadEdits?.focalPoint },
       isAppliedAtRequest: stages.isAppliedAtRequest,
       isResettingCrop,
       pipelineDoc,
@@ -431,10 +419,7 @@ async function assembleResult<T>({
     ?.focalPoint
   const focalFields =
     editArgs.focalPointEnabled && finalFocalPoint
-      ? {
-          focalX: Math.round(finalFocalPoint.x),
-          focalY: Math.round(finalFocalPoint.y),
-        }
+      ? { focalX: Math.round(finalFocalPoint.x), focalY: Math.round(finalFocalPoint.y) }
       : {}
 
   return {

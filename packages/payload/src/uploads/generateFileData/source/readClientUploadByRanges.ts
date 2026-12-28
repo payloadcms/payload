@@ -133,6 +133,8 @@ export async function getCheckedClientUploadSource({
   let storageReads = 0
   let readBudgetExceeded = false
   let checkedType: { mime: string } | undefined
+  let cachedRange = Buffer.alloc(0)
+  let cachedRangeStart = 0
 
   try {
     checkedType = await checkFileRestrictions({
@@ -144,18 +146,30 @@ export async function getCheckedClientUploadSource({
           return firstBytes.subarray(position, position + length)
         }
 
+        if (
+          position >= cachedRangeStart &&
+          position + length <= cachedRangeStart + cachedRange.length
+        ) {
+          return cachedRange.subarray(
+            position - cachedRangeStart,
+            position - cachedRangeStart + length,
+          )
+        }
+
         storageReads += 1
         if (storageReads > MAX_AUDIO_CONTAINER_READS) {
           readBudgetExceeded = true
           return Buffer.alloc(0)
         }
 
-        return Buffer.from(
+        cachedRange = Buffer.from(
           await fileSource.readFileBytes({
-            numberOfBytes: length,
+            numberOfBytes: Math.max(length, Math.min(4096, file.size - position)),
             startByte: position,
           }),
         )
+        cachedRangeStart = position
+        return cachedRange.subarray(0, length)
       },
       req,
     })

@@ -29,19 +29,13 @@ import { inspectSvg, inspectSvgFile } from './validateSvg.js'
  */
 export const RESTRICTED_FILE_EXT_AND_TYPES: FileAllowList = [
   { extensions: ['exe', 'dll'], mimeType: 'application/x-msdownload' },
-  {
-    extensions: ['exe', 'com', 'app', 'action'],
-    mimeType: 'application/x-executable',
-  },
+  { extensions: ['exe', 'com', 'app', 'action'], mimeType: 'application/x-executable' },
   { extensions: ['bat', 'cmd'], mimeType: 'application/x-msdos-program' },
   { extensions: ['exe', 'com'], mimeType: 'application/x-ms-dos-executable' },
   { extensions: ['dmg'], mimeType: 'application/x-apple-diskimage' },
   { extensions: ['deb'], mimeType: 'application/x-debian-package' },
   { extensions: ['rpm'], mimeType: 'application/x-redhat-package-manager' },
-  {
-    extensions: ['exe', 'dll'],
-    mimeType: 'application/vnd.microsoft.portable-executable',
-  },
+  { extensions: ['exe', 'dll'], mimeType: 'application/vnd.microsoft.portable-executable' },
   { extensions: ['msi'], mimeType: 'application/x-msi' },
   { extensions: ['jar', 'ear', 'war'], mimeType: 'application/java-archive' },
   { extensions: ['desktop'], mimeType: 'application/x-desktop' },
@@ -56,10 +50,7 @@ export const RESTRICTED_FILE_EXT_AND_TYPES: FileAllowList = [
   { extensions: ['py'], mimeType: 'text/x-python' },
   { extensions: ['rb'], mimeType: 'text/x-ruby' },
   { extensions: ['pl'], mimeType: 'text/x-perl' },
-  {
-    extensions: ['ps1', 'psc1', 'psd1', 'psh', 'psm1'],
-    mimeType: 'application/x-powershell',
-  },
+  { extensions: ['ps1', 'psc1', 'psd1', 'psh', 'psm1'], mimeType: 'application/x-powershell' },
   { extensions: ['vbe', 'vbs'], mimeType: 'application/x-vbscript' },
   { extensions: ['ws', 'wsc', 'wsf', 'wsh'], mimeType: 'application/x-ms-wsh' },
   { extensions: ['scr'], mimeType: 'application/x-msdownload' },
@@ -121,18 +112,20 @@ export const checkFileRestrictions = async ({
         )
 
     // A browser can label an audio-only MP4 or WebM as video. The content check decides later.
+    const correspondingAudioMime =
+      mimeTypeEssence === 'video/mp4'
+        ? 'audio/mp4'
+        : mimeTypeEssence === 'video/webm'
+          ? 'audio/webm'
+          : undefined
     const declaredContainerMayBeAudio =
-      (mimeTypeEssence === 'video/mp4' || mimeTypeEssence === 'video/webm') &&
-      configMimeTypes.some((type) => type === 'audio/*' || type.startsWith('audio/'))
+      correspondingAudioMime !== undefined &&
+      configMimeTypes.length > 0 &&
+      validateMimeType(correspondingAudioMime, configMimeTypes)
 
     if (!isAllowed && !declaredContainerMayBeAudio) {
       throw new ValidationError({
-        errors: [
-          {
-            message: `File type '${file.mimetype}' is not allowed.`,
-            path: 'file',
-          },
-        ],
+        errors: [{ message: `File type '${file.mimetype}' is not allowed.`, path: 'file' }],
       })
     }
 
@@ -159,20 +152,12 @@ export const checkFileRestrictions = async ({
       return _fileBuffer
     } catch {
       throw new ValidationError({
-        errors: [
-          {
-            message: 'Could not read uploaded file for validation.',
-            path: 'file',
-          },
-        ],
+        errors: [{ message: 'Could not read uploaded file for validation.', path: 'file' }],
       })
     }
   }
 
-  const isClaimedSvg = isSvgUpload({
-    filename: file.name,
-    mimeType: file.mimetype,
-  })
+  const isClaimedSvg = isSvgUpload({ filename: file.name, mimeType: file.mimetype })
   let isSvg = false
   let isSafeSvg = true
 
@@ -185,12 +170,7 @@ export const checkFileRestrictions = async ({
   } catch {
     if (configMimeTypes.length > 0) {
       throw new ValidationError({
-        errors: [
-          {
-            message: 'Could not read uploaded file for type detection.',
-            path: 'file',
-          },
-        ],
+        errors: [{ message: 'Could not read uploaded file for type detection.', path: 'file' }],
       })
     }
   }
@@ -272,14 +252,23 @@ export const checkFileRestrictions = async ({
     }
 
     if (detected && !validateMimeType(detected.mime, configMimeTypes)) {
-      const audioDetected = await audioMimeForAudioOnlyContainer({
-        data: file.data,
-        detectedExt: detected.ext,
-        detectedMime: detected.mime,
-        readAt: readUploadBytes,
-        size: file.size,
-        tempFilePath: isTempFile ? tempFilePath : undefined,
-      })
+      const audioMime =
+        detected.mime === 'video/mp4'
+          ? 'audio/mp4'
+          : detected.mime === 'video/webm'
+            ? 'audio/webm'
+            : undefined
+      const audioDetected =
+        audioMime && validateMimeType(audioMime, configMimeTypes)
+          ? await audioMimeForAudioOnlyContainer({
+              data: file.data,
+              detectedExt: detected.ext,
+              detectedMime: detected.mime,
+              readAt: readUploadBytes,
+              size: file.size,
+              tempFilePath: isTempFile ? tempFilePath : undefined,
+            })
+          : undefined
 
       if (audioDetected && validateMimeType(audioDetected.mime, configMimeTypes)) {
         detected = audioDetected

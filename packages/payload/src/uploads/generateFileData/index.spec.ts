@@ -760,6 +760,39 @@ describe('generateFileData - client uploads read by byte ranges', () => {
     expect(fetchFullClientUpload).toHaveBeenCalledOnce()
     expect(transformFile).toHaveBeenCalledOnce()
   })
+
+  it('should download an audio-only client upload when its detected type needs a transformer', async () => {
+    const stored = await fs.readFile(new URL('../fixtures/long-tone.mp4', import.meta.url))
+    const transformFile = vi.fn(async () => ({ status: 'continue' as const }))
+
+    const { fetchFullClientUpload, handler, result } = runRangedClientUpload({
+      contentType: 'video/mp4',
+      mimeTypes: ['audio/*'],
+      stored,
+      transformers: [{ slug: 'audio', mimeTypes: ['audio/mp4'], transformFile }],
+      variantOwners: [],
+    })
+
+    expect((await result).data).toMatchObject({ mimeType: 'audio/mp4' })
+    expect(handler).toHaveBeenCalled()
+    expect(fetchFullClientUpload).toHaveBeenCalledOnce()
+    expect(transformFile).toHaveBeenCalledOnce()
+  })
+
+  it('should keep an audio-only client upload on the range path without a matching transformer', async () => {
+    const stored = await fs.readFile(new URL('../fixtures/long-tone.mp4', import.meta.url))
+
+    const { fetchFullClientUpload, result } = runRangedClientUpload({
+      contentType: 'video/mp4',
+      mimeTypes: ['audio/*'],
+      stored,
+      transformers: [],
+      variantOwners: [],
+    })
+
+    expect((await result).data).toMatchObject({ mimeType: 'audio/mp4' })
+    expect(fetchFullClientUpload).not.toHaveBeenCalled()
+  })
 })
 
 describe('generateFileData - _transforms claims', () => {
