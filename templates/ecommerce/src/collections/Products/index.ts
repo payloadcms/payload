@@ -26,19 +26,9 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
     ...defaultCollection?.admin,
     defaultColumns: ['title', 'enableVariants', '_status', 'variants.variants'],
     livePreview: {
-      url: ({ data, req }) =>
-        generatePreviewPath({
-          slug: data?.slug,
-          collection: 'products',
-          req,
-        }),
+      url: ({ frontendURL }) => generatePreviewPath({ path: frontendURL }),
     },
-    preview: (data, { req }) =>
-      generatePreviewPath({
-        slug: data?.slug as string,
-        collection: 'products',
-        req,
-      }),
+    preview: (_doc, { frontendURL }) => generatePreviewPath({ path: frontendURL }),
     useAsTitle: 'title',
   },
   defaultPopulate: {
