@@ -35,8 +35,10 @@ export const getRetainedServerErrors = ({
         continue
       }
 
-      const previousRows = previousFields[segments.slice(0, index).join('.')]?.rows
-      const currentRows = currentFields[currentSegments.slice(0, index).join('.')]?.rows
+      const previousParent = previousFields[segments.slice(0, index).join('.')]
+      const currentParent = currentFields[currentSegments.slice(0, index).join('.')]
+      const previousRows = previousParent?.rows
+      const currentRows = currentParent?.rows
       if (!previousRows && !currentRows) {
         continue
       }
@@ -52,6 +54,20 @@ export const getRetainedServerErrors = ({
       if (currentIndex === -1) {
         return []
       }
+      // Block filter validation reports errors on the row's ID, not on its other fields.
+      // Only a previously disallowed block that is now allowed has resolved that error.
+      if (
+        index === segments.length - 2 &&
+        segments[index + 1] === 'id' &&
+        previousRow.blockType &&
+        Array.isArray(previousParent?.blocksFilterOptions) &&
+        !previousParent.blocksFilterOptions.includes(previousRow.blockType) &&
+        (!Array.isArray(currentParent?.blocksFilterOptions) ||
+          currentParent.blocksFilterOptions.includes(previousRow.blockType))
+      ) {
+        return []
+      }
+
       currentSegments[index] = String(currentIndex)
     }
 
@@ -60,16 +76,6 @@ export const getRetainedServerErrors = ({
     const currentField = currentFields[path]
     if (!previousField || !currentField || !isFieldActive(currentFields, path)) {
       return []
-    }
-
-    // A field may remain in the client state even if an ancestor no longer renders it.
-    // Dynamic block filters can also resolve errors without altering the block's value.
-    for (let index = 1; index <= segments.length; index++) {
-      const previousParent = previousFields[segments.slice(0, index).join('.')]
-      const currentParent = currentFields[currentSegments.slice(0, index).join('.')]
-      if (!dequal(previousParent?.blocksFilterOptions, currentParent?.blocksFilterOptions)) {
-        return []
-      }
     }
 
     const getValue = (fields: FormState, fieldPath: string) => {

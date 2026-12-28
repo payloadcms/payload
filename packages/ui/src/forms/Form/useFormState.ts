@@ -603,7 +603,10 @@ export const useFormState = ({
               submissionErrorsRef.current = undefined
             }
             setIsValid(!hasActiveValidationErrors(contextRef.current.fields))
-          } else if (submissionErrors?.isCurrent()) {
+          } else if (
+            !(action.type === 'afterSave' && action.preserveSubmitted) &&
+            submissionErrors?.isCurrent()
+          ) {
             dispatchFieldsWithoutIncrementingFormSequence({
               type: 'ADD_SERVER_ERRORS',
               errors: Object.entries(submissionErrors.fields).flatMap(([path, field]) =>

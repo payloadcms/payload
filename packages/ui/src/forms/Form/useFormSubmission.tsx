@@ -621,7 +621,18 @@ export const useFormSubmission = ({
           const previousSubmissionErrors =
             preserveSubmitted && isSuccessfulResponse && submissionErrorsRef.current
 
-          if (isSuccessfulResponse && requestContext.isCurrent()) {
+          if (
+            previousSubmissionErrors &&
+            previousSubmissionErrors.serverErrors?.length &&
+            !requestContext.isQueueReset()
+          ) {
+            // An edit may invalidate the post-save refresh. Keep the snapshot until
+            // reconciliation completes, so a later refresh can still retain these errors.
+            submissionErrorsRef.current = {
+              ...previousSubmissionErrors,
+              persistAfterAutosave: true,
+            }
+          } else if (isSuccessfulResponse && requestContext.isCurrent()) {
             submissionErrorsRef.current = undefined
           }
 
@@ -648,6 +659,8 @@ export const useFormSubmission = ({
                 persistAfterAutosave: true,
                 serverErrors: retainedErrors,
               }
+            } else {
+              submissionErrorsRef.current = undefined
             }
             setIsValid(!retainedErrors.length && !hasActiveValidationErrors(fields))
           }

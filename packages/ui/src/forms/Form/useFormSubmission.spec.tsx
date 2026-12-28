@@ -390,9 +390,9 @@ test.each([false, true])(
         rows: [{ id: 'a', blockType: 'blockOne' }],
         value: 1,
         blocksFilterOptions: ['blockTwo'],
-        errorPaths: ['blocks.0.blockType'],
+        errorPaths: ['blocks.0.id'],
       },
-      'blocks.0.blockType': { value: 'blockOne', valid: false, errorMessage: 'Block not allowed' },
+      'blocks.0.id': { value: 'a', valid: false, errorMessage: 'Block not allowed' },
       enabledBlocks: { value: 'blockTwo' },
     }
     args.contextRef.current.submitted = true
@@ -409,18 +409,18 @@ test.each([false, true])(
       fields: initialState,
       isCurrent: () => false,
       persistAfterAutosave,
-      serverErrors: [{ path: 'blocks.0.blockType', message: 'Block not allowed' }],
+      serverErrors: [{ path: 'blocks.0.id', message: 'Block not allowed' }],
     }
     hook.result.current.dispatchFields({ type: 'UPDATE', path: 'enabledBlocks', value: 'blockOne' })
     getFormState.mockResolvedValue({
       state: {
         blocks: { ...initialState.blocks, blocksFilterOptions: ['blockOne'], errorPaths: [] },
-        'blocks.0.blockType': { value: 'blockOne', valid: true, errorMessage: '' },
+        'blocks.0.id': { value: 'a', valid: true, errorMessage: '' },
         enabledBlocks: { value: 'blockOne' },
       },
     })
     await hook.result.current.refreshFormState({ type: 'refresh' })
-    expect(args.contextRef.current.fields['blocks.0.blockType'].valid).toBe(true)
+    expect(args.contextRef.current.fields['blocks.0.id'].valid).toBe(true)
     expect(args.contextRef.current.fields.blocks.errorPaths).toEqual([])
     await hook.unmount()
   },
@@ -450,7 +450,7 @@ test.each([
         blocksFilterOptions: ['blockTwo'],
         value: 1,
       },
-      'blocks.0.blockType': { value: 'blockOne' },
+      'blocks.0.id': { value: 'a' },
     },
     current: {
       blocks: {
@@ -458,9 +458,9 @@ test.each([
         blocksFilterOptions: ['blockOne'],
         value: 1,
       },
-      'blocks.0.blockType': { value: 'blockOne' },
+      'blocks.0.id': { value: 'a' },
     },
-    path: 'blocks.0.blockType',
+    path: 'blocks.0.id',
   },
 ])(
   'should discard an obsolete server error after autosave: $name',
@@ -542,3 +542,139 @@ test('should ignore a stale invalid descendant when its ancestor is hidden after
   expect(hook.result.current.submissionErrorsRef.current).toBeUndefined()
   await hook.unmount()
 })
+
+test('should retain other errors in a block when its filter starts allowing the block type', async () => {
+  const { args } = setup()
+  const initialState: FormState = {
+    blocks: {
+      rows: [
+        { id: 'a', blockType: 'blockOne' },
+        { id: 'b', blockType: 'blockTwo' },
+      ],
+      value: 2,
+      blocksFilterOptions: ['blockOne'],
+      errorPaths: ['blocks.0.title', 'blocks.1.id'],
+    },
+    'blocks.0.title': { value: 'duplicate', valid: false, errorMessage: 'Title must be unique' },
+    'blocks.1.id': { value: 'b', valid: false, errorMessage: 'Block not allowed' },
+    enabledBlocks: { value: 'blockOne' },
+  }
+  args.contextRef.current.submitted = true
+  const hook = await renderHook(() =>
+    useFormState({
+      contextRef: args.contextRef,
+      onApplied: vi.fn(),
+      onReset: vi.fn(),
+      props: { initialState, isDocumentForm: true, schemaPath: 'posts' },
+      resetSequenceRef: { current: 0 },
+    }),
+  )
+  hook.result.current.submissionErrorsRef.current = {
+    fields: initialState,
+    isCurrent: () => false,
+    persistAfterAutosave: true,
+    serverErrors: [
+      { path: 'blocks.0.title', message: 'Title must be unique' },
+      { path: 'blocks.1.id', message: 'Block not allowed' },
+    ],
+  }
+  hook.result.current.dispatchFields({ type: 'UPDATE', path: 'enabledBlocks', value: 'both' })
+  getFormState.mockResolvedValue({
+    state: {
+      blocks: {
+        ...initialState.blocks,
+        blocksFilterOptions: ['blockOne', 'blockTwo'],
+        errorPaths: [],
+      },
+      'blocks.0.title': { value: 'duplicate', valid: true, errorMessage: '' },
+      'blocks.1.id': { value: 'b' },
+      enabledBlocks: { value: 'both' },
+    },
+  })
+  await hook.result.current.refreshFormState({ type: 'refresh' })
+  expect(args.contextRef.current.fields['blocks.1.id'].valid).toBe(true)
+  expect(args.contextRef.current.fields['blocks.0.title']).toMatchObject({
+    valid: false,
+    errorMessage: 'Title must be unique',
+  })
+  expect(args.contextRef.current.fields.blocks.errorPaths).toEqual(['blocks.0.title'])
+  await expect.poll(() => hook.result.current.isValid).toBe(false)
+  await hook.unmount()
+})
+
+test.each([false, true])(
+  'should retain submit-only errors after a cancelled post-autosave refresh only if not reset (%s)',
+  async (reset) => {
+    const initialState: FormState = {
+      title: { value: 'duplicate', valid: true },
+      description: { value: 'original', valid: true },
+    }
+    const refreshedState = {
+      title: { value: 'duplicate', valid: true, errorMessage: '' },
+      description: { value: 'edited', valid: true },
+    }
+    getFormState.mockResolvedValue({ state: refreshedState })
+    const action = vi.fn(
+      async () =>
+        new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    )
+    action.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ errors: [{ field: 'title', message: 'Title must be unique' }] }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+    let form: ReturnType<typeof useForm>
+    const Probe = () => {
+      form = useForm()
+      return null
+    }
+    const component = await render(
+      <Form action={action} disableSuccessStatus initialState={initialState} isDocumentForm>
+        <Probe />
+      </Form>,
+    )
+    await form!.submit()
+    await expect.poll(() => form!.submitted).toBe(true)
+    expect(form!.getFields().title.valid).toBe(false)
+
+    let finishRefresh: ((value: { state: FormState }) => void) | undefined
+    getFormState.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRefresh = resolve
+        }),
+    )
+    const autosave = form!.submit({
+      disableFormWhileProcessing: false,
+      skipValidation: true,
+      submissionType: 'autosave',
+    })
+    await expect.poll(() => finishRefresh).toBeTypeOf('function')
+    if (reset) {
+      await component.rerender(
+        <Form
+          action={action}
+          disableSuccessStatus
+          initialState={{ ...initialState, description: { value: 'reset', valid: true } }}
+          isDocumentForm
+        >
+          <Probe />
+        </Form>,
+      )
+    } else {
+      form!.dispatchFields({ type: 'UPDATE', path: 'description', value: 'edited' })
+    }
+    finishRefresh!({ state: refreshedState })
+    await autosave
+    await form!.submit({ skipValidation: true, submissionType: 'autosave' })
+    await expect
+      .poll(() => form!.getFields().title)
+      .toMatchObject({
+        valid: reset,
+        errorMessage: reset ? '' : 'Title must be unique',
+      })
+    await expect.poll(() => form!.isValid).toBe(reset)
+    await component.unmount()
+  },
+)
