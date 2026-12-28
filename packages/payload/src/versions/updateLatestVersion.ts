@@ -3,8 +3,11 @@ import type { SanitizedGlobalConfig } from '../globals/config/types.js'
 import type { Payload } from '../index.js'
 import type { JsonObject, PayloadRequest } from '../types/index.js'
 
+import { APIError, ValidationError } from '../errors/index.js'
+
 type Args<TData extends JsonObject> = {
   collection?: SanitizedCollectionConfig
+  draft?: boolean
   global?: SanitizedGlobalConfig
   id?: number | string
   now: string
@@ -24,6 +27,7 @@ type Args<TData extends JsonObject> = {
 export async function updateLatestVersion<TData extends JsonObject>({
   id,
   collection,
+  draft,
   global,
   now,
   payload,
@@ -93,6 +97,13 @@ export async function updateLatestVersion<TData extends JsonObject>({
       req,
     })
   } catch (err) {
+    // An APIError is a deliberate refusal, so the save has to fail with it. ValidationError is the exception:
+    // adapters also throw it for unique violations, which concurrent autosaves can cause.
+    // Other saves keep the fallback, because they have already written the document itself.
+    if (draft && err instanceof APIError && !(err instanceof ValidationError)) {
+      throw err
+    }
+
     versionUpdateFailed = true
     payload.logger.warn({
       err,
