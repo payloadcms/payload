@@ -125,10 +125,11 @@ export const createExport = async (args: CreateExportArgs) => {
   }
 
   const draft = draftsFromInput === 'yes'
-  const hasVersions = Boolean(collectionConfig.versions)
+  // _status only exists when drafts are enabled; versions alone (the v4
+  // default is { drafts: false, maxPerDoc: 100 }) has no such field.
+  const hasDrafts = Boolean(collectionConfig.versions?.drafts)
 
-  // Only filter by _status for versioned collections
-  const publishedWhere: Where = hasVersions ? { _status: { equals: 'published' } } : {}
+  const publishedWhere: Where = hasDrafts ? { _status: { equals: 'published' } } : {}
 
   const where: Where = {
     and: [whereFromInput, draft ? {} : publishedWhere],
