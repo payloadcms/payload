@@ -11,7 +11,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'Качване',
   },
   cs: {
-    label: 'Soubor',
+    label: 'Nahrát soubor',
   },
   da: {
     label: 'Upload',
