@@ -23,7 +23,11 @@ import { checkFileRestrictions } from './checkFileRestrictions.js'
 import { cropImage } from './cropImage.js'
 import { getExternalFile, resolveExternalFileURL } from './getExternalFile.js'
 import { getFileByPath } from './getFileByPath.js'
-import { getFileExtension, getSanitizedUploadFilename } from './getFileTypeIdentity.js'
+import {
+  getFileExtension,
+  getMimeTypeEssence,
+  getSanitizedUploadFilename,
+} from './getFileTypeIdentity.js'
 import { getImageSize } from './getImageSize.js'
 import { getSafeFileName } from './getSafeFilename.js'
 import { createImageSizes } from './image-resizing/createImageSizes.js'
@@ -211,9 +215,15 @@ export const generateFileData = async <T>({
     req,
   })
 
+  const detectedAudioContainer =
+    detectedFileType?.mime === 'audio/mp4' ||
+    detectedFileType?.mime === 'audio/webm' ||
+    (detectedFileType?.mime === 'audio/x-m4a' && getMimeTypeEssence(file.mimetype) === 'video/mp4')
   const shouldUseDetectedFileType =
     detectedFileType &&
-    (isProcessableImage(file.mimetype) || isProcessableImage(detectedFileType.mime))
+    (isProcessableImage(file.mimetype) ||
+      isProcessableImage(detectedFileType.mime) ||
+      detectedAudioContainer)
 
   if (shouldUseDetectedFileType && detectedFileType.mime !== file.mimetype) {
     const isRequestFile = file === req.file
