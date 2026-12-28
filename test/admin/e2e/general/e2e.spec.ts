@@ -11,6 +11,7 @@ import {
   initPageConsoleErrorCatch,
   saveDocAndAssert,
   saveDocHotkeyAndAssert,
+  waitForFormReady,
   // throttleTest,
 } from '../../../__helpers/e2e/helpers.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
@@ -514,12 +515,17 @@ describe('General', () => {
         await expect(page.locator('.template-default--nav-hydrated')).toBeVisible()
 
         const wrap = page.locator('.template-default__wrap')
+        // The form shifts while its fields load, so scroll once it is ready
+        await waitForFormReady(page)
         await page.evaluate(() => window.scrollTo(0, 200))
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+        const scrollY = await page.evaluate(() => window.scrollY)
         const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
 
         await page.locator('.app-header__mobile-nav-toggler').dispatchEvent('click')
         await expect(page.locator('.template-default--nav-open .nav')).toBeInViewport()
         await expect(wrap).toBeHidden()
+        await expect(page.locator('body')).toHaveCSS('overflow', 'hidden')
 
         await expect.poll(async () => (await wrap.boundingBox())?.width).toBe(mobile.width)
         await expect
@@ -528,7 +534,25 @@ describe('General', () => {
 
         await page.locator('.nav__mobile-close').click()
         await expect(wrap).toBeVisible()
-        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY)
+      } finally {
+        await page.setViewportSize({ height: 720, width: 1280 })
+      }
+    })
+
+    test('nav — should hide the active sort button of a list behind it on mobile', async () => {
+      await createPost()
+      await page.setViewportSize({ height: 780, width: 390 })
+
+      try {
+        await page.goto(`${postsUrl.list}?sort=title`)
+        const activeSort = page.locator('.sort-column--active').first()
+        await expect(activeSort).toBeVisible()
+        await expect(page.locator('.template-default--nav-hydrated')).toBeVisible()
+
+        await page.locator('.app-header__mobile-nav-toggler').dispatchEvent('click')
+        await expect(page.locator('.template-default--nav-open .nav')).toBeInViewport()
+        await expect(activeSort).toBeHidden()
       } finally {
         await page.setViewportSize({ height: 720, width: 1280 })
       }
