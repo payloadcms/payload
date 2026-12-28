@@ -80,6 +80,7 @@
   .popup__scroll-container {
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
     max-height: min(calc(var(--spacer-5) * 10), calc(100vh - var(--spacer-3)));
     padding: var(--spacer-2) 0;
   }
