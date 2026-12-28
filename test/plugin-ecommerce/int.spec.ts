@@ -449,6 +449,88 @@ describe('ecommerce', () => {
         expect(saved.subtotal).toBe(125)
       })
 
+      it('should allow removing an item when another cart item has no price', async ({
+        onTestFinished,
+      }) => {
+        const products = await Promise.all(
+          [100, 200].map((priceInUSD) =>
+            payload.create({
+              collection: 'products',
+              data: { priceInUSD, priceInUSDEnabled: true },
+            }),
+          ),
+        )
+        const cart = await payload.create({
+          collection: 'carts',
+          data: {
+            currency: 'USD',
+            items: products.map(({ id }) => ({ product: id, quantity: 1 })),
+          },
+          depth: 0,
+        })
+        onTestFinished(async () => {
+          await payload.delete({ id: cart.id, collection: 'carts' })
+          await payload.delete({
+            collection: 'products',
+            where: { id: { in: products.map(({ id }) => id) } },
+          })
+        })
+        await Promise.all(
+          products.map((product) =>
+            payload.update({
+              id: product.id,
+              collection: 'products',
+              data: { priceInUSD: null, priceInUSDEnabled: true },
+            }),
+          ),
+        )
+
+        const response = await restClient.POST(`/carts/${cart.id}/remove-item`, {
+          auth: false,
+          body: JSON.stringify({ itemID: cart.items[0].id, secret: cart.secret }),
+        })
+
+        expect(response.status).toBe(200)
+        expect((await response.json()).success).toBe(true)
+        const saved = await payload.findByID({ id: cart.id, collection: 'carts', depth: 0 })
+        expect(saved.items).toHaveLength(1)
+        expect(saved.items[0].id).toBe(cart.items[1].id)
+      })
+
+      it('should preserve the saved subtotal on a metadata-only cart update when a price is gone', async ({
+        onTestFinished,
+      }) => {
+        const product = await payload.create({
+          collection: 'products',
+          data: { priceInUSD: 125, priceInUSDEnabled: true },
+        })
+        const cart = await payload.create({
+          collection: 'carts',
+          data: { currency: 'USD', items: [{ product: product.id, quantity: 1 }] },
+          depth: 0,
+        })
+        onTestFinished(async () => {
+          await payload.delete({ id: cart.id, collection: 'carts' })
+          await payload.delete({ id: product.id, collection: 'products' })
+        })
+        await payload.update({
+          id: product.id,
+          collection: 'products',
+          data: { priceInUSD: null, priceInUSDEnabled: true },
+        })
+        const purchasedAt = new Date().toISOString()
+
+        const updated = await payload.update({
+          id: cart.id,
+          collection: 'carts',
+          data: { purchasedAt },
+          depth: 0,
+        })
+
+        expect(updated.subtotal).toBe(125)
+        expect(updated.purchasedAt).toBe(purchasedAt)
+      })
+
       it('should add an item to a guest cart', async () => {
         // Create a cart without authentication
         const createResponse = await restClient
