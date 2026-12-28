@@ -53,6 +53,7 @@ import {
   execute,
   init,
   insert,
+  updateJobStatsScheduledRun,
 } from '@payloadcms/drizzle/sqlite'
 import { like, notLike } from 'drizzle-orm'
 import { createDatabaseAdapter, defaultBeginTransaction, findMigrationDir } from 'payload'
@@ -173,6 +174,7 @@ export function sqliteAdapter(args: Args): DatabaseAdapterObj<SQLiteAdapter> {
       // @ts-expect-error - vestiges of when tsconfig was not strict. Feel free to improve
       transactionOptions: args.transactionOptions || undefined,
       updateJobs,
+      updateJobStatsScheduledRun,
       updateMany,
       versionsSuffix: args.versionsSuffix || '_v',
       // DatabaseAdapter

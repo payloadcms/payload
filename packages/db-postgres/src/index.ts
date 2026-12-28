@@ -56,6 +56,7 @@ import {
   findDocumentLocks,
   init,
   insert,
+  updateJobStatsScheduledRun,
 } from '@payloadcms/drizzle/postgres'
 import { pgEnum, pgSchema, pgTable } from 'drizzle-orm/pg-core'
 import { createDatabaseAdapter, defaultBeginTransaction, findMigrationDir } from 'payload'
@@ -221,6 +222,7 @@ export function postgresAdapter(args: Args): DatabaseAdapterObj<PostgresAdapter>
       rawRelations: {},
       rawTables: {},
       updateJobs,
+      updateJobStatsScheduledRun,
       // @ts-expect-error - vestiges of when tsconfig was not strict. Feel free to improve
       rejectInitializing,
       requireDrizzleKit,

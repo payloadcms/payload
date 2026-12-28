@@ -54,22 +54,117 @@ test.suite(
     test('should preserve job statistics across scheduled queues', async ({ payload }) => {
       await withoutAutoRun(async () => {
         await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
-        const first = await payload.findGlobal({ slug: 'payload-jobs-stats', overrideAccess: true })
-        expect(first.stats).toHaveProperty(
-          'scheduledRuns.queues.autorunSecond.tasks.EverySecond.lastScheduledRun',
-          expect.any(String),
-        )
-
-        await payload.jobs.handleSchedules({ queue: 'default' })
-        const updated = await payload.findGlobal({
-          slug: 'payload-jobs-stats',
+        const first = await payload.find({
+          collection: 'payload-jobs-stats',
+          limit: 100,
           overrideAccess: true,
         })
-        expect(updated).toMatchObject({ stats: first.stats })
-        expect(updated.stats).toHaveProperty(
-          'scheduledRuns.queues.default.tasks.EverySecondMax2.lastScheduledRun',
-          expect.any(String),
+        const autorunRow = first.docs.find(
+          (doc) =>
+            doc.queue === 'autorunSecond' && doc.kind === 'tasks' && doc.slug === 'EverySecond',
         )
+        expect(autorunRow?.lastScheduledRun).toEqual(expect.any(String))
+
+        await payload.jobs.handleSchedules({ queue: 'default' })
+        const updated = await payload.find({
+          collection: 'payload-jobs-stats',
+          limit: 100,
+          overrideAccess: true,
+        })
+        const autorunRowAfter = updated.docs.find(
+          (doc) =>
+            doc.queue === 'autorunSecond' && doc.kind === 'tasks' && doc.slug === 'EverySecond',
+        )
+        const defaultRowAfter = updated.docs.find(
+          (doc) =>
+            doc.queue === 'default' && doc.kind === 'tasks' && doc.slug === 'EverySecondMax2',
+        )
+        expect(autorunRowAfter?.lastScheduledRun).toBe(autorunRow?.lastScheduledRun)
+        expect(defaultRowAfter?.lastScheduledRun).toEqual(expect.any(String))
+      })
+    })
+
+    test('should not lose lastScheduledRun when multiple queues run handleSchedules concurrently', async ({
+      payload,
+    }) => {
+      await withoutAutoRun(async () => {
+        let prevAutorun = ''
+        let prevDefault = ''
+
+        for (let round = 0; round < 5; round++) {
+          await wait(20)
+          await Promise.all([
+            payload.jobs.handleSchedules({ queue: 'autorunSecond' }),
+            payload.jobs.handleSchedules({ queue: 'default' }),
+          ])
+
+          const stats = await payload.find({
+            collection: 'payload-jobs-stats',
+            limit: 100,
+            overrideAccess: true,
+          })
+          const autorunRows = stats.docs.filter(
+            (doc) =>
+              doc.queue === 'autorunSecond' && doc.kind === 'tasks' && doc.slug === 'EverySecond',
+          )
+          const defaultRows = stats.docs.filter(
+            (doc) =>
+              doc.queue === 'default' && doc.kind === 'tasks' && doc.slug === 'EverySecondMax2',
+          )
+
+          expect(autorunRows).toHaveLength(1)
+          expect(defaultRows).toHaveLength(1)
+
+          const autorunRun = String(autorunRows[0]!.lastScheduledRun)
+          const defaultRun = String(defaultRows[0]!.lastScheduledRun)
+          expect(autorunRun >= prevAutorun).toBe(true)
+          expect(defaultRun >= prevDefault).toBe(true)
+          prevAutorun = autorunRun
+          prevDefault = defaultRun
+        }
+      })
+    })
+
+    test('should handle monotonic updates and special characters in queue and slug names', async ({
+      payload,
+    }) => {
+      await withoutAutoRun(async () => {
+        const update = payload.db.updateJobStatsScheduledRun
+        expect(update).toBeDefined()
+
+        const queue = 'queue.with."quotes".$special'
+        const slug = '__proto__.$task."v1"'
+        const earlier = '2026-01-01T00:00:00.000Z'
+        const later = '2026-06-01T00:00:00.000Z'
+
+        await update!.call(payload.db, {
+          kind: 'tasks',
+          lastScheduledRun: later,
+          queue,
+          slug,
+        })
+        // An older timestamp must not regress lastScheduledRun.
+        await update!.call(payload.db, {
+          kind: 'tasks',
+          lastScheduledRun: earlier,
+          queue,
+          slug,
+        })
+
+        const found = await payload.find({
+          collection: 'payload-jobs-stats',
+          limit: 10,
+          overrideAccess: true,
+          where: {
+            and: [
+              { queue: { equals: queue } },
+              { kind: { equals: 'tasks' } },
+              { slug: { equals: slug } },
+            ],
+          },
+        })
+        expect(found.totalDocs).toBe(1)
+        expect(new Date(String(found.docs[0]!.lastScheduledRun)).toISOString()).toBe(later)
       })
     })
 

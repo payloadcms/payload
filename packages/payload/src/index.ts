@@ -1755,6 +1755,8 @@ export type {
   UpdateGlobalVersionArgs,
   UpdateJobs,
   UpdateJobsArgs,
+  UpdateJobStatsScheduledRun,
+  UpdateJobStatsScheduledRunArgs,
   UpdateMany,
   UpdateManyArgs,
   UpdateOne,

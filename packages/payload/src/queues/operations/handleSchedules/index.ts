@@ -4,7 +4,12 @@ import type { Job, TaskConfig, WorkflowConfig } from '../../../index.js'
 import type { PayloadRequest } from '../../../types/index.js'
 import type { BeforeScheduleFn, Queueable, ScheduleConfig } from '../../config/types/index.js'
 
-import { type JobStats, jobStatsGlobalSlug } from '../../config/global.js'
+import {
+  buildJobStatsFromRows,
+  type JobStats,
+  jobStatsCollectionSlug,
+  type JobStatsRow,
+} from '../../config/statsCollection.js'
 import { defaultAfterSchedule } from './defaultAfterSchedule.js'
 import { defaultBeforeSchedule } from './defaultBeforeSchedule.js'
 import { getQueuesWithSchedules } from './getQueuesWithSchedules.js'
@@ -57,10 +62,14 @@ export async function handleSchedules({
     }
   }
 
-  const stats: JobStats = await req.payload.db.findGlobal({
-    slug: jobStatsGlobalSlug,
+  const statsResult = await req.payload.db.find({
+    collection: jobStatsCollectionSlug,
+    limit: 0,
+    pagination: false,
     req,
+    where: allQueues ? {} : { queue: { equals: queue } },
   })
+  const stats: JobStats = buildJobStatsFromRows(statsResult.docs as JobStatsRow[])
 
   /**
    * Almost last step! Tasks and Workflows added here just need to be constraint-checked (e.g max. 1 running task etc.),

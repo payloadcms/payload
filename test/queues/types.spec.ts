@@ -17,7 +17,7 @@ describe('Job type', () => {
     expect<Job<'updatePost'>['input']>().type.toBe<MyUpdatePostWorkflowType['input']>()
   })
 
-  test('should generate the jobs stats global whenever jobs are enabled', () => {
-    expect<PayloadTypes['globals']['payload-jobs-stats']>().type.toBe<PayloadJobsStat>()
+  test('should generate the jobs stats collection whenever jobs are enabled', () => {
+    expect<PayloadTypes['collections']['payload-jobs-stats']>().type.toBe<PayloadJobsStat>()
   })
 })

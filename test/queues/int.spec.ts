@@ -1,8 +1,5 @@
-import type { Where } from 'payload'
-
-import { spawn } from 'node:child_process'
-import path from 'path'
 import {
+  type Where,
   _internal_jobSystemGlobals,
   _internal_resetJobSystemGlobals,
   createPayloadRequest,
@@ -11,6 +8,9 @@ import {
   type Payload,
   type User,
 } from 'payload'
+
+import { spawn } from 'node:child_process'
+import path from 'path'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
@@ -74,31 +74,31 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
   })
 
   test.describe('default config', () => {
-    test('should always add the jobs stats global and job metadata field', ({ payload }) => {
+    test('should always add the jobs stats collection and job metadata field', ({ payload }) => {
       const jobsCollection = payload.config.collections.find(({ slug }) => slug === 'payload-jobs')
-      const jobsStatsGlobal = payload.config.globals.find(
+      const jobsStatsCollection = payload.config.collections.find(
         ({ slug }) => slug === 'payload-jobs-stats',
       )
       const metaField = jobsCollection?.fields.find(
         (field) => 'name' in field && field.name === 'meta',
       )
 
-      expect(jobsStatsGlobal).toBeDefined()
+      expect(jobsStatsCollection).toBeDefined()
       expect(metaField).toBeDefined()
     })
 
-    test('should not inject authorship fields into the internal jobs global or collection', ({
+    test('should not inject authorship fields into the internal jobs collections', ({
       payload,
     }) => {
       const jobsCollection = payload.config.collections.find(({ slug }) => slug === 'payload-jobs')
-      const jobsStatsGlobal = payload.config.globals.find(
+      const jobsStatsCollection = payload.config.collections.find(
         ({ slug }) => slug === 'payload-jobs-stats',
       )
 
       expect(jobsCollection).toBeDefined()
-      expect(jobsStatsGlobal).toBeDefined()
+      expect(jobsStatsCollection).toBeDefined()
 
-      for (const fields of [jobsCollection!.fields, jobsStatsGlobal!.fields]) {
+      for (const fields of [jobsCollection!.fields, jobsStatsCollection!.fields]) {
         const names = fields.filter((f) => 'name' in f).map((f) => (f as { name: string }).name)
         expect(names).not.toContain('createdBy')
         expect(names).not.toContain('updatedBy')
@@ -110,16 +110,21 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     test('should restrict job statistics reads for admin users', async ({ payload }) => {
       expect(user.collection).toBe(payload.config.admin.user)
       await expect(
-        payload.findGlobal({ slug: 'payload-jobs-stats', overrideAccess: false, user }),
+        payload.find({ collection: 'payload-jobs-stats', overrideAccess: false, user }),
       ).rejects.toThrow(Forbidden)
     })
 
-    test('should restrict job statistics updates for admin users', async ({ payload }) => {
+    test('should restrict job statistics creates for admin users', async ({ payload }) => {
       expect(user.collection).toBe(payload.config.admin.user)
       await expect(
-        payload.updateGlobal({
-          slug: 'payload-jobs-stats',
-          data: { stats: {} },
+        payload.create({
+          collection: 'payload-jobs-stats',
+          data: {
+            kind: 'tasks',
+            lastScheduledRun: new Date().toISOString(),
+            queue: 'default',
+            slug: 'EverySecond',
+          },
           overrideAccess: false,
           user,
         }),

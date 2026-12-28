@@ -35,7 +35,7 @@ import {
 import { getPreferencesCollection, preferencesCollectionSlug } from '../preferences/config.js'
 import { getQueryPresetsConfig, queryPresetsCollectionSlug } from '../query-presets/config.js'
 import { getDefaultJobsCollection, jobsCollectionSlug } from '../queues/config/collection.js'
-import { getJobStatsGlobal } from '../queues/config/global.js'
+import { getJobStatsCollection } from '../queues/config/statsCollection.js'
 import {
   stagedUploadEndpoints,
   uploadInstructionsEndpoint,
@@ -602,16 +602,6 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
       config.jobs.scheduling = true
     }
 
-    // Add payload-jobs-stats global for tracking job system metadata.
-    ;(config.globals ??= []).push(
-      sanitizeGlobal(
-        config as unknown as Config,
-        getJobStatsGlobal(),
-        richTextSanitizers,
-        validRelationships,
-      ),
-    )
-
     let defaultJobsCollection = getDefaultJobsCollection(config.jobs)
 
     if (typeof config.jobs.jobsCollectionOverrides === 'function') {
@@ -627,6 +617,16 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
     )
 
     ;(config.collections ??= []).push(sanitizedJobsCollection)
+
+    // Add payload-jobs-stats collection for per-(queue, kind, slug) schedule tracking.
+    config.collections.push(
+      sanitizeCollection(
+        config as unknown as Config,
+        getJobStatsCollection(),
+        richTextSanitizers,
+        validRelationships,
+      ),
+    )
   }
 
   const lockedDocumentsCollection = getLockedDocumentsCollection(config as unknown as Config)
