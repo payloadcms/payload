@@ -613,4 +613,29 @@ describe('checkFileRestrictions', () => {
       }
     },
   )
+  it('yields to other tasks while inspecting a WebM with many cluster elements', async () => {
+    const voids = Buffer.alloc(20_000 * 2)
+    for (let index = 0; index < voids.length; index += 2) {
+      voids[index] = 0xec
+      voids[index + 1] = 0x80
+    }
+    const data = await webmWithUnknownCluster(voids)
+    let ranDuringInspection = false
+    const timer = setImmediate(() => {
+      ranDuringInspection = true
+    })
+
+    try {
+      await expect(
+        audioMimeForAudioOnlyContainer({
+          data,
+          detectedExt: 'webm',
+          detectedMime: 'video/webm',
+        }),
+      ).resolves.toEqual({ ext: 'webm', mime: 'audio/webm' })
+      expect(ranDuringInspection).toBe(true)
+    } finally {
+      clearImmediate(timer)
+    }
+  })
 })
