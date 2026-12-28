@@ -214,13 +214,22 @@ export const checkFileRestrictions = async ({
     }
 
     if (detected && !validateMimeType(detected.mime, configMimeTypes)) {
-      const audioDetected = await audioMimeForAudioOnlyContainer({
-        data: file.data,
-        detectedExt: detected.ext,
-        detectedMime: detected.mime,
-        size: file.size,
-        tempFilePath: isTempFile ? tempFilePath : undefined,
-      })
+      const audioMime =
+        detected.mime === 'video/mp4'
+          ? 'audio/mp4'
+          : detected.mime === 'video/webm'
+            ? 'audio/webm'
+            : undefined
+      const audioDetected =
+        audioMime && validateMimeType(audioMime, configMimeTypes)
+          ? await audioMimeForAudioOnlyContainer({
+              data: file.data,
+              detectedExt: detected.ext,
+              detectedMime: detected.mime,
+              size: file.size,
+              tempFilePath: isTempFile ? tempFilePath : undefined,
+            })
+          : undefined
 
       if (audioDetected && validateMimeType(audioDetected.mime, configMimeTypes)) {
         detected = audioDetected

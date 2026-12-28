@@ -6,6 +6,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { describe, expect, it, vi } from 'vitest'
 
+import { audioMimeForAudioOnlyContainer } from './audioOnlyContainer.js'
 import { checkFileRestrictions } from './checkFileRestrictions.js'
 
 const fixturesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
@@ -143,5 +144,153 @@ describe('checkFileRestrictions', () => {
     ).rejects.toMatchObject({
       data: { errors: [{ message: `Invalid MIME type: ${detected}.`, path: 'file' }] },
     })
+  })
+  const checkAudio = (data: Buffer, name: string) =>
+    checkFileRestrictions({
+      collection: {
+        slug: 'media',
+        upload: { mimeTypes: ['audio/*'], staticDir: '/tmp' },
+      } as any,
+      file: {
+        data,
+        mimetype: name.endsWith('.webm') ? 'video/webm' : 'video/mp4',
+        name,
+        size: data.length,
+      },
+      req: createReq(),
+    })
+
+  const box = (type: string, ...children: Buffer[]) => {
+    const payload = Buffer.concat(children)
+    const header = Buffer.alloc(8)
+    header.writeUInt32BE(payload.length + 8)
+    header.write(type, 4, 'latin1')
+    return Buffer.concat([header, payload])
+  }
+
+  const appendToMovie = async (extra: Buffer) => {
+    const data = Buffer.from(await readFixture('tone.mp4'))
+    const movie = data.indexOf('moov') - 4
+    data.writeUInt32BE(data.readUInt32BE(movie) + extra.length, movie)
+    return Buffer.concat([data, extra])
+  }
+
+  it('rejects an MP4 with a track that has no handler', async () => {
+    const data = await appendToMovie(box('trak', box('mdia')))
+
+    await expect(checkAudio(data, 'tone.mp4')).rejects.toMatchObject({
+      data: { errors: [{ message: 'Invalid MIME type: video/mp4.' }] },
+    })
+  })
+
+  it('rejects an MP4 whose sound handler is outside a track', async () => {
+    const data = Buffer.from(await readFixture('tone.mp4'))
+    const handler = data.indexOf('hdlr') - 4
+    const handlerBox = Buffer.from(data.subarray(handler, handler + data.readUInt32BE(handler)))
+    data.write('free', handler + 4, 'latin1')
+    const movie = data.indexOf('moov') - 4
+    data.writeUInt32BE(data.readUInt32BE(movie) + handlerBox.length, movie)
+
+    await expect(checkAudio(Buffer.concat([data, handlerBox]), 'tone.mp4')).rejects.toMatchObject({
+      data: { errors: [{ message: 'Invalid MIME type: video/mp4.' }] },
+    })
+  })
+
+  const webmWithUnknownCluster = async (following: Buffer = Buffer.alloc(0)) => {
+    const data = Buffer.from(await readFixture('tone.webm'))
+    const segment = data.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]))
+    data.set([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], segment + 4)
+    const cluster = data.indexOf(Buffer.from([0x1f, 0x43, 0xb6, 0x75]))
+    // The fixture stores the Cluster size in two bytes.
+    data.set([0x7f, 0xff], cluster + 4)
+    const cues = data.indexOf(Buffer.from([0x1c, 0x53, 0xbb, 0x6b]), cluster)
+    return Buffer.concat([data.subarray(0, cues), following])
+  }
+
+  const webmTracks = (trackType: number) =>
+    Buffer.from([0x16, 0x54, 0xae, 0x6b, 0x85, 0xae, 0x83, 0x83, 0x81, trackType])
+
+  it('accepts an audio-only WebM with an unknown-size cluster', async () => {
+    const data = await webmWithUnknownCluster()
+
+    await expect(checkAudio(data, 'tone.webm')).resolves.toEqual({
+      ext: 'webm',
+      mime: 'audio/webm',
+    })
+  })
+
+  it.each([
+    { description: 'a video track after an unknown-size cluster', following: webmTracks(1) },
+    {
+      description: 'a track without a track type',
+      following: Buffer.from([0x16, 0x54, 0xae, 0x6b, 0x82, 0xae, 0x80]),
+    },
+    {
+      description: 'an audio track type outside a track',
+      following: Buffer.from([0x83, 0x81, 0x02]),
+    },
+    { description: 'a truncated cluster element', following: Buffer.from([0xa3, 0x85, 0x00]) },
+  ])('rejects a WebM with $description', async ({ following }) => {
+    const data = await webmWithUnknownCluster(following)
+
+    await expect(checkAudio(data, 'tone.webm')).rejects.toMatchObject({
+      data: { errors: [{ message: 'Invalid MIME type: video/webm.' }] },
+    })
+  })
+
+  it('rejects a WebM whose only audio track type is outside a track', async () => {
+    const data = Buffer.from(await readFixture('tone.webm'))
+    const tracks = data.indexOf(Buffer.from([0x16, 0x54, 0xae, 0x6b]))
+    const segment = data.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]))
+    data.set([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], segment + 4)
+
+    await expect(
+      checkAudio(
+        Buffer.concat([data.subarray(0, tracks), Buffer.from([0x83, 0x81, 0x02])]),
+        'tone.webm',
+      ),
+    ).rejects.toMatchObject({
+      data: { errors: [{ message: 'Invalid MIME type: video/webm.' }] },
+    })
+  })
+
+  it('reads a WebM temp file with many small clusters in buffered chunks', async () => {
+    const data = await webmWithUnknownCluster(
+      Buffer.concat(
+        Array.from({ length: 10_050 }, () =>
+          Buffer.from([0x1f, 0x43, 0xb6, 0x75, 0x83, 0xe7, 0x81, 0x00]),
+        ),
+      ),
+    )
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'payload-audio-only-'))
+    const tempFilePath = path.join(directory, 'tone.webm')
+    await fs.writeFile(tempFilePath, data)
+
+    const originalOpen = fs.open
+    let reads = 0
+    const spy = vi.spyOn(fs, 'open').mockImplementation(async (...args) => {
+      const handle = await originalOpen(...args)
+      const originalRead = handle.read.bind(handle)
+      handle.read = ((...readArgs: Parameters<typeof handle.read>) => {
+        reads += 1
+        return originalRead(...readArgs)
+      }) as typeof handle.read
+      return handle
+    })
+
+    try {
+      await expect(
+        audioMimeForAudioOnlyContainer({
+          detectedExt: 'webm',
+          detectedMime: 'video/webm',
+          tempFilePath,
+        }),
+      ).resolves.toEqual({ ext: 'webm', mime: 'audio/webm' })
+      expect(reads).toBeGreaterThan(0)
+      expect(reads).toBeLessThan(50)
+    } finally {
+      spy.mockRestore()
+      await fs.rm(directory, { force: true, recursive: true })
+    }
   })
 })

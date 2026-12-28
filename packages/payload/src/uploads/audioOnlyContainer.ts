@@ -5,6 +5,14 @@ type ReadAt = (position: number, length: number) => Promise<Buffer>
 const MAX_BOX_COUNT = 10_000
 const MAX_EBML_ELEMENTS = 10_000
 const ISO_CONTAINER_BOXES = new Set(['edts', 'mdia', 'minf', 'moov', 'stbl', 'trak'])
+const ISO_CONTAINER_PARENTS: Record<string, string> = {
+  edts: 'trak',
+  mdia: 'trak',
+  minf: 'mdia',
+  moov: '',
+  stbl: 'minf',
+  trak: 'moov',
+}
 
 const EBML_ID_SEGMENT = 0x18538067
 const EBML_ID_TRACK_ENTRY = 0xae
@@ -12,6 +20,20 @@ const EBML_ID_TRACK_TYPE = 0x83
 const EBML_ID_TRACKS = 0x1654ae6b
 const EBML_ID_CLUSTER = 0x1f43b675
 const MAX_EBML_SKIPPED_CLUSTERS = 100_000
+const MAX_EBML_CLUSTER_CHILDREN = 1_000_000
+
+// Elements that can appear inside a WebM or Matroska Cluster, including global elements.
+const EBML_CLUSTER_CHILDREN = new Set([
+  0xa0, // BlockGroup
+  0xa3, // SimpleBlock
+  0xa7, // Position
+  0xab, // PrevSize
+  0xaf, // EncryptedBlock
+  0xbf, // CRC-32
+  0xe7, // Timestamp
+  0xec, // Void
+  0x5854, // SilentTracks
+])
 
 const readWithHandle = async (
   filePath: string,
@@ -23,10 +45,30 @@ const readWithHandle = async (
     fileHandle = await fs.open(filePath, 'r')
     const { size } = await fileHandle.stat()
 
+    let cache = Buffer.alloc(0)
+    let cacheStart = 0
+    let chunkSize = 256
+
     return await run(size, async (position, length) => {
-      const buffer = Buffer.allocUnsafe(length)
-      const { bytesRead } = await fileHandle!.read(buffer, 0, length, position)
-      return buffer.subarray(0, bytesRead)
+      if (position >= cacheStart && position + length <= cacheStart + cache.length) {
+        return cache.subarray(position - cacheStart, position - cacheStart + length)
+      }
+
+      // Grow the buffer while the parser walks consecutive elements. A jump over media data
+      // starts again with a small read.
+      if (cache.length > 0 && position > cacheStart && position <= cacheStart + cache.length) {
+        chunkSize = Math.min(chunkSize * 2, 64 * 1024)
+      } else {
+        chunkSize = 256
+      }
+
+      const buffer = Buffer.allocUnsafe(
+        Math.max(0, Math.min(Math.max(length, chunkSize), size - position)),
+      )
+      const { bytesRead } = await fileHandle!.read(buffer, 0, buffer.length, position)
+      cache = buffer.subarray(0, bytesRead)
+      cacheStart = position
+      return cache.subarray(0, Math.min(length, cache.length))
     })
   } catch {
     return false
@@ -43,7 +85,11 @@ const readBoxHeader = async ({
   position: number
   readAt: ReadAt
   size: number
-}): Promise<{ boxSize: number; boxType: string; headerSize: number } | null> => {
+}): Promise<{
+  boxSize: number
+  boxType: string
+  headerSize: number
+} | null> => {
   if (size - position < 8) {
     return null
   }
@@ -83,18 +129,24 @@ const readBoxHeader = async ({
   return { boxSize, boxType, headerSize }
 }
 
+type ISOState = { boxCount: number }
+
 const collectISOHandlers = async ({
   end,
   handlers,
+  parent,
   readAt,
   start,
   state,
+  track,
 }: {
   end: number
   handlers: string[]
+  parent: string
   readAt: ReadAt
   start: number
-  state: { boxCount: number }
+  state: ISOState
+  track?: { handlers: string[] }
 }): Promise<boolean> => {
   let position = start
 
@@ -121,16 +173,34 @@ const collectISOHandlers = async ({
         return false
       }
 
-      handlers.push(payload.toString('latin1', 8, 12))
+      const handler = payload.toString('latin1', 8, 12)
+      if (parent === 'mdia' && track) {
+        track.handlers.push(handler)
+        handlers.push(handler)
+      } else if (handler === 'vide' || track) {
+        // A handler outside the media of its track makes the classification ambiguous.
+        return false
+      }
     } else if (ISO_CONTAINER_BOXES.has(header.boxType)) {
+      if (ISO_CONTAINER_PARENTS[header.boxType] !== parent) {
+        return false
+      }
+      const nextTrack = header.boxType === 'trak' ? { handlers: [] } : track
+
       const walked = await collectISOHandlers({
         end: payloadEnd,
         handlers,
+        parent: header.boxType,
         readAt,
         start: payloadStart,
         state,
+        track: nextTrack,
       })
       if (!walked) {
+        return false
+      }
+
+      if (header.boxType === 'trak' && nextTrack?.handlers.length !== 1) {
         return false
       }
     }
@@ -146,6 +216,7 @@ const isAudioOnlyISO = async (size: number, readAt: ReadAt): Promise<boolean> =>
   const walked = await collectISOHandlers({
     end: size,
     handlers,
+    parent: '',
     readAt,
     start: 0,
     state: { boxCount: 0 },
@@ -210,49 +281,123 @@ const readVint = async ({
   return { length, unknown, value }
 }
 
+type WebMState = { clusterChildren: number; elementCount: number; skippedClusters: number }
+
+const readEBMLHeader = async ({
+  end,
+  position,
+  readAt,
+}: {
+  end: number
+  position: number
+  readAt: ReadAt
+}) => {
+  const id = await readVint({ keepMarker: true, position, readAt, size: end })
+  if (!id || id.length > 4) {
+    return null
+  }
+
+  const size = await readVint({
+    keepMarker: false,
+    position: position + id.length,
+    readAt,
+    size: end,
+  })
+  if (!size) {
+    return null
+  }
+
+  const payloadStart = position + id.length + size.length
+  return { id: id.value, payloadStart, size }
+}
+
+// An unknown-size Cluster ends at the first element that cannot be one of its children.
+const findUnknownClusterEnd = async ({
+  end,
+  readAt,
+  start,
+  state,
+}: {
+  end: number
+  readAt: ReadAt
+  start: number
+  state: WebMState
+}): Promise<null | number> => {
+  let position = start
+
+  while (position < end) {
+    const header = await readEBMLHeader({ end, position, readAt })
+    if (!header) {
+      return null
+    }
+
+    if (!EBML_CLUSTER_CHILDREN.has(header.id)) {
+      return position
+    }
+
+    if (++state.clusterChildren > MAX_EBML_CLUSTER_CHILDREN || header.size.unknown) {
+      return null
+    }
+
+    const payloadEnd = header.payloadStart + header.size.value
+    if (payloadEnd > end) {
+      return null
+    }
+    position = payloadEnd
+  }
+
+  return position
+}
+
 const collectWebMTrackTypes = async ({
   end,
+  parent,
   readAt,
   start,
   state,
   trackTypes,
 }: {
   end: number
+  parent?: number
   readAt: ReadAt
   start: number
-  state: { elementCount: number; skippedClusters: number }
+  state: WebMState
   trackTypes: number[]
 }): Promise<boolean> => {
   let position = start
 
   while (position < end) {
-    const id = await readVint({ keepMarker: true, position, readAt, size: end })
-    if (!id) {
+    const header = await readEBMLHeader({ end, position, readAt })
+    if (!header) {
       return false
     }
 
-    const elementSize = await readVint({
-      keepMarker: false,
-      position: position + id.length,
-      readAt,
-      size: end,
-    })
-    if (!elementSize) {
-      return false
-    }
-
-    const payloadStart = position + id.length + elementSize.length
-    const payloadEnd = elementSize.unknown ? end : payloadStart + elementSize.value
+    const { id, payloadStart, size: elementSize } = header
+    let payloadEnd = elementSize.unknown ? end : payloadStart + elementSize.value
 
     if (payloadEnd > end || payloadEnd < payloadStart) {
       return false
     }
 
     // Media clusters are skipped. Counting them would reject a long audio-only WebM.
-    if (id.value === EBML_ID_CLUSTER) {
-      if (++state.skippedClusters > MAX_EBML_SKIPPED_CLUSTERS) {
+    if (id === EBML_ID_CLUSTER) {
+      if (parent !== EBML_ID_SEGMENT || ++state.skippedClusters > MAX_EBML_SKIPPED_CLUSTERS) {
         return false
       }
+
+      if (elementSize.unknown) {
+        const clusterEnd = await findUnknownClusterEnd({
+          end,
+          readAt,
+          start: payloadStart,
+          state,
+        })
+        if (clusterEnd === null) {
+          return false
+        }
+        payloadEnd = clusterEnd
+      }
+
       position = payloadEnd
       continue
     }
@@ -261,8 +406,13 @@ const collectWebMTrackTypes = async ({
       return false
     }
 
-    if (id.value === EBML_ID_TRACK_TYPE) {
-      if (elementSize.unknown || elementSize.value < 1 || elementSize.value > 8) {
+    // Only a Segment or a Cluster may have an unknown size.
+    if (elementSize.unknown && id !== EBML_ID_SEGMENT) {
+      return false
+    }
+
+    if (id === EBML_ID_TRACK_TYPE) {
+      if (parent !== EBML_ID_TRACK_ENTRY || elementSize.value < 1 || elementSize.value > 8) {
         return false
       }
 
@@ -276,20 +426,35 @@ const collectWebMTrackTypes = async ({
         trackType = trackType * 256 + byte
       }
       trackTypes.push(trackType)
-    } else if (
-      id.value === EBML_ID_SEGMENT ||
-      id.value === EBML_ID_TRACKS ||
-      id.value === EBML_ID_TRACK_ENTRY
-    ) {
+    } else if (id === EBML_ID_SEGMENT || id === EBML_ID_TRACKS || id === EBML_ID_TRACK_ENTRY) {
+      const expectedParent =
+        id === EBML_ID_SEGMENT
+          ? undefined
+          : id === EBML_ID_TRACKS
+            ? EBML_ID_SEGMENT
+            : EBML_ID_TRACKS
+      if (parent !== expectedParent) {
+        return false
+      }
+
+      const entryTrackTypes: number[] = []
       const walked = await collectWebMTrackTypes({
         end: payloadEnd,
+        parent: id,
         readAt,
         start: payloadStart,
         state,
-        trackTypes,
+        trackTypes: id === EBML_ID_TRACK_ENTRY ? entryTrackTypes : trackTypes,
       })
       if (!walked) {
         return false
+      }
+
+      if (id === EBML_ID_TRACK_ENTRY) {
+        if (entryTrackTypes.length !== 1) {
+          return false
+        }
+        trackTypes.push(entryTrackTypes[0]!)
       }
     }
 
@@ -305,7 +470,7 @@ const isAudioOnlyWebM = async (size: number, readAt: ReadAt): Promise<boolean> =
     end: size,
     readAt,
     start: 0,
-    state: { elementCount: 0, skippedClusters: 0 },
+    state: { clusterChildren: 0, elementCount: 0, skippedClusters: 0 },
     trackTypes,
   })
 
@@ -363,7 +528,13 @@ export const audioMimeForAudioOnlyContainer = async ({
     return undefined
   }
 
-  const audioOnly = await inspectSource({ data, detectedMime, readAt, size, tempFilePath })
+  const audioOnly = await inspectSource({
+    data,
+    detectedMime,
+    readAt,
+    size,
+    tempFilePath,
+  })
   if (!audioOnly) {
     return undefined
   }
