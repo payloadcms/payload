@@ -32,7 +32,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'قاعده افقی',
   },
   fr: {
-    label: 'Règle horizontale',
+    label: 'Ligne de séparation',
   },
   he: {
     label: 'קו אופקי',

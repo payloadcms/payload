@@ -32,7 +32,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'لیست بدون ترتیب',
   },
   fr: {
-    label: 'Liste non ordonnée',
+    label: 'Liste à puces',
   },
   he: {
     label: 'רשימה לא מסודרת',

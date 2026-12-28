@@ -32,7 +32,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'بارگذاری',
   },
   fr: {
-    label: 'Télécharger',
+    label: 'Fichier',
   },
   he: {
     label: 'העלה',
