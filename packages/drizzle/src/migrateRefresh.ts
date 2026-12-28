@@ -11,6 +11,7 @@ import {
 
 import type { DrizzleAdapter } from './types.js'
 
+import { runMigrationFile } from './migrate.js'
 import { getTransaction } from './utilities/getTransaction.js'
 import { migrationTableExists } from './utilities/migrationTableExists.js'
 import { parseError } from './utilities/parseError.js'
@@ -22,7 +23,7 @@ export async function migrateRefresh(this: DrizzleAdapter): Promise<MigrationRes
   const { payload } = this
   const migrationFiles = await readMigrationFiles({ payload })
 
-  const { existingMigrations, latestBatch } = await getMigrations({
+  const { existingMigrations } = await getMigrations({
     payload,
   })
 
@@ -32,16 +33,14 @@ export async function migrateRefresh(this: DrizzleAdapter): Promise<MigrationRes
   }
 
   payload.logger.info({
-    msg: `Rolling back batch ${latestBatch} consisting of ${existingMigrations.length} migration(s).`,
+    msg: `Rolling back all ${existingMigrations.length} migration(s).`,
   })
 
   const req = await createPayloadRequest({ payload })
   const migrated: string[] = []
   const rolledBack: string[] = []
 
-  // Reverse order of migrations to rollback
-  existingMigrations.reverse()
-
+  // getMigrations already sorts by descending batch and then descending name.
   for (const migration of existingMigrations) {
     try {
       const migrationFile = migrationFiles.find((m) => m.name === migration.name)
@@ -83,34 +82,10 @@ export async function migrateRefresh(this: DrizzleAdapter): Promise<MigrationRes
     }
   }
 
-  // Run all migrate up
+  // Refresh reapplies all files as a single new batch, just like a fresh migrate.
   for (const migration of migrationFiles) {
-    payload.logger.info({ msg: `Migrating: ${migration.name}` })
-    try {
-      const start = Date.now()
-      await initTransaction(req)
-      await migration.up({ payload, req })
-      await payload.create({
-        collection: 'payload-migrations',
-        data: {
-          name: migration.name,
-          executed: true,
-        },
-        overrideAccess: true,
-        req,
-      })
-      await commitTransaction(req)
-      migrated.push(migration.name)
-
-      payload.logger.info({ msg: `Migrated:  ${migration.name} (${Date.now() - start}ms)` })
-    } catch (err: unknown) {
-      await killTransaction(req)
-      payload.logger.error({
-        err,
-        msg: parseError(err, `Error running migration ${migration.name}. Rolling back.`),
-      })
-      throw err
-    }
+    await runMigrationFile({ batch: 1, migration, payload })
+    migrated.push(migration.name)
   }
 
   return { migrated, rolledBack }

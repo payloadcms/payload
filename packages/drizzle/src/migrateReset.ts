@@ -30,10 +30,9 @@ export async function migrateReset(this: DrizzleAdapter): Promise<MigrationResul
 
   const req = await createPayloadRequest({ payload })
 
-  existingMigrations.reverse()
   const rolledBack: string[] = []
 
-  // Rollback all migrations in order
+  // getMigrations already sorts by descending batch and then descending name.
   for (const migration of existingMigrations) {
     const migrationFile = migrationFiles.find((m) => m.name === migration.name)
     try {
