@@ -32,7 +32,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: '[SKIPPED]',
   },
   fr: {
-    label: 'En-tête {{headingLevel}}',
+    label: 'Titre {{headingLevel}}',
   },
   he: {
     label: 'כותרת {{רמת כותרת}}',

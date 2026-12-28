@@ -32,7 +32,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'لیست مرتب شده',
   },
   fr: {
-    label: 'Liste ordonnée',
+    label: 'Liste numérotée',
   },
   he: {
     label: 'רשימה ממוינת',
