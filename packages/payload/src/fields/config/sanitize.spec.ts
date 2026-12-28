@@ -124,6 +124,42 @@ describe('sanitizeFields', () => {
     }).toThrow(DuplicateFieldName)
   })
 
+  it('should not add an array row id to a group that shares the same fields array', () => {
+    const sharedFields: Field[] = [
+      {
+        name: 'label',
+        type: 'text',
+      },
+    ]
+    const fields: Field[] = [
+      {
+        name: 'group',
+        type: 'group',
+        fields: sharedFields,
+      },
+      {
+        name: 'items',
+        type: 'array',
+        fields: sharedFields,
+      },
+    ]
+
+    const sanitized = sanitizeFields({
+      config,
+      collectionConfig,
+      fields,
+      validRelationships: [],
+    })
+    const group = sanitized[0] as { fields: Field[]; type: string }
+    const array = sanitized[1] as { fields: Field[]; type: string }
+
+    expect(group.type).toStrictEqual('group')
+    expect(array.type).toStrictEqual('array')
+    expect(group.fields.some((field) => 'name' in field && field.name === 'id')).toBe(false)
+    expect(array.fields.some((field) => 'name' in field && field.name === 'id')).toBe(true)
+    expect(sharedFields.some((field) => 'name' in field && field.name === 'id')).toBe(false)
+  })
+
   describe('auto-labeling', () => {
     it('should populate label if missing', () => {
       const fields: Field[] = [

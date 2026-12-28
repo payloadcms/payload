@@ -336,7 +336,8 @@ export const sanitizeField = ({
   if (field.type === 'array' && field.fields) {
     const hasCustomID = field.fields.some((f) => 'name' in f && f.name === 'id')
     if (!hasCustomID) {
-      field.fields.push(baseIDField)
+      // Copy before adding the row id, because a group and an array can share one fields array.
+      field.fields = [...field.fields, baseIDField]
     }
   }
 
