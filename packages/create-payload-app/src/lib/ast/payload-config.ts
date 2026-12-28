@@ -1,12 +1,9 @@
+import type { Symbol as MorphSymbol, ObjectLiteralExpression, SourceFile } from 'ts-morph'
+
 import { execSync } from 'child_process'
+import globby from 'globby'
 import path from 'path'
-import {
-  type ObjectLiteralExpression,
-  Project,
-  QuoteKind,
-  type SourceFile,
-  SyntaxKind,
-} from 'ts-morph'
+import { Node, Project, QuoteKind, SyntaxKind } from 'ts-morph'
 
 import type {
   ConfigureOptions,
@@ -493,35 +490,25 @@ export function addStorageAdapter({
   }
 }
 
-export function removeSharp(sourceFile: SourceFile): TransformationResult {
+export function removeSharp(
+  sourceFile: SourceFile,
+  { projectDir = path.dirname(sourceFile.getFilePath()) }: { projectDir?: string } = {},
+): TransformationResult {
   debug('[AST] Removing sharp import and property')
 
-  const modifications: Modification[] = []
+  const cannotRemoveSharp = (technicalDetails: string): TransformationResult => ({
+    error: {
+      technicalDetails,
+      userMessage: `Cannot remove Sharp. ${technicalDetails}`,
+    },
+    modifications: [],
+    modified: false,
+    success: false,
+  })
 
-  // Remove imports
-  for (const moduleSpecifier of ['sharp', SHARP_TRANSFORMER_PACKAGE]) {
-    const { removedIndex } = removeImportDeclaration({ moduleSpecifier, sourceFile })
-    if (removedIndex !== undefined) {
-      modifications.push({
-        type: 'import-removed',
-        description: `Removed import from '${moduleSpecifier}'`,
-      })
-    }
-  }
-
-  // Find and remove sharp property from buildConfig
   const detection = detectPayloadConfigStructure(sourceFile)
 
   if (!detection.success || !detection.structures) {
-    // If detection failed but we removed import, still count as partial success
-    if (modifications.length > 0) {
-      return {
-        modifications,
-        modified: true,
-        success: true,
-        warnings: ['Could not detect config structure to remove sharp property'],
-      }
-    }
     return {
       error: detection.error,
       modifications: [],
@@ -531,37 +518,142 @@ export function removeSharp(sourceFile: SourceFile): TransformationResult {
   }
 
   const { buildConfigCall } = detection.structures
-  const configObject = buildConfigCall.getArguments()[0]
+  const configObject = buildConfigCall.getArguments()[0]?.asKind(SyntaxKind.ObjectLiteralExpression)
+  if (!configObject || detection.edgeCases?.multipleBuildConfigCalls) {
+    return cannotRemoveSharp('Use a single buildConfig call with an inline config object.')
+  }
 
-  if (!configObject || configObject.getKind() !== SyntaxKind.ObjectLiteralExpression) {
-    return {
-      modifications,
-      modified: modifications.length > 0,
-      success: true,
-      warnings: ['buildConfig has no object literal argument - could not remove sharp property'],
+  const collectionsProperty = configObject.getProperty('collections')
+  const collections = collectionsProperty
+    ?.asKind(SyntaxKind.PropertyAssignment)
+    ?.getInitializerIfKind(SyntaxKind.ArrayLiteralExpression)
+  if (collectionsProperty && !collections) {
+    return cannotRemoveSharp('The collections list must be an inline array.')
+  }
+
+  const sharpProperty = configObject.getProperty('sharp')
+  const nodesToRemove = new Map<SourceFile, Node[]>([
+    [sourceFile, sharpProperty ? [sharpProperty] : []],
+  ])
+  const collectionRemovals: (() => void)[] = []
+  const seenCollections = new Set<ObjectLiteralExpression>()
+
+  for (const element of collections?.getElements() ?? []) {
+    const collection = resolveCollectionObject({ element })
+    if (!collection) {
+      return cannotRemoveSharp(`Could not resolve collection ${element.getText()}.`)
+    }
+    if (seenCollections.has(collection)) {
+      continue
+    }
+    seenCollections.add(collection)
+
+    const ownerFile = collection.getSourceFile()
+    if (!isProjectSourceFile({ projectDir, sourceFile: ownerFile })) {
+      return cannotRemoveSharp(`Collection ${element.getText()} is outside the project.`)
+    }
+
+    const removal = planSharpTransformerRemoval({ isCollection: true, objLiteral: collection })
+    if (!removal) {
+      continue
+    }
+
+    if (removal.hasImageSizes && removal.hasOtherStages) {
+      const name =
+        collection
+          .getProperty('slug')
+          ?.asKind(SyntaxKind.PropertyAssignment)
+          ?.getInitializer()
+          ?.getText() ?? element.getText()
+      return cannotRemoveSharp(
+        `Collection ${name} has imageSizes and other transformers. Check which transformer provides its sizes.`,
+      )
+    }
+
+    nodesToRemove.set(ownerFile, [...(nodesToRemove.get(ownerFile) ?? []), ...removal.stages])
+    collectionRemovals.push(removal.apply)
+  }
+
+  const globalRemoval = planSharpTransformerRemoval({ objLiteral: configObject })
+  nodesToRemove.get(sourceFile)?.push(...(globalRemoval?.stages ?? []))
+
+  const importsToRemove = []
+  for (const file of sourceFile.getProject().getSourceFiles()) {
+    if (!isProjectSourceFile({ projectDir, sourceFile: file })) {
+      continue
+    }
+    for (const reference of file.getImportStringLiterals()) {
+      const moduleSpecifier = reference.getLiteralValue()
+      if (!isSharpModule({ moduleSpecifier })) {
+        continue
+      }
+
+      const declaration = reference.getParentIfKind(SyntaxKind.ImportDeclaration)
+      const removalNodes = nodesToRemove.get(file)
+      const bindings = [
+        declaration?.getDefaultImport(),
+        declaration?.getNamespaceImport(),
+        ...(declaration
+          ?.getNamedImports()
+          .map((entry) => entry.getAliasNode() ?? entry.getNameNode()) ?? []),
+      ].filter(Node.isIdentifier)
+
+      if (
+        !declaration ||
+        !removalNodes ||
+        !bindings.length ||
+        bindings.some((binding) =>
+          binding
+            .findReferencesAsNodes()
+            .some(
+              (usage) =>
+                ![declaration, ...removalNodes].some(
+                  (node) =>
+                    usage.getSourceFile() === file &&
+                    usage.getStart() >= node.getStart() &&
+                    usage.getEnd() <= node.getEnd(),
+                ),
+            ),
+        )
+      ) {
+        return cannotRemoveSharp(`${file.getFilePath()} still references ${moduleSpecifier}.`)
+      }
+
+      importsToRemove.push({ declaration, moduleSpecifier })
     }
   }
 
-  const objLiteral = configObject.asKindOrThrow(SyntaxKind.ObjectLiteralExpression)
-  const sharpProperty = objLiteral.getProperty('sharp')
-
+  const modifications: Modification[] = []
   if (sharpProperty) {
     sharpProperty.remove()
     modifications.push({
       type: 'property-removed',
-      description: `Removed sharp property from config`,
+      description: 'Removed sharp property from config',
     })
-    debug('[AST] ✓ Sharp property removed from config')
-  } else {
-    debug('[AST] Sharp property not found (already absent)')
   }
 
-  if (removeSharpTransformer({ objLiteral })) {
+  for (const apply of collectionRemovals) {
+    apply()
     modifications.push({
       type: 'property-removed',
-      description: `Removed ${SHARP_TRANSFORMER_NAME} from upload transformers`,
+      description: `Removed ${SHARP_TRANSFORMER_NAME} from collection upload transformers`,
     })
-    debug(`[AST] ✓ ${SHARP_TRANSFORMER_NAME} removed from upload transformers`)
+  }
+
+  if (globalRemoval) {
+    globalRemoval.apply()
+    modifications.push({
+      type: 'property-removed',
+      description: `Removed ${SHARP_TRANSFORMER_NAME} from global upload transformers`,
+    })
+  }
+
+  for (const { declaration, moduleSpecifier } of importsToRemove) {
+    declaration.remove()
+    modifications.push({
+      type: 'import-removed',
+      description: `Removed import from '${moduleSpecifier}'`,
+    })
   }
 
   return {
@@ -569,6 +661,26 @@ export function removeSharp(sourceFile: SourceFile): TransformationResult {
     modified: modifications.length > 0,
     success: true,
   }
+}
+
+function isProjectSourceFile({
+  projectDir,
+  sourceFile,
+}: {
+  projectDir: string
+  sourceFile: SourceFile
+}): boolean {
+  const relativePath = path.relative(projectDir, sourceFile.getFilePath())
+  return (
+    !path.isAbsolute(relativePath) &&
+    !relativePath.split(path.sep).some((segment) => segment === '..' || segment === 'node_modules')
+  )
+}
+
+function isSharpModule({ moduleSpecifier }: { moduleSpecifier: string }): boolean {
+  return ['sharp', SHARP_TRANSFORMER_PACKAGE].some(
+    (name) => moduleSpecifier === name || moduleSpecifier.startsWith(`${name}/`),
+  )
 }
 
 /** This shouldn't be necessary once the templates are updated. Can't hurt to keep in, though */
@@ -705,6 +817,7 @@ export async function configurePayloadConfig(
   try {
     // Create Project and load source file with proper settings
     const project = new Project({
+      compilerOptions: { allowJs: options.removeSharp },
       manipulationSettings: {
         quoteKind: QuoteKind.Single,
       },
@@ -758,7 +871,17 @@ export async function configurePayloadConfig(
 
     if (options.removeSharp) {
       debug('[AST] Applying sharp removal')
-      const result = removeSharp(sourceFile)
+      project.resolveSourceFileDependencies()
+      if (options.projectDir) {
+        const sourcePaths = await globby('**/*.{ts,tsx,cts,mts,js,jsx,cjs,mjs}', {
+          absolute: true,
+          cwd: options.projectDir,
+          gitignore: true,
+          ignore: ['**/node_modules/**'],
+        })
+        project.addSourceFilesAtPaths(sourcePaths)
+      }
+      const result = removeSharp(sourceFile, { projectDir: options.projectDir })
 
       if (!result.success) {
         return {
@@ -814,10 +937,23 @@ export async function configurePayloadConfig(
     }
 
     // Write transformed file with validation and formatting
-    return await writeTransformedFile(sourceFile, {
+    const configResult = await writeTransformedFile(sourceFile, {
       formatWithOxfmt: options.formatWithOxfmt,
       validateStructure: options.validateStructure ?? true,
     })
+
+    if (configResult.success) {
+      for (const file of project
+        .getSourceFiles()
+        .filter((file) => file !== sourceFile && !file.isSaved())) {
+        await writeTransformedFile(file, {
+          formatWithOxfmt: options.formatWithOxfmt,
+          validateStructure: false,
+        })
+      }
+    }
+
+    return configResult
   } catch (error) {
     debug(`[AST] ✗ Configuration failed: ${error instanceof Error ? error.message : String(error)}`)
     return {
@@ -832,11 +968,53 @@ export async function configurePayloadConfig(
   }
 }
 
-/**
- * Removes `sharpTransformer()` from `upload.transformers`, then removes `transformers`
- * and `upload` if they become empty. Returns true if anything was removed.
- */
-function removeSharpTransformer({ objLiteral }: { objLiteral: ObjectLiteralExpression }): boolean {
+function resolveCollectionObject({
+  element,
+}: {
+  element: Node
+}): ObjectLiteralExpression | undefined {
+  const visited = new Set<Node>()
+  let node: Node | undefined = element
+
+  while (node && !visited.has(node)) {
+    visited.add(node)
+
+    if (Node.isObjectLiteralExpression(node)) {
+      return node
+    }
+
+    if (
+      Node.isSatisfiesExpression(node) ||
+      Node.isAsExpression(node) ||
+      Node.isParenthesizedExpression(node)
+    ) {
+      node = node.getExpression()
+    } else if (Node.isIdentifier(node)) {
+      const symbol: MorphSymbol | undefined = node.getSymbol()
+      const declaration: Node | undefined = (
+        symbol?.getAliasedSymbol() ?? symbol
+      )?.getDeclarations()[0]
+      node = Node.isVariableDeclaration(declaration)
+        ? declaration.getInitializer()
+        : Node.isExportAssignment(declaration)
+          ? declaration.getExpression()
+          : undefined
+    } else {
+      break
+    }
+  }
+}
+
+/** Find the Sharp stages and prepare their removal without changing the config. */
+function planSharpTransformerRemoval({
+  isCollection = false,
+  objLiteral,
+}: {
+  isCollection?: boolean
+  objLiteral: ObjectLiteralExpression
+}):
+  | { apply: () => void; hasImageSizes: boolean; hasOtherStages: boolean; stages: Node[] }
+  | undefined {
   const uploadProperty = objLiteral.getProperty('upload')?.asKind(SyntaxKind.PropertyAssignment)
   const uploadObject = uploadProperty?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression)
   const transformersProperty = uploadObject
@@ -847,34 +1025,68 @@ function removeSharpTransformer({ objLiteral }: { objLiteral: ObjectLiteralExpre
   )
 
   if (!uploadProperty || !uploadObject || !transformersProperty || !transformersArray) {
+    return undefined
+  }
+
+  const stages = transformersArray.getElements()
+  const sharpStages = stages.flatMap((element, index) =>
+    isSharpTransformerCall({ element }) ? [{ element, index }] : [],
+  )
+
+  if (sharpStages.length === 0) {
+    return undefined
+  }
+
+  const hasOtherStages = sharpStages.length < stages.length
+  const imageSizes = uploadObject.getProperty('imageSizes')
+  const declaredSizes = imageSizes
+    ?.asKind(SyntaxKind.PropertyAssignment)
+    ?.getInitializerIfKind(SyntaxKind.ArrayLiteralExpression)
+
+  return {
+    apply: () => {
+      // Remove from the end so earlier indexes stay valid
+      for (const { index } of sharpStages.reverse()) {
+        transformersArray.removeElement(index)
+      }
+
+      if (!hasOtherStages) {
+        transformersProperty.remove()
+        if (isCollection) {
+          imageSizes?.remove()
+        }
+      }
+
+      if (uploadObject.getProperties().length === 0) {
+        if (isCollection) {
+          uploadProperty.setInitializer('true')
+        } else {
+          uploadProperty.remove()
+        }
+      }
+    },
+    hasImageSizes: !!imageSizes && declaredSizes?.getElements().length !== 0,
+    hasOtherStages,
+    stages: sharpStages.map(({ element }) => element),
+  }
+}
+
+function isSharpTransformerCall({ element }: { element: Node }): boolean {
+  const callee = element.asKind(SyntaxKind.CallExpression)?.getExpression()
+  if (!Node.isIdentifier(callee)) {
     return false
   }
 
-  const sharpTransformerIndexes = transformersArray
-    .getElements()
-    .flatMap((element, index) =>
-      element.asKind(SyntaxKind.CallExpression)?.getExpression().getText() ===
-      SHARP_TRANSFORMER_NAME
-        ? [index]
-        : [],
-    )
-
-  if (sharpTransformerIndexes.length === 0) {
-    return false
-  }
-
-  // Remove from the end so earlier indexes stay valid
-  for (const index of sharpTransformerIndexes.reverse()) {
-    transformersArray.removeElement(index)
-  }
-
-  if (transformersArray.getElements().length === 0) {
-    transformersProperty.remove()
-  }
-
-  if (uploadObject.getProperties().length === 0) {
-    uploadProperty.remove()
-  }
-
-  return true
+  return (
+    callee
+      .getSymbol()
+      ?.getDeclarations()
+      .some(
+        (declaration) =>
+          Node.isImportSpecifier(declaration) &&
+          declaration.getName() === SHARP_TRANSFORMER_NAME &&
+          declaration.getImportDeclaration().getModuleSpecifierValue() ===
+            SHARP_TRANSFORMER_PACKAGE,
+      ) ?? false
+  )
 }
