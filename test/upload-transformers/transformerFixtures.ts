@@ -3,7 +3,37 @@ import type { UploadTransformer } from 'payload'
 import { registerUploadVariants } from 'payload'
 import sharp from 'sharp'
 
-import { requestVariantsMediaSlug } from './shared.js'
+import {
+  requestVariantsMediaSlug,
+  severalOwnersMediaSlug,
+  unstoredRequestVariantsMediaSlug,
+} from './shared.js'
+
+/**
+ * A copy of a transformer whose `canTransform` calls the original's, as a plugin makes when it
+ * wraps each transformer in `upload.transformers`. Most plugins copy with spread (`spread`), which
+ * keeps only the enumerable own properties. Others copy every property descriptor
+ * (`descriptors`). Both copies must keep the Sharp marker, but each is a different object.
+ */
+export const copyTransformer = ({
+  method,
+  transformer,
+}: {
+  method: 'descriptors' | 'spread'
+  transformer: UploadTransformer
+}): UploadTransformer => {
+  const canTransform = (args: Parameters<NonNullable<UploadTransformer['canTransform']>>[0]) =>
+    transformer.canTransform ? transformer.canTransform(args) : true
+
+  if (method === 'spread') {
+    return { ...transformer, canTransform }
+  }
+
+  return Object.create(Object.getPrototypeOf(transformer), {
+    ...Object.getOwnPropertyDescriptors(transformer),
+    canTransform: { configurable: true, enumerable: true, value: canTransform, writable: true },
+  })
+}
 
 /**
  * Call counters for the fake transformers below, reset by each test that needs
@@ -29,11 +59,15 @@ export const transformerCallCounts = {
  */
 export const fileRequestEvents: string[] = []
 
+/** Each `handleRequest` call of the request-time variant owners, so a test can check which owners ran. */
+export const pdfOwnerRequestCalls: { slug: string; variantName?: string }[] = []
+
 export function resetTransformerCallCounts(): void {
   for (const key of Object.keys(transformerCallCounts) as (keyof typeof transformerCallCounts)[]) {
     transformerCallCounts[key] = 0
   }
   fileRequestEvents.length = 0
+  pdfOwnerRequestCalls.length = 0
 }
 
 /**
@@ -168,16 +202,24 @@ export const replaceFileTransformer: UploadTransformer = {
 
 type Crop = { height: number; width: number; x: number; y: number }
 
+const requestVariantsCollectionSlugs: string[] = [
+  requestVariantsMediaSlug,
+  unstoredRequestVariantsMediaSlug,
+]
+
 /**
  * Registers a `card` size and applies the saved crop when the file is requested, as a CDN
- * transformer would. It never runs at upload, so the collection stores only the original.
+ * transformer would. It never runs at upload, so the collection stores only the original. With
+ * `req.context.declineRequestVariants`, it declines the file, as a CDN declines a file it cannot
+ * build.
  */
 export const requestVariantsTransformer: UploadTransformer = {
   slug: 'request-variants',
-  canTransform: ({ collectionSlug, operation, purpose }) =>
-    collectionSlug === requestVariantsMediaSlug &&
+  canTransform: ({ collectionSlug, operation, purpose, req }) =>
+    requestVariantsCollectionSlugs.includes(collectionSlug) &&
     operation === 'request' &&
-    purpose === 'persisted-default'
+    purpose === 'persisted-default' &&
+    !req.context.declineRequestVariants
       ? { canTransform: true, handledTransformKeys: ['crop', 'focalPoint'] }
       : false,
   handleRequest: async ({ doc, getOriginalFile, mimeType }) => {
@@ -196,13 +238,69 @@ export const requestVariantsTransformer: UploadTransformer = {
   },
   init: (config) =>
     registerUploadVariants({
-      collections: { [requestVariantsMediaSlug]: { variants: [{ name: 'card' }] } },
+      collections: {
+        [requestVariantsMediaSlug]: { variants: [{ name: 'card' }] },
+        [unstoredRequestVariantsMediaSlug]: { variants: [{ name: 'card' }] },
+      },
       config,
       transformerSlug: 'request-variants',
     }),
   // Not JPEG, so a test can upload a file that this transformer cannot build at request time.
   mimeTypes: ['image/png'],
 }
+
+/**
+ * Makes one variant and builds it from the original when it is requested, as a document preview
+ * service would. It never runs at upload.
+ */
+const createRequestTimeVariantOwner = ({
+  slug,
+  mimeTypes,
+  variantName,
+}: {
+  mimeTypes: string[]
+  slug: string
+  variantName: string
+}): UploadTransformer => ({
+  slug,
+  canTransform: ({ collectionSlug, operation, purpose }) =>
+    collectionSlug === severalOwnersMediaSlug &&
+    operation === 'request' &&
+    purpose === 'persisted-default',
+  handleRequest: async ({ getOriginalFile, variantName: requestedVariantName }) => {
+    pdfOwnerRequestCalls.push({ slug, variantName: requestedVariantName })
+
+    return { response: await getOriginalFile(), status: 'continue' }
+  },
+  init: (config) =>
+    registerUploadVariants({
+      collections: { [severalOwnersMediaSlug]: { variants: [{ name: variantName }] } },
+      config,
+      transformerSlug: slug,
+    }),
+  mimeTypes,
+})
+
+/** Owns `preview` for PDFs. */
+export const pdfPreviewTransformer = createRequestTimeVariantOwner({
+  slug: 'pdf-preview',
+  mimeTypes: ['application/pdf'],
+  variantName: 'preview',
+})
+
+/** Owns `cover` for PDFs, a second request-time owner for the same MIME type. */
+export const pdfCoverTransformer = createRequestTimeVariantOwner({
+  slug: 'pdf-cover',
+  mimeTypes: ['application/pdf'],
+  variantName: 'cover',
+})
+
+/** Owns `badge` for PNGs, next to the variants that Sharp stores for them. */
+export const pngBadgeTransformer = createRequestTimeVariantOwner({
+  slug: 'png-badge',
+  mimeTypes: ['image/png'],
+  variantName: 'badge',
+})
 
 export const testTransformers: UploadTransformer[] = [
   appendSuffixTransformer,

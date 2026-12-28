@@ -25,8 +25,6 @@ export type HierarchyListHeaderProps = {
   disableBulkEdit?: boolean
   /** Whether the current user can update the current item. Hides the edit action when false. */
   hasUpdatePermission?: boolean
-  /** Icon to display in the move drawer */
-  HierarchyIcon?: React.ReactNode
   i18n: I18nClient
   viewType?: ViewTypes
 }
@@ -39,7 +37,6 @@ export function HierarchyListHeader({
   disableBulkDelete,
   disableBulkEdit,
   hasUpdatePermission = false,
-  HierarchyIcon,
   i18n,
   viewType,
 }: HierarchyListHeaderProps) {
@@ -53,9 +50,9 @@ export function HierarchyListHeader({
         <DocumentListSelection
           disableBulkDelete={disableBulkDelete}
           disableBulkEdit={disableBulkEdit}
-          hierarchyIcon={HierarchyIcon}
           hierarchySlug={collectionConfig.slug}
           key="document-list-selection"
+          viewType={viewType}
         />,
         <DefaultListViewTabs
           collectionConfig={collectionConfig}

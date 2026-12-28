@@ -1,8 +1,54 @@
+import { globSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { withPayload } from './withPayload.js'
 
 describe('withPayload', () => {
+  const appDir = path.relative(process.cwd(), import.meta.dirname)
+
+  it.each([
+    { args: [], projectDir: '.' },
+    { args: ['--webpack', appDir], projectDir: appDir },
+  ])('traces the Node files for uploads with next build $args', ({ args, projectDir }) => {
+    const originalArgv = process.argv
+    try {
+      process.argv = [process.execPath, 'next', 'build', ...args]
+      const config = withPayload({ output: 'standalone' })
+      const patterns = config.outputFileTracingIncludes?.['**/*'] ?? []
+      const files = globSync(patterns, { cwd: projectDir }).map((file) =>
+        path.resolve(projectDir, file),
+      )
+      const fromPayload = createRequire(import.meta.resolve('payload'))
+      const entry = createRequire(fromPayload.resolve('file-type')).resolve('strtok3')
+
+      expect(files).toContain(entry)
+      expect(files).toContain(path.join(path.dirname(entry), 'FileTokenizer.js'))
+    } finally {
+      process.argv = originalArgv
+    }
+  })
+
+  it('preserves global and route-specific tracing includes', () => {
+    const includes = { '**/*': ['./shared/**'], '/api/*': ['./api/**'] }
+    const config = withPayload({ output: 'standalone', outputFileTracingIncludes: includes })
+
+    expect(config.outputFileTracingIncludes).toEqual({
+      '**/*': ['./shared/**', expect.any(String)],
+      '/api/*': ['./api/**'],
+    })
+    expect(includes['**/*']).toEqual(['./shared/**'])
+  })
+
+  it('leaves tracing unchanged for other builds', () => {
+    const includes = { '/api/*': ['./api/**'] }
+    expect(withPayload({}).outputFileTracingIncludes).toBeUndefined()
+    expect(withPayload({ outputFileTracingIncludes: includes }).outputFileTracingIncludes).toBe(
+      includes,
+    )
+  })
+
   it('should install the admin route transform only when Cache Components is enabled', () => {
     const env = { CUSTOM: 'value' }
     const enabled = withPayload({ cacheComponents: true, env })

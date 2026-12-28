@@ -1,11 +1,26 @@
+import type { TFunction } from '@payloadcms/translations'
+
+import { renderToStaticMarkup } from 'react-dom/server'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, test } from 'vitest'
 
-import { createProgressToast } from './browser.js'
+import { createProgressToast, getUploadProgressMessage } from './browser.js'
 
 const toastID = 'upload-session-recovery-test'
 
 const getToast = () => toast.getToasts().find(({ id }) => id === toastID)
+
+/** The toast's visible text, hidden from screen readers, and the text they get instead. */
+const getToastText = () => {
+  const element = document.createElement('div')
+
+  element.innerHTML = renderToStaticMarkup(<>{getToast()?.title}</>)
+
+  return {
+    announcement: element.querySelector('.sr-only')?.textContent,
+    message: element.querySelector('[aria-hidden="true"]')?.textContent,
+  }
+}
 
 describe('createProgressToast', () => {
   afterEach(() => {
@@ -21,13 +36,52 @@ describe('createProgressToast', () => {
       duration: Infinity,
     })
 
-    createProgressToast({ id: toastID }).show('Resuming video.mp4')
+    createProgressToast({ id: toastID }).show({ message: 'Resuming video.mp4' })
 
-    expect(getToast()).toMatchObject({ title: 'Resuming video.mp4', type: 'loading' })
+    expect(getToast()).toMatchObject({ type: 'loading' })
+    expect(getToastText()).toEqual({
+      announcement: 'Resuming video.mp4',
+      message: 'Resuming video.mp4',
+    })
     expect(getToast()).toMatchObject({
       action: undefined,
       cancel: undefined,
       description: undefined,
     })
+  })
+})
+
+describe('getUploadProgressMessage', () => {
+  const t = ((key: string, vars?: Record<string, unknown>) =>
+    `${key} ${JSON.stringify(vars ?? {})}`) as unknown as TFunction
+
+  test('should show only the file name when no progress is reported', () => {
+    expect(getUploadProgressMessage({ fileName: 'a.mp4', t })).toEqual({
+      message: 'upload:uploadingFile {"filename":"a.mp4"}',
+    })
+  })
+
+  test('should show the whole percent sent, without announcing it', () => {
+    expect(
+      getUploadProgressMessage({
+        fileName: 'a.mp4',
+        progress: { loadedBytes: 999, totalBytes: 1000 },
+        t,
+      }),
+    ).toEqual({
+      announcement: 'upload:uploadingFile {"filename":"a.mp4"}',
+      message: 'upload:uploadingFileProgress {"filename":"a.mp4","percent":99}',
+    })
+  })
+
+  test('should show processing for a fully sent or empty file', () => {
+    for (const progress of [
+      { loadedBytes: 10, totalBytes: 10 },
+      { loadedBytes: 0, totalBytes: 0 },
+    ]) {
+      expect(getUploadProgressMessage({ fileName: 'a.mp4', progress, t })).toEqual({
+        message: 'upload:processingAndSavingFile {"filename":"a.mp4"}',
+      })
+    }
   })
 })

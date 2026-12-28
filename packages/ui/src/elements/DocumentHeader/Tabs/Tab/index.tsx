@@ -65,6 +65,11 @@ export const DefaultDocumentTab: React.FC<{
   return (
     <DocumentTabLink
       adminRoute={req.payload.config.routes.admin}
+      ariaLabel={
+        !Pill && Pill_Component && href === '/versions' && typeof labelToRender === 'string'
+          ? labelToRender
+          : undefined
+      }
       baseClass={baseClass}
       href={href}
       isActive={isActive}

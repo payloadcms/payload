@@ -17,16 +17,18 @@ Commands start the a11y app and reset/seed its fixtures. Set `PORT` if needed.
 
 ## Suites
 
-- **`e2e.spec.ts`**: 31 workflow cases with enhanced contrast enabled, combining keyboard/focus assertions and axe checkpoints on real admin components.
+- **`e2e.spec.ts`**: standalone modal and admin workflows with keyboard, focus and axe checks.
 - **`WCAG.audit.spec.ts`**: tests for validation of audit findings, grouped by WCAG criterion and ticket. Explicit command only; excluded from normal CI.
 - **`focus-indicators.e2e.spec.ts`**: browser tests validating the shared `checkFocusIndicators` scanner against deliberate good/bad fixtures; runs alongside the workflows.
 - **`screen-reader.spec.ts`**: separate VoiceOver/NVDA verification; excluded from normal CI.
 
-CI runs both E2E specs in a dedicated job when `needs_a11y` matches UI, frontend logic, or relevant dependency/test-infrastructure changes.
+CI runs both E2E specs on Next.js and TanStack Start when `needs_a11y` matches UI, frontend logic, or relevant dependency/test-infrastructure changes.
 
 ## Workflow results report
 
-Each **Accessibility [framework]** CI job publishes a summary and downloadable Markdown with workflow results, trigger files, axe checkpoints, retries, failures and an evidence link. Scanner validation is listed separately. Artifacts are retained for seven days.
+Each framework runs two shards with one worker and a separate database per runner. The editing shard covers document editing, complex fields, relationships and media. The other shard runs all remaining workflows and scanner validation. New workflows run on the second shard by default.
+
+Each shard publishes a summary and downloadable Markdown with workflow results, trigger files, axe checkpoints, retries, failures and an evidence link. Scanner validation is listed separately. Artifacts are retained for seven days.
 
 Tests are counted once; axe totals use the final attempt. Skipped tests or steps are incomplete, and missing reports are flagged.
 

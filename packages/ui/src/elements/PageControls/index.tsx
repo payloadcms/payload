@@ -2,7 +2,7 @@
 import type { ClientCollectionConfig, PaginatedDocs } from 'payload'
 
 import { isNumber } from 'payload/shared'
-import React from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 
 import type { IListQueryContext } from '../../providers/ListQuery/types.js'
 
@@ -42,6 +42,45 @@ export const PageControlsComponent: React.FC<{
   const { i18n } = useTranslation()
   const resolvedTableID = useTableID(tableId)
   const label = countLabel ?? i18n.t(data.totalDocs === 1 ? 'general:item' : 'general:items')
+  const range = `${data.page * data.limit - (data.limit - 1)}-${
+    data.totalPages > 1 && data.totalPages !== data.page ? data.limit * data.page : data.totalDocs
+  } ${i18n.t('general:of')} ${data.totalDocs}`
+  const shouldHideItemLabel = countLabel === undefined
+  const countTextRef = useRef<HTMLSpanElement>(null)
+  const [countClip, setCountClip] = useState<{ offset: number; width: number }>()
+
+  useLayoutEffect(() => {
+    const element = countTextRef.current
+    const text = element?.firstChild
+
+    if (!shouldHideItemLabel || !element || !text) {
+      setCountClip(undefined)
+      return
+    }
+
+    const measureRange = () => {
+      const selection = document.createRange()
+
+      selection.setStart(text, 0)
+      selection.setEnd(text, range.length)
+      const rangeBox = selection.getBoundingClientRect()
+      const textBox = element.getBoundingClientRect()
+      const offset = textBox.left - rangeBox.left
+      const width = Math.ceil(rangeBox.width)
+
+      setCountClip((previous) =>
+        previous?.offset === offset && previous.width === width ? previous : { offset, width },
+      )
+    }
+
+    measureRange()
+    const observer = new ResizeObserver(measureRange)
+
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [label, range, shouldHideItemLabel])
 
   return (
     <div className={[baseClass, isEmbedded && `${baseClass}--embedded`].filter(Boolean).join(' ')}>
@@ -62,12 +101,25 @@ export const PageControlsComponent: React.FC<{
         {data.totalDocs > 0 && (
           <div className={`${baseClass}__per-page-container`}>
             <div className={`${baseClass}__page-info`}>
-              {data.page * data.limit - (data.limit - 1)}-
-              {data.totalPages > 1 && data.totalPages !== data.page
-                ? data.limit * data.page
-                : data.totalDocs}{' '}
-              {i18n.t('general:of')} {data.totalDocs}
-              <span className="sr-only"> {label}</span>
+              {shouldHideItemLabel ? (
+                <span
+                  className={`${baseClass}__count-window`}
+                  style={{ inlineSize: countClip?.width }}
+                >
+                  <span
+                    className={`${baseClass}__count-text`}
+                    dir="auto"
+                    ref={countTextRef}
+                    style={{
+                      transform: countClip ? `translateX(${countClip.offset}px)` : undefined,
+                    }}
+                  >
+                    {`${range} ${label}`}
+                  </span>
+                </span>
+              ) : (
+                `${range} ${label}`
+              )}
             </div>
             <PerPage
               handleChange={handlePerPageChange}

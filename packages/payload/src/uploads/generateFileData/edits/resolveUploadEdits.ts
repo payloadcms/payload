@@ -2,6 +2,7 @@ import type { Document, PayloadRequest } from '../../../types/index.js'
 import type { TransformState } from '../../transformState/transformStateInput.js'
 import type { UploadEdits } from '../../types.js'
 
+import { ValidationError } from '../../../errors/ValidationError.js'
 import { isRequestTimeFile } from '../../isRequestTimeFile.js'
 import {
   assertValidTransformState,
@@ -12,9 +13,11 @@ import {
 } from '../../transformState/transformStateInput.js'
 import {
   applyLegacyEdits,
+  getAdminCropSizeError,
   getCurrentFocalPoint,
   getFocalPointWrite,
   getNextFocalPoint,
+  getQueryCropSize,
   parseLegacyUploadEdits,
   toPipelineEdits,
 } from './legacyUploadEdits.js'
@@ -96,10 +99,23 @@ export async function resolveUploadEdits({
     assertValidTransformState({ collectionSlug, original, req, submitted })
   }
 
+  const adminCropSize = getQueryCropSize({ edits: queryEdits })
+  const adminCropSizeError = original
+    ? getAdminCropSizeError({ cropSize: adminCropSize, original, t: req.t })
+    : undefined
+
+  if (adminCropSizeError) {
+    throw new ValidationError(
+      { collection: collectionSlug, errors: [adminCropSizeError], req },
+      req.t,
+    )
+  }
+
   const currentFocalPoint = getCurrentFocalPoint({ current, previous })
   const next = toSavedTransformState({
     state: applyLegacyEdits({
       adminCrop: queryEdits?.crop,
+      adminCropSize,
       currentFocalPoint,
       focalPointWrite: getFocalPointWrite({
         current,

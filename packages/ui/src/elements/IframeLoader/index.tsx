@@ -5,6 +5,8 @@ import { DelayedSpinner } from '../DelayedSpinner/index.js'
 import './index.css'
 
 export type IframeLoaderProps = {
+  announceLoading?: boolean
+  onLoadingChange?: (args: { isLoading: boolean }) => void
   ref?: React.Ref<HTMLIFrameElement>
 } & React.IframeHTMLAttributes<HTMLIFrameElement>
 
@@ -14,7 +16,9 @@ const baseClass = 'iframe-loader'
  * Loads an `iframe` element with the given source behind a loading indicator.
  */
 export const IframeLoader: React.FC<IframeLoaderProps> = ({
+  announceLoading = true,
   onLoad: onLoadFromProps,
+  onLoadingChange,
   src,
   srcDoc,
   title,
@@ -31,8 +35,12 @@ export const IframeLoader: React.FC<IframeLoaderProps> = ({
   const isLoading = Boolean(src || srcDoc) && !loadedSource.hasLoaded
 
   useEffect(() => {
-    setLoadingAnnouncement(isLoading ? t('general:loading') : '')
-  }, [isLoading, t])
+    setLoadingAnnouncement(announceLoading && isLoading ? t('general:loading') : '')
+  }, [announceLoading, isLoading, t])
+
+  useEffect(() => {
+    onLoadingChange?.({ isLoading })
+  }, [isLoading, onLoadingChange])
 
   const onLoad = useCallback<React.IframeHTMLAttributes<HTMLIFrameElement>['onLoad']>(
     (e) => {
@@ -46,9 +54,11 @@ export const IframeLoader: React.FC<IframeLoaderProps> = ({
 
   return (
     <div className={`${baseClass}__container`}>
-      <span aria-atomic="true" className="sr-only" role="status">
-        {loadingAnnouncement}
-      </span>
+      {announceLoading && (
+        <span aria-atomic="true" className="sr-only" role="status">
+          {loadingAnnouncement}
+        </span>
+      )}
       <DelayedSpinner baseClass={baseClass} isLoading={isLoading} />
       <iframe
         {...rest}

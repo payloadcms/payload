@@ -158,6 +158,26 @@ nestedDocsPlugin({
 | `collection` | `Object`         | The collection config of the current document |
 | `req`        | `PayloadRequest` | The Payload request object                    |
 
+#### `overrideAccess`
+
+By default, breadcrumb generation follows the initiating operation's read access. Stored
+trails stop at the first unreadable ancestor, and automatic refreshes skip descendants the
+initiating user cannot read.
+
+Set `overrideAccess: true` to retain the legacy behavior of generating full breadcrumbs and
+URLs and refreshing all descendants. This can copy restricted ancestor labels and URL
+segments into readable descendants, so only enable it when that information is safe to expose.
+
+```ts
+nestedDocsPlugin({
+  collections: ['pages'],
+  overrideAccess: true,
+})
+```
+
+The exported `getParents` utility retains its privileged default. Pass `overrideAccess: false`
+in its options when calling it on behalf of a user.
+
 #### `parentFieldSlug`
 
 When defined, the `parent` field will not be provided for you automatically, and instead, expects you to add your

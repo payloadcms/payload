@@ -4,7 +4,7 @@ import type { Payload, TypeWithID } from 'payload'
 import path from 'path'
 import { getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { Category, Config, DepthJoins1, DepthJoins3, Post, Singular } from './payload-types.js'
 
@@ -362,7 +362,7 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
     const result = await payload.find({
       collection: 'folders',
       joins: {
-        children: {
+        _h_contents: {
           limit: 100_000,
           sort: 'name',
           where: {
@@ -389,7 +389,7 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       },
     })
 
-    expect(result.docs[0]?.children.docs).toHaveLength(1)
+    expect(result.docs[0]?._h_contents.docs).toHaveLength(1)
   })
 
   test('should allow join where query on hasMany select fields', async ({ payload }) => {
@@ -415,7 +415,7 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
     const findFolder = await payload.find({
       collection: 'folders',
       joins: {
-        children: {
+        _h_contents: {
           limit: 100_000,
           sort: 'name',
           where: {
@@ -442,7 +442,7 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       },
     })
 
-    expect(findFolder?.docs[0]?.children?.docs).toHaveLength(1)
+    expect(findFolder?.docs[0]?._h_contents?.docs).toHaveLength(1)
   })
 
   test('should query where with exists for hasMany select fields', async ({ payload }) => {
@@ -469,7 +469,7 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
     const findFolder = await payload.find({
       collection: 'folders',
       joins: {
-        children: {
+        _h_contents: {
           limit: 100_000,
           sort: 'name',
           where: {
@@ -505,7 +505,85 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       },
     })
 
-    expect(findFolder?.docs[0]?.children?.docs).toHaveLength(1)
+    expect(findFolder?.docs[0]?._h_contents?.docs).toHaveLength(1)
+  })
+
+  test('should apply relationTo conditions in polymorphic join queries per collection', async ({
+    payload,
+  }) => {
+    const folder = await payload.create({
+      collection: 'folders',
+      data: { name: 'relationToFolder' },
+      overrideAccess: true,
+    })
+    const matchingPage = await payload.create({
+      collection: 'example-pages',
+      data: { _h_folders: folder.id, title: 'match' },
+      overrideAccess: true,
+    })
+    const otherPage = await payload.create({
+      collection: 'example-pages',
+      data: { _h_folders: folder.id, title: 'other' },
+      overrideAccess: true,
+    })
+    const post = await payload.create({
+      collection: 'example-posts',
+      data: { _h_folders: folder.id, title: 'match' },
+      overrideAccess: true,
+    })
+    const poly = await payload.create({
+      collection: 'folderPoly1',
+      data: { _h_folders: folder.id },
+      overrideAccess: true,
+    })
+
+    const result = await payload.findByID({
+      id: folder.id,
+      collection: 'folders',
+      depth: 0,
+      joins: {
+        _h_contents: {
+          count: true,
+          where: {
+            or: [
+              {
+                and: [{ relationTo: { equals: 'example-pages' } }, { title: { equals: 'match' } }],
+              },
+              { relationTo: { equals: 'folderPoly1' } },
+            ],
+          },
+        },
+      },
+      overrideAccess: true,
+    })
+
+    expect(result._h_contents?.totalDocs).toBe(2)
+    expect(result._h_contents?.docs).toHaveLength(2)
+    expect(result._h_contents?.docs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ relationTo: 'example-pages', value: matchingPage.id }),
+        expect.objectContaining({ relationTo: 'folderPoly1', value: poly.id }),
+      ]),
+    )
+
+    const noTargets = await payload.findByID({
+      id: folder.id,
+      collection: 'folders',
+      depth: 0,
+      joins: {
+        _h_contents: { count: true, where: { relationTo: { equals: 'categories' } } },
+      },
+      overrideAccess: true,
+    })
+
+    expect(noTargets._h_contents?.totalDocs).toBe(0)
+    expect(noTargets._h_contents?.docs).toEqual([])
+
+    await payload.delete({ collection: 'example-pages', id: matchingPage.id, overrideAccess: true })
+    await payload.delete({ collection: 'example-pages', id: otherPage.id, overrideAccess: true })
+    await payload.delete({ collection: 'example-posts', id: post.id, overrideAccess: true })
+    await payload.delete({ collection: 'folderPoly1', id: poly.id, overrideAccess: true })
+    await payload.delete({ collection: 'folders', id: folder.id, overrideAccess: true })
   })
 
   test('should filter joins using where query', async ({ payload }) => {
@@ -2043,64 +2121,62 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       expect(parent.children?.totalDocs).toBe(1)
     })
 
-    test.options(
-      'should join across multiple collections on a hasMany relationship',
-      { db: 'mongo' },
-      async ({ payload }) => {
-        const parent = await payload.create({
-          collection: 'multiple-collections-has-many-parents',
-          data: {},
-          depth: 0,
-          overrideAccess: true,
-        })
+    test('should join across multiple collections on a hasMany relationship', async ({
+      payload,
+    }) => {
+      const parent = await payload.create({
+        collection: 'multiple-collections-has-many-parents',
+        data: {},
+        depth: 0,
+        overrideAccess: true,
+      })
 
-        const otherParent = await payload.create({
-          collection: 'multiple-collections-has-many-parents',
-          data: {},
-          depth: 0,
-          overrideAccess: true,
-        })
+      const otherParent = await payload.create({
+        collection: 'multiple-collections-has-many-parents',
+        data: {},
+        depth: 0,
+        overrideAccess: true,
+      })
 
-        const child_1 = await payload.create({
-          collection: 'multiple-collections-1',
-          data: {
-            hasManyParents: [parent.id, otherParent.id],
-            title: 'doc-1',
+      const child_1 = await payload.create({
+        collection: 'multiple-collections-1',
+        data: {
+          hasManyParents: [parent.id, otherParent.id],
+          title: 'doc-1',
+        },
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      const child_2 = await payload.create({
+        collection: 'multiple-collections-2',
+        data: {
+          hasManyParents: [otherParent.id, parent.id],
+          title: 'doc-2',
+        },
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      const result = await payload.findByID({
+        id: parent.id,
+        collection: 'multiple-collections-has-many-parents',
+        depth: 0,
+        joins: {
+          children: {
+            count: true,
+            sort: 'title',
           },
-          depth: 0,
-          overrideAccess: true,
-        })
+        },
+        overrideAccess: true,
+      })
 
-        const child_2 = await payload.create({
-          collection: 'multiple-collections-2',
-          data: {
-            hasManyParents: [otherParent.id, parent.id],
-            title: 'doc-2',
-          },
-          depth: 0,
-          overrideAccess: true,
-        })
-
-        const result = await payload.findByID({
-          id: parent.id,
-          collection: 'multiple-collections-has-many-parents',
-          depth: 0,
-          joins: {
-            children: {
-              count: true,
-              sort: 'title',
-            },
-          },
-          overrideAccess: true,
-        })
-
-        expect(result.children?.docs?.map(({ value }) => value)).toStrictEqual([
-          child_1.id,
-          child_2.id,
-        ])
-        expect(result.children?.totalDocs).toBe(2)
-      },
-    )
+      expect(result.children?.docs?.map(({ value }) => value)).toStrictEqual([
+        child_1.id,
+        child_2.id,
+      ])
+      expect(result.children?.totalDocs).toBe(2)
+    })
 
     test('should return all docs across multiple collections with limit 0', async ({ payload }) => {
       let parent = await payload.create({
@@ -2318,6 +2394,82 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       expect(result.children.docs).toHaveLength(1)
       expect(result.children.docs[0]?.value.id).toBe(allowedChild.id)
       expect(result.children.totalDocs).toBe(1)
+    })
+
+    test('should apply access constraints to joins nested in a group with an underscore', async ({
+      payload,
+      restClient,
+    }) => {
+      const { allowedChild, parent } = await createConstrainedJoinDocuments(payload)
+
+      const result = await restClient
+        .GET(`/${accessJoinParentsSlug}/${parent.id}`, {
+          query: {
+            depth: 0,
+            joins: {
+              'join_group.articles': { count: true },
+              'join_group.children': { count: true },
+            },
+          },
+        })
+        .then((response) => response.json())
+
+      expect(result.join_group.children.docs).toHaveLength(1)
+      expect(result.join_group.children.docs[0]?.value).toBe(allowedChild.id)
+      expect(result.join_group.children.totalDocs).toBe(1)
+      expect(result.join_group.articles.docs).toStrictEqual([allowedChild.id])
+      expect(result.join_group.articles.totalDocs).toBe(1)
+    })
+
+    test('should apply the where query of a join nested in a group with an underscore', async ({
+      payload,
+      restClient,
+    }) => {
+      const { parent } = await createConstrainedJoinDocuments(payload)
+
+      const result = await restClient
+        .GET(`/${accessJoinParentsSlug}/${parent.id}`, {
+          query: {
+            depth: 0,
+            joins: {
+              'join_group.children': {
+                count: true,
+                where: { title: { equals: 'no such title' } },
+              },
+            },
+          },
+        })
+        .then((response) => response.json())
+
+      expect(result.join_group.children.docs).toHaveLength(0)
+      expect(result.join_group.children.totalDocs).toBe(0)
+    })
+
+    test('should ignore join queries keyed on a path that is not a join field', async ({
+      payload,
+      restClient,
+    }) => {
+      const { allowedChild, parent } = await createConstrainedJoinDocuments(payload)
+
+      // The group is named `join_group`, so `join.group.*` does not match any field
+      const response = await restClient.GET(`/${accessJoinParentsSlug}/${parent.id}`, {
+        query: {
+          depth: 0,
+          joins: {
+            'join.group.articles': { count: true, where: { title: { exists: true } } },
+            'join.group.children': { count: true, where: { title: { exists: true } } },
+          },
+        },
+      })
+
+      expect(response.status).toBe(200)
+
+      const result = await response.json()
+
+      expect(result.join_group.children.docs).toHaveLength(1)
+      expect(result.join_group.children.docs[0]?.value).toBe(allowedChild.id)
+      expect(result.join_group.children.totalDocs).toBeUndefined()
+      expect(result.join_group.articles.docs).toStrictEqual([allowedChild.id])
     })
 
     test('should normalize REST values for has-many select join constraints', async ({
@@ -3520,6 +3672,36 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
     })
   })
 
+  test('should only pass configured join paths to the database adapter', async ({
+    payload,
+    restClient,
+  }) => {
+    const findSpy = vi.spyOn(payload.db, 'find')
+
+    try {
+      const response = await restClient.GET(`/${accessJoinParentsSlug}`, {
+        query: {
+          depth: 0,
+          joins: {
+            'join.group.articles': { limit: 1 },
+            'join_group.articles': { limit: 2 },
+          },
+        },
+      })
+
+      expect(response.status).toBe(200)
+
+      const findArgs = findSpy.mock.calls.find(
+        ([args]) => args.collection === accessJoinParentsSlug,
+      )?.[0]
+
+      expect(findArgs?.joins).not.toHaveProperty(['join.group.articles'])
+      expect(findArgs?.joins).toHaveProperty(['join_group.articles', 'limit'], 2)
+    } finally {
+      findSpy.mockRestore()
+    }
+  })
+
   test('should support where querying by a top level join field', async ({ payload }) => {
     const category = await payload.create({
       collection: 'categories',
@@ -3998,6 +4180,109 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       })
 
       expect(response.status).toBe(400)
+    })
+  })
+  test.describe('all operator', () => {
+    const createAllFixture = async ({ payload }: { payload: Payload }) => {
+      const create = (data: Record<string, unknown>) =>
+        payload.create({ collection: categoriesSlug, data, overrideAccess: true })
+
+      const [news, sports] = await Promise.all([
+        create({ name: 'all news' }),
+        create({ name: 'all sports' }),
+      ])
+
+      return { create, news, sports }
+    }
+
+    test('should query a join field with all through one joined document', async ({ payload }) => {
+      const { create, news, sports } = await createAllFixture({ payload })
+      const [splitAcrossPosts, heldByOnePost] = await Promise.all([
+        create({ name: 'all split' }),
+        create({ name: 'all held' }),
+      ])
+
+      const posts = await Promise.all(
+        [
+          { categories: [news.id], category: splitAcrossPosts.id },
+          { categories: [sports.id], category: splitAcrossPosts.id },
+          { categories: [news.id, sports.id], category: heldByOnePost.id },
+        ].map((data) =>
+          payload.create({
+            collection: postsSlug,
+            data: { ...data, title: 'all' },
+            overrideAccess: true,
+          }),
+        ),
+      )
+
+      // One joined post must hold every category, as MongoDB runs `$all` inside the joined
+      // collection.
+      const { docs } = await payload.find({
+        collection: categoriesSlug,
+        depth: 0,
+        overrideAccess: true,
+        pagination: false,
+        where: {
+          'relatedPosts.categories': {
+            all: [news.id, sports.id],
+          },
+        },
+      })
+
+      expect(docs.map(({ id }) => id)).toEqual([heldByOnePost.id])
+
+      for (const { id } of posts) {
+        await payload.delete({ collection: postsSlug, id, overrideAccess: true })
+      }
+
+      for (const { id } of [news, sports, splitAcrossPosts, heldByOnePost]) {
+        await payload.delete({ collection: categoriesSlug, id, overrideAccess: true })
+      }
+    })
+
+    test('should query a localized join with an explicit locale with all like with equals', async ({
+      payload,
+    }) => {
+      const category = await payload.create({
+        collection: categoriesSlug,
+        data: { name: 'all localized join' },
+        overrideAccess: true,
+      })
+
+      // `hasManyPostsLocalized` joins through the posts' localized `categoriesLocalized`.
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { categoriesLocalized: [category.id], title: 'all localized join' },
+        locale: 'es',
+        overrideAccess: true,
+      })
+
+      const findIDs = async (operator: 'all' | 'equals') => {
+        const { docs } = await payload.find({
+          collection: categoriesSlug,
+          depth: 0,
+          overrideAccess: true,
+          pagination: false,
+          where: {
+            'hasManyPostsLocalized.es.title':
+              operator === 'all'
+                ? { all: ['all localized join'] }
+                : { equals: 'all localized join' },
+          },
+        })
+
+        return docs.map(({ id }) => id)
+      }
+
+      // MongoDB's `equals` doesn't match through an explicit locale on a join while the SQL
+      // adapters' does, so only the agreement between the two operators is checked.
+      const allIDs = await findIDs('all')
+
+      expect(allIDs).toEqual(await findIDs('equals'))
+
+      await payload.delete({ collection: postsSlug, id: post.id, overrideAccess: true })
+      await payload.delete({ collection: categoriesSlug, id: category.id, overrideAccess: true })
     })
   })
 })

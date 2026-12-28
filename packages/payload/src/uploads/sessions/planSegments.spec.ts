@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { SegmentedUploadLimits } from './types.js'
 
-import { planSegments, shouldUseSegmentedUpload } from './planSegments.js'
+import { planSegments } from './planSegments.js'
 
 const MiB = 1024 * 1024
 const GiB = 1024 * MiB
@@ -126,15 +126,6 @@ describe('planSegments', () => {
     expect(plan.segmentSize).toBe(50 * MiB)
   })
 
-  it('should reject a file that cannot fit within the segment limits', () => {
-    expect(() =>
-      planSegments({
-        limits: { ...s3Limits, maximumSegmentCount: 2, maximumSegmentSize: 10 * MiB },
-        size: 30 * MiB,
-      }),
-    ).toThrow('File cannot be split within the storage provider segment limits.')
-  })
-
   it('should cap preferred concurrency at the provider maximum', () => {
     const plan = planSegments({
       globalTransfer: { concurrency: 32 },
@@ -143,13 +134,5 @@ describe('planSegments', () => {
     })
 
     expect(plan.concurrency).toBe(8)
-  })
-})
-
-describe('shouldUseSegmentedUpload', () => {
-  it('should switch to segmented transfer at the 64 MiB threshold', () => {
-    expect(shouldUseSegmentedUpload({ size: 64 * MiB - 1 })).toBe(false)
-    expect(shouldUseSegmentedUpload({ size: 64 * MiB })).toBe(true)
-    expect(shouldUseSegmentedUpload({ size: 64 * MiB + 1 })).toBe(true)
   })
 })

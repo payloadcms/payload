@@ -393,6 +393,10 @@ Request data may still provide a value for the field, subject to its normal `cre
 The option is not bypassed by `overrideAccess`, and `beforeDuplicate` hooks do not run for a disabled
 field or its descendants.
 
+Unless `overrideAccess` is `true`, fields that the user cannot read on the source document are also
+not copied. Their values are removed before `beforeDuplicate` hooks run, and the duplicate uses the
+field's default value. See [Field Access Control](../access-control/fields#read).
+
 ### Default Values
 
 Fields can be optionally prefilled with initial values. This is used in both the [Admin Panel](../admin/overview) as well as API requests to populate missing or undefined field values during the `create` or `update` operations.

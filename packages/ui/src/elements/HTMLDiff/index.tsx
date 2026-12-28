@@ -11,6 +11,7 @@ const baseClass = 'html-diff'
 
 export const getHTMLDiffComponents = ({
   deletedLabel,
+  deletionLabels,
   fromHTML,
   fromLabel,
   postProcess,
@@ -19,6 +20,8 @@ export const getHTMLDiffComponents = ({
   toLabel,
 }: {
   deletedLabel?: string
+  /** Spoken boundaries around each deleted word or phrase. */
+  deletionLabels?: { end: string; start: string }
   fromHTML: string
   fromLabel?: string
   /**
@@ -35,6 +38,12 @@ export const getHTMLDiffComponents = ({
 } => {
   const diffHTML = new HtmlDiff(fromHTML, toHTML, {
     deletedLabel: deletedLabel ? unescapeDiffHTML(escapeDiffHTML(deletedLabel)) : undefined,
+    deletionBoundaryHTML: deletionLabels
+      ? {
+          end: `<span class="sr-only">. ${unescapeDiffHTML(escapeDiffHTML(deletionLabels.end))}. </span>`,
+          start: `<span class="sr-only"> ${unescapeDiffHTML(escapeDiffHTML(deletionLabels.start))}: </span>`,
+        }
+      : undefined,
     tokenizeByCharacter,
   })
 
@@ -49,9 +58,10 @@ export const getHTMLDiffComponents = ({
     <div
       aria-label={fromLabel}
       className={`${baseClass}__diff-old html-diff`}
-      dangerouslySetInnerHTML={{ __html: oldHTML }}
       role={fromLabel ? 'group' : undefined}
-    />
+    >
+      <div className={`${baseClass}__content`} dangerouslySetInnerHTML={{ __html: oldHTML }} />
+    </div>
   ) : null
 
   const To = newHTML ? (

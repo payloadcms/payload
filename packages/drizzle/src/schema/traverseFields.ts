@@ -32,6 +32,7 @@ import {
   validateExistingBlockIsIdentical,
 } from '../utilities/validateExistingBlockIsIdentical.js'
 import { buildTable } from './build.js'
+import { getArrayRowIDIndexName } from './getArrayRowIDIndexName.js'
 import { idToUUID } from './idToUUID.js'
 import { withDefault } from './withDefault.js'
 
@@ -239,6 +240,14 @@ export const traverseFields = ({
           withinLocalizedArrayOrBlock ||
           forceLocalized
 
+        if (!versions && field.flattenedFields.some(({ name }) => name === 'id')) {
+          baseIndexes._parentUUIDIdx = {
+            name: getArrayRowIDIndexName({ adapter, tableName: arrayTableName }),
+            on: isLocalized ? ['_parentID', '_locale', '_uuid'] : ['_parentID', '_uuid'],
+            unique: true,
+          }
+        }
+
         if (isLocalized) {
           baseColumns._locale = {
             name: '_locale',
@@ -273,7 +282,7 @@ export const traverseFields = ({
           disableNotNull: disableNotNullFromHere,
           disableRelsTableUnique: true,
           disableUnique,
-          fields: disableUnique ? idToUUID(field.flattenedFields) : field.flattenedFields,
+          fields: idToUUID(field.flattenedFields),
           parentIsLocalized: parentIsLocalized || field.localized,
           rootRelationships: relationships,
           rootRelationsToBuild,
@@ -533,7 +542,7 @@ export const traverseFields = ({
               disableNotNull: disableNotNullFromHere,
               disableRelsTableUnique: true,
               disableUnique,
-              fields: disableUnique ? idToUUID(block.flattenedFields) : block.flattenedFields,
+              fields: idToUUID(block.flattenedFields),
               parentIsLocalized: parentIsLocalized || field.localized,
               rootRelationships: relationships,
               rootRelationsToBuild,
@@ -831,6 +840,25 @@ export const traverseFields = ({
             versionsCustomName: versions,
           })
 
+          let selectEnumName = createTableName({
+            adapter,
+            config: field,
+            parentTableName: newTableName,
+            prefix: `enum_${newTableName}_`,
+            target: 'enumName',
+            throwValidationError,
+          })
+
+          // Without an `enumName`, the enum would take the `dbName` of the select table. Postgres
+          // enums share the namespace with tables, so the enum needs a name of its own.
+          if (!field.enumName && field.dbName) {
+            selectEnumName = fitIdentifierLength({
+              name: `enum_${selectTableName}`,
+              adapter,
+              suffix: '',
+            })
+          }
+
           const baseColumns: Record<string, RawColumn> = {
             order: {
               name: 'order',
@@ -845,14 +873,7 @@ export const traverseFields = ({
             value: {
               name: 'value',
               type: 'enum',
-              enumName: createTableName({
-                adapter,
-                config: field,
-                parentTableName: newTableName,
-                prefix: `enum_${newTableName}_`,
-                target: 'enumName',
-                throwValidationError,
-              }),
+              enumName: selectEnumName,
               options,
             },
           }

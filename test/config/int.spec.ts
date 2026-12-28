@@ -1,7 +1,7 @@
 import { execSync } from 'child_process'
 import { existsSync, readFileSync, rmSync } from 'fs'
 import path from 'path'
-import { type BlocksField, getPayload } from 'payload'
+import { type BlocksField, generateFrontendURL, getPayload } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
@@ -130,6 +130,14 @@ test.suite('Config', { config: './config.ts' }, () => {
       const [collection] = payload.config.collections
       expect(collection?.labels).toEqual({ plural: 'Pages', singular: 'Page' })
     })
+
+    test('should generate the frontend URL of a document', async ({ payload }) => {
+      expect(
+        await generateFrontendURL({ collection: 'pages', doc: { title: 'hello' }, payload }),
+      ).toBe('/pages/hello')
+      expect(await generateFrontendURL({ collection: 'pages', doc: {}, payload })).toBeNull()
+      expect(await generateFrontendURL({ collection: 'users', doc: {}, payload })).toBeNull()
+    })
   })
 
   test.describe('global config', () => {
@@ -152,6 +160,12 @@ test.suite('Config', { config: './config.ts' }, () => {
       expect(field.custom).toEqual({
         description: 'The title of my global',
       })
+    })
+
+    test('should generate the frontend URL of a global', async ({ payload }) => {
+      expect(await generateFrontendURL({ doc: {}, global: 'my-global', payload })).toBe(
+        'https://my-website.com/',
+      )
     })
   })
 

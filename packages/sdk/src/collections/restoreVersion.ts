@@ -3,6 +3,8 @@ import type { CollectionSlug, PayloadTypesShape, TypedLocale } from 'payload'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromCollectionSlug, PopulateType } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type RestoreVersionByIDOptions<
   T extends PayloadTypesShape,
   TSlug extends CollectionSlug<T>,
@@ -46,7 +48,7 @@ export async function restoreVersion<T extends PayloadTypesShape, TSlug extends 
     args: options,
     init,
     method: 'POST',
-    path: `/${options.collection}/versions/${options.id}`,
+    path: `/${encodePathSegment({ segment: options.collection })}/versions/${encodePathSegment({ segment: options.id })}`,
   })
 
   return response.json()

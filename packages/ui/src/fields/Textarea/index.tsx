@@ -6,11 +6,14 @@ import React, { useCallback, useMemo } from 'react'
 
 import type { TextAreaInputProps } from './types.js'
 
+import { useForm } from '../../forms/Form/context.js'
 import { useField } from '../../forms/useField/index.js'
 import { withCondition } from '../../forms/withCondition/index.js'
 import { useConfig } from '../../providers/Config/index.js'
+import { useEditDepth } from '../../providers/EditDepth/index.js'
 import { useLocale } from '../../providers/Locale/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
+import { generateFieldID } from '../../utilities/generateFieldID.js'
 import { mergeFieldStyles } from '../mergeFieldStyles.js'
 import './index.css'
 import { isFieldRTL } from '../shared/index.js'
@@ -70,6 +73,10 @@ const TextareaFieldComponent: React.FC<TextareaFieldClientProps> = (props) => {
     validate: memoizedValidate,
   })
 
+  const { uuid } = useForm()
+  const editDepth = useEditDepth()
+  const inputID = generateFieldID(path, editDepth, uuid)
+
   const styles = useMemo(() => mergeFieldStyles(field), [field])
 
   return (
@@ -80,6 +87,7 @@ const TextareaFieldComponent: React.FC<TextareaFieldClientProps> = (props) => {
       Description={Description}
       description={description}
       Error={Error}
+      id={inputID}
       Label={Label}
       label={label}
       localized={localized}

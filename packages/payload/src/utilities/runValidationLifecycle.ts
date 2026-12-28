@@ -75,6 +75,7 @@ export async function runValidationLifecycle(
         context: req.context,
         data,
         doc: originalDoc,
+        draft: undefined,
         global,
         operation: validationOperation,
         overrideAccess,
@@ -89,6 +90,7 @@ export async function runValidationLifecycle(
               collection,
               context: req.context,
               data,
+              draft: undefined,
               operation: validationOperation,
               originalDoc,
               req,
@@ -101,8 +103,10 @@ export async function runValidationLifecycle(
               collection,
               context: req.context,
               data,
+              draft: undefined,
               operation: validationOperation,
               originalDoc,
+              overrideAccess,
               req,
             })) || data
         }
@@ -116,6 +120,7 @@ export async function runValidationLifecycle(
             (await hook({
               context: req.context,
               data,
+              draft: undefined,
               global,
               operation: validationOperation,
               originalDoc,
@@ -129,6 +134,7 @@ export async function runValidationLifecycle(
             (await hook({
               context: req.context,
               data,
+              draft: undefined,
               global,
               operation: validationOperation,
               originalDoc,
@@ -150,6 +156,7 @@ export async function runValidationLifecycle(
       data: id === undefined ? data : { ...data, id },
       doc: originalDoc,
       docWithLocales,
+      draft: undefined,
       global,
       isValidationOperation: true,
       onDataProcessed: (result) => {

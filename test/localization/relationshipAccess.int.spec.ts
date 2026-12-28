@@ -1,7 +1,15 @@
 import { expect } from 'vitest'
 
+import type { LocalizedPost } from './payload-types.js'
+
 import { test } from '../__helpers/int/vitest.js'
-import { localizedQueryReferencesSlug, localizedQueryTargetsSlug, spanishLocale } from './shared.js'
+import {
+  localizedPostsSlug,
+  localizedQueryReferencesSlug,
+  localizedQueryTargetsSlug,
+  relationshipLocalizedSlug,
+  spanishLocale,
+} from './shared.js'
 
 test.suite('Localized relationship queries', { config: './config.ts' }, () => {
   test('should constrain localized relationship queries for drafts', async ({ payload }) => {
@@ -73,5 +81,42 @@ test.suite('Localized relationship queries', { config: './config.ts' }, () => {
     expect(unrestrictedResult.docs.map(({ id }) => id)).toEqual([internalReference.id])
     expect(allLocalesInternalResult.docs).toHaveLength(0)
     expect(allLocalesSharedResult.docs.map(({ id }) => id)).toEqual([sharedReference.id])
+  })
+
+  // An explicit locale must not hide that the path goes into related documents, so a negated
+  // operator still matches when any one related document matches.
+  test('should match any related document for a negated operator with an explicit locale', async ({
+    payload,
+  }) => {
+    const relatedIDs: LocalizedPost['id'][] = []
+
+    for (const title of ['matching', 'other']) {
+      const related = await payload.create({
+        collection: localizedPostsSlug,
+        data: { title },
+        overrideAccess: true,
+      })
+
+      relatedIDs.push(related.id)
+    }
+
+    const doc = await payload.create({
+      collection: relationshipLocalizedSlug,
+      data: { relationshipHasMany: relatedIDs },
+      overrideAccess: true,
+    })
+
+    const result = await payload.find({
+      collection: relationshipLocalizedSlug,
+      overrideAccess: true,
+      where: {
+        and: [
+          { id: { equals: doc.id } },
+          { 'relationshipHasMany.en.title': { not_equals: 'matching' } },
+        ],
+      },
+    })
+
+    expect(result.docs.map(({ id }) => id)).toEqual([doc.id])
   })
 })

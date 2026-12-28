@@ -1,7 +1,7 @@
 import type { TypeWithID } from '../collections/config/types.js'
 import type { PayloadRequest, Where } from '../types/index.js'
 
-import { DEFAULT_HIERARCHY_TREE_LIMIT } from '../hierarchy/constants.js'
+import { DEFAULT_HIERARCHY_TREE_LIMIT, HIERARCHY_CONTENTS_FIELD } from '../hierarchy/constants.js'
 
 export type GetInitialTreeDataArgs = {
   /** Base filter to apply to all queries (e.g., tenant filter) */
@@ -122,6 +122,7 @@ export const getInitialTreeData = async ({
       const result = await payload.find({
         collection: collectionSlug,
         depth: 0,
+        joins: { [HIERARCHY_CONTENTS_FIELD]: false },
         limit: effectiveLimit,
         overrideAccess: false,
         page: currentPage,

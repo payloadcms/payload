@@ -1,12 +1,19 @@
-import type { Config, SanitizedUploadConfig } from 'payload'
+import type { Config, SanitizedUploadConfig, UploadVariantRegistration } from 'payload'
 
 import { registerUploadVariants } from 'payload'
 
 import type { SharpCollectionConfig } from './types.js'
 
 /**
+ * The saved keys that each Sharp size is built from. Sharp makes its sizes from the uncropped
+ * retained original and uses only the focal point, so a crop change keeps the stored sizes.
+ */
+const SHARP_SIZE_TRANSFORM_KEYS = ['focalPoint']
+
+/**
  * Registers the `variants` of `sharpTransformer({ collections })` with `registerUploadVariants`,
- * which checks each collection and size name. Then writes `crop`/`focalPoint`/
+ * which checks each collection and size name. Each size declares the keys it uses (see
+ * `SHARP_SIZE_TRANSFORM_KEYS`). Then writes `crop`/`focalPoint`/
  * `hasImageAdjustments` onto each targeted collection's sanitized `upload` config, so core's own
  * field generation and Admin UI keep working without knowing about Sharp.
  */
@@ -20,7 +27,7 @@ export function initSharpCollections({
   transformerSlug: string
 }): Config {
   const registeredConfig = registerUploadVariants({
-    collections,
+    collections: getVariantRegistrations({ collections }),
     config,
     transformerSlug,
   })
@@ -55,4 +62,22 @@ export function initSharpCollections({
   })
 
   return { ...registeredConfig, collections: sanitizedCollections }
+}
+
+function getVariantRegistrations({
+  collections,
+}: {
+  collections: Partial<Record<string, SharpCollectionConfig>>
+}): Partial<Record<string, { variants?: UploadVariantRegistration[] }>> {
+  return Object.fromEntries(
+    Object.entries(collections).map(([collectionSlug, sharpConfig]) => [
+      collectionSlug,
+      sharpConfig && {
+        variants: sharpConfig.variants?.map((variant) => ({
+          ...variant,
+          usesTransformKeys: [...SHARP_SIZE_TRANSFORM_KEYS],
+        })),
+      },
+    ]),
+  )
 }

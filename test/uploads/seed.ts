@@ -26,7 +26,7 @@ const dirname = path.dirname(filename)
 const seedDir = getTestSuiteDir({ fallbackDir: dirname, suitePath: 'uploads' })
 
 export const seed = async (payload: Payload) => {
-  await payload.create({
+  const user = await payload.create({
     collection: 'users',
     data: {
       email: devUser.email,
@@ -34,6 +34,20 @@ export const seed = async (payload: Payload) => {
     },
     overrideAccess: true,
   })
+
+  // Upload collections open in grid view by default. These tests read table cells, so save the table layout.
+  for (const { slug } of payload.config.collections.filter(({ upload }) => upload)) {
+    await payload.create({
+      collection: 'payload-preferences',
+      data: {
+        key: `collection-${slug}`,
+        value: { documentLayout: 'table' },
+      },
+      overrideAccess: true,
+      // The preferences `user` field is always set from `req.user`.
+      user: { ...user, collection: 'users' },
+    })
+  }
 
   // Create image
   const imageFilePath = path.resolve(seedDir, './image.png')

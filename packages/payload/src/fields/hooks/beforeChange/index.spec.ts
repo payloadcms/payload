@@ -27,6 +27,7 @@ const runBeforeChange = ({
     data,
     doc: document,
     docWithLocales: document,
+    draft: false,
     global: null,
     operation: 'update',
     overrideAccess: true,

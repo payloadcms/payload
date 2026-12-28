@@ -1,7 +1,7 @@
 import type { SharpCollectionConfig } from '@payloadcms/transformer-sharp'
 import type { ImageSize } from 'payload'
 
-import '@payloadcms/transformer-sharp'
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import { describe, expect, test } from 'tstyche'
 
 type TestImageSizeOptions = {
@@ -37,5 +37,22 @@ describe('registered image size options', () => {
 
   test('should apply registered options to sharp transformer variants', () => {
     expect<SharpVariant>().type.toBe<ImageSize>()
+  })
+
+  test('should allow variants only at the collection level', () => {
+    sharpTransformer({
+      collections: {
+        images: {
+          variants: [
+            { name: 'thumbnail', width: 100 },
+            {
+              name: 'preview',
+              // @ts-expect-error 'variants' does not exist in type 'ImageSize'
+              variants: [],
+            },
+          ],
+        },
+      },
+    })
   })
 })

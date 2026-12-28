@@ -56,8 +56,9 @@ export const getFileFromDoc = async ({ collectionConfig, doc, req }: Args): Prom
 
   if (doc.filename && doc.url) {
     // Cloud storage or external - fetch via Payload's file endpoint
-    // downloadFileToBuffer constructs full URL, includes cookies for auth, and
-    // the request goes through Payload's handler chain (including storage adapter)
+    // downloadFileToBuffer sends the request through Payload's handler chain (including the storage
+    // adapter). It sends no cookies, because the URL below is absolute and an absolute URL is
+    // never a trusted origin.
 
     // For relative URLs, construct a full URL using formatAdminURL which properly
     // handles serverURL, basePath, and other config. This is important in job contexts

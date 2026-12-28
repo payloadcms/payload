@@ -24,7 +24,7 @@ export async function migrateMainGlobalStatus({
 
   payload.logger.info({ msg: `Migrating main global locales for: ${globalLocalesTable}` })
 
-  const globalDoc: any = await db.get(sql.raw(`SELECT id FROM "${globalTable}" LIMIT 1`))
+  const globalDoc: any = await db.get(sql`SELECT id FROM ${sql.identifier(globalTable)} LIMIT 1`)
 
   if (!globalDoc) {
     payload.logger.warn({ msg: `No global document found for ${globalSlug}, skipping` })
@@ -33,17 +33,13 @@ export async function migrateMainGlobalStatus({
 
   for (const locale of locales) {
     const latestVersionRows: any[] = await db.all(
-      sql.raw(
-        `SELECT l.version__status as _status FROM "${versionsTable}" v JOIN "${versionsTable}_locales" l ON l._parent_id = v.id WHERE l._locale = '${locale}' ORDER BY v.created_at DESC LIMIT 1`,
-      ),
+      sql`SELECT l.version__status as _status FROM ${sql.identifier(versionsTable)} v JOIN ${sql.identifier(`${versionsTable}_locales`)} l ON l._parent_id = v.id WHERE l._locale = ${locale} ORDER BY v.created_at DESC LIMIT 1`,
     )
 
     const status = latestVersionRows[0]?._status || 'draft'
 
     await db.run(
-      sql.raw(
-        `UPDATE "${globalLocalesTable}" SET _status = '${status}' WHERE _parent_id = ${globalDoc.id} AND _locale = '${locale}'`,
-      ),
+      sql`UPDATE ${sql.identifier(globalLocalesTable)} SET _status = ${status} WHERE _parent_id = ${globalDoc.id} AND _locale = ${locale}`,
     )
   }
 
