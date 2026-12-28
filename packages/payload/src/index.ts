@@ -1755,6 +1755,8 @@ export type {
   UpdateGlobalVersionArgs,
   UpdateJobs,
   UpdateJobsArgs,
+  UpdateJobStatsScheduledRun,
+  UpdateJobStatsScheduledRunArgs,
   UpdateMany,
   UpdateManyArgs,
   UpdateOne,
@@ -2085,6 +2087,7 @@ export type {
 export type { QueryPreset } from './query-presets/types.js'
 export { jobAfterRead } from './queues/config/collection.js'
 
+export { jobStatsGlobalSlug } from './queues/config/global.js'
 export type { JobsConfig, RunJobAccess, RunJobAccessArgs } from './queues/config/types/index.js'
 export type {
   RunInlineTaskFunction,

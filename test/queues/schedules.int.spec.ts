@@ -73,6 +73,108 @@ test.suite(
       })
     })
 
+    test('should not lose lastScheduledRun when multiple queues run handleSchedules concurrently', async ({
+      payload,
+    }) => {
+      await withoutAutoRun(async () => {
+        let prevAutorun = ''
+        let prevDefault = ''
+
+        for (let round = 0; round < 5; round++) {
+          await wait(20)
+          await Promise.all([
+            payload.jobs.handleSchedules({ queue: 'autorunSecond' }),
+            payload.jobs.handleSchedules({ queue: 'default' }),
+          ])
+
+          const statsDoc = await payload.findGlobal({
+            slug: 'payload-jobs-stats',
+            overrideAccess: true,
+          })
+          const queues = (
+            statsDoc?.stats as
+              | {
+                  scheduledRuns?: {
+                    queues?: Record<
+                      string,
+                      { tasks?: Record<string, { lastScheduledRun?: string }> }
+                    >
+                  }
+                }
+              | undefined
+          )?.scheduledRuns?.queues
+          const nextAutorun = queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun
+          const nextDefault = queues?.default?.tasks?.EverySecondMax2?.lastScheduledRun
+
+          expect(nextAutorun).toBeTruthy()
+          expect(nextDefault).toBeTruthy()
+          expect(nextAutorun! > prevAutorun).toBe(true)
+          expect(nextDefault! > prevDefault).toBe(true)
+
+          prevAutorun = nextAutorun!
+          prevDefault = nextDefault!
+        }
+      })
+    })
+
+    test('should not regress lastScheduledRun when an older timestamp is written concurrently', async ({
+      payload,
+    }) => {
+      await withoutAutoRun(async () => {
+        if (!payload.db.updateJobStatsScheduledRun) {
+          return
+        }
+
+        const newer = '2099-01-01T00:00:00.000Z'
+        const older = '2020-01-01T00:00:00.000Z'
+
+        await payload.db.updateJobStatsScheduledRun({
+          slug: 'EverySecond',
+          kind: 'tasks',
+          lastScheduledRun: newer,
+          queue: 'autorunSecond',
+        })
+
+        await payload.db.updateJobStatsScheduledRun({
+          slug: 'EverySecond',
+          kind: 'tasks',
+          lastScheduledRun: older,
+          queue: 'autorunSecond',
+        })
+
+        // Also verify queue/slug names containing quotes and dots
+        await payload.db.updateJobStatsScheduledRun({
+          slug: 'task."quoted"',
+          kind: 'tasks',
+          lastScheduledRun: newer,
+          queue: 'queue."quoted"',
+        })
+
+        await payload.db.updateJobStatsScheduledRun({
+          slug: 'task."quoted"',
+          kind: 'tasks',
+          lastScheduledRun: older,
+          queue: 'queue."quoted"',
+        })
+
+        const statsDoc = await payload.findGlobal({
+          slug: 'payload-jobs-stats',
+          overrideAccess: true,
+        })
+        const queues = (
+          statsDoc?.stats as
+            | {
+                scheduledRuns?: {
+                  queues?: Record<string, { tasks?: Record<string, { lastScheduledRun?: string }> }>
+                }
+              }
+            | undefined
+        )?.scheduledRuns?.queues
+        expect(queues?.autorunSecond?.tasks?.EverySecond?.lastScheduledRun).toBe(newer)
+        expect(queues?.['queue."quoted"']?.tasks?.['task."quoted"']?.lastScheduledRun).toBe(newer)
+      })
+    })
+
     test('can auto-schedule through local API and autorun jobs', async ({ payload }) => {
       // Do not call payload.jobs.queue() - the `EverySecond` task should be scheduled here
       await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
