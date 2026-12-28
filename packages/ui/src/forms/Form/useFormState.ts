@@ -34,7 +34,7 @@ import { abortAndIgnore } from '../../utilities/abortAndIgnore.js'
 import { changesFormData } from './changesFormData.js'
 import { useDocumentForm } from './context.js'
 import { fieldReducer } from './fieldReducer.js'
-import { getRetainedServerErrors } from './getRetainedServerErrors.js'
+import { getRetainedServerErrors, hasActiveValidationErrors } from './getRetainedServerErrors.js'
 import { mergeServerFormState } from './mergeServerFormState.js'
 import { requestPriority } from './requestPriority.js'
 import { clearRenderPathsForChangedRows } from './rowHelpers.js'
@@ -99,7 +99,13 @@ export type UseFormStateResult = {
   setModified: FormContextType['setModified']
   setModifiedWithoutTracking: FormContextType['setModified']
   submissionErrorsRef: RefObject<
-    | { fields: FormState; isCurrent: () => boolean; serverErrors?: ValidationFieldError[] }
+    | {
+        fields: FormState
+        isCurrent: () => boolean
+        /** Preserve submit-only errors after an unvalidated background save. */
+        persistAfterAutosave?: boolean
+        serverErrors?: ValidationFieldError[]
+      }
     | undefined
   >
   /** Checks the form before submission and returns its fields, data, and whether it's valid. */
@@ -210,7 +216,13 @@ export const useFormState = ({
     [formSequenceRef],
   )
   const submissionErrorsRef = useRef<
-    | { fields: FormState; isCurrent: () => boolean; serverErrors?: ValidationFieldError[] }
+    | {
+        fields: FormState
+        isCurrent: () => boolean
+        /** Preserve submit-only errors after an unvalidated background save. */
+        persistAfterAutosave?: boolean
+        serverErrors?: ValidationFieldError[]
+      }
     | undefined
   >(undefined)
   const lastRefreshSequenceRef = useRef(-1)
@@ -552,6 +564,9 @@ export const useFormState = ({
           incomingState: successResponse.state,
         })
 
+        const preserveRetainedErrors =
+          isRefresh && submitted && submissionErrorsRef.current?.persistAfterAutosave
+
         const merge = () => {
           if (isValidation) {
             prevFormStateRef.current = appliedState
@@ -571,7 +586,7 @@ export const useFormState = ({
 
           // Refresh validation cannot reproduce submit-time errors such as uniqueness failures.
           const submissionErrors = submissionErrorsRef.current
-          if (isRefresh && submitted && submissionErrors?.serverErrors) {
+          if (preserveRetainedErrors && submissionErrors?.serverErrors) {
             const errors = getRetainedServerErrors({
               currentFields: contextRef.current.fields,
               errors: submissionErrors.serverErrors,
@@ -587,9 +602,7 @@ export const useFormState = ({
             } else {
               submissionErrorsRef.current = undefined
             }
-            setIsValid(
-              Object.values(contextRef.current.fields).every((field) => field.valid !== false),
-            )
+            setIsValid(!hasActiveValidationErrors(contextRef.current.fields))
           } else if (submissionErrors?.isCurrent()) {
             dispatchFieldsWithoutIncrementingFormSequence({
               type: 'ADD_SERVER_ERRORS',
@@ -614,10 +627,13 @@ export const useFormState = ({
         }
 
         if (isRefresh || isValidation) {
-          current.onApplied(isRefresh ? contextRef.current.fields : appliedState, submitted)
+          current.onApplied(
+            preserveRetainedErrors ? contextRef.current.fields : appliedState,
+            submitted,
+          )
         }
 
-        return isRefresh ? contextRef.current.fields : appliedState
+        return preserveRetainedErrors ? contextRef.current.fields : appliedState
       } finally {
         if (controllerRef.current === controller) {
           controllerRef.current = null

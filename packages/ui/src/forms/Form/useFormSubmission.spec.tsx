@@ -274,7 +274,7 @@ test.each([
   await hook.unmount()
 })
 
-test('should retain a submit-only error on ordinary refreshes until its value changes', async () => {
+test('should retain a submit-only error on refreshes after an autosave until its value changes', async () => {
   const { args } = setup()
   const initialState: FormState = {
     title: { value: 'duplicate', valid: false, errorMessage: 'Title must be unique' },
@@ -293,6 +293,7 @@ test('should retain a submit-only error on ordinary refreshes until its value ch
   hook.result.current.submissionErrorsRef.current = {
     fields: initialState,
     isCurrent: () => false,
+    persistAfterAutosave: true,
     serverErrors: [{ path: 'title', message: 'Title must be unique' }],
   }
   hook.result.current.dispatchFields({ type: 'UPDATE', path: 'description', value: 'edited' })
@@ -378,4 +379,166 @@ test('should retain errors across consecutive autosaves but clear them on initia
   expect(form!.getFields().title).toMatchObject({ valid: true })
   await expect.poll(() => form!.isValid).toBe(true)
   await component.unmount()
+})
+
+test.each([false, true])(
+  'should clear obsolete block filter errors on refresh (after autosave: %s)',
+  async (persistAfterAutosave) => {
+    const { args } = setup()
+    const initialState: FormState = {
+      blocks: {
+        rows: [{ id: 'a', blockType: 'blockOne' }],
+        value: 1,
+        blocksFilterOptions: ['blockTwo'],
+        errorPaths: ['blocks.0.blockType'],
+      },
+      'blocks.0.blockType': { value: 'blockOne', valid: false, errorMessage: 'Block not allowed' },
+      enabledBlocks: { value: 'blockTwo' },
+    }
+    args.contextRef.current.submitted = true
+    const hook = await renderHook(() =>
+      useFormState({
+        contextRef: args.contextRef,
+        onApplied: vi.fn(),
+        onReset: vi.fn(),
+        props: { initialState, isDocumentForm: true, schemaPath: 'posts' },
+        resetSequenceRef: { current: 0 },
+      }),
+    )
+    hook.result.current.submissionErrorsRef.current = {
+      fields: initialState,
+      isCurrent: () => false,
+      persistAfterAutosave,
+      serverErrors: [{ path: 'blocks.0.blockType', message: 'Block not allowed' }],
+    }
+    hook.result.current.dispatchFields({ type: 'UPDATE', path: 'enabledBlocks', value: 'blockOne' })
+    getFormState.mockResolvedValue({
+      state: {
+        blocks: { ...initialState.blocks, blocksFilterOptions: ['blockOne'], errorPaths: [] },
+        'blocks.0.blockType': { value: 'blockOne', valid: true, errorMessage: '' },
+        enabledBlocks: { value: 'blockOne' },
+      },
+    })
+    await hook.result.current.refreshFormState({ type: 'refresh' })
+    expect(args.contextRef.current.fields['blocks.0.blockType'].valid).toBe(true)
+    expect(args.contextRef.current.fields.blocks.errorPaths).toEqual([])
+    await hook.unmount()
+  },
+)
+
+test.each([
+  {
+    name: 'inactive ancestor',
+    previous: { group: { passesCondition: true }, 'group.title': { value: 'duplicate' } },
+    current: {
+      group: { passesCondition: false },
+      'group.title': { value: 'duplicate', passesCondition: true },
+    },
+    path: 'group.title',
+  },
+  {
+    name: 'changed group descendant',
+    previous: { group: { passesCondition: true }, 'group.title': { value: 'duplicate' } },
+    current: { group: { passesCondition: true }, 'group.title': { value: 'unique' } },
+    path: 'group',
+  },
+  {
+    name: 'changed block options',
+    previous: {
+      blocks: {
+        rows: [{ id: 'a', blockType: 'blockOne' }],
+        blocksFilterOptions: ['blockTwo'],
+        value: 1,
+      },
+      'blocks.0.blockType': { value: 'blockOne' },
+    },
+    current: {
+      blocks: {
+        rows: [{ id: 'a', blockType: 'blockOne' }],
+        blocksFilterOptions: ['blockOne'],
+        value: 1,
+      },
+      'blocks.0.blockType': { value: 'blockOne' },
+    },
+    path: 'blocks.0.blockType',
+  },
+])(
+  'should discard an obsolete server error after autosave: $name',
+  async ({ previous, current, path }) => {
+    const { args, refreshFormState } = setup()
+    args.contextRef.current.fields = current as FormState
+    args.contextRef.current.submitted = true
+    args.submissionErrorsRef.current = {
+      fields: previous as FormState,
+      isCurrent: () => false,
+      serverErrors: [{ path, message: 'Invalid' }],
+    }
+    refreshFormState.mockResolvedValueOnce(current as FormState)
+    const hook = await renderHook(() => useFormSubmission(args))
+    await hook.result.current.submit({ skipValidation: true, submissionType: 'autosave' })
+    expect(args.dispatchFields).not.toHaveBeenCalled()
+    expect(args.submissionErrorsRef.current).toBeUndefined()
+    expect(args.setIsValid).toHaveBeenLastCalledWith(true)
+    await hook.unmount()
+  },
+)
+
+test('should keep validity false when an unvalidated autosave succeeds but refresh fails', async () => {
+  const { args, refreshFormState } = setup()
+  const error = { path: 'title', message: 'Title must be unique' }
+  const fields: FormState = {
+    title: { value: 'duplicate', valid: false, errorMessage: error.message },
+  }
+  args.contextRef.current.fields = fields
+  args.contextRef.current.submitted = true
+  args.submissionErrorsRef.current = { fields, isCurrent: () => false, serverErrors: [error] }
+  refreshFormState.mockRejectedValueOnce(new Error('Refresh failed'))
+  const hook = await renderHook(() => useFormSubmission(args))
+  await hook.result.current.submit({ skipValidation: true, submissionType: 'autosave' })
+  expect(args.contextRef.current.submitted).toBe(true)
+  expect(args.setIsValid).toHaveBeenLastCalledWith(false)
+  expect(args.submissionErrorsRef.current).toMatchObject({
+    persistAfterAutosave: true,
+    serverErrors: [error],
+  })
+  await hook.unmount()
+})
+
+test('should ignore a stale invalid descendant when its ancestor is hidden after autosave', async () => {
+  const { args } = setup()
+  const initialState: FormState = {
+    group: { passesCondition: true },
+    'group.title': { value: 'duplicate', valid: false, errorMessage: 'Invalid' },
+    enabled: { value: true },
+  }
+  args.contextRef.current.submitted = true
+  const hook = await renderHook(() =>
+    useFormState({
+      contextRef: args.contextRef,
+      onApplied: vi.fn(),
+      onReset: vi.fn(),
+      props: { initialState, isDocumentForm: true, schemaPath: 'posts' },
+      resetSequenceRef: { current: 0 },
+    }),
+  )
+  hook.result.current.submissionErrorsRef.current = {
+    fields: initialState,
+    isCurrent: () => false,
+    persistAfterAutosave: true,
+    serverErrors: [{ path: 'group.title', message: 'Invalid' }],
+  }
+  hook.result.current.setIsValid(false)
+  hook.result.current.dispatchFields({ type: 'UPDATE', path: 'enabled', value: false })
+  getFormState.mockResolvedValue({
+    state: {
+      group: { passesCondition: false },
+      enabled: { value: false },
+    },
+  })
+  await hook.result.current.refreshFormState({ type: 'refresh' })
+  // The actual metadata merge preserves client data for omitted descendants.
+  expect(args.contextRef.current.fields['group.title'].valid).toBe(false)
+  await expect.poll(() => hook.result.current.isValid).toBe(true)
+  expect(hook.result.current.submissionErrorsRef.current).toBeUndefined()
+  await hook.unmount()
 })

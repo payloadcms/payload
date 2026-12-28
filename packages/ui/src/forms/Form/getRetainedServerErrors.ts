@@ -3,6 +3,19 @@ import type { FormState, ValidationFieldError } from 'payload'
 import { dequal } from 'dequal/lite'
 import { getDataByPath } from 'payload/shared'
 
+const isFieldActive = (fields: FormState, path: string): boolean => {
+  const segments = path.split('.')
+  return segments.every(
+    (_, index) => fields[segments.slice(0, index + 1).join('.')]?.passesCondition !== false,
+  )
+}
+
+/** A conditionally hidden descendant may still be invalid in the merged client state. */
+export const hasActiveValidationErrors = (fields: FormState): boolean =>
+  Object.entries(fields).some(
+    ([path, field]) => field.valid === false && isFieldActive(fields, path),
+  )
+
 /** Retain submit-only errors for the same unchanged field, including rows that have moved. */
 export const getRetainedServerErrors = ({
   currentFields,
@@ -45,16 +58,29 @@ export const getRetainedServerErrors = ({
     const path = currentSegments.join('.')
     const previousField = previousFields[error.path]
     const currentField = currentFields[path]
-    if (!previousField || !currentField || currentField.passesCondition === false) {
+    if (!previousField || !currentField || !isFieldActive(currentFields, path)) {
       return []
     }
 
-    const previousValue = Array.isArray(previousField.rows)
-      ? getDataByPath(previousFields, error.path)
-      : previousField.value
-    const currentValue = Array.isArray(currentField.rows)
-      ? getDataByPath(currentFields, path)
-      : currentField.value
+    // A field may remain in the client state even if an ancestor no longer renders it.
+    // Dynamic block filters can also resolve errors without altering the block's value.
+    for (let index = 1; index <= segments.length; index++) {
+      const previousParent = previousFields[segments.slice(0, index).join('.')]
+      const currentParent = currentFields[currentSegments.slice(0, index).join('.')]
+      if (!dequal(previousParent?.blocksFilterOptions, currentParent?.blocksFilterOptions)) {
+        return []
+      }
+    }
+
+    const getValue = (fields: FormState, fieldPath: string) => {
+      const field = fields[fieldPath]
+      const hasChildren = Object.keys(fields).some((key) => key.startsWith(`${fieldPath}.`))
+      return Array.isArray(field.rows) || hasChildren
+        ? getDataByPath(fields, fieldPath)
+        : field.value
+    }
+    const previousValue = getValue(previousFields, error.path)
+    const currentValue = getValue(currentFields, path)
 
     return dequal(previousValue, currentValue) ? [{ ...error, path }] : []
   })

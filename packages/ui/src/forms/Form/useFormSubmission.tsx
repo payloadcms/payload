@@ -43,7 +43,7 @@ import { requests } from '../../utilities/api.js'
 import { isSameOriginURL, uploadRequest } from '../../utilities/uploadRequest.js'
 import { errorMessages } from './errorMessages.js'
 import { fieldReducer } from './fieldReducer.js'
-import { getRetainedServerErrors } from './getRetainedServerErrors.js'
+import { getRetainedServerErrors, hasActiveValidationErrors } from './getRetainedServerErrors.js'
 import { requestPriority } from './requestPriority.js'
 import { abandonSaveUploadProgress, trackSaveUploadProgress } from './trackSaveUploadProgress.js'
 
@@ -625,6 +625,33 @@ export const useFormSubmission = ({
             submissionErrorsRef.current = undefined
           }
 
+          const reconcileAutosaveErrors = (fields: FormState) => {
+            if (!preserveSubmitted || !isSuccessfulResponse || !requestContext.isCurrent()) {
+              return
+            }
+
+            // A draft save cannot revalidate submit-only errors. Keep errors for unchanged
+            // fields even if an unrelated edit invalidated the original request.
+            const retainedErrors = previousSubmissionErrors
+              ? getRetainedServerErrors({
+                  currentFields: fields,
+                  errors: previousSubmissionErrors.serverErrors ?? [],
+                  previousFields: previousSubmissionErrors.fields,
+                })
+              : []
+
+            if (retainedErrors.length) {
+              applyFieldErrors({ errors: retainedErrors })
+              submissionErrorsRef.current = {
+                fields: contextRef.current.fields,
+                isCurrent: requestContext.isCurrent,
+                persistAfterAutosave: true,
+                serverErrors: retainedErrors,
+              }
+            }
+            setIsValid(!retainedErrors.length && !hasActiveValidationErrors(fields))
+          }
+
           if (requestContext.isCurrent() && (hasFormSubmitAction || !didRefreshFormState)) {
             try {
               // Refresh before applying save errors so the refresh cannot erase them.
@@ -640,40 +667,17 @@ export const useFormSubmission = ({
                     }
                   : { type: 'refresh', isCurrent: requestContext.isCurrent },
               )
+              reconcileAutosaveErrors(refreshedFields ?? contextRef.current.fields)
               if (refreshedFields) {
-                if (preserveSubmitted && isSuccessfulResponse && requestContext.isCurrent()) {
-                  // A draft save cannot revalidate submit-only errors. Keep errors for
-                  // unchanged fields even if an unrelated edit invalidated the old request.
-                  const retainedErrors = previousSubmissionErrors
-                    ? getRetainedServerErrors({
-                        currentFields: refreshedFields,
-                        errors: previousSubmissionErrors.serverErrors ?? [],
-                        previousFields: previousSubmissionErrors.fields,
-                      })
-                    : []
-
-                  if (retainedErrors.length) {
-                    applyFieldErrors({ errors: retainedErrors })
-                    submissionErrorsRef.current = {
-                      fields: contextRef.current.fields,
-                      isCurrent: requestContext.isCurrent,
-                      serverErrors: retainedErrors,
-                    }
-                  }
-                  setIsValid(
-                    !retainedErrors.length &&
-                      Object.values(refreshedFields).every((field) => field.valid !== false),
-                  )
-                }
                 onRefresh()
               }
             } catch (err) {
               if (isSuccessfulResponse) {
                 // Persistence succeeded; a refresh failure must not turn this into a failed save.
                 if (requestContext.isCurrent()) {
-                  if (previousSubmissionErrors) {
-                    submissionErrorsRef.current = previousSubmissionErrors
-                  }
+                  // A failed refresh did not validate the current fields. Restore validity
+                  // and the retained-error snapshot using the state that remains available.
+                  reconcileAutosaveErrors(contextRef.current.fields)
                   toast.error(err instanceof Error ? err.message : t('error:unknown'))
                 }
               } else {
