@@ -27,9 +27,7 @@ vi.mock('../../providers/UploadSessions/index.js', () => ({
   UploadContinuesInBackgroundError: class extends Error {},
   useOptionalUploadSessions: () => undefined,
 }))
-vi.mock('../../providers/UploadSessions/browser.js', () => ({ createProgressToast: vi.fn() }))
 vi.mock('../../elements/Toasts/fieldErrors.js', () => ({ FieldErrorsToast: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() } }))
 
 type Args = Parameters<typeof useFormSubmission>[0]
 
