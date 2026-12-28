@@ -78,8 +78,10 @@ const parseJSONInput = async (input: string): Promise<unknown> => {
   switch (input) {
     case '-': {
       json = ''
+      // Decodes characters that are split between two chunks.
+      process.stdin.setEncoding('utf8')
       for await (const chunk of process.stdin) {
-        json += chunk.toString()
+        json += chunk
       }
       break
     }

@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { PassThrough } from 'node:stream'
 import { Argument, Command, Option } from 'commander'
 import { describe, expect, it } from 'vitest'
 
@@ -37,6 +38,24 @@ describe('getCommandInput', () => {
       })
     } finally {
       await rm(directory, { force: true, recursive: true })
+    }
+  })
+
+  it('keeps characters that are split between two stdin chunks', async () => {
+    const stdin = new PassThrough()
+    const originalStdin = Object.getOwnPropertyDescriptor(process, 'stdin')!
+    Object.defineProperty(process, 'stdin', { configurable: true, value: stdin })
+
+    try {
+      const bytes = Buffer.from(JSON.stringify({ name: 'março' }))
+      const middleOfCharacter = bytes.indexOf('ç') + 1
+
+      stdin.write(bytes.subarray(0, middleOfCharacter))
+      setImmediate(() => stdin.end(bytes.subarray(middleOfCharacter)))
+
+      await expect(parseInput(['--input', '-'])).resolves.toEqual({ name: 'março' })
+    } finally {
+      Object.defineProperty(process, 'stdin', originalStdin)
     }
   })
 
