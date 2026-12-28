@@ -4,6 +4,7 @@ import path from 'path'
 import { buildConfig, PayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
 
+import { AIOverview } from './AIOverview/config'
 import { Categories } from './collections/Categories'
 import { Media, mediaSharpOptions } from './collections/Media'
 import { Pages } from './collections/Pages'
@@ -99,7 +100,7 @@ export default buildConfig({
     Users,
   ],
   cors: [getServerSideURL()].filter(Boolean),
-  globals: [Header, Footer],
+  globals: [Header, Footer, AIOverview],
   plugins,
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
