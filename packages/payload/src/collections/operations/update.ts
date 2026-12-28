@@ -311,6 +311,34 @@ export const updateOperation = async <
       })
 
       docs = query.docs
+
+      // The documents above are the published ones. Publishing means publishing the pending
+      // drafts, as `updateByID` does, so start from the latest version of each document.
+      if (
+        hasDraftsEnabled(collectionConfig) &&
+        bulkUpdateData?._status === 'published' &&
+        docs.length > 0
+      ) {
+        const { docs: latestDocs } = await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
+          collection: collectionConfig.slug,
+          limit: 0,
+          locale: locale!,
+          pagination: false,
+          req,
+          where: appendVersionToQueryKey(
+            appendNonTrashedFilter({
+              enableTrash: collectionConfig.trash,
+              trash,
+              // Access applies to the draft as well. `where` does not: it has already selected the
+              // documents, and the draft may have changed the fields it queries.
+              where: combineQueries({ id: { in: docs.map(({ id }) => id) } }, accessResult!),
+            }),
+          ),
+        })
+        const latestDocsByID = new Map(latestDocs.map((doc) => [doc.id, doc]))
+
+        docs = docs.map((doc) => latestDocsByID.get(doc.id) ?? doc)
+      }
     }
 
     const sharedGeneratedFileData =

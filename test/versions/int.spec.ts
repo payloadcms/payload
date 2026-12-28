@@ -1589,6 +1589,123 @@ describe('Versions', () => {
         expect(findDoc.title).toStrictEqual('updated title')
         expect(findDoc.description).toStrictEqual('updated description')
       })
+
+      it('should publish pending drafts without the draft argument', async () => {
+        const createPublished = (title: string) =>
+          payload.create({
+            collection: draftCollectionSlug,
+            data: { _status: 'published', description: 'published description', title },
+          })
+        const withDraft = await createPublished('bulk publish with draft')
+        const withoutDraft = await createPublished('bulk publish without draft')
+
+        await payload.update({
+          id: withDraft.id,
+          collection: draftCollectionSlug,
+          data: { description: 'pending description' },
+          draft: true,
+        })
+
+        // `where` selects by the published content, which the pending draft has changed
+        const { docs, errors } = await payload.update({
+          collection: draftCollectionSlug,
+          data: { _status: 'published' },
+          where: { description: { equals: 'published description' } },
+        })
+
+        expect(errors).toHaveLength(0)
+        expect(docs).toHaveLength(2)
+
+        for (const [id, description] of [
+          [withDraft.id, 'pending description'],
+          [withoutDraft.id, 'published description'],
+        ] as const) {
+          for (const draft of [false, true]) {
+            const doc = await payload.findByID({
+              id,
+              collection: draftCollectionSlug,
+              draft,
+            })
+
+            expect(doc).toMatchObject({ _status: 'published', description })
+          }
+        }
+      })
+
+      it('should not publish pending drafts the user cannot update', async () => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: {
+            _status: 'published',
+            description: 'published description',
+            title: 'bulk publish restricted draft',
+          },
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { description: 'pending description', restrictedToUpdate: true },
+          draft: true,
+        })
+
+        const { errors } = await payload.update({
+          collection: draftCollectionSlug,
+          data: { _status: 'published' },
+          overrideAccess: false,
+          user,
+          where: { id: { equals: doc.id } },
+        })
+
+        expect(errors).toHaveLength(0)
+
+        const publishedDoc = await payload.findByID({
+          id: doc.id,
+          collection: draftCollectionSlug,
+        })
+
+        expect(publishedDoc).toMatchObject({
+          _status: 'published',
+          description: 'published description',
+        })
+      })
+
+      it('should not publish pending drafts unless asked to', async () => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: {
+            _status: 'published',
+            description: 'published description',
+            title: 'bulk update pending draft',
+          },
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { description: 'pending description' },
+          draft: true,
+        })
+
+        const { errors } = await payload.update({
+          collection: draftCollectionSlug,
+          data: { radio: 'test' },
+          where: { id: { equals: doc.id } },
+        })
+
+        expect(errors).toHaveLength(0)
+
+        const publishedDoc = await payload.findByID({
+          id: doc.id,
+          collection: draftCollectionSlug,
+        })
+
+        expect(publishedDoc).toMatchObject({
+          _status: 'published',
+          description: 'published description',
+          radio: 'test',
+        })
+      })
     })
 
     describe('Delete', () => {
