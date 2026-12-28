@@ -353,7 +353,7 @@ export interface AccessJoinArticle {
   parent?: (string | null) | AccessJoinParent;
   title?: string | null;
   value?: number | null;
-  __joinSort0?: number | null;
+  _joinSort0?: number | null;
   availability?: string | null;
   score?: number | null;
   /**
@@ -472,7 +472,7 @@ export interface AccessJoinNote {
   parent?: (string | null) | AccessJoinParent;
   title?: string | null;
   value?: number | null;
-  __joinSort0?: number | null;
+  _joinSort0?: number | null;
   availability?: string | null;
   score?: number | null;
   /**
@@ -1697,7 +1697,7 @@ export interface AccessJoinArticlesSelect<T extends boolean = true> {
   parent?: T;
   title?: T;
   value?: T;
-  __joinSort0?: T;
+  _joinSort0?: T;
   availability?: T;
   score?: T;
   coordinates?: T;
@@ -1743,7 +1743,7 @@ export interface AccessJoinNotesSelect<T extends boolean = true> {
   parent?: T;
   title?: T;
   value?: T;
-  __joinSort0?: T;
+  _joinSort0?: T;
   availability?: T;
   score?: T;
   coordinates?: T;

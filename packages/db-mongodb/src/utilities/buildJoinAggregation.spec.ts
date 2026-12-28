@@ -66,7 +66,7 @@ describe('buildJoinAggregation multi-key sort', () => {
             { name: 'name', type: 'text' },
             { name: 'featured', type: 'checkbox' },
             { name: 'value', type: 'number' },
-            { name: '__joinSort0', type: 'number' },
+            { name: '_joinSort0', type: 'number' },
             { name: 'station', relationTo: 'stations', type: 'relationship' },
           ],
           slug: 'connections',
@@ -144,8 +144,8 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     // every sort key must be projected so that $sortArray can sort on it
     expect(projectStage.$project).toStrictEqual({
-      __joinSort0: '$featured',
-      __joinSort1: '$name',
+      _joinSort0: '$featured',
+      _joinSort1: '$name',
       relationTo: 1,
       value: '$_id',
     })
@@ -158,7 +158,7 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     expect(
       Object.entries(sortArrayStage.$set['connectionsPolyJoin.docs']!.$sortArray.sortBy),
-    ).toStrictEqual(Object.entries({ __joinSort0: -1, __joinSort1: 1, relationTo: 1, _id: 1 }))
+    ).toStrictEqual(Object.entries({ _joinSort0: -1, _joinSort1: 1, relationTo: 1, _id: 1 }))
   })
 
   it('should keep deterministic polymorphic pagination for a single non-unique key', async () => {
@@ -182,7 +182,7 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     expect(
       Object.entries(sortArrayStage.$set['connectionsPolyJoin.docs']!.$sortArray.sortBy),
-    ).toStrictEqual(Object.entries({ __joinSort0: 1, relationTo: 1, _id: 1 }))
+    ).toStrictEqual(Object.entries({ _joinSort0: 1, relationTo: 1, _id: 1 }))
   })
 
   it('should keep explicitly requested createdAt ordering in polymorphic joins', async () => {
@@ -216,7 +216,7 @@ describe('buildJoinAggregation multi-key sort', () => {
       $project: Record<string, unknown>
     }
     expect(projectStage.$project).toStrictEqual({
-      __joinSort0: '$name',
+      _joinSort0: '$name',
       relationTo: 1,
       value: '$_id',
     })
@@ -228,7 +228,7 @@ describe('buildJoinAggregation multi-key sort', () => {
     ) as { $set: Record<string, { $sortArray: { sortBy: Record<string, 1 | -1> } }> }
     expect(
       Object.entries(sortArrayStage.$set['connectionsPolyByID.docs']!.$sortArray.sortBy),
-    ).toStrictEqual(Object.entries({ __joinSort0: 1, _id: -1, relationTo: -1 }))
+    ).toStrictEqual(Object.entries({ _joinSort0: 1, _id: -1, relationTo: -1 }))
   })
 
   it('should project a sort field whose name matches its temporary key', async () => {
@@ -236,13 +236,13 @@ describe('buildJoinAggregation multi-key sort', () => {
       adapter: getAdapter(),
       collection: 'stations' as CollectionSlug,
       collectionConfig: stationsConfig,
-      joins: { connectionsPolyJoin: { sort: ['-__joinSort0', 'name'] } },
+      joins: { connectionsPolyJoin: { sort: ['-_joinSort0', 'name'] } },
     })
     const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
     expect(lookup.pipeline.find((stage) => '$project' in stage)).toStrictEqual({
       $project: {
-        __joinSort0: '$__joinSort0',
-        __joinSort1: '$name',
+        _joinSort0: '$_joinSort0',
+        _joinSort1: '$name',
         relationTo: 1,
         value: '$_id',
       },
@@ -259,8 +259,8 @@ describe('buildJoinAggregation multi-key sort', () => {
     const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
     expect(lookup.pipeline.find((stage) => '$project' in stage)).toStrictEqual({
       $project: {
-        __joinSort0: '$name',
-        __joinSort1: '$value',
+        _joinSort0: '$name',
+        _joinSort1: '$value',
         relationTo: 1,
         value: '$_id',
       },

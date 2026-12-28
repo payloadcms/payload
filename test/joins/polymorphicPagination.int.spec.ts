@@ -58,7 +58,7 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
     ] as const) {
       const child = await payload.create({
         collection,
-        data: { __joinSort0: value, parent: parentID, title: 'Same title', value },
+        data: { _joinSort0: value, parent: parentID, title: 'Same title', value },
         depth: 0,
         overrideAccess: true,
       })
@@ -80,7 +80,7 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
       id: parentID,
       depth: 0,
       overrideAccess: true,
-      joins: { children: { sort: ['-__joinSort0', 'title'] } },
+      joins: { children: { sort: ['-_joinSort0', 'title'] } },
     })
 
     expect(sortedByAliasName.children?.docs).toEqual([ranked[1], ranked[2], ranked[0]])

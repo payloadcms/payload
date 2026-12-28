@@ -121,7 +121,7 @@ export const buildJoinAggregation = async ({
     const sortEntries = Object.entries(sortSpec).map(([property, direction], index) => ({
       direction,
       property,
-      sortKey: property === '_id' || property === 'relationTo' ? property : `__joinSort${index}`,
+      sortKey: property === '_id' || property === 'relationTo' ? property : `_joinSort${index}`,
     }))
     // Keep temporary sort values separate from the polymorphic reference's value field.
     const projectSort = Object.fromEntries(
