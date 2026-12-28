@@ -69,6 +69,21 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
     delete versionData._id
   }
 
+  // With localizeStatus enabled, _status is a per-locale object. A version that
+  // has any published locale must be kept in history when the document is unpublished.
+  const isPublishedVersion = (latestVersion: JsonObject): boolean => {
+    const status = (latestVersion.version as JsonObject | undefined)?._status
+    if (status === 'published') {
+      return true
+    }
+    return Boolean(
+      status &&
+        typeof status === 'object' &&
+        !Array.isArray(status) &&
+        Object.values(status).includes('published'),
+    )
+  }
+
   try {
     if (unpublish || autosave) {
       result = await updateLatestVersion({
@@ -81,7 +96,7 @@ export async function saveVersion<TData extends JsonObject = JsonObject>({
         shouldUpdate: autosave
           ? (v) => 'autosave' in v && v.autosave === true
           : unpublish
-            ? (v) => v.version?._status !== 'published'
+            ? (v) => !isPublishedVersion(v)
             : undefined,
         versionData,
       })
