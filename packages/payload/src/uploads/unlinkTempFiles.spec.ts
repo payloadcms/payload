@@ -66,4 +66,15 @@ describe('unlinkTempFiles', () => {
 
     expect(unlinkMock).toHaveBeenCalledWith('/tmp/multipart-temp-file')
   })
+
+  it('deletes an explicitly passed temp file after a hook cleared req.file', async () => {
+    await unlinkTempFiles({
+      collectionConfig,
+      config: { upload: { useTempFiles: true } } as unknown as SanitizedConfig,
+      req: {} as PayloadRequest,
+      tempFilePath: '/tmp/payload-operation-temp-file',
+    })
+
+    expect(unlinkMock).toHaveBeenCalledWith('/tmp/payload-operation-temp-file')
+  })
 })
