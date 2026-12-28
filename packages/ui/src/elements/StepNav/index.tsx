@@ -1,14 +1,18 @@
 'use client'
 
 import { getTranslation } from '@payloadcms/translations'
+import { formatAdminURL, stripTrailingSlash } from 'payload/shared'
 import React, { Fragment, useEffect, useRef, useState } from 'react'
 
 import type { StepNavItem } from './types.js'
 
 import { useConfig } from '../../providers/Config/index.js'
+import { useEmbed } from '../../providers/Embed/index.js'
+import { usePathname } from '../../providers/RouterAdapter/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { Button } from '../Button/index.js'
 import { Popup, PopupList } from '../Popup/index.js'
+import { BreadcrumbSwitcher } from './BreadcrumbSwitcher/index.js'
 import { StepNavProvider, useStepNav } from './context.js'
 import './index.css'
 
@@ -21,42 +25,53 @@ const minItemsToCollapse = 4
 const StepNav: React.FC<{
   readonly className?: string
 }> = ({ className }) => {
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
+  const { isEmbedded } = useEmbed()
+  const pathname = stripTrailingSlash(usePathname())
 
   const { stepNav } = useStepNav()
 
   const {
     config: {
+      collections,
+      globals,
       routes: { admin },
     },
   } = useConfig()
-
-  const { t } = useTranslation()
 
   const navRef = useRef<HTMLElement>(null)
   const measurerRef = useRef<HTMLDivElement>(null)
   const [isCollapsed, setIsCollapsed] = useState(false)
 
-  // Check if first item is a dashboard dropdown (React element with no URL)
-  // In that case, it replaces the home element entirely
+  const dashboardHref = formatAdminURL({ adminRoute: admin })
   const firstItem = stepNav[0]
-  const hasDashboardDropdown =
-    firstItem &&
-    !firstItem.url &&
-    typeof firstItem.label !== 'string' &&
-    React.isValidElement(firstItem.label)
-
-  const stepNavItems = hasDashboardDropdown
+  const hasCustomRoot = firstItem && !firstItem.url && React.isValidElement(firstItem.label)
+  const activeEntityHref =
+    !isEmbedded && firstItem && !hasCustomRoot
+      ? (
+          [
+            ['collections', collections],
+            ['globals', globals],
+          ] as const
+        )
+          .flatMap(([segment, entities]) =>
+            entities.map(({ slug }) => ({
+              href: formatAdminURL({ adminRoute: admin, path: `/${segment}/${slug}` }),
+              segment,
+            })),
+          )
+          .find(({ href, segment }) => {
+            const entityPath = stripTrailingSlash(href)
+            return (
+              pathname === entityPath ||
+              (segment === 'globals' && pathname.startsWith(`${entityPath}/`))
+            )
+          })?.href
+      : undefined
+  const stepNavItems = hasCustomRoot
     ? stepNav
-    : [
-        {
-          label: t('general:dashboard'),
-          url: admin,
-        },
-        ...stepNav,
-      ]
-
-  const canCollapse = !hasDashboardDropdown && stepNavItems.length >= minItemsToCollapse
+    : [{ label: t('general:dashboard'), url: dashboardHref }, ...stepNav]
+  const canCollapse = !hasCustomRoot && stepNavItems.length >= minItemsToCollapse
 
   // Collapse only when the expanded breadcrumbs (measured via the hidden
   // measurer) can't fit the available width.
@@ -98,7 +113,7 @@ const StepNav: React.FC<{
       isEffectActive = false
       observer.disconnect()
     }
-  }, [canCollapse, stepNav, i18n, admin, t])
+  }, [canCollapse, stepNav, i18n, activeEntityHref, t])
 
   const renderItem = (
     item: StepNavItem,
@@ -114,6 +129,25 @@ const StepNav: React.FC<{
     ]
       .filter(Boolean)
       .join(' ')
+
+    if (item === firstItem && activeEntityHref && typeof StepLabel === 'string') {
+      return (
+        <span className={`${itemClassName} ${baseClass}__switcher`}>
+          <BreadcrumbSwitcher
+            currentDestinationHref={
+              item.url &&
+              stripTrailingSlash(item.url.split(/[?#]/, 1)[0]) ===
+                stripTrailingSlash(activeEntityHref)
+                ? item.url
+                : undefined
+            }
+            currentHref={activeEntityHref}
+            isCurrentPage={isCurrent}
+            label={StepLabel}
+          />
+        </span>
+      )
+    }
 
     if (item.url) {
       return (
@@ -139,7 +173,8 @@ const StepNav: React.FC<{
   const separator = <span className={`${baseClass}__separator`}>/</span>
 
   const shouldCollapse = canCollapse && isCollapsed
-  const collapsedItems = shouldCollapse ? stepNavItems.slice(1, -1) : []
+  const visibleStartCount = activeEntityHref ? 2 : 1
+  const collapsedItems = shouldCollapse ? stepNavItems.slice(visibleStartCount, -1) : []
   const lastItem = stepNavItems[stepNavItems.length - 1]
 
   return (
@@ -151,8 +186,12 @@ const StepNav: React.FC<{
       >
         {shouldCollapse ? (
           <Fragment>
-            {renderItem(stepNavItems[0], { isFirst: true, isLast: false })}
-            {separator}
+            {stepNavItems.slice(0, visibleStartCount).map((item, index) => (
+              <Fragment key={index}>
+                {renderItem(item, { isFirst: index === 0, isLast: false })}
+                {separator}
+              </Fragment>
+            ))}
             <Popup
               button="…"
               buttonAriaLabel={t('general:moreOptions')}
