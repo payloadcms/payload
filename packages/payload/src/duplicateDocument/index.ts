@@ -86,14 +86,9 @@ export const getDuplicateDocumentData = async ({
     delete duplicatedFromDocWithLocales.id
   }
 
-  if (
-    draftArg &&
-    hasLocalizeStatusEnabled(collectionConfig) &&
-    typeof duplicatedFromDocWithLocales._status === 'object' &&
-    duplicatedFromDocWithLocales._status !== null
-  ) {
+  if (draftArg && payload.config.localization && hasLocalizeStatusEnabled(collectionConfig)) {
     duplicatedFromDocWithLocales._status = Object.fromEntries(
-      Object.keys(duplicatedFromDocWithLocales._status).map((locale) => [locale, 'draft']),
+      payload.config.localization.localeCodes.map((locale) => [locale, 'draft']),
     )
   }
 
