@@ -11,6 +11,111 @@ test.suite(
   'database - d1 bound parameters limit',
   { config: './config.ts', db: (adapter) => adapter === 'd1' },
   () => {
+    const wideRow = {
+      ...Object.fromEntries(Array.from({ length: 92 }, (_, i) => [`field${i}`, `value-${i}`])),
+      active: true,
+      field0: "What's new? 🦊",
+      field1: null,
+      metadata: { nested: ['a', 'b'] },
+      score: 2.5,
+    }
+
+    test('should save a wide row with an array through an upsert', async ({ payload }) => {
+      const { id } = await payload.create({
+        collection: 'wide-row',
+        data: { field1: 'clear me' },
+        overrideAccess: true,
+      })
+      const data = { ...wideRow, items: [{ label: 'item' }] }
+      const updated = await payload.update({
+        id,
+        collection: 'wide-row',
+        data,
+        overrideAccess: true,
+      })
+
+      expect(updated).toMatchObject(data)
+      expect(
+        await payload.findByID({ id, collection: 'wide-row', overrideAccess: true }),
+      ).toMatchObject(data)
+    })
+
+    test('should append many relationships to a wide row without duplicating existing ones', async ({
+      payload,
+    }) => {
+      // Each duplicate check binds the parent, path and related ID.
+      const related = await Promise.all(
+        Array.from({ length: 35 }, () =>
+          payload.create({ collection: 'simple', data: {}, overrideAccess: true }),
+        ),
+      )
+      const ids = related.map(({ id }) => id)
+      const existing = ids.pop()!
+      const { id } = await payload.create({
+        collection: 'wide-row',
+        data: { related: [existing] },
+        overrideAccess: true,
+      })
+
+      await payload.db.updateOne({
+        id,
+        collection: 'wide-row',
+        data: { ...wideRow, related: { $push: [...ids, existing] } },
+      })
+
+      const saved = await payload.findByID({
+        id,
+        collection: 'wide-row',
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(saved).toMatchObject(wideRow)
+      expect(saved.related).toEqual([existing, ...ids])
+    })
+
+    test('should count predicate parameters when updating a wide row', async ({ payload }) => {
+      const { id } = await payload.create({
+        collection: 'wide-row',
+        data: {
+          field0: 'before',
+          field1: 'clear me',
+          field2: 'old',
+          field3: 'more',
+          field4: 'extra',
+          score: 10,
+        },
+        overrideAccess: true,
+      })
+      // Even without an upsert, the SET and WHERE parameters together exceed 100.
+      const where = {
+        id: { equals: id },
+        field0: { equals: 'before' },
+        field1: { equals: 'clear me' },
+        field2: { equals: 'old' },
+        field3: { equals: 'more' },
+        field4: { equals: 'extra' },
+        score: { equals: 10 },
+      }
+      const updated = await payload.db.updateOne({
+        collection: 'wide-row',
+        data: { ...wideRow },
+        where,
+      })
+
+      expect(updated).toMatchObject(wideRow)
+      // A stale predicate must still prevent the whole write.
+      const stale = await payload.db.updateOne({
+        collection: 'wide-row',
+        data: { ...wideRow, field0: 'stale write' },
+        options: { atomic: true },
+        where,
+      })
+      expect(stale).toBeNull()
+      expect(
+        await payload.findByID({ id, collection: 'wide-row', overrideAccess: true }),
+      ).toMatchObject(wideRow)
+    })
+
     test('should query `in` and `not_in` lists longer than the limit', async ({ payload }) => {
       const docs = await Promise.all(
         Array.from({ length: overLimit }, (_, i) =>

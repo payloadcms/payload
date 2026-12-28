@@ -435,18 +435,18 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
             return and(...parts)
           })
 
-          // Get both existing relationships AND max order in a single query
-          let existingRels: Record<string, unknown>[] = []
-          let maxOrder = 0
-
-          if (conditions.length > 0) {
-            // Query for existing relationships
-            existingRels = await (db as any)
+          // D1 allows 100 parameters. Each check binds parent, path, related ID and optionally locale.
+          const batchSize = adapter.limitedBoundParameters ? 25 : conditions.length
+          const existingRels: Record<string, unknown>[] = []
+          for (let offset = 0; offset < conditions.length; offset += batchSize) {
+            const matches = await (db as LibSQLDatabase)
               .select()
               .from(relationshipTable)
-              .where(or(...conditions))
+              .where(or(...conditions.slice(offset, offset + batchSize)))
+            existingRels.push(...matches)
           }
 
+          let maxOrder = 0
           // Get max order for this parent across all paths in a single query
           const parentId = id || insertedRow.id
           const maxOrderResult = await (db as any)
