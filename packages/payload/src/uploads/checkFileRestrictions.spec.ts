@@ -44,6 +44,55 @@ describe('checkFileRestrictions', () => {
     ).resolves.toEqual(expected)
   })
 
+  it('accepts an audio-only WebM whose segment size is unknown', async () => {
+    const fileContent = Buffer.from(await readFixture('tone.webm'))
+    const segment = fileContent.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]))
+    fileContent.set([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], segment + 4)
+
+    await expect(
+      checkFileRestrictions({
+        collection: {
+          slug: 'media',
+          upload: { mimeTypes: ['audio/*'], staticDir: '/tmp' },
+        } as any,
+        file: {
+          data: fileContent,
+          mimetype: 'audio/webm',
+          name: 'tone.webm',
+          size: fileContent.length,
+        },
+        req: createReq(),
+      }),
+    ).resolves.toEqual({ ext: 'webm', mime: 'audio/webm' })
+  })
+
+  it('accepts an audio-only WebM with more clusters than the metadata element limit', async () => {
+    const fileContent = Buffer.from(await readFixture('tone.webm'))
+    const segment = fileContent.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]))
+    fileContent.set([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], segment + 4)
+    const cluster = Buffer.from([0x1f, 0x43, 0xb6, 0x75, 0x81, 0x00])
+    const manyClusters = Buffer.concat([
+      fileContent,
+      ...Array.from({ length: 10_050 }, () => cluster),
+    ])
+
+    await expect(
+      checkFileRestrictions({
+        collection: {
+          slug: 'media',
+          upload: { mimeTypes: ['audio/*'], staticDir: '/tmp' },
+        } as any,
+        file: {
+          data: manyClusters,
+          mimetype: 'audio/webm',
+          name: 'tone.webm',
+          size: manyClusters.length,
+        },
+        req: createReq(),
+      }),
+    ).resolves.toEqual({ ext: 'webm', mime: 'audio/webm' })
+  })
+
   it('accepts an audio-only MP4 read from a temp file', async () => {
     const fileContent = await readFixture('tone.mp4')
     const tempFilePath = path.join(os.tmpdir(), `payload-audio-only-3x-${Date.now()}.mp4`)

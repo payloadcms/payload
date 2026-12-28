@@ -10,6 +10,8 @@ const EBML_ID_SEGMENT = 0x18538067
 const EBML_ID_TRACK_ENTRY = 0xae
 const EBML_ID_TRACK_TYPE = 0x83
 const EBML_ID_TRACKS = 0x1654ae6b
+const EBML_ID_CLUSTER = 0x1f43b675
+const MAX_EBML_SKIPPED_CLUSTERS = 100_000
 
 const readWithHandle = async (
   filePath: string,
@@ -200,7 +202,8 @@ const readVint = async ({
     }
   }
 
-  if (!Number.isSafeInteger(value)) {
+  // An unknown-size marker is all value bits set, which is larger than Number.MAX_SAFE_INTEGER.
+  if (!unknown && !Number.isSafeInteger(value)) {
     return null
   }
 
@@ -217,16 +220,12 @@ const collectWebMTrackTypes = async ({
   end: number
   readAt: ReadAt
   start: number
-  state: { elementCount: number }
+  state: { elementCount: number; skippedClusters: number }
   trackTypes: number[]
 }): Promise<boolean> => {
   let position = start
 
   while (position < end) {
-    if (++state.elementCount > MAX_EBML_ELEMENTS) {
-      return false
-    }
-
     const id = await readVint({ keepMarker: true, position, readAt, size: end })
     if (!id) {
       return false
@@ -246,6 +245,19 @@ const collectWebMTrackTypes = async ({
     const payloadEnd = elementSize.unknown ? end : payloadStart + elementSize.value
 
     if (payloadEnd > end || payloadEnd < payloadStart) {
+      return false
+    }
+
+    // Media clusters are skipped. Counting them would reject a long audio-only WebM.
+    if (id.value === EBML_ID_CLUSTER) {
+      if (++state.skippedClusters > MAX_EBML_SKIPPED_CLUSTERS) {
+        return false
+      }
+      position = payloadEnd
+      continue
+    }
+
+    if (++state.elementCount > MAX_EBML_ELEMENTS) {
       return false
     }
 
@@ -293,7 +305,7 @@ const isAudioOnlyWebM = async (size: number, readAt: ReadAt): Promise<boolean> =
     end: size,
     readAt,
     start: 0,
-    state: { elementCount: 0 },
+    state: { elementCount: 0, skippedClusters: 0 },
     trackTypes,
   })
 

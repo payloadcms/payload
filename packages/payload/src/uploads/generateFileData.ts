@@ -211,9 +211,13 @@ export const generateFileData = async <T>({
     req,
   })
 
+  const detectedAudioContainer =
+    detectedFileType?.mime === 'audio/mp4' || detectedFileType?.mime === 'audio/webm'
   const shouldUseDetectedFileType =
     detectedFileType &&
-    (isProcessableImage(file.mimetype) || isProcessableImage(detectedFileType.mime))
+    (isProcessableImage(file.mimetype) ||
+      isProcessableImage(detectedFileType.mime) ||
+      detectedAudioContainer)
 
   if (shouldUseDetectedFileType && detectedFileType.mime !== file.mimetype) {
     const isRequestFile = file === req.file
