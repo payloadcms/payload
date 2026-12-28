@@ -42,6 +42,79 @@ const runBeforeChange = ({
   })
 
 describe('beforeChange', () => {
+  it('should pass the merged document to validators that read data and siblingData', async () => {
+    const received: { data?: JsonObject; siblingData?: JsonObject } = {}
+    const collection = {
+      fields: [
+        { name: 'title', type: 'text' },
+        {
+          name: 'group',
+          type: 'group',
+          fields: [
+            { name: 'kept', type: 'text' },
+            {
+              name: 'textInGroup',
+              type: 'text',
+              validate: (_value, { data, siblingData }) => {
+                received.data = data
+                received.siblingData = siblingData
+
+                return true
+              },
+            },
+          ],
+        },
+      ],
+      slug: 'posts',
+    } as SanitizedCollectionConfig
+
+    await runBeforeChange({
+      collection,
+      data: { group: { textInGroup: 'New value' } },
+      document: { group: { kept: 'Existing value', textInGroup: 'Old value' }, title: 'Title' },
+      submittedTopLevelFieldNames: new Set(['group']),
+    })
+
+    expect(received.data).toEqual({
+      group: { kept: 'Existing value', textInGroup: 'New value' },
+      title: 'Title',
+    })
+    expect(received.siblingData).toEqual({ kept: 'Existing value', textInGroup: 'New value' })
+  })
+
+  it('should not copy the document for validators that do not read data or siblingData', async () => {
+    let documentReads = 0
+    const collection = {
+      fields: [
+        { name: 'title', type: 'text', validate: validateRequiredText },
+        { name: 'subtitle', type: 'text', validate: validateRequiredText },
+      ],
+      slug: 'posts',
+    } as SanitizedCollectionConfig
+    // Merging the document for a validator reads every property of it, including this one.
+    const document = Object.defineProperty<JsonObject>(
+      { subtitle: 'Subtitle', title: 'Title' },
+      'body',
+      {
+        enumerable: true,
+        get: () => {
+          documentReads++
+
+          return 'Body'
+        },
+      },
+    )
+
+    await runBeforeChange({
+      collection,
+      data: { subtitle: 'New subtitle', title: 'New title' },
+      document,
+      submittedTopLevelFieldNames: new Set(['subtitle', 'title']),
+    })
+
+    expect(documentReads).toBe(0)
+  })
+
   it('should skip editor validation for an omitted rich text field', async () => {
     const incompleteRichText = {
       root: {

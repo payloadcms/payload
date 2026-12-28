@@ -676,6 +676,44 @@ describe('sanitizeFields', () => {
       expect(result).not.toBe(true)
     })
 
+    it('should leave lazy data and siblingData unread in the default validate', () => {
+      const fields: Field[] = [
+        {
+          name: 'normalText',
+          type: 'text',
+        },
+      ]
+
+      const sanitizedField = sanitizeFields({
+        config,
+        collectionConfig,
+        fields,
+        validRelationships: [],
+      })[0] as TextField
+
+      let reads = 0
+      const lazyOptions = {
+        get data() {
+          reads++
+
+          return {}
+        },
+        req: { payload: { config: {} }, t: (v: string) => v },
+        required: true,
+        get siblingData() {
+          reads++
+
+          return {}
+        },
+      }
+
+      // The text validator never reads `data` or `siblingData`; options still override the field config.
+      const result = sanitizedField.validate!(undefined as any, lazyOptions as any)
+
+      expect(result).not.toBe(true)
+      expect(reads).toBe(0)
+    })
+
     it('should default readOnly to true for virtual: true fields', () => {
       const fields: Field[] = [
         {
