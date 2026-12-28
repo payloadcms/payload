@@ -44,6 +44,59 @@ describe('Select', () => {
     await payload.destroy()
   })
 
+  it('should preserve side-table data when selecting whole arrays', async () => {
+    const relation = await payload.create({
+      collection: 'rels',
+      data: { text: 'array side-table relation' },
+      overrideAccess: true,
+    })
+    const values = {
+      related: [relation.id],
+      tags: ['first', 'second'],
+      weights: [1, 2],
+    }
+    const item = {
+      ...values,
+      label: 'row',
+      link: { relationTo: 'rels' as const, value: relation.id },
+    }
+    const block = { ...values, blockType: 'values' as const }
+    const doc = await payload.create({
+      collection: 'array-side-tables',
+      data: {
+        blockItems: [{ content: [block] }],
+        items: [item],
+        title: 'Array selection',
+      },
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    const query = {
+      id: doc.id,
+      collection: 'array-side-tables' as const,
+      depth: 0,
+      overrideAccess: true,
+    }
+
+    // Select the arrays separately so joins requested by one cannot hide a missing join in the other.
+    const directInclude = await payload.findByID({ ...query, select: { items: true } })
+    expect(directInclude.items?.[0]).toMatchObject(item)
+    const directExclude = await payload.findByID({
+      ...query,
+      select: { blockItems: false, title: false },
+    })
+    expect(directExclude.items?.[0]).toMatchObject(item)
+
+    const nestedInclude = await payload.findByID({ ...query, select: { blockItems: true } })
+    expect(nestedInclude.blockItems?.[0]?.content?.[0]).toMatchObject(block)
+    const nestedExclude = await payload.findByID({
+      ...query,
+      select: { items: false, title: false },
+    })
+    expect(nestedExclude.blockItems?.[0]?.content?.[0]).toMatchObject(block)
+  })
+
   describe('Local API - Base', () => {
     let post: Post
     let postId: number | string
