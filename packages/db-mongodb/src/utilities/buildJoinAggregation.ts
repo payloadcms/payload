@@ -126,7 +126,7 @@ export const buildJoinAggregation = async ({
     // Keep temporary sort values separate from the polymorphic reference's value field.
     const projectSort = Object.fromEntries(
       sortEntries
-        .filter(({ property, sortKey }) => property !== sortKey)
+        .filter(({ property }) => property !== '_id' && property !== 'relationTo')
         .map(({ property, sortKey }) => [sortKey, `$${property}`]),
     )
     const projectedSortSpec = Object.fromEntries(

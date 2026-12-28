@@ -66,6 +66,7 @@ describe('buildJoinAggregation multi-key sort', () => {
             { name: 'name', type: 'text' },
             { name: 'featured', type: 'checkbox' },
             { name: 'value', type: 'number' },
+            { name: '__joinSort0', type: 'number' },
             { name: 'station', relationTo: 'stations', type: 'relationship' },
           ],
           slug: 'connections',
@@ -228,6 +229,24 @@ describe('buildJoinAggregation multi-key sort', () => {
     expect(
       Object.entries(sortArrayStage.$set['connectionsPolyByID.docs']!.$sortArray.sortBy),
     ).toStrictEqual(Object.entries({ __joinSort0: 1, _id: -1, relationTo: -1 }))
+  })
+
+  it('should project a sort field whose name matches its temporary key', async () => {
+    const aggregation = await buildJoinAggregation({
+      adapter: getAdapter(),
+      collection: 'stations' as CollectionSlug,
+      collectionConfig: stationsConfig,
+      joins: { connectionsPolyJoin: { sort: ['-__joinSort0', 'name'] } },
+    })
+    const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
+    expect(lookup.pipeline.find((stage) => '$project' in stage)).toStrictEqual({
+      $project: {
+        __joinSort0: '$__joinSort0',
+        __joinSort1: '$name',
+        relationTo: 1,
+        value: '$_id',
+      },
+    })
   })
 
   it('should not overwrite the document reference with a sortable value field or expose sort values', async () => {
