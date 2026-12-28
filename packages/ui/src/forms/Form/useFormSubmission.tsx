@@ -43,6 +43,7 @@ import { requests } from '../../utilities/api.js'
 import { isSameOriginURL, uploadRequest } from '../../utilities/uploadRequest.js'
 import { errorMessages } from './errorMessages.js'
 import { fieldReducer } from './fieldReducer.js'
+import { getRetainedServerErrors } from './getRetainedServerErrors.js'
 import { requestPriority } from './requestPriority.js'
 import { abandonSaveUploadProgress, trackSaveUploadProgress } from './trackSaveUploadProgress.js'
 
@@ -644,25 +645,10 @@ export const useFormSubmission = ({
                   // A draft save cannot revalidate submit-only errors. Keep errors for
                   // unchanged fields even if an unrelated edit invalidated the old request.
                   const retainedErrors = previousSubmissionErrors
-                    ? (previousSubmissionErrors.serverErrors ?? []).filter(({ path }) => {
-                        const previousField = previousSubmissionErrors.fields[path]
-                        const currentField = refreshedFields[path]
-                        if (
-                          !previousField ||
-                          !currentField ||
-                          currentField.passesCondition === false
-                        ) {
-                          return false
-                        }
-
-                        const previousValue = Array.isArray(previousField.rows)
-                          ? getDataByPath(previousSubmissionErrors.fields, path)
-                          : previousField.value
-                        const currentValue = Array.isArray(currentField.rows)
-                          ? getDataByPath(refreshedFields, path)
-                          : currentField.value
-
-                        return dequal(previousValue, currentValue)
+                    ? getRetainedServerErrors({
+                        currentFields: refreshedFields,
+                        errors: previousSubmissionErrors.serverErrors ?? [],
+                        previousFields: previousSubmissionErrors.fields,
                       })
                     : []
 

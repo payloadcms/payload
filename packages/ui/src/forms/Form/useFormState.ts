@@ -34,6 +34,7 @@ import { abortAndIgnore } from '../../utilities/abortAndIgnore.js'
 import { changesFormData } from './changesFormData.js'
 import { useDocumentForm } from './context.js'
 import { fieldReducer } from './fieldReducer.js'
+import { getRetainedServerErrors } from './getRetainedServerErrors.js'
 import { mergeServerFormState } from './mergeServerFormState.js'
 import { requestPriority } from './requestPriority.js'
 import { clearRenderPathsForChangedRows } from './rowHelpers.js'
@@ -569,10 +570,30 @@ export const useFormState = ({
           })
 
           // Refresh validation cannot reproduce submit-time errors such as uniqueness failures.
-          if (submissionErrorsRef.current?.isCurrent()) {
+          const submissionErrors = submissionErrorsRef.current
+          if (isRefresh && submitted && submissionErrors?.serverErrors) {
+            const errors = getRetainedServerErrors({
+              currentFields: contextRef.current.fields,
+              errors: submissionErrors.serverErrors,
+              previousFields: submissionErrors.fields,
+            })
+            if (errors.length) {
+              dispatchFieldsWithoutIncrementingFormSequence({ type: 'ADD_SERVER_ERRORS', errors })
+              submissionErrorsRef.current = {
+                ...submissionErrors,
+                fields: contextRef.current.fields,
+                serverErrors: errors,
+              }
+            } else {
+              submissionErrorsRef.current = undefined
+            }
+            setIsValid(
+              Object.values(contextRef.current.fields).every((field) => field.valid !== false),
+            )
+          } else if (submissionErrors?.isCurrent()) {
             dispatchFieldsWithoutIncrementingFormSequence({
               type: 'ADD_SERVER_ERRORS',
-              errors: Object.entries(submissionErrorsRef.current.fields).flatMap(([path, field]) =>
+              errors: Object.entries(submissionErrors.fields).flatMap(([path, field]) =>
                 field.valid === false
                   ? [
                       {
@@ -593,10 +614,10 @@ export const useFormState = ({
         }
 
         if (isRefresh || isValidation) {
-          current.onApplied(appliedState, submitted)
+          current.onApplied(isRefresh ? contextRef.current.fields : appliedState, submitted)
         }
 
-        return appliedState
+        return isRefresh ? contextRef.current.fields : appliedState
       } finally {
         if (controllerRef.current === controller) {
           controllerRef.current = null

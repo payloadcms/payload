@@ -1,14 +1,23 @@
+import type { FormState } from 'payload'
+
 import { expect, test, vi } from 'vitest'
-import { renderHook } from 'vitest-browser-react'
+import { render, renderHook } from 'vitest-browser-react'
+
+import { Form, useForm } from './index.js'
 
 import { useFormState } from './useFormState.js'
 import { useFormSubmission } from './useFormSubmission.js'
 
-const { getFormState } = vi.hoisted(() => ({ getFormState: vi.fn() }))
-vi.mock('../../providers/Auth/index.js', () => ({ useAuth: () => ({ user: undefined }) }))
+const { getFormState, setUploadProgress } = vi.hoisted(() => ({
+  getFormState: vi.fn(),
+  setUploadProgress: vi.fn(),
+}))
+vi.mock('../../providers/Auth/index.js', () => ({
+  useAuth: () => ({ refreshCookie: vi.fn(), user: undefined }),
+}))
 vi.mock('../../providers/Config/index.js', () => ({ useConfig: () => ({ config: {} }) }))
 vi.mock('../../providers/DocumentInfo/index.js', () => ({
-  useDocumentInfo: () => ({ collectionSlug: 'posts', docConfig: {}, setUploadProgress: vi.fn() }),
+  useDocumentInfo: () => ({ collectionSlug: 'posts', docConfig: {}, setUploadProgress }),
 }))
 vi.mock('../../providers/FormErrorHandler/index.js', () => ({ useFormErrorHandler: () => vi.fn() }))
 vi.mock('../../providers/Locale/index.js', () => ({ useLocale: () => undefined }))
@@ -22,6 +31,9 @@ vi.mock('../../providers/ServerFunctions/index.js', () => ({
 }))
 vi.mock('../../providers/Translation/index.js', () => ({
   useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }),
+}))
+vi.mock('../../providers/UploadHandlers/index.js', () => ({
+  useUploadHandlers: () => ({ getUploadHandler: vi.fn() }),
 }))
 vi.mock('../../providers/UploadSessions/index.js', () => ({
   UploadContinuesInBackgroundError: class extends Error {},
@@ -37,7 +49,7 @@ function setup() {
     async () =>
       new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
   )
-  const refreshFormState = vi.fn(async () => fields)
+  const refreshFormState = vi.fn(async (): Promise<FormState> => fields)
   const contextRef = {
     current: { fields, submitted: false, createFormData: async () => new FormData() },
   } as unknown as Args['contextRef']
@@ -224,3 +236,146 @@ test.each([
     await hook.unmount()
   },
 )
+
+test.each([
+  { name: 'removed row', rows: [{ id: 'b' }], expectedPath: undefined },
+  { name: 'moved row', rows: [{ id: 'b' }, { id: 'a' }], expectedPath: 'items.1.title' },
+])('should retain a server error by row identity: $name', async ({ rows, expectedPath }) => {
+  const { args, refreshFormState } = setup()
+  const rejectedFields: FormState = {
+    items: { rows: [{ id: 'a' }, { id: 'b' }] },
+    'items.0.title': { value: 'duplicate', valid: false },
+    'items.1.title': { value: 'duplicate', valid: true },
+  }
+  const refreshedFields: FormState = { items: { rows } }
+  for (const [index] of rows.entries()) {
+    refreshedFields[`items.${index}.title`] = { value: 'duplicate', valid: true }
+  }
+  args.contextRef.current.fields = refreshedFields
+  args.contextRef.current.submitted = true
+  args.submissionErrorsRef.current = {
+    fields: rejectedFields,
+    isCurrent: () => false,
+    serverErrors: [{ path: 'items.0.title', message: 'Title must be unique' }],
+  }
+  refreshFormState.mockResolvedValueOnce(refreshedFields)
+  const hook = await renderHook(() => useFormSubmission(args))
+  await hook.result.current.submit({ skipValidation: true, submissionType: 'autosave' })
+  if (expectedPath) {
+    expect(args.dispatchFields).toHaveBeenCalledWith({
+      type: 'ADD_SERVER_ERRORS',
+      errors: [{ path: expectedPath, message: 'Title must be unique' }],
+    })
+    expect(args.setIsValid).toHaveBeenLastCalledWith(false)
+  } else {
+    expect(args.dispatchFields).not.toHaveBeenCalled()
+    expect(args.setIsValid).toHaveBeenLastCalledWith(true)
+  }
+  await hook.unmount()
+})
+
+test('should retain a submit-only error on ordinary refreshes until its value changes', async () => {
+  const { args } = setup()
+  const initialState: FormState = {
+    title: { value: 'duplicate', valid: false, errorMessage: 'Title must be unique' },
+    description: { value: 'original', valid: true },
+  }
+  args.contextRef.current.submitted = true
+  const hook = await renderHook(() =>
+    useFormState({
+      contextRef: args.contextRef,
+      onApplied: vi.fn(),
+      onReset: vi.fn(),
+      props: { initialState, isDocumentForm: true, schemaPath: 'posts' },
+      resetSequenceRef: { current: 0 },
+    }),
+  )
+  hook.result.current.submissionErrorsRef.current = {
+    fields: initialState,
+    isCurrent: () => false,
+    serverErrors: [{ path: 'title', message: 'Title must be unique' }],
+  }
+  hook.result.current.dispatchFields({ type: 'UPDATE', path: 'description', value: 'edited' })
+  getFormState.mockResolvedValue({
+    state: {
+      title: { value: 'duplicate', valid: true },
+      description: { value: 'edited', valid: true },
+    },
+  })
+  await hook.result.current.refreshFormState({ type: 'refresh' })
+  expect(args.contextRef.current.fields.title).toMatchObject({
+    valid: false,
+    errorMessage: 'Title must be unique',
+  })
+  await expect.poll(() => hook.result.current.isValid).toBe(false)
+  hook.result.current.dispatchFields({ type: 'UPDATE', path: 'title', value: 'unique' })
+  getFormState.mockResolvedValue({
+    state: {
+      title: { value: 'unique', valid: true, errorMessage: '' },
+      description: { value: 'edited', valid: true },
+    },
+  })
+  await hook.result.current.refreshFormState({ type: 'refresh' })
+  expect(args.contextRef.current.fields.title).toMatchObject({ valid: true })
+  await expect.poll(() => hook.result.current.isValid).toBe(true)
+  expect(hook.result.current.submissionErrorsRef.current).toBeUndefined()
+  await hook.unmount()
+})
+
+test('should retain errors across consecutive autosaves but clear them on initialState replacement', async () => {
+  const initialState: FormState = { title: { value: 'duplicate', valid: true } }
+  getFormState.mockResolvedValue({
+    state: { title: { value: 'duplicate', valid: true, errorMessage: '' } },
+  })
+  const action = vi.fn(
+    async () =>
+      new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+  )
+  action.mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({ errors: [{ field: 'title', message: 'Title must be unique' }] }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } },
+    ),
+  )
+  let form: ReturnType<typeof useForm>
+  const Probe = () => {
+    form = useForm()
+    return null
+  }
+  const component = await render(
+    <Form action={action} disableSuccessStatus initialState={initialState} isDocumentForm>
+      <Probe />
+    </Form>,
+  )
+  await form!.submit()
+  expect(form!.getFields().title).toMatchObject({
+    valid: false,
+    errorMessage: 'Title must be unique',
+  })
+  await expect.poll(() => form!.submitted).toBe(true)
+  for (let i = 0; i < 2; i++) {
+    await form!.submit({ skipValidation: true, submissionType: 'autosave' })
+    await expect
+      .poll(() => form!.getFields().title)
+      .toMatchObject({
+        valid: false,
+        errorMessage: 'Title must be unique',
+      })
+    await expect.poll(() => form!.isValid).toBe(false)
+    expect(form!.submitted).toBe(true)
+  }
+  await component.rerender(
+    <Form
+      action={action}
+      disableSuccessStatus
+      initialState={{ title: { value: 'duplicate', valid: true } }}
+      isDocumentForm
+    >
+      <Probe />
+    </Form>,
+  )
+  await form!.submit({ skipValidation: true, submissionType: 'autosave' })
+  expect(form!.getFields().title).toMatchObject({ valid: true })
+  await expect.poll(() => form!.isValid).toBe(true)
+  await component.unmount()
+})
