@@ -66,22 +66,22 @@ describe('fieldIsHiddenOrDisabled', () => {
     expect(fieldIsHiddenOrDisabled(field)).toBe(true)
   })
 
-  it('returns true when admin.disabled.field is true', () => {
-    const field = {
-      name: 'x',
-      type: 'text',
-      admin: { disabled: { field: true } },
-    } as unknown as Field
-    expect(fieldIsHiddenOrDisabled(field)).toBe(true)
-  })
-
-  it('returns false when only admin.disabled.column is true', () => {
-    const field = {
-      name: 'x',
-      type: 'text',
-      admin: { disabled: { column: true } },
-    } as unknown as Field
-    expect(fieldIsHiddenOrDisabled(field)).toBe(false)
+  it('returns false when admin.disabled names a single area', () => {
+    // Area keys are checked with isFieldDisabled; disabled.field is edit-form only.
+    expect(
+      fieldIsHiddenOrDisabled({
+        name: 'x',
+        type: 'text',
+        admin: { disabled: { field: true } },
+      } as unknown as Field),
+    ).toBe(false)
+    expect(
+      fieldIsHiddenOrDisabled({
+        name: 'x',
+        type: 'text',
+        admin: { disabled: { column: true } },
+      } as unknown as Field),
+    ).toBe(false)
   })
 
   it('returns true when field.hidden is true regardless of disabled', () => {

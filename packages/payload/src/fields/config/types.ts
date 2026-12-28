@@ -2095,11 +2095,9 @@ export function fieldIsHiddenOrDisabled<
   if (!('admin' in field) || !field.admin || !('disabled' in field.admin)) {
     return false
   }
-  const disabled = field.admin.disabled
-  if (disabled === true) {
-    return true
-  }
-  return typeof disabled === 'object' && disabled !== null && disabled.field === true
+  // Object-form `admin.disabled` is per-area (`isFieldDisabled`); only boolean
+  // `true` means omitted from every surface. `disabled.field` is edit-form only.
+  return field.admin.disabled === true
 }
 
 export function fieldAffectsData<

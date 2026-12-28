@@ -9,6 +9,7 @@ import type {
   FormState,
   PayloadRequest,
   SanitizedFieldPermissions,
+  SelectType,
 } from 'payload'
 
 export type RenderFieldArgs = {
@@ -27,6 +28,7 @@ export type RenderFieldArgs = {
   formState: FormState
   id?: number | string
   indexPath: string
+  isBulkEdit?: boolean
   lastRenderedPath: string
   mockRSCs?: boolean
   operation: FieldOperation
@@ -40,6 +42,7 @@ export type RenderFieldArgs = {
   renderAllFields: boolean
   req: PayloadRequest
   schemaPath: string
+  select?: SelectType
   siblingData: Data
   user?: PayloadRequest['user']
 }
