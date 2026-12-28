@@ -28,9 +28,17 @@ runs:
   using: composite
   steps:
     # https://github.com/actions/virtual-environments/issues/1187
+    # GitHub-hosted AWS runners do not always name the primary NIC eth0.
     - name: tune linux network
       shell: bash
-      run: sudo ethtool -K eth0 tx off rx off
+      run: |
+        iface="$(ip -o -4 route show to default | awk '{ print $5; exit }')"
+        if [ -z "$iface" ]; then
+          echo "No default IPv4 interface found; skipping network offload tuning"
+          exit 0
+        fi
+        echo "Disabling RX/TX checksum offload on $iface"
+        sudo ethtool -K "$iface" tx off rx off
 
     - name: Get versions from .tool-versions or use overrides
       shell: bash
