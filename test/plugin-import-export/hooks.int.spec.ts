@@ -2,7 +2,16 @@ import type { Payload } from 'payload'
 
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  assert,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
@@ -216,6 +225,52 @@ describe('@payloadcms/plugin-import-export — hooks', () => {
       expect(hookCalls.exportBefore).toHaveLength(1)
       expect(hookCalls.exportBefore[0]!.format).toBe('csv')
     })
+
+    for (const { expected, skip, written } of [
+      { expected: ['B', 'C'], skip: [1], written: [2, 3] },
+      { expected: ['A', 'C'], skip: [2], written: [1, 3] },
+      { expected: ['A', 'B'], skip: [3], written: [1, 2] },
+      { expected: [], skip: [1, 2, 3], written: [] },
+    ]) {
+      it(`should stream valid JSON when the before hook skips batches ${skip.join(', ')}`, async () => {
+        const posts = await Promise.all(
+          ['A', 'B', 'C'].map((title) =>
+            payload.create({ collection: postsWithHooksSlug, data: { title } }),
+          ),
+        )
+        const ids = posts.map((post) => post.id)
+        createdHookPostIDs.push(...ids)
+
+        const hooks =
+          payload.collections[postsWithHooksSlug].config.custom?.['plugin-import-export']
+            ?.exportHooks
+        assert.isDefined(hooks)
+        const originalBefore = hooks.before
+
+        onTestFinished(() => {
+          hooks.before = originalBefore
+        })
+        hooks.before = ({ batchNumber, data }) => (skip.includes(batchNumber) ? [] : data)
+
+        const response = await restClient.POST('/posts-with-hooks-export/download', {
+          body: JSON.stringify({
+            data: {
+              batchSize: 1,
+              collectionSlug: postsWithHooksSlug,
+              format: 'json',
+              sort: 'title',
+              where: { id: { in: ids } },
+            },
+          }),
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+        expect(response.status).toBe(200)
+        const rows: { title: string }[] = await response.json()
+        expect(rows.map((row) => row.title)).toEqual(expected)
+        expect(hookCalls.exportAfter).toMatchObject(written.map((batchNumber) => ({ batchNumber })))
+      })
+    }
   })
 
   // ─────────────────────────────────────────────
