@@ -1,8 +1,7 @@
-import { status as httpStatus } from 'http-status'
-
 import type { AccessResult } from '../../config/types.js'
 import type { CollectionSlug, FindOptions } from '../../index.js'
 import type { PayloadRequest, PopulateType, SelectType, Where } from '../../types/index.js'
+import type { StoredFileList } from '../../uploads/fileVersioning/types.js'
 import type {
   BulkOperationResult,
   Collection,
@@ -11,6 +10,7 @@ import type {
 } from '../config/types.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
+import { cloneWhere } from '../../database/cloneWhere.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { validateQueryPaths } from '../../database/queryValidation/validateQueryPaths.js'
 import { sanitizeWhereQuery } from '../../database/sanitizeWhereQuery.js'
@@ -18,14 +18,27 @@ import { APIError, Locked } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { deleteUserPreferences } from '../../preferences/deleteUserPreferences.js'
 import { deleteAssociatedFiles } from '../../uploads/deleteAssociatedFiles.js'
+import {
+  collectStoredFiles,
+  collectVersionFiles,
+  scheduleUnreferencedFileCleanup,
+} from '../../uploads/fileVersioning/cleanup.js'
+import {
+  abortFileOperationScope,
+  beginFileOperationScope,
+  completeFileOperationScope,
+} from '../../uploads/fileVersioning/fileOperationManager.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
+import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import {
   checkDocumentLockStatus,
   deleteDocumentLocks,
   getLockedDocumentIds,
 } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
+import { generateDocumentKey } from '../../utilities/generateDocumentKey.js'
 import { hasScheduledPublishEnabled } from '../../utilities/getVersionsConfig.js'
+import { httpStatus } from '../../utilities/httpStatus.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
 import { isErrorPublic } from '../../utilities/isErrorPublic.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
@@ -57,8 +70,18 @@ export const deleteOperation = async <
 ): Promise<BulkOperationResult<TSlug, TSelect>> => {
   let args = incomingArgs
 
+  assertNoValidationWrite(args.req)
+
   if (args.collection.config.disableBulkDelete && !args.overrideAccess) {
     throw new APIError(`Collection ${args.collection.config.slug} has disabled bulk delete`, 403)
+  }
+
+  const hasFileOperationScope =
+    Boolean(args.collection.config.upload) && !args.req.payload.db.bulkOperationsSingleTransaction
+  const markedManagedDeletes = new Set<string>()
+
+  if (hasFileOperationScope) {
+    beginFileOperationScope({ req: args.req })
   }
 
   try {
@@ -93,8 +116,10 @@ export const deleteOperation = async <
       select: incomingSelect,
       showHiddenFields,
       trash = false,
-      where,
+      where: incomingWhere,
     } = args
+
+    const where = cloneWhere(incomingWhere)
 
     if (!where) {
       throw new APIError("Missing 'where' query of documents to delete.", httpStatus.BAD_REQUEST)
@@ -113,13 +138,6 @@ export const deleteOperation = async <
       )
     }
 
-    await validateQueryPaths({
-      collectionConfig,
-      overrideAccess: overrideAccess!,
-      req,
-      where,
-    })
-
     let fullWhere = combineQueries(where, accessResult!)
 
     // Exclude trashed documents when trash: false
@@ -130,6 +148,13 @@ export const deleteOperation = async <
     })
 
     sanitizeWhereQuery({ fields: collectionConfig.flattenedFields, payload, where: fullWhere })
+
+    await validateQueryPaths({
+      collectionConfig,
+      overrideAccess: overrideAccess!,
+      req,
+      where,
+    })
 
     const select = sanitizeSelect({
       fields: collectionConfig.flattenedFields,
@@ -149,12 +174,17 @@ export const deleteOperation = async <
       collection: collectionConfig.slug,
       locale: locale!,
       req,
-      select,
+      // File cleanup needs every stored representation even when the response selects only an ID.
+      select: collectionConfig.upload ? undefined : select,
       where: fullWhere,
     })
 
     const errors: BulkOperationResult<TSlug, TSelect>['errors'] = []
     let didBatchDeleteFail = false
+    const deletedFilesByID = new Map<number | string, StoredFileList>()
+    req.context ??= {}
+    const managedDeletedUploads = (req.context._payloadManagedDeletedUploads ??=
+      new Set()) as Set<string>
 
     type Doc = DataFromCollectionSlug<TSlug>
     type ResultDoc = BulkOperationResult<TSlug, TSelect>['docs'][number]
@@ -178,8 +208,24 @@ export const deleteOperation = async <
             id: doc.id,
             collection: collectionConfig,
             context: req.context,
+            overrideAccess,
+            overrideLock,
             req,
           })
+        }
+      }
+
+      if (collectionConfig.upload) {
+        deletedFilesByID.set(doc.id, [
+          ...(await collectStoredFiles({ collection: collectionConfig, doc, req })),
+          ...(collectionConfig.versions
+            ? await collectVersionFiles({ collection: collectionConfig, parentID: doc.id, req })
+            : []),
+        ])
+        if (deletedFilesByID.get(doc.id)?.length) {
+          const docKey = generateDocumentKey({ id: doc.id, collectionSlug: collectionConfig.slug })
+          managedDeletedUploads.add(docKey)
+          markedManagedDeletes.add(docKey)
         }
       }
 
@@ -196,7 +242,7 @@ export const deleteOperation = async <
     // afterRead - Fields, afterRead - Collection, afterDelete - Collection
     // /////////////////////////////////////
 
-    const runAfterDeleteWork = async (doc: Doc): Promise<ResultDoc> => {
+    const runAfterDeleteWork = async ({ doc }: { doc: Doc }): Promise<ResultDoc> => {
       let result = await afterRead({
         collection: collectionConfig,
         context: req.context,
@@ -254,6 +300,12 @@ export const deleteOperation = async <
      * on its own and therefore cannot share a batched write with the rest of the operation.
      */
     const deleteDocumentIndividually = async (doc: Doc): Promise<null | ResultDoc> => {
+      const hasIndividualFileScope = Boolean(collectionConfig.upload)
+
+      if (hasIndividualFileScope) {
+        beginFileOperationScope({ req })
+      }
+
       try {
         const docShouldCommit = await initTransaction(req)
 
@@ -296,15 +348,30 @@ export const deleteOperation = async <
           },
         })
 
-        const result = await runAfterDeleteWork(doc)
+        if (collectionConfig.upload) {
+          await scheduleUnreferencedFileCleanup({
+            candidates: deletedFilesByID.get(doc.id) ?? [],
+            collection: collectionConfig,
+            req,
+          })
+        }
+
+        const result = await runAfterDeleteWork({ doc })
 
         if (docShouldCommit) {
           await commitTransaction(req)
         }
 
+        if (hasIndividualFileScope) {
+          await completeFileOperationScope({ req })
+        }
+
         return result
       } catch (error) {
         await killTransaction(req)
+        if (hasIndividualFileScope) {
+          await abortFileOperationScope({ req })
+        }
         pushError(doc.id, error)
 
         return null
@@ -430,10 +497,18 @@ export const deleteOperation = async <
         return results
       }
 
+      if (collectionConfig.upload) {
+        await scheduleUnreferencedFileCleanup({
+          candidates: deletable.flatMap(({ doc }) => deletedFilesByID.get(doc.id) ?? []),
+          collection: collectionConfig,
+          req,
+        })
+      }
+
       await Promise.all(
         deletable.map(async (entry) => {
           try {
-            results[entry.index] = await runAfterDeleteWork(entry.doc)
+            results[entry.index] = await runAfterDeleteWork({ doc: entry.doc })
           } catch (error) {
             pushError(entry.doc.id, error)
           }
@@ -490,9 +565,26 @@ export const deleteOperation = async <
       await commitTransaction(req)
     }
 
+    if (hasFileOperationScope) {
+      await completeFileOperationScope({ req })
+    }
+
     return result
   } catch (error: unknown) {
     await killTransaction(args.req)
+    if (hasFileOperationScope) {
+      await abortFileOperationScope({ req: args.req })
+    }
     throw error
+  } finally {
+    const managedDeletedUploads = args.req.context?._payloadManagedDeletedUploads as
+      | Set<string>
+      | undefined
+    for (const docKey of markedManagedDeletes) {
+      managedDeletedUploads?.delete(docKey)
+    }
+    if (managedDeletedUploads?.size === 0) {
+      delete args.req.context._payloadManagedDeletedUploads
+    }
   }
 }

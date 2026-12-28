@@ -40,18 +40,10 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = (props) => {
     viewType,
   } = props
 
-  // Determine which tab should be active on initial load
-  // First try saved preference, then default tab, then first tab
-  const preferredTabSlug =
-    navPreferences.activeTab || tabs.find((tab) => tab.isDefaultActive)?.slug || tabs[0]?.slug
+  // Use the saved tab if it still exists, otherwise the first tab
+  const activeTab = tabs.find((tab) => tab.slug === navPreferences.activeTab) || tabs[0]
 
-  // Verify the preferred tab actually exists, otherwise fall back to default or first tab
-  const activeTab =
-    tabs.find((t) => t.slug === preferredTabSlug) ||
-    tabs.find((tab) => tab.isDefaultActive) ||
-    tabs[0]
-
-  const initialActiveTabID = activeTab?.slug || tabs[0]?.slug
+  const initialActiveTabID = activeTab?.slug
 
   // Build initial tab contents
   // Strategy: Pre-render tabs that are already React elements (can't be lazy-loaded),
@@ -109,7 +101,6 @@ export const SidebarTabs: React.FC<SidebarTabsProps> = (props) => {
         return {
           slug: tab.slug,
           icon: renderComponent(tab.components.Icon),
-          isDefaultActive: tab.isDefaultActive,
           label: labelText,
           lazyLoadable: isLazyLoadable,
         }

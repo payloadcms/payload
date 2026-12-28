@@ -14,8 +14,9 @@ const { email, password } = devUser
 _internal_jobSystemGlobals.shouldAutoRun = false
 _internal_jobSystemGlobals.shouldAutoSchedule = false
 
-test.suite({ config: './config.schedules.ts' })(
+test.suite(
   'Queues - scheduling, without automatic scheduling handling',
+  { config: './config.schedules.ts' },
   () => {
     test.afterAll(async () => {
       // Ensure no new crons are scheduled
@@ -50,6 +51,28 @@ test.suite({ config: './config.schedules.ts' })(
       _internal_jobSystemGlobals.shouldAutoSchedule = true
     })
 
+    test('should preserve job statistics across scheduled queues', async ({ payload }) => {
+      await withoutAutoRun(async () => {
+        await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+        const first = await payload.findGlobal({ slug: 'payload-jobs-stats', overrideAccess: true })
+        expect(first.stats).toHaveProperty(
+          'scheduledRuns.queues.autorunSecond.tasks.EverySecond.lastScheduledRun',
+          expect.any(String),
+        )
+
+        await payload.jobs.handleSchedules({ queue: 'default' })
+        const updated = await payload.findGlobal({
+          slug: 'payload-jobs-stats',
+          overrideAccess: true,
+        })
+        expect(updated).toMatchObject({ stats: first.stats })
+        expect(updated.stats).toHaveProperty(
+          'scheduledRuns.queues.default.tasks.EverySecondMax2.lastScheduledRun',
+          expect.any(String),
+        )
+      })
+    })
+
     test('can auto-schedule through local API and autorun jobs', async ({ payload }) => {
       // Do not call payload.jobs.queue() - the `EverySecond` task should be scheduled here
       await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
@@ -65,6 +88,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(1)
@@ -88,6 +112,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(1)
@@ -111,6 +136,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(0)
@@ -138,6 +164,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(1)
@@ -164,6 +191,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(1)
@@ -190,6 +218,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(0)
@@ -213,6 +242,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(1)
@@ -230,6 +260,7 @@ test.suite({ config: './config.schedules.ts' })(
             input: {
               message: 'This task runs every second',
             },
+            overrideAccess: true,
           })
         }
         for (let i = 0; i < 3; i++) {
@@ -246,6 +277,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(3)
@@ -263,6 +295,7 @@ test.suite({ config: './config.schedules.ts' })(
             input: {
               message: 'This task runs every second - max 2 per second',
             },
+            overrideAccess: true,
           })
         }
         for (let i = 0; i < 3; i++) {
@@ -275,11 +308,13 @@ test.suite({ config: './config.schedules.ts' })(
       await payload.jobs.run({
         limit: 100,
         silent: true,
+        overrideAccess: true,
       })
 
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(2) // Would be 4 by default, if only scheduled jobs were respected in handleSchedules condition
@@ -300,11 +335,13 @@ test.suite({ config: './config.schedules.ts' })(
       // default queue is not scheduled to autorun
       await payload.jobs.run({
         silent: true,
+        overrideAccess: true,
       })
 
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(2)
@@ -332,6 +369,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(3)
@@ -355,6 +393,7 @@ test.suite({ config: './config.schedules.ts' })(
         // default queue is not scheduled to autorun => run manually
         await payload.jobs.run({
           silent: true,
+          overrideAccess: true,
         })
       }
 
@@ -366,6 +405,7 @@ test.suite({ config: './config.schedules.ts' })(
             equals: 'This task runs every second - max 2 per second',
           },
         },
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(6)
@@ -381,6 +421,7 @@ test.suite({ config: './config.schedules.ts' })(
       const allSimples = await payload.find({
         collection: 'simple',
         limit: 100,
+        overrideAccess: true,
       })
 
       expect(allSimples.totalDocs).toBe(0)

@@ -281,15 +281,16 @@ export interface Collection1 {
 }
 ```
 
-<Banner type="warning">
-  **Naming Collisions**
+### Naming collisions
 
-Since these types are hoisted to the top level, you need to be aware that naming collisions can
-occur. For example, if you have a collection with the name of `Meta` and you also create a
-interface with the name `Meta` they will collide. It is recommended to scope your interfaces by
-appending the field type to the end, i.e. `MetaGroup` or similar.
+These types are hoisted to the top level, so their names have to be unique. Reusing an `interfaceName` is fine when every field that uses it has the same shape, for example a group returned by a shared function. They all share one interface. Fields that only differ in `admin.description` count as the same shape, and the interface keeps the first one's comments.
 
-</Banner>
+Type generation throws when an `interfaceName` can't be used as written:
+
+- Two fields or blocks use the same `interfaceName` with different fields. One of them would otherwise get the wrong type.
+- The `interfaceName` matches the interface of a collection or global, for example a `meta` collection (`Meta`) and a group with `interfaceName: 'Meta'`. One of them would otherwise be renamed to `Meta1`.
+
+To fix it, give each one a unique name. Scoping the name by the field type helps, for example `MetaGroup`.
 
 ### Block interface name collisions
 
@@ -306,7 +307,7 @@ export interface Hero_9C7E4012 {
 
 The suffix is derived from the block's fields, so the **same schema always produces the same name** across regenerations — it only changes when the block's fields change. If you import a hashed interface and later change that block, you'll get a type error that points you at the change instead of silently receiving the wrong shape.
 
-To choose the name yourself and avoid the hash, set an explicit [`interfaceName`](/docs/fields/blocks) on the block — explicit names are always used verbatim. This is the recommended fix when two blocks intentionally share a slug, or when you want a stable, human-readable name to import.
+To choose the name yourself and avoid the hash, set an explicit [`interfaceName`](/docs/fields/blocks) on the block. A [collision](#naming-collisions) with a different block throws instead of getting a hash. This is the recommended fix when two blocks intentionally share a slug, or when you want a stable, human-readable name to import. The one exception is the same block generating a different shape in another place, like inside a rich text editor, which still gets a hash.
 
 ## Using your types
 

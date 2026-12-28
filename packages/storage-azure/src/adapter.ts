@@ -2,14 +2,17 @@ import type { ContainerClient } from '@azure/storage-blob'
 import type {
   Adapter,
   ClientUploadsConfig,
+  DeleteFile,
   GeneratedAdapter,
 } from '@payloadcms/plugin-cloud-storage/types'
 
+import { copyAzureFile } from './copyFile.js'
 import { deleteFile } from './deleteFile.js'
 import { generateUploadInstructions } from './generateUploadInstructions.js'
 import { generateURL } from './generateURL.js'
 import { getFile } from './getFile.js'
 import { isClientUploadAllowed } from './isClientUploadAllowed.js'
+import { createSegmentedUpload } from './segmentedUpload.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateAzureAdapterArgs {
@@ -31,8 +34,17 @@ export function createAzureAdapter({
   getStorageClient,
   useCompositePrefixes = false,
 }: CreateAzureAdapterArgs): Adapter {
+  const clientUploadsAccess = typeof clientUploads === 'object' ? clientUploads.access : undefined
+
+  const deleteStoredFile: DeleteFile = ({ storageFilePath }) =>
+    deleteFile({ client: getStorageClient(), storageFilePath })
+
   return ({ collection, prefix = '' }): GeneratedAdapter => ({
     name: 'azure',
+    supportsTempFiles: true,
+
+    copyFile: ({ from, req, to }) => copyAzureFile({ client: getStorageClient(), from, req, to }),
+    deleteFile: deleteStoredFile,
 
     generateURL: ({ filename, prefix: urlPrefix = '' }) =>
       generateURL({
@@ -50,21 +62,24 @@ export function createAzureAdapter({
       },
       enabled: Boolean(clientUploads) && isClientUploadAllowed(collection),
       generate: generateUploadInstructions({
-        access: typeof clientUploads === 'object' ? clientUploads.access : undefined,
+        access: clientUploadsAccess,
         collectionPrefix: prefix,
         containerName,
         getStorageClient,
         useCompositePrefixes,
       }),
       requiresUploadReceipt: true,
+      segmented: createSegmentedUpload({
+        access: clientUploadsAccess,
+        collectionPrefix: prefix,
+        containerName,
+        getStorageClient,
+        useCompositePrefixes,
+      }),
       useInAdmin: true,
     },
 
-    handleDelete: ({ storageFilePath }) =>
-      deleteFile({
-        client: getStorageClient(),
-        storageFilePath,
-      }),
+    handleDelete: deleteStoredFile,
 
     handleUpload: async ({ data, file, storageFilePath }) => {
       await uploadFile({
@@ -78,7 +93,10 @@ export function createAzureAdapter({
       return data
     },
 
-    staticHandler: (req, { doc, headers, params: { filename, uploadReference } }) =>
+    staticHandler: (
+      req,
+      { doc, headers, params: { filename, isOriginal, operation, uploadReference } },
+    ) =>
       getFile({
         client: getStorageClient(),
         collection,
@@ -86,6 +104,8 @@ export function createAzureAdapter({
         doc,
         filename,
         incomingHeaders: headers,
+        isOriginal,
+        operation,
         req,
         uploadReference,
         useCompositePrefixes,

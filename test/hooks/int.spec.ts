@@ -1,6 +1,14 @@
-import { AuthenticationError } from 'payload'
+import type {
+  CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
+  GlobalBeforeChangeHook,
+} from 'payload'
+
+import { sentryPlugin } from '@payloadcms/plugin-sentry'
+import * as Sentry from '@sentry/nextjs'
+import { AuthenticationError, buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser, regularUser } from '../credentials.js'
@@ -22,12 +30,156 @@ import {
 import { relationsSlug } from './collections/Relations/index.js'
 import { transformSlug } from './collections/Transform/index.js'
 import { hooksUsersSlug } from './collections/Users/index.js'
-import { HooksConfig } from './config.js'
+import { afterInitPayloads, HooksConfig } from './config.js'
 import { dataHooksGlobalSlug } from './globals/Data/index.js'
 import { afterReadSlug, beforeValidateSlug, overrideAccessSlug } from './shared.js'
 
-test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
-  test.options({ db: 'mongo' }).describe('transform actions', () => {
+test.suite('Hooks', { config: './config.ts', resetBetweenTests: false }, () => {
+  for (const overrideLock of [false, true, undefined]) {
+    test(`should expose overrideLock ${overrideLock} to collection update and delete hooks`, async ({
+      payload,
+    }) => {
+      const hooks = payload.collections[overrideAccessSlug].config.hooks
+      const beforeChange = hooks.beforeChange
+      const beforeDelete = hooks.beforeDelete
+      const changeHook = vi.fn<CollectionBeforeChangeHook>(({ data }) => data)
+      const deleteHook = vi.fn<CollectionBeforeDeleteHook>()
+      const createdIDs: (number | string)[] = []
+      hooks.beforeChange = [...beforeChange, changeHook]
+      hooks.beforeDelete = [...beforeDelete, deleteHook]
+      try {
+        const doc = await payload.create({
+          collection: overrideAccessSlug,
+          data: { title: 'Hook lock policy' },
+        })
+        createdIDs.push(doc.id)
+        expect(changeHook.mock.lastCall?.[0].overrideLock).toBeUndefined()
+        await payload.update({
+          id: doc.id,
+          collection: overrideAccessSlug,
+          data: { title: 'Updated by ID' },
+          overrideLock,
+        })
+        expect(changeHook.mock.lastCall?.[0].overrideLock).toBe(overrideLock)
+        await payload.update({
+          collection: overrideAccessSlug,
+          data: { title: 'Updated in bulk' },
+          overrideLock,
+          where: { id: { equals: doc.id } },
+        })
+        expect(changeHook.mock.lastCall?.[0].overrideLock).toBe(overrideLock)
+        await payload.delete({ id: doc.id, collection: overrideAccessSlug, overrideLock })
+        expect(deleteHook.mock.lastCall?.[0].overrideLock).toBe(overrideLock)
+        const bulkDoc = await payload.create({
+          collection: overrideAccessSlug,
+          data: { title: 'Deleted in bulk' },
+        })
+        createdIDs.push(bulkDoc.id)
+        await payload.delete({
+          collection: overrideAccessSlug,
+          overrideLock,
+          where: { id: { equals: bulkDoc.id } },
+        })
+        expect(deleteHook.mock.lastCall?.[0].overrideLock).toBe(overrideLock)
+      } finally {
+        hooks.beforeChange = beforeChange
+        hooks.beforeDelete = beforeDelete
+        await payload.delete({
+          collection: overrideAccessSlug,
+          where: { id: { in: createdIDs } },
+        })
+      }
+    })
+    test(`should expose overrideLock ${overrideLock} to global update hooks`, async ({
+      payload,
+    }) => {
+      const global = payload.config.globals.find(({ slug }) => slug === dataHooksGlobalSlug)!
+      const beforeChange = global.hooks.beforeChange
+      const changeHook = vi.fn<GlobalBeforeChangeHook>(({ data }) => data)
+      global.hooks.beforeChange = [...beforeChange, changeHook]
+      try {
+        await payload.updateGlobal({ slug: dataHooksGlobalSlug, data: {}, overrideLock })
+        expect(changeHook.mock.lastCall?.[0].overrideLock).toBe(overrideLock)
+      } finally {
+        global.hooks.beforeChange = beforeChange
+      }
+    })
+  }
+
+  for (const overrideAccess of [false, true]) {
+    test(`should expose overrideAccess ${overrideAccess} to collection write hooks`, async ({
+      payload,
+    }) => {
+      const hooks = payload.collections[overrideAccessSlug].config.hooks
+      const beforeChange = hooks.beforeChange
+      const beforeDelete = hooks.beforeDelete
+      const changeHook = vi.fn<CollectionBeforeChangeHook>(({ data }) => data)
+      const deleteHook = vi.fn<CollectionBeforeDeleteHook>()
+      const createdIDs: (number | string)[] = []
+      hooks.beforeChange = [...beforeChange, changeHook]
+      hooks.beforeDelete = [...beforeDelete, deleteHook]
+
+      try {
+        const doc = await payload.create({
+          collection: overrideAccessSlug,
+          data: { title: 'Hook access flag' },
+          overrideAccess,
+        })
+        createdIDs.push(doc.id)
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.update({
+          id: doc.id,
+          collection: overrideAccessSlug,
+          data: { title: 'Updated by ID' },
+          overrideAccess,
+        })
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.update({
+          collection: overrideAccessSlug,
+          data: { title: 'Updated in bulk' },
+          overrideAccess,
+          where: { id: { equals: doc.id } },
+        })
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        const validation = await payload.validate({
+          collection: overrideAccessSlug,
+          data: { title: 'Validation candidate' },
+          overrideAccess,
+        })
+        expect(validation.valid).toBe(true)
+        expect(changeHook.mock.lastCall?.[0].operation).toBe('validate')
+        expect(changeHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        await payload.delete({ id: doc.id, collection: overrideAccessSlug, overrideAccess })
+        expect(deleteHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+
+        const bulkDoc = await payload.create({
+          collection: overrideAccessSlug,
+          data: { title: 'Deleted in bulk' },
+          overrideAccess,
+        })
+        createdIDs.push(bulkDoc.id)
+        await payload.delete({
+          collection: overrideAccessSlug,
+          overrideAccess,
+          where: { id: { equals: bulkDoc.id } },
+        })
+        expect(deleteHook.mock.lastCall?.[0].overrideAccess).toBe(overrideAccess)
+      } finally {
+        hooks.beforeChange = beforeChange
+        hooks.beforeDelete = beforeDelete
+        await payload.delete({
+          collection: overrideAccessSlug,
+          where: { id: { in: createdIDs } },
+        })
+      }
+    })
+  }
+
+  test.options.describe('transform actions', { db: 'mongo' }, () => {
     test('should create and not throw an error', async ({ payload }) => {
       // the collection has hooks that will cause an error if transform actions is not handled properly
       const doc = await payload.create({
@@ -36,6 +188,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           localizedTransform: [2, 8],
           transform: [2, 8],
         },
+        overrideAccess: true,
       })
 
       expect(doc.transform).toBeDefined()
@@ -60,6 +213,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       doc = await payload.create({
         collection: hooksSlug,
         data,
+        overrideAccess: true,
       })
     })
 
@@ -81,6 +235,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         id: doc.id,
         collection: hooksSlug,
         data,
+        overrideAccess: true,
       })
 
       expect(doc.collectionAfterChange).toBeTruthy()
@@ -99,6 +254,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       doc = await payload.findByID({
         id: doc.id,
         collection: hooksSlug,
+        overrideAccess: true,
       })
 
       expect(doc.collectionAfterRead).toBeTruthy()
@@ -117,6 +273,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           },
           text: 'ok',
         },
+        overrideAccess: true,
       })
 
       expect(document.group.subGroup.afterRead).toEqual(generatedAfterReadText)
@@ -129,6 +286,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         data: {
           title: 'Hello',
         },
+        overrideAccess: true,
       })
 
       const document = await payload.create({
@@ -146,11 +304,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           },
           text: 'ok',
         },
+        overrideAccess: true,
       })
 
       const retrievedDoc = await payload.findByID({
         id: document.id,
         collection: nestedAfterReadHooksSlug,
+        overrideAccess: true,
       })
 
       expect(retrievedDoc.group.array[0].shouldPopulate.title).toEqual(relation.title)
@@ -165,11 +325,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         data: {
           text: 'ok',
         },
+        overrideAccess: true,
       })
 
       const retrievedDoc = await payload.findByID({
         id: document.id,
         collection: chainingHooksSlug,
+        overrideAccess: true,
       })
 
       expect(retrievedDoc.text).toEqual('ok!!')
@@ -181,10 +343,12 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         data: {
           text: 'ok',
         },
+        overrideAccess: true,
       })
 
       const { docs: retrievedDocs } = await payload.find({
         collection: chainingHooksSlug,
+        overrideAccess: true,
       })
 
       expect(retrievedDocs[0].text).toEqual('ok!!')
@@ -197,12 +361,14 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           data: {
             title: 'Title',
           },
+          overrideAccess: true,
         }),
         await payload.create({
           collection: afterOperationSlug,
           data: {
             title: 'Title',
           },
+          overrideAccess: true,
         }),
       ])
 
@@ -211,6 +377,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
 
       const findResult = await payload.find({
         collection: afterOperationSlug,
+        overrideAccess: true,
       })
 
       expect(findResult.docs).toHaveLength(2)
@@ -224,6 +391,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           data: {
             title: 'Title',
           },
+          overrideAccess: true,
         }),
         await payload.update({
           id: doc2.id,
@@ -231,6 +399,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           data: {
             title: 'Title',
           },
+          overrideAccess: true,
         }),
       ])
 
@@ -239,6 +408,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
 
       const findResult2 = await payload.find({
         collection: afterOperationSlug,
+        overrideAccess: true,
       })
 
       expect(findResult2.docs).toHaveLength(2)
@@ -252,11 +422,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         data: {
           value: 'wrongvalue',
         },
+        overrideAccess: true,
       })
 
       const retrievedDoc = await payload.findByID({
         id: document.id,
         collection: contextHooksSlug,
+        overrideAccess: true,
       })
 
       expect(retrievedDoc.value).toEqual('secret')
@@ -271,11 +443,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         data: {
           value: 'wrongvalue',
         },
+        overrideAccess: true,
       })
 
       const retrievedDoc = await payload.findByID({
         id: document.id,
         collection: contextHooksSlug,
+        overrideAccess: true,
       })
 
       expect(retrievedDoc.value).toEqual('data from Local API')
@@ -284,6 +458,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
     test('should pass context from Local API to global hooks', async ({ payload }) => {
       const globalDocument = await payload.findGlobal({
         slug: dataHooksGlobalSlug,
+        overrideAccess: true,
       })
 
       expect(globalDocument.field_globalAndField).not.toEqual('data from Local API context')
@@ -293,6 +468,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         context: {
           field_beforeChange_GlobalAndField_override: 'data from Local API context',
         },
+        overrideAccess: true,
       })
       expect(globalDocumentWithContext.field_globalAndField).toEqual('data from Local API context')
     })
@@ -313,6 +489,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const retrievedDoc = await payload.findByID({
         collection: contextHooksSlug,
         id: doc.id,
+        overrideAccess: true,
       })
 
       expect(retrievedDoc.value).toEqual('data from REST API')
@@ -332,6 +509,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
             ],
           },
         },
+        overrideAccess: true,
       })
 
       const updatedDoc = await payload.update({
@@ -347,6 +525,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
             ],
           },
         },
+        overrideAccess: true,
       })
 
       expect(updatedDoc).toBeDefined()
@@ -360,6 +539,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         data: {
           title: 'Relation for nested afterChange',
         },
+        overrideAccess: true,
       })
 
       // this collection will throw an error if previousValue is not defined in nested afterChange hook
@@ -446,6 +626,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
             },
           },
         },
+        overrideAccess: true,
       })
 
       await expect(
@@ -455,6 +636,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           data: {
             text: 'updated',
           },
+          overrideAccess: true,
         }),
       ).resolves.not.toThrow()
     })
@@ -474,6 +656,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           password: devUser.password,
           roles: ['admin'],
         },
+        overrideAccess: true,
       })
 
       const { token } = await payload.login({
@@ -482,6 +665,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           email: hookUser.email,
           password: devUser.password,
         },
+        overrideAccess: true,
       })
 
       hookUserToken = token
@@ -494,11 +678,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           email: devUser.email,
           password: devUser.password,
         },
+        overrideAccess: true,
       })
 
       const result = await payload.findByID({
         id: user.id,
         collection: hooksUsersSlug,
+        overrideAccess: true,
       })
 
       expect(user).toBeDefined()
@@ -506,7 +692,10 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       expect(result.afterLoginHook).toStrictEqual(true)
     })
 
-    test('should call afterLogin hook on password reset', async ({ payload }) => {
+    test('should call afterLogin and pass the main save mode on password reset', async ({
+      payload,
+    }) => {
+      const draftCalls: (boolean | undefined)[] = []
       const resetUser = await payload.create({
         collection: hooksUsersSlug,
         data: {
@@ -515,6 +704,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           roles: ['admin'],
           afterLoginHook: false,
         },
+        overrideAccess: true,
       })
 
       expect(resetUser.afterLoginHook).toStrictEqual(false)
@@ -525,10 +715,12 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
           email: resetUser.email,
         },
         disableEmail: true,
+        overrideAccess: true,
       })
 
       const { user } = await payload.resetPassword({
         collection: hooksUsersSlug,
+        context: { resetPasswordDraftCalls: draftCalls },
         overrideAccess: true,
         data: {
           password: 'newPassword123',
@@ -538,10 +730,12 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
 
       expect(user).toBeDefined()
       expect(user.afterLoginHook).toStrictEqual(true)
+      expect(draftCalls).toEqual([false, false])
 
       const result = await payload.findByID({
         id: user.id,
         collection: hooksUsersSlug,
+        overrideAccess: true,
       })
 
       expect(result.afterLoginHook).toStrictEqual(true)
@@ -552,6 +746,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         payload.login({
           collection: hooksUsersSlug,
           data: { email: regularUser.email, password: regularUser.password },
+          overrideAccess: true,
         }),
       ).rejects.toThrow(AuthenticationError)
     })
@@ -592,6 +787,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: dataHooksSlug,
         data: {},
+        overrideAccess: true,
       })
 
       expect(JSON.parse(doc.collection_beforeOperation_collection)).toStrictEqual(
@@ -618,6 +814,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const foundDoc = await payload.findByID({
         id: doc.id,
         collection: dataHooksSlug,
+        overrideAccess: true,
       })
 
       expect(JSON.parse(foundDoc.collection_beforeRead_collection)).toStrictEqual(
@@ -638,6 +835,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: dataHooksSlug,
         data: {},
+        overrideAccess: true,
       })
 
       const collectionAndField = JSON.stringify(sanitizedHooksCollection) + JSON.stringify(field)
@@ -654,6 +852,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.updateGlobal({
         slug: dataHooksGlobalSlug,
         data: {},
+        overrideAccess: true,
       })
 
       expect(JSON.parse(doc.global_beforeChange_global)).toStrictEqual(sanitizedHooksGlobal)
@@ -663,6 +862,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       // beforeRead is only run for findOne operations
       const foundDoc = await payload.findGlobal({
         slug: dataHooksGlobalSlug,
+        overrideAccess: true,
       })
 
       expect(JSON.parse(foundDoc.global_beforeRead_global)).toStrictEqual(sanitizedHooksGlobal)
@@ -685,6 +885,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.updateGlobal({
         slug: dataHooksGlobalSlug,
         data: {},
+        overrideAccess: true,
       })
 
       const globalAndFieldString = globalString + fieldString
@@ -702,6 +903,38 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
     })
   })
 
+  test.describe('config level after init hook', () => {
+    test('should run with the initialized Payload instance', ({ payload }) => {
+      expect(afterInitPayloads).toContain(payload)
+    })
+  })
+
+  test.describe('config level hooks with Sentry', () => {
+    test.for(['afterInit', 'afterHotReload'] as const)(
+      'should preserve %s hooks registered by an earlier plugin',
+      async (hookName, { payload }) => {
+        const hook = () => undefined
+
+        const config = await buildConfig({
+          db: payload.config.db,
+          plugins: [
+            (config) => ({
+              ...config,
+              hooks: {
+                ...config.hooks,
+                [hookName]: [hook],
+              },
+            }),
+            sentryPlugin({ Sentry }),
+          ],
+          secret: payload.config.secret,
+        })
+
+        expect(config.hooks[hookName]).toEqual([hook])
+      },
+    )
+  })
+
   test.describe('beforeValidate', () => {
     test('should have correct arguments', async ({ payload }) => {
       const doc = await payload.create({
@@ -709,6 +942,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         data: {
           selection: 'b',
         },
+        overrideAccess: true,
       })
 
       const updateResult = await payload.update({
@@ -720,6 +954,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         context: {
           beforeValidateTest: true,
         },
+        overrideAccess: true,
       })
 
       expect(updateResult).toBeDefined()
@@ -735,6 +970,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('create')
@@ -744,12 +980,14 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       await payload.update({
         id: doc.id,
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('update')
@@ -759,12 +997,14 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       await payload.update({
         id: doc.id,
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('update')
@@ -774,11 +1014,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       await payload.findByID({
         id: doc.id,
         collection: beforeOperationSlug,
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('read')
@@ -788,12 +1030,14 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       clearLastOperation()
 
       await payload.find({
         collection: beforeOperationSlug,
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('read')
@@ -805,19 +1049,23 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       await payload.create({
         collection: beforeOperationSlug,
         data: { category: 'test1' },
+        overrideAccess: true,
       })
       await payload.create({
         collection: beforeOperationSlug,
         data: { category: 'test2' },
+        overrideAccess: true,
       })
       await payload.create({
         collection: beforeOperationSlug,
         data: { category: 'test1' },
+        overrideAccess: true,
       })
 
       await payload.findDistinct({
         collection: beforeOperationSlug,
         field: 'category',
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('readDistinct')
@@ -827,11 +1075,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       await payload.delete({
         id: doc.id,
         collection: beforeOperationSlug,
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('delete')
@@ -841,11 +1091,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       await payload.delete({
         id: doc.id,
         collection: beforeOperationSlug,
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('delete')
@@ -855,10 +1107,12 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       await payload.count({
         collection: beforeOperationSlug,
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('count')
@@ -868,6 +1122,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       await payload.countVersions({
@@ -877,6 +1132,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
             equals: doc.id,
           },
         },
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('countVersions')
@@ -886,6 +1142,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: {},
+        overrideAccess: true,
       })
 
       await payload.findVersions({
@@ -895,6 +1152,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
             equals: doc.id,
           },
         },
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('read')
@@ -904,6 +1162,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: { category: 'v1' },
+        overrideAccess: true,
       })
 
       // Update to create a version
@@ -911,6 +1170,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         id: doc.id,
         collection: beforeOperationSlug,
         data: { category: 'v2' },
+        overrideAccess: true,
       })
 
       const versions = await payload.findVersions({
@@ -920,6 +1180,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
             equals: doc.id,
           },
         },
+        overrideAccess: true,
       })
 
       expect(versions.docs.length).toBeGreaterThan(0)
@@ -927,6 +1188,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       await payload.findVersionByID({
         collection: beforeOperationSlug,
         id: versions.docs[0]!.id,
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('read')
@@ -936,6 +1198,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const doc = await payload.create({
         collection: beforeOperationSlug,
         data: { category: 'v1' },
+        overrideAccess: true,
       })
 
       // Update to create a version
@@ -943,6 +1206,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         id: doc.id,
         collection: beforeOperationSlug,
         data: { category: 'v2' },
+        overrideAccess: true,
       })
 
       const versions = await payload.findVersions({
@@ -952,6 +1216,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
             equals: doc.id,
           },
         },
+        overrideAccess: true,
       })
 
       expect(versions.docs.length).toBeGreaterThan(0)
@@ -959,6 +1224,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       await payload.restoreVersion({
         collection: beforeOperationSlug,
         id: versions.docs[0]!.id,
+        overrideAccess: true,
       })
 
       expect(getLastOperation()).toEqual('restoreVersion')
@@ -972,11 +1238,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
         data: {
           title: 'test',
         },
+        overrideAccess: true,
       })
 
       const docFromFind = await payload.findByID({
         collection: afterReadSlug,
         id: createdDoc.id,
+        overrideAccess: true,
       })
 
       const { docs } = await payload.find({
@@ -986,6 +1254,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
             equals: createdDoc.id,
           },
         },
+        overrideAccess: true,
       })
 
       const docFromFindMany = docs[0]
@@ -1001,7 +1270,7 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
 
     test.afterEach(async ({ payload }) => {
       for (const id of createdIDs) {
-        await payload.delete({ collection: overrideAccessSlug, id })
+        await payload.delete({ collection: overrideAccessSlug, id, overrideAccess: true })
       }
       createdIDs.length = 0
     })
@@ -1104,12 +1373,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       expect(result.afterReadOverrideAccess).toBe(false)
     })
 
-    test('should default to true when overrideAccess is not specified in Local API', async ({
+    test('should default to false when overrideAccess is not specified in Local API', async ({
       payload,
     }) => {
       const doc = await payload.create({
         collection: overrideAccessSlug,
         data: { title: 'Test Default' },
+        // TODO:: Update test when overrideAccess default is flipped to false
       })
 
       createdIDs.push(doc.id)
@@ -1117,12 +1387,13 @@ test.suite({ config: './config.ts', resetBetweenTests: false })('Hooks', () => {
       const result = await payload.findByID({
         collection: overrideAccessSlug,
         id: doc.id,
+        // TODO:: Update test when overrideAccess default is flipped to false
       })
 
       expect(result.beforeReadCalled).toBe(true)
       expect(result.afterReadCalled).toBe(true)
-      expect(result.beforeReadOverrideAccess).toBe(true)
-      expect(result.afterReadOverrideAccess).toBe(true)
+      expect(result.beforeReadOverrideAccess).toBe(false)
+      expect(result.afterReadOverrideAccess).toBe(false)
     })
   })
 })

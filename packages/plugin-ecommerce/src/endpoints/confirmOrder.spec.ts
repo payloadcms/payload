@@ -75,21 +75,48 @@ const createHarness = ({
 
     return null
   })
-  const find = vi.fn(async ({ collection }: { collection: string }) => {
+  const getMatchingDocs = ({ collection }: { collection: string }) => {
     if (collection !== 'orders') {
-      return { docs: [], totalDocs: 0 }
+      return []
     }
 
-    const docs =
+    return (
       state.reverseOrders ??
       (state.order &&
       Array.isArray(state.order.transactions) &&
       state.order.transactions.includes(state.transaction.id)
         ? [state.order]
         : [])
+    )
+  }
+  const find = vi.fn(async ({ collection }: { collection: string }) => {
+    const docs = getMatchingDocs({ collection })
 
     return { docs, totalDocs: docs.length }
   })
+  const findOne = vi.fn(
+    async ({
+      collection,
+      disableErrors,
+      unique,
+    }: {
+      collection: string
+      disableErrors?: boolean
+      unique?: boolean
+    }) => {
+      const docs = getMatchingDocs({ collection })
+
+      if (unique && docs.length > 1) {
+        if (disableErrors) {
+          return null
+        }
+
+        throw new Error('More than one document matched')
+      }
+
+      return docs[0] ?? null
+    },
+  )
   const create = vi.fn(
     async ({
       collection,
@@ -169,6 +196,7 @@ const createHarness = ({
     db: { updateOne },
     find,
     findByID,
+    findOne,
     logger: { error: loggerError },
     update,
   }
@@ -195,6 +223,7 @@ const createHarness = ({
     create,
     find,
     findByID,
+    findOne,
     handler,
     loggerError,
     req,

@@ -3,6 +3,7 @@
 import type { SidebarTabClientProps } from 'payload'
 
 import { formatAdminURL } from 'payload/shared'
+import * as qs from 'qs-esm'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { HierarchyInitialData } from './types.js'
@@ -12,6 +13,7 @@ import { useHierarchy } from '../../../providers/Hierarchy/index.js'
 import { useRouter, useSearchParams } from '../../../providers/RouterAdapter/index.js'
 import { useRouteTransition } from '../../../providers/RouteTransition/index.js'
 import { useSidebarTabs } from '../../../providers/SidebarTabs/index.js'
+import { CollectionIcon } from '../../CollectionIcon/index.js'
 import { HydrateHierarchyProvider } from '../HydrateProvider/index.js'
 import { HierarchySearch } from '../Search/index.js'
 import { HierarchyTree } from './index.js'
@@ -21,7 +23,6 @@ export const HierarchySidebarTab: React.FC<
     baseFilter?: Record<string, unknown>
     collectionSpecificOptions?: { label: string; value: string }[]
     hierarchyCollectionSlug: string
-    icon?: React.ReactNode
     initialData?: HierarchyInitialData | null
     initialExpandedNodes?: (number | string)[]
     initialSelectedFilters?: string[]
@@ -35,7 +36,6 @@ export const HierarchySidebarTab: React.FC<
   baseFilter,
   collectionSpecificOptions,
   hierarchyCollectionSlug,
-  icon,
   initialData,
   initialExpandedNodes,
   initialSelectedFilters,
@@ -113,9 +113,12 @@ export const HierarchySidebarTab: React.FC<
     ({ id }: { id: number | string }) => {
       const url = formatAdminURL({
         adminRoute,
-        path: `/collections/${hierarchyCollectionSlug}/hierarchy?${resolvedParentFieldName}=${id}`,
+        path: `/collections/${hierarchyCollectionSlug}${qs.stringify(
+          { [resolvedParentFieldName]: id, view: 'hierarchy' },
+          { addQueryPrefix: true },
+        )}`,
       })
-      startRouteTransition(() => {
+      void startRouteTransition(() => {
         router.push(url)
         router.refresh()
       })
@@ -149,7 +152,13 @@ export const HierarchySidebarTab: React.FC<
             baseFilter={baseFilter}
             collectionSlug={hierarchyCollectionSlug}
             filterByCollections={selectedFilters.length > 0 ? selectedFilters : undefined}
-            icon={icon}
+            icon={
+              <CollectionIcon
+                collectionSlug={hierarchyCollectionSlug}
+                placement="sidebar-tree"
+                sizeVariant="small"
+              />
+            }
             initialData={initialData}
             initialExpandedNodes={initialExpandedNodes}
             key={`${hierarchyCollectionSlug}-${baseFilterKey}`}

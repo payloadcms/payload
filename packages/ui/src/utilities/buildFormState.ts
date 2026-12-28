@@ -7,13 +7,14 @@ import type {
   User,
 } from 'payload'
 
-import { canAccessAdmin, formatErrors, UnauthorizedError } from 'payload'
-import { getSelectMode, reduceFieldsToValues } from 'payload/shared'
+import { formatErrors, UnauthorizedError } from 'payload'
+import { getDataFromFormState, getSelectMode } from 'payload/shared'
 
 import { fieldSchemasToFormState } from '../forms/fieldSchemasToFormState/index.js'
 import { renderField } from '../forms/fieldSchemasToFormState/renderField.js'
 import { getClientConfig } from './getClientConfig.js'
 import { getClientSchemaMap } from './getClientSchemaMap.js'
+import { getFrontendURL } from './getFrontendURL.js'
 import { getSchemaMap } from './getSchemaMap.js'
 import { handleFormStateLocking } from './handleFormStateLocking.js'
 import { handleLivePreview } from './handleLivePreview.js'
@@ -31,9 +32,10 @@ export type StaleDataState = {
   isStale: boolean
 }
 
-type BuildFormStateSuccessResult = {
+export type BuildFormStateSuccessResult = {
   clientConfig?: ClientConfig
   errors?: never
+  frontendURL?: string
   indexPath?: string
   livePreviewURL?: string
   lockedState?: LockedState
@@ -43,6 +45,7 @@ type BuildFormStateSuccessResult = {
 }
 
 type BuildFormStateErrorResult = {
+  frontendURL?: never
   livePreviewURL?: never
   lockedState?: never
   previewURL?: never
@@ -64,7 +67,6 @@ export const buildFormStateHandler: ServerFunction<
   const { req } = args
 
   try {
-    await canAccessAdmin({ req })
     const res = await buildFormState(args)
 
     return res
@@ -111,6 +113,7 @@ export const buildFormState = async (
       payload,
       payload: { config },
     },
+    returnFrontendURL,
     returnLivePreviewURL,
     returnLockStatus,
     returnPreviewURL,
@@ -173,18 +176,18 @@ export const buildFormState = async (
 
   // If there is form state but no data, deduce data from that form state, e.g. on initial load
   // Otherwise, use the incoming data as the source of truth, e.g. on subsequent saves
-  const data = incomingData || reduceFieldsToValues(formState, true)
+  const data = incomingData || getDataFromFormState(formState, true)
 
   let documentData = undefined
 
   if (documentFormState) {
-    documentData = reduceFieldsToValues(documentFormState, true)
+    documentData = getDataFromFormState(documentFormState, true)
   }
 
   let blockData = initialBlockData
 
   if (initialBlockFormState) {
-    blockData = reduceFieldsToValues(initialBlockFormState, true)
+    blockData = getDataFromFormState(initialBlockFormState, true)
   }
 
   /**
@@ -270,11 +273,24 @@ export const buildFormState = async (
     state: formStateResult,
   }
 
+  let frontendURL: null | string | undefined
+
+  if (returnFrontendURL) {
+    frontendURL = await getFrontendURL({ collectionSlug, data, globalSlug, req })
+
+    // Important: only set this when not null,
+    // Otherwise it will travel through the network as `$undefined`
+    if (frontendURL) {
+      res.frontendURL = frontendURL
+    }
+  }
+
   if (returnLivePreviewURL) {
     const { livePreviewURL } = await handleLivePreview({
       collectionSlug,
       config,
       data,
+      frontendURL,
       globalSlug,
       req,
     })
@@ -291,6 +307,7 @@ export const buildFormState = async (
       collectionSlug,
       config,
       data,
+      frontendURL,
       globalSlug,
       req,
     })

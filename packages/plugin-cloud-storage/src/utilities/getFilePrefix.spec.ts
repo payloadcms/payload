@@ -7,7 +7,7 @@ import { getFilePrefix } from './getFilePrefix.js'
 const makeReq = (docs: unknown[] = []) =>
   ({
     payload: {
-      find: vi.fn().mockResolvedValue({ docs }),
+      findOne: vi.fn().mockResolvedValue(docs[0] ?? null),
     },
   }) as unknown as PayloadRequest
 
@@ -22,7 +22,7 @@ const makeCollection = ({
 
 const whereOf = (req: PayloadRequest) =>
   JSON.stringify(
-    (req.payload.find as unknown as { mock: { calls: [{ where: unknown }][] } }).mock.calls[0][0]
+    (req.payload.findOne as unknown as { mock: { calls: [{ where: unknown }][] } }).mock.calls[0][0]
       .where,
   )
 
@@ -42,7 +42,40 @@ describe('getFilePrefix', () => {
     })
 
     expect(result).toBe('invoices')
-    expect(req.payload.find).not.toHaveBeenCalled()
+    expect(req.payload.findOne).not.toHaveBeenCalled()
+  })
+
+  describe('original sharing the main filename', () => {
+    const doc = {
+      id: '1',
+      _objectKey: 'main-key',
+      filename: 'photo.png',
+      original: { _objectKey: 'original-key', filename: 'photo.png', prefix: 'media' },
+      prefix: 'media',
+    }
+
+    it('should use the main file folder by default', async () => {
+      const result = await getFilePrefix({
+        collection: makeCollection(),
+        doc,
+        filename: 'photo.png',
+        req: makeReq(),
+      })
+
+      expect(result).toBe('media/main-key')
+    })
+
+    it('should use the original folder when the original is requested', async () => {
+      const result = await getFilePrefix({
+        collection: makeCollection(),
+        doc,
+        filename: 'photo.png',
+        req: makeReq(),
+        isOriginal: true,
+      })
+
+      expect(result).toBe('media/original-key')
+    })
   })
 
   it('does not fall back to a lookup when the checked document has no prefix', async () => {
@@ -57,7 +90,7 @@ describe('getFilePrefix', () => {
     })
 
     expect(result).toBe('')
-    expect(req.payload.find).not.toHaveBeenCalled()
+    expect(req.payload.findOne).not.toHaveBeenCalled()
   })
 
   it('contains an upload reference prefix beneath the collection prefix', async () => {
@@ -72,7 +105,7 @@ describe('getFilePrefix', () => {
     })
 
     expect(result).toBe('media/invoices')
-    expect(req.payload.find).not.toHaveBeenCalled()
+    expect(req.payload.findOne).not.toHaveBeenCalled()
   })
 
   describe('verified upload reference (trusted)', () => {
@@ -87,7 +120,7 @@ describe('getFilePrefix', () => {
       })
 
       expect(result).toBe('documents/abc123')
-      expect(req.payload.find).not.toHaveBeenCalled()
+      expect(req.payload.findOne).not.toHaveBeenCalled()
     })
 
     it('returns the prefix alone when the reference has no object key', async () => {
@@ -116,7 +149,7 @@ describe('getFilePrefix', () => {
       })
 
       expect(result).toBe('doc-prefix/abc123')
-      expect(req.payload.find).not.toHaveBeenCalled()
+      expect(req.payload.findOne).not.toHaveBeenCalled()
     })
 
     it('returns the document prefix alone when it has no object key', async () => {
@@ -157,7 +190,7 @@ describe('getFilePrefix', () => {
         req,
       })
 
-      expect(req.payload.find).toHaveBeenCalledOnce()
+      expect(req.payload.findOne).toHaveBeenCalledOnce()
     })
 
     it('queries with access control enabled and hidden fields', async () => {
@@ -169,7 +202,7 @@ describe('getFilePrefix', () => {
         req,
       })
 
-      expect(req.payload.find).toHaveBeenCalledWith(
+      expect(req.payload.findOne).toHaveBeenCalledWith(
         expect.objectContaining({ overrideAccess: false, req, showHiddenFields: true }),
       )
     })

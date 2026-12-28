@@ -2,6 +2,7 @@ import type { S3, S3ClientConfig } from '@aws-sdk/client-s3'
 import type {
   Adapter,
   ClientUploadsConfig,
+  DeleteFile,
   GeneratedAdapter,
 } from '@payloadcms/plugin-cloud-storage/types'
 
@@ -9,6 +10,7 @@ import type { SignedDownloadsConfig } from './getFile.js'
 
 import { generateUploadInstructions } from './generateUploadInstructions.js'
 import { generateURL } from './generateURL.js'
+import { createSegmentedUpload } from './segmentedUpload.js'
 
 interface CreateS3AdapterArgs {
   acl?: 'private' | 'public-read'
@@ -29,8 +31,22 @@ export function createS3Adapter({
   signedDownloads,
   useCompositePrefixes = false,
 }: CreateS3AdapterArgs): Adapter {
+  const clientUploadsAccess = typeof clientUploads === 'object' ? clientUploads.access : undefined
+
+  const deleteStoredFile: DeleteFile = async ({ storageFilePath }) => {
+    const { deleteFile } = await import('./deleteFile.js')
+    return deleteFile({ bucket, client: getStorageClient(), storageFilePath })
+  }
+
   return ({ collection, prefix = '' }): GeneratedAdapter => ({
     name: 's3',
+    supportsTempFiles: true,
+
+    copyFile: async ({ from, req, to }) => {
+      const { copyS3File } = await import('./copyFile.js')
+      await copyS3File({ acl, bucket, client: getStorageClient(), from, req, to })
+    },
+    deleteFile: deleteStoredFile,
 
     generateURL: ({ filename, prefix: urlPrefix = '' }) =>
       generateURL({
@@ -45,7 +61,7 @@ export function createS3Adapter({
     uploadInstructions: {
       enabled: Boolean(clientUploads),
       generate: generateUploadInstructions({
-        access: typeof clientUploads === 'object' ? clientUploads.access : undefined,
+        access: clientUploadsAccess,
         acl,
         bucket,
         collectionPrefix: prefix,
@@ -53,19 +69,20 @@ export function createS3Adapter({
         useCompositePrefixes,
       }),
       requiresUploadReceipt: true,
+      segmented: createSegmentedUpload({
+        access: clientUploadsAccess,
+        acl,
+        bucket,
+        collectionPrefix: prefix,
+        getStorageClient,
+        useCompositePrefixes,
+      }),
       useInAdmin: true,
     },
 
     // Helpers below dynamic-import their @aws-sdk dependencies so the SDK only
     // loads on the first request that actually needs it.
-    handleDelete: async ({ storageFilePath }) => {
-      const { deleteFile } = await import('./deleteFile.js')
-      return deleteFile({
-        bucket,
-        client: getStorageClient(),
-        storageFilePath,
-      })
-    },
+    handleDelete: deleteStoredFile,
 
     handleUpload: async ({ data, file, storageFilePath }) => {
       const { uploadFile } = await import('./uploadFile.js')
@@ -82,7 +99,10 @@ export function createS3Adapter({
       return data
     },
 
-    staticHandler: async (req, { doc, headers, params: { filename, uploadReference } }) => {
+    staticHandler: async (
+      req,
+      { doc, headers, params: { filename, isOriginal, operation, uploadReference } },
+    ) => {
       const { getFile } = await import('./getFile.js')
       return getFile({
         bucket,
@@ -92,6 +112,8 @@ export function createS3Adapter({
         doc,
         filename,
         incomingHeaders: headers,
+        isOriginal,
+        operation,
         req,
         signedDownloads,
         uploadReference,

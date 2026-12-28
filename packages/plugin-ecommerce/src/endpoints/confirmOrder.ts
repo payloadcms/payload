@@ -380,6 +380,7 @@ const finalizeTransactionOrder = async ({
     id: transactionID,
     collection: transactionsSlug,
     depth: 0,
+    overrideAccess: true,
     req,
   })
 
@@ -391,16 +392,15 @@ const finalizeTransactionOrder = async ({
     throw new Error('Claimed transaction could not be loaded for settlement.')
   }
 
-  const referencedOrders = await req.payload.find({
+  const referencedOrder = await req.payload.findOne({
     collection: ordersSlug,
     depth: 0,
-    limit: 1,
-    pagination: false,
+    overrideAccess: true,
     req,
     where: { transactions: { equals: transactionID } },
   })
 
-  if (referencedOrders.totalDocs !== 0 || referencedOrders.docs.length !== 0) {
+  if (referencedOrder) {
     throw new Error('An order already references the claimed transaction.')
   }
 
@@ -410,6 +410,7 @@ const finalizeTransactionOrder = async ({
       ...orderData,
       transactions: [transactionID],
     },
+    overrideAccess: true,
     req,
   })) as RecordValue
   const orderID = requireDocumentID({ fieldName: 'order ID', value: order.id })
@@ -418,6 +419,7 @@ const finalizeTransactionOrder = async ({
     id: cartID,
     collection: cartsSlug,
     data: { purchasedAt: new Date().toISOString() },
+    overrideAccess: true,
     req,
   })
 
@@ -432,6 +434,7 @@ const finalizeTransactionOrder = async ({
     id: transactionID,
     collection: transactionsSlug,
     data: { order: orderID, status: 'succeeded' },
+    overrideAccess: true,
     req,
   })
 
@@ -501,6 +504,7 @@ const waitForCanonicalOrder = async ({
       id: transactionID,
       collection: transactionsSlug,
       depth: 0,
+      overrideAccess: true,
       req,
     })
 
@@ -545,24 +549,22 @@ const findExactlyLinkedOrder = async ({
   transactionID: DefaultDocumentIDType
 }): Promise<RecordValue> => {
   const canonicalOrderID = requireDocumentID({ fieldName: 'order ID', value: orderID })
-  const result = await req.payload.find({
+  // `unique` + `disableErrors` returns `null` for both zero and multiple matches
+  const linkedOrder = await req.payload.findOne({
     collection: ordersSlug,
     depth: 0,
-    limit: 2,
-    pagination: false,
+    disableErrors: true,
+    overrideAccess: true,
     req,
+    unique: true,
     where: { transactions: { equals: transactionID } },
   })
 
-  if (
-    result.totalDocs !== 1 ||
-    result.docs.length !== 1 ||
-    getRelationshipID(result.docs[0]?.id) !== getRelationshipID(canonicalOrderID)
-  ) {
+  if (!linkedOrder || getRelationshipID(linkedOrder.id) !== getRelationshipID(canonicalOrderID)) {
     throw new Error('Transaction does not have exactly one canonical linked order.')
   }
 
-  return result.docs[0] as RecordValue
+  return linkedOrder as RecordValue
 }
 
 const getRelationshipID = (value: unknown): string | undefined => {

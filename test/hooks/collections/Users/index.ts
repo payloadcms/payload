@@ -19,10 +19,12 @@ export const seedHooksUsers = async (payload: Payload) => {
   await payload.create({
     collection: hooksUsersSlug,
     data: devUser,
+    overrideAccess: true,
   })
   await payload.create({
     collection: hooksUsersSlug,
     data: regularUser,
+    overrideAccess: true,
   })
 }
 
@@ -47,6 +49,13 @@ const Users: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeValidate: [
+      ({ context, draft }) => {
+        if (Array.isArray(context.resetPasswordDraftCalls)) {
+          context.resetPasswordDraftCalls.push(draft)
+        }
+      },
+    ],
     me: [meHook],
     refresh: [refreshHook],
     afterLogin: [afterLoginHook],

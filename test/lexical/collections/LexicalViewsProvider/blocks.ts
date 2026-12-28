@@ -24,7 +24,7 @@ export const lexicalViewsProviderBlocks: Block[] = [
         }),
       },
     ],
-    interfaceName: 'ContentBlock',
+    interfaceName: 'ViewsProviderContentBlock',
   },
   {
     slug: 'banner',

@@ -22,6 +22,7 @@ import { Users } from '@/collections/Users'
 import { Footer } from '@/globals/Footer'
 import { Header } from '@/globals/Header'
 import { plugins } from './plugins'
+import { getServerSideURL } from './utilities/getURL'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -32,13 +33,30 @@ export default buildConfig({
       // The `BeforeLogin` component renders a message that you see while logging into your admin panel.
       // Feel free to delete this at any time. Simply remove the line below and the import `BeforeLogin` statement on line 15.
       beforeLogin: ['@/components/BeforeLogin#BeforeLogin'],
-      // The `BeforeDashboard` component renders the 'welcome' block that you see after logging into your admin panel.
-      // Feel free to delete this at any time. Simply remove the line below and the import `BeforeDashboard` statement on line 15.
-      beforeDashboard: ['@/components/BeforeDashboard#BeforeDashboard'],
+    },
+    dashboard: {
+      // The `GettingStarted` widget renders the onboarding steps below the welcome heading.
+      // Feel free to delete this at any time. Remove the widget and its `defaultLayout` entry.
+      widgets: [
+        {
+          slug: 'getting-started',
+          Component: '@/components/GettingStarted#GettingStarted',
+          label: 'Getting Started',
+          minWidth: 'full',
+        },
+      ],
+      // Repeats the built-in default layout with `getting-started` inserted after `welcome`.
+      defaultLayout: [
+        { widgetSlug: 'welcome', width: 'full' },
+        { widgetSlug: 'getting-started', width: 'full' },
+        { widgetSlug: 'activity', width: 'full' },
+        { widgetSlug: 'collections', width: 'full' },
+      ],
     },
     user: Users.slug,
   },
   collections: [Users, Pages, Categories, Media],
+  cors: [getServerSideURL()].filter(Boolean),
   db: mongooseAdapter({
     url: process.env.DATABASE_URL || '',
   }),

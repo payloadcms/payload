@@ -38,6 +38,11 @@ export const Pages: CollectionConfig = {
     title: true,
     slug: true,
   },
+  generateFrontendURL: ({ doc }) => {
+    if (!doc.slug) return null
+
+    return doc.slug === 'home' ? '/' : `/${encodeURIComponent(doc.slug)}`
+  },
   admin: {
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
@@ -101,9 +106,6 @@ export const Pages: CollectionConfig = {
 
             MetaDescriptionField({}),
             PreviewField({
-              // if the `generateUrl` function is configured
-              hasGenerateFn: true,
-
               // field paths to match the target field for data
               titlePath: 'meta.title',
               descriptionPath: 'meta.description',
