@@ -504,6 +504,36 @@ describe('General', () => {
       await expect.poll(() => page.url(), { timeout: POLL_TOPASS_TIMEOUT }).toContain(anchorHref)
     })
 
+    test('nav — should open over the page on mobile without squeezing it', async () => {
+      const mobile = { height: 780, width: 390 }
+      await page.setViewportSize(mobile)
+
+      try {
+        await page.goto(postsUrl.create)
+        await expect(page.locator('#field-title')).toBeVisible()
+        await expect(page.locator('.template-default--nav-hydrated')).toBeVisible()
+
+        const wrap = page.locator('.template-default__wrap')
+        await page.evaluate(() => window.scrollTo(0, 200))
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+
+        await page.locator('.app-header__mobile-nav-toggler').dispatchEvent('click')
+        await expect(page.locator('.template-default--nav-open .nav')).toBeInViewport()
+        await expect(wrap).toBeHidden()
+
+        await expect.poll(async () => (await wrap.boundingBox())?.width).toBe(mobile.width)
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBe(pageWidth)
+
+        await page.locator('.nav__mobile-close').click()
+        await expect(wrap).toBeVisible()
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+      } finally {
+        await page.setViewportSize({ height: 720, width: 1280 })
+      }
+    })
+
     test('dashboard — should navigate to collection', async () => {
       await page.goto(postsUrl.admin)
       // Wait for hydration - otherwise playwright clicks the card early and nothing happens

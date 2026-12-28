@@ -55,4 +55,25 @@
       }
     }
   }
+
+  @include small-break {
+    // The nav is as wide as the screen here. It opens over the page, not in a column next to it,
+    // which would leave the page no width.
+    .template-default--nav-hydrated.template-default--nav-open {
+      grid-template-columns: 0 auto;
+
+      > .nav {
+        height: 100dvh;
+      }
+
+      > .template-default__wrap {
+        visibility: hidden;
+      }
+    }
+
+    // Lock the body, not the html: the body has the height of the screen and would lose its scroll position.
+    body:has(.template-default--nav-hydrated.template-default--nav-open) {
+      overflow: hidden;
+    }
+  }
 }
