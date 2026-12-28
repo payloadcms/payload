@@ -14,6 +14,7 @@ import { NotFound } from '../../errors/NotFound.js'
 import { getRequestCollection } from '../../utilities/getRequestEntity.js'
 import { headersWithCors } from '../../utilities/headersWithCors.js'
 import { httpStatus } from '../../utilities/httpStatus.js'
+import { audioMimeForAudioOnlyContainer } from '../audioOnlyContainer.js'
 import { checkFileAccess } from '../checkFileAccess.js'
 import { streamFile } from '../fetchAPI-stream-file/index.js'
 import { fileSelectionParams } from '../fileSelectionParams.js'
@@ -205,6 +206,17 @@ export async function retrieveFileResponse({
     fileTypeResult.mime === 'application/xml'
   ) {
     mimeType = 'image/svg+xml'
+  }
+
+  // file-type reports an audio-only MP4 or WebM as video. Serve the same audio type the upload stored.
+  const audioType = await audioMimeForAudioOnlyContainer({
+    detectedExt: fileTypeResult.ext,
+    detectedMime: mimeType,
+    size: stats.size,
+    tempFilePath: filePath,
+  })
+  if (audioType) {
+    mimeType = audioType.mime
   }
 
   const isTransformSource = operation === 'transform'

@@ -14,10 +14,27 @@ const ISO_CONTAINER_PARENTS: Record<string, string> = {
   trak: 'moov',
 }
 
+const EBML_ID_CODEC_ID = 0x86
 const EBML_ID_SEGMENT = 0x18538067
 const EBML_ID_TRACK_ENTRY = 0xae
 const EBML_ID_TRACK_TYPE = 0x83
 const EBML_ID_TRACKS = 0x1654ae6b
+const MAX_CODEC_ID_LENGTH = 64
+const MAX_SAMPLE_ENTRIES = 32
+const VIDEO_SAMPLE_ENTRIES = new Set([
+  'av01',
+  'avc1',
+  'avc3',
+  'dvh1',
+  'dvhe',
+  'encv',
+  'hev1',
+  'hvc1',
+  'mp4v',
+  's263',
+  'vp08',
+  'vp09',
+])
 const EBML_ID_CLUSTER = 0x1f43b675
 const MAX_EBML_SKIPPED_CLUSTERS = 100_000
 // A file-wide bound, because an unknown-size Cluster requires walking each of its children.
@@ -139,6 +156,64 @@ const readBoxHeader = async ({
 
 type ISOState = { boxCount: number }
 
+type ISOTrack = {
+  handlers: string[]
+  hasMdhd: boolean
+  hasMinf: boolean
+  hasStbl: boolean
+  hasStsd: boolean
+  hasTkhd: boolean
+  sampleEntries: string[]
+}
+
+const readSampleEntries = async ({
+  end,
+  readAt,
+  start,
+}: {
+  end: number
+  readAt: ReadAt
+  start: number
+}): Promise<null | string[]> => {
+  if (end - start < 8) {
+    return null
+  }
+
+  const header = await readAt(start, 8)
+  if (header.length < 8) {
+    return null
+  }
+
+  const entryCount = header.readUInt32BE(4)
+  if (entryCount < 1 || entryCount > MAX_SAMPLE_ENTRIES) {
+    return null
+  }
+
+  const entries: string[] = []
+  let position = start + 8
+
+  for (let index = 0; index < entryCount; index++) {
+    if (position + 8 > end) {
+      return null
+    }
+
+    const entry = await readAt(position, 8)
+    if (entry.length < 8) {
+      return null
+    }
+
+    const entrySize = entry.readUInt32BE(0)
+    if (entrySize < 8 || position + entrySize > end) {
+      return null
+    }
+
+    entries.push(entry.toString('latin1', 4, 8))
+    position += entrySize
+  }
+
+  return position === end ? entries : null
+}
+
 const collectISOHandlers = async ({
   end,
   handlers,
@@ -154,7 +229,7 @@ const collectISOHandlers = async ({
   readAt: ReadAt
   start: number
   state: ISOState
-  track?: { handlers: string[] }
+  track?: ISOTrack
 }): Promise<boolean> => {
   let position = start
 
@@ -189,11 +264,34 @@ const collectISOHandlers = async ({
         // QuickTime stores a data handler in minf. Other handlers outside mdia are ambiguous.
         return false
       }
+    } else if (header.boxType === 'tkhd' && parent === 'trak' && track) {
+      track.hasTkhd = true
+    } else if (header.boxType === 'mdhd' && parent === 'mdia' && track) {
+      track.hasMdhd = true
+    } else if (header.boxType === 'stsd' && parent === 'stbl' && track) {
+      const entries = await readSampleEntries({ end: payloadEnd, readAt, start: payloadStart })
+      if (!entries || track.hasStsd) {
+        return false
+      }
+
+      track.hasStsd = true
+      track.sampleEntries.push(...entries)
     } else if (ISO_CONTAINER_BOXES.has(header.boxType)) {
       if (ISO_CONTAINER_PARENTS[header.boxType] !== parent) {
         return false
       }
-      const nextTrack = header.boxType === 'trak' ? { handlers: [] } : track
+      const nextTrack =
+        header.boxType === 'trak'
+          ? {
+              handlers: [],
+              hasMdhd: false,
+              hasMinf: false,
+              hasStbl: false,
+              hasStsd: false,
+              hasTkhd: false,
+              sampleEntries: [],
+            }
+          : track
 
       const walked = await collectISOHandlers({
         end: payloadEnd,
@@ -208,7 +306,25 @@ const collectISOHandlers = async ({
         return false
       }
 
-      if (header.boxType === 'trak' && nextTrack?.handlers.length !== 1) {
+      if (header.boxType === 'minf' && track) {
+        track.hasMinf = true
+      }
+
+      if (header.boxType === 'stbl' && track) {
+        track.hasStbl = true
+      }
+
+      if (
+        header.boxType === 'trak' &&
+        (!nextTrack ||
+          nextTrack.handlers.length !== 1 ||
+          !nextTrack.hasTkhd ||
+          !nextTrack.hasMdhd ||
+          !nextTrack.hasMinf ||
+          !nextTrack.hasStbl ||
+          !nextTrack.hasStsd ||
+          nextTrack.sampleEntries.some((entry) => VIDEO_SAMPLE_ENTRIES.has(entry)))
+      ) {
         return false
       }
     }
@@ -358,6 +474,7 @@ const findUnknownClusterEnd = async ({
 }
 
 const collectWebMTrackTypes = async ({
+  codecIds,
   end,
   parent,
   readAt,
@@ -365,6 +482,7 @@ const collectWebMTrackTypes = async ({
   state,
   trackTypes,
 }: {
+  codecIds: string[]
   end: number
   parent?: number
   readAt: ReadAt
@@ -419,7 +537,23 @@ const collectWebMTrackTypes = async ({
       return false
     }
 
-    if (id === EBML_ID_TRACK_TYPE) {
+    if (id === EBML_ID_CODEC_ID) {
+      if (
+        parent !== EBML_ID_TRACK_ENTRY ||
+        elementSize.value < 1 ||
+        elementSize.value > MAX_CODEC_ID_LENGTH
+      ) {
+        return false
+      }
+
+      const payload = await readAt(payloadStart, elementSize.value)
+      const codecId = payload.toString('latin1').replace(/\0+$/, '')
+      if (payload.length < elementSize.value || codecId.startsWith('V_')) {
+        return false
+      }
+
+      codecIds.push(codecId)
+    } else if (id === EBML_ID_TRACK_TYPE) {
       if (parent !== EBML_ID_TRACK_ENTRY || elementSize.value < 1 || elementSize.value > 8) {
         return false
       }
@@ -445,8 +579,10 @@ const collectWebMTrackTypes = async ({
         return false
       }
 
+      const entryCodecIds: string[] = []
       const entryTrackTypes: number[] = []
       const walked = await collectWebMTrackTypes({
+        codecIds: id === EBML_ID_TRACK_ENTRY ? entryCodecIds : codecIds,
         end: payloadEnd,
         parent: id,
         readAt,
@@ -459,7 +595,7 @@ const collectWebMTrackTypes = async ({
       }
 
       if (id === EBML_ID_TRACK_ENTRY) {
-        if (entryTrackTypes.length !== 1) {
+        if (entryTrackTypes.length !== 1 || entryCodecIds.length !== 1) {
           return false
         }
         trackTypes.push(entryTrackTypes[0]!)
@@ -475,6 +611,7 @@ const collectWebMTrackTypes = async ({
 const isAudioOnlyWebM = async (size: number, readAt: ReadAt): Promise<boolean> => {
   const trackTypes: number[] = []
   const walked = await collectWebMTrackTypes({
+    codecIds: [],
     end: size,
     readAt,
     start: 0,
