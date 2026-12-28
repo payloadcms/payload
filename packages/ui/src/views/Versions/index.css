@@ -37,6 +37,13 @@
     overflow: auto;
   }
 
+  /* Dates render after their locale loads, so column widths cannot depend on cell content. */
+  @media (min-width: 1024px) {
+    .versions .table table {
+      table-layout: fixed;
+    }
+  }
+
   .versions .table td:first-child:not(.cell--linked) {
     padding-inline-start: var(--gutter-h);
   }
