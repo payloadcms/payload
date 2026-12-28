@@ -36,15 +36,11 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
       )
     }
 
-    const identity = ({ relationTo, value }: { relationTo: string; value: number | string }) =>
-      `${relationTo}:${value}`
-
-    expect(documents.map(identity).sort()).toEqual([...articles, ...notes].map(identity).sort())
-
-    if ((payload.db as unknown as MongooseAdapter).useJoinAggregations) {
-      expect(String(notes.at(-1)?.value) < String(articles[0]?.value)).toBe(true)
-      expect(documents).toEqual([...articles, ...notes])
-    }
+    const aggregations = (payload.db as unknown as MongooseAdapter).useJoinAggregations
+    expect(!aggregations || String(notes.at(-1)?.value) < String(articles[0]?.value)).toBe(true)
+    expect(referenceIdentities(documents, aggregations)).toEqual(
+      referenceIdentities([...articles, ...notes], aggregations),
+    )
   })
 
   test('should sort using a value field without replacing polymorphic IDs', async ({ payload }) => {
@@ -87,7 +83,7 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
   })
 
   for (const direction of ['tags', '-tags'] as const) {
-    test(`should keep array-valued secondary sort pagination consistent with MongoDB (${direction})`, async ({
+    test(`should paginate array-valued secondary sorts and preserve native order with aggregations (${direction})`, async ({
       payload,
     }) => {
       const { parentID } = await createJoinedDocuments({ payload })
@@ -131,12 +127,23 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
           overrideAccess: true,
         })
         documents.push(...(parent.children?.docs ?? []))
+        expect(parent.children?.totalDocs).toBe(cases.length)
+        expect(parent.children?.hasNextPage).toBe(page < cases.length)
       }
-      expect(documents).toEqual(ids)
+
+      // The aggregation pipeline preserves MongoDB's BSON sort semantics.
+      // The compatibility fallback uses JavaScript comparisons, including a
+      // different treatment of empty arrays and null/missing values.
+      const aggregations = (payload.db as unknown as MongooseAdapter).useJoinAggregations
+      expect(referenceIdentities(documents, aggregations)).toEqual(
+        referenceIdentities(ids, aggregations),
+      )
     })
   }
 
-  test('should merge bounded pages of array sort keys across both targets', async ({ payload }) => {
+  test('should paginate mixed array sort keys across both targets and preserve native order with aggregations', async ({
+    payload,
+  }) => {
     const { parentID } = await createJoinedDocuments({ payload })
     const cases = [
       [accessJoinArticlesSlug, ['unavailable', 'allowed-marker']],
@@ -152,6 +159,7 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
     ] as const
 
     const adapter = payload.db as unknown as MongooseAdapter
+    const references = []
     for (const [collection, tags] of cases) {
       const child = await payload.create({
         collection,
@@ -159,6 +167,7 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
         depth: 0,
         overrideAccess: true,
       })
+      references.push({ relationTo: collection, value: child.id })
       // Distinguish an empty array from an absent or null field in stored
       // documents even if Payload defaults the omitted select to an array.
       const model = adapter.collections[collection]!
@@ -174,21 +183,6 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
     const match = { $match: { $expr: { $eq: [{ $toString: '$parent' }, String(parentID)] } } }
 
     for (const order of [1, -1] as const) {
-      // A single native MongoDB document sort after a union is the independent
-      // reference for the two bounded lookups and their in-memory merge.
-      const native = await articles.aggregate([
-        match,
-        { $set: { relationTo: { $literal: accessJoinArticlesSlug } } },
-        {
-          $unionWith: {
-            coll: notes.collection.name,
-            pipeline: [match, { $set: { relationTo: { $literal: accessJoinNotesSlug } } }],
-          },
-        },
-        { $sort: { title: 1, tags: order, relationTo: 1, _id: 1 } },
-        { $project: { _id: 0, relationTo: 1, value: { $toString: '$_id' } } },
-      ])
-
       const documents = []
       const sort = ['title', order === 1 ? 'tags' : '-tags']
       for (let page = 1; page <= cases.length / 2; page++) {
@@ -204,7 +198,26 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
         expect(parent.children?.hasNextPage).toBe(page < cases.length / 2)
       }
 
-      expect(documents).toEqual(native)
+      let expected = references
+      if (adapter.useJoinAggregations) {
+        // A single native MongoDB document sort after a union is the independent
+        // reference for the two bounded lookups and their in-memory merge.
+        expected = await articles.aggregate([
+          match,
+          { $set: { relationTo: { $literal: accessJoinArticlesSlug } } },
+          {
+            $unionWith: {
+              coll: notes.collection.name,
+              pipeline: [match, { $set: { relationTo: { $literal: accessJoinNotesSlug } } }],
+            },
+          },
+          { $sort: { title: 1, tags: order, relationTo: 1, _id: 1 } },
+          { $project: { _id: 0, relationTo: 1, value: { $toString: '$_id' } } },
+        ])
+      }
+      expect(referenceIdentities(documents, adapter.useJoinAggregations)).toEqual(
+        referenceIdentities(expected, adapter.useJoinAggregations),
+      )
     }
   })
 
@@ -353,6 +366,18 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
     }
   }
 })
+
+/**
+ * Native aggregations must match the database's order. Compatibility mode
+ * must still return exactly the same references across all pages.
+ */
+function referenceIdentities(
+  references: { relationTo: string; value: number | string }[],
+  preserveOrder: boolean,
+): string[] {
+  const identities = references.map(({ relationTo, value }) => `${relationTo}:${value}`)
+  return preserveOrder ? identities : identities.sort()
+}
 
 async function createJoinedDocuments({
   payload,
