@@ -54,6 +54,11 @@ export const usePatchAnimateHeight = ({
 
       hasInitialized.current = true
 
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        handleTransitionEnd()
+        return
+      }
+
       if (previousOpenState.current !== open) {
         setContainerHeight(open ? '0px' : `${content.scrollHeight}px`)
       }
