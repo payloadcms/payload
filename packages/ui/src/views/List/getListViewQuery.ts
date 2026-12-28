@@ -4,6 +4,7 @@ import type {
   ListQuery,
   QueryPreset,
   SanitizedCollectionPermission,
+  Where,
 } from 'payload'
 
 import {
@@ -40,6 +41,8 @@ export async function getListViewQuery({
   }
 
   const query: ListQuery = queryFromArgs || queryFromReq
+
+  const sortFromQuery = query?.sort
 
   const columnsFromQuery: ColumnPreference[] = transformColumnsToPreferences(query?.columns)
 
@@ -104,23 +107,35 @@ export async function getListViewQuery({
 
   query.limit = collectionPreferences?.limit || collectionConfig.admin.pagination.defaultLimit
 
-  query.sort =
-    collectionPreferences?.sort ||
-    (typeof collectionConfig.defaultSort === 'string' ? collectionConfig.defaultSort : undefined)
+  const defaultSort =
+    typeof collectionConfig.defaultSort === 'string' ? collectionConfig.defaultSort : undefined
 
-  const baseFilterConstraint = await (
-    collectionConfig.admin?.baseFilter ?? collectionConfig.admin?.baseListFilter
-  )?.({
-    limit: query.limit,
-    page: query.page,
-    req,
-    sort: query.sort,
-  })
+  query.sort = collectionPreferences?.sort || defaultSort
+
+  // The base filter receives the sort, so it must be resolved again if the sort changes
+  const getBaseFilter = async (sort: string | undefined): Promise<undefined | Where> =>
+    (collectionConfig.admin?.baseFilter ?? collectionConfig.admin?.baseListFilter)?.({
+      limit: query.limit,
+      page: query.page,
+      req,
+      sort,
+    })
+
+  const baseFilterConstraint = await getBaseFilter(query.sort)
+
+  // A sort saved in the user's preferences can outlive its field, e.g. after the field becomes virtual.
+  // Only such a saved sort may be swapped for the default sort when it cannot be queried.
+  const canFallBackToDefaultSort = Boolean(
+    !sortFromQuery && collectionPreferences?.sort && query.sort !== defaultSort,
+  )
 
   return {
     baseFilter: baseFilterConstraint,
+    canFallBackToDefaultSort,
     collectionPreferences,
     columnPreference,
+    defaultSort,
+    getBaseFilter,
     query,
     queryPreset,
     queryPresetPermissions,
