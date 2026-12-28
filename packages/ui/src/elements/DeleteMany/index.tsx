@@ -308,6 +308,13 @@ export function DeleteMany({
     },
   )
 
+  const permanentlyDeleteSelection = shouldPermanentlyDelete({
+    deletePermanently,
+    hasDeletePermission,
+    hasTrashPermission: Boolean(trash) && hasTrashPermission,
+    isTrashView: viewType === 'trash',
+  })
+
   return (
     <React.Fragment>
       <ListSelectionButton
@@ -324,25 +331,20 @@ export function DeleteMany({
         body={
           <React.Fragment>
             <p id={descriptionID}>
-              {trash && hasTrashPermission ? (
-                viewType === 'trash' ? (
-                  <Translation
-                    elements={{
-                      '0': ({ children }) => <strong>{children}</strong>,
-                      '1': ({ children }) => <strong>{children}</strong>,
-                    }}
-                    i18nKey="general:aboutToPermanentlyDeleteTrash"
-                    t={t}
-                    variables={{
-                      count: labelCount ?? 0,
-                      label: labelString,
-                    }}
-                  />
-                ) : (
-                  t('general:aboutToTrashCount', { count: labelCount, label: labelString })
-                )
-              ) : (
+              {viewType === 'trash' && trash && hasTrashPermission ? (
+                <Translation
+                  elements={{
+                    '0': ({ children }) => <strong>{children}</strong>,
+                    '1': ({ children }) => <strong>{children}</strong>,
+                  }}
+                  i18nKey="general:aboutToPermanentlyDeleteTrash"
+                  t={t}
+                  variables={{ count: labelCount ?? 0, label: labelString }}
+                />
+              ) : permanentlyDeleteSelection ? (
                 t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
+              ) : (
+                t('general:aboutToTrashCount', { count: labelCount, label: labelString })
               )}
             </p>
             {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (

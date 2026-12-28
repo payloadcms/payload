@@ -74,6 +74,11 @@ export const DeleteDocument: React.FC<Props> = (props) => {
   )
 
   const [deletePermanently, setDeletePermanently] = useState(false)
+  const permanentlyDelete = shouldPermanentlyDelete({
+    deletePermanently,
+    hasDeletePermission,
+    hasTrashPermission,
+  })
 
   const addDefaultError = useCallback(() => {
     toast.error(t('error:deletingTitle', { title }))
@@ -81,12 +86,6 @@ export const DeleteDocument: React.FC<Props> = (props) => {
 
   const handleDelete = useCallback(async () => {
     setModified(false)
-
-    const permanentlyDelete = shouldPermanentlyDelete({
-      deletePermanently,
-      hasDeletePermission,
-      hasTrashPermission,
-    })
 
     try {
       const url = formatAdminURL({
@@ -158,10 +157,8 @@ export const DeleteDocument: React.FC<Props> = (props) => {
       return addDefaultError()
     }
   }, [
-    deletePermanently,
+    permanentlyDelete,
     setModified,
-    hasDeletePermission,
-    hasTrashPermission,
     api,
     collectionSlug,
     id,
@@ -194,11 +191,7 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                   elements={{
                     '1': ({ children }) => <strong>{children}</strong>,
                   }}
-                  i18nKey={
-                    collectionConfig.trash && hasTrashPermission
-                      ? 'general:aboutToTrash'
-                      : 'general:aboutToDelete'
-                  }
+                  i18nKey={permanentlyDelete ? 'general:aboutToDelete' : 'general:aboutToTrash'}
                   t={t}
                   variables={{
                     label: getTranslation(singularLabel, i18n),
