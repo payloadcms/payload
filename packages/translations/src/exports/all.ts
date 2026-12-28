@@ -2,6 +2,7 @@ import type { SupportedLanguages } from '../types.js'
 
 import { ar } from '../languages/ar.js'
 import { az } from '../languages/az.js'
+import { be } from '../languages/be.js'
 import { bg } from '../languages/bg.js'
 import { bnBd } from '../languages/bnBd.js'
 import { bnIn } from '../languages/bnIn.js'
@@ -48,6 +49,7 @@ import { zhTw } from '../languages/zhTw.js'
 export const translations = {
   ar,
   az,
+  be,
   bg,
   'bn-BD': bnBd,
   'bn-IN': bnIn,

@@ -7,6 +7,7 @@ import type { acceptedLanguages } from './utilities/languages.js'
 type DateFNSKeys =
   | 'ar'
   | 'az'
+  | 'be'
   | 'bg'
   | 'bn-BD'
   | 'bn-IN'
