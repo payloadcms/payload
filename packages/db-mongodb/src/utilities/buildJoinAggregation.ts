@@ -118,8 +118,19 @@ export const buildJoinAggregation = async ({
     })
 
     const sortSpec = buildMultiKeySortSpec(sort)
-    const projectSortProperties = Object.keys(sortSpec).filter(
-      (property) => property !== '_id' && property !== 'relationTo',
+    const sortEntries = Object.entries(sortSpec).map(([property, direction], index) => ({
+      direction,
+      property,
+      sortKey: property === '_id' || property === 'relationTo' ? property : `__joinSort${index}`,
+    }))
+    // Keep temporary sort values separate from the polymorphic reference's value field.
+    const projectSort = Object.fromEntries(
+      sortEntries
+        .filter(({ property, sortKey }) => property !== sortKey)
+        .map(({ property, sortKey }) => [sortKey, `$${property}`]),
+    )
+    const projectedSortSpec = Object.fromEntries(
+      sortEntries.map(({ direction, sortKey }) => [sortKey, direction]),
     )
 
     const aliases: string[] = []
@@ -185,7 +196,7 @@ export const buildJoinAggregation = async ({
             {
               $project: {
                 value: '$_id',
-                ...Object.fromEntries(projectSortProperties.map((property) => [property, 1])),
+                ...projectSort,
                 relationTo: 1,
               },
             },
@@ -242,7 +253,7 @@ export const buildJoinAggregation = async ({
           $sortArray: {
             input: `$${as}.docs`,
             sortBy: {
-              ...sortSpec,
+              ...projectedSortSpec,
               ...('relationTo' in sortSpec ? {} : { relationTo: 1 }),
               ...('_id' in sortSpec ? {} : { _id: 1 }),
             },
@@ -273,6 +284,18 @@ export const buildJoinAggregation = async ({
         },
       })
     }
+
+    aggregate.push({
+      $set: {
+        [`${as}.docs`]: {
+          $map: {
+            as: 'doc',
+            in: { relationTo: '$$doc.relationTo', value: '$$doc.value' },
+            input: `$${as}.docs`,
+          },
+        },
+      },
+    })
   }
 
   for (const slug of Object.keys(joinConfig)) {

@@ -65,6 +65,7 @@ describe('buildJoinAggregation multi-key sort', () => {
           fields: [
             { name: 'name', type: 'text' },
             { name: 'featured', type: 'checkbox' },
+            { name: 'value', type: 'number' },
             { name: 'station', relationTo: 'stations', type: 'relationship' },
           ],
           slug: 'connections',
@@ -142,8 +143,8 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     // every sort key must be projected so that $sortArray can sort on it
     expect(projectStage.$project).toStrictEqual({
-      featured: 1,
-      name: 1,
+      __joinSort0: '$featured',
+      __joinSort1: '$name',
       relationTo: 1,
       value: '$_id',
     })
@@ -156,7 +157,7 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     expect(
       Object.entries(sortArrayStage.$set['connectionsPolyJoin.docs']!.$sortArray.sortBy),
-    ).toStrictEqual(Object.entries({ ...expectedPolySort, relationTo: 1, _id: 1 }))
+    ).toStrictEqual(Object.entries({ __joinSort0: -1, __joinSort1: 1, relationTo: 1, _id: 1 }))
   })
 
   it('should keep deterministic polymorphic pagination for a single non-unique key', async () => {
@@ -180,7 +181,7 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     expect(
       Object.entries(sortArrayStage.$set['connectionsPolyJoin.docs']!.$sortArray.sortBy),
-    ).toStrictEqual(Object.entries({ name: 1, relationTo: 1, _id: 1 }))
+    ).toStrictEqual(Object.entries({ __joinSort0: 1, relationTo: 1, _id: 1 }))
   })
 
   it('should keep explicitly requested createdAt ordering in polymorphic joins', async () => {
@@ -213,7 +214,11 @@ describe('buildJoinAggregation multi-key sort', () => {
     const projectStage = lookup.pipeline.find((stage) => '$project' in stage) as {
       $project: Record<string, unknown>
     }
-    expect(projectStage.$project).toStrictEqual({ name: 1, relationTo: 1, value: '$_id' })
+    expect(projectStage.$project).toStrictEqual({
+      __joinSort0: '$name',
+      relationTo: 1,
+      value: '$_id',
+    })
 
     const sortArrayStage = aggregation.find(
       (stage) =>
@@ -222,6 +227,35 @@ describe('buildJoinAggregation multi-key sort', () => {
     ) as { $set: Record<string, { $sortArray: { sortBy: Record<string, 1 | -1> } }> }
     expect(
       Object.entries(sortArrayStage.$set['connectionsPolyByID.docs']!.$sortArray.sortBy),
-    ).toStrictEqual(Object.entries(explicitSort))
+    ).toStrictEqual(Object.entries({ __joinSort0: 1, _id: -1, relationTo: -1 }))
+  })
+
+  it('should not overwrite the document reference with a sortable value field or expose sort values', async () => {
+    const aggregation = await buildJoinAggregation({
+      adapter: getAdapter(),
+      collection: 'stations' as CollectionSlug,
+      collectionConfig: stationsConfig,
+      joins: { connectionsPolyJoin: { sort: ['name', 'value'] } },
+    })
+    const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
+    expect(lookup.pipeline.find((stage) => '$project' in stage)).toStrictEqual({
+      $project: {
+        __joinSort0: '$name',
+        __joinSort1: '$value',
+        relationTo: 1,
+        value: '$_id',
+      },
+    })
+    expect(aggregation).toContainEqual({
+      $set: {
+        'connectionsPolyJoin.docs': {
+          $map: {
+            as: 'doc',
+            in: { relationTo: '$$doc.relationTo', value: '$$doc.value' },
+            input: '$connectionsPolyJoin.docs',
+          },
+        },
+      },
+    })
   })
 })

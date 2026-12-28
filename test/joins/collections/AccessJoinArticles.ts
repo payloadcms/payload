@@ -144,6 +144,10 @@ export const AccessJoinArticles: CollectionConfig = {
       type: 'text',
     },
     {
+      name: 'value',
+      type: 'number',
+    },
+    {
       name: 'availability',
       type: 'text',
     },

@@ -47,6 +47,35 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
     }
   })
 
+  test('should sort using a value field without replacing polymorphic IDs', async ({ payload }) => {
+    const { parentID } = await createJoinedDocuments({ payload })
+    const ranked = []
+
+    for (const [collection, value] of [
+      [accessJoinArticlesSlug, 2],
+      [accessJoinNotesSlug, 9],
+      [accessJoinArticlesSlug, 5],
+    ] as const) {
+      const child = await payload.create({
+        collection,
+        data: { parent: parentID, title: 'Same title', value },
+        depth: 0,
+        overrideAccess: true,
+      })
+      ranked.push({ relationTo: collection, value: child.id })
+    }
+
+    const parent = await payload.findByID({
+      collection: accessJoinParentsSlug,
+      id: parentID,
+      depth: 0,
+      overrideAccess: true,
+      joins: { children: { sort: ['title', '-value'] } },
+    })
+
+    expect(parent.children?.docs).toEqual([ranked[1], ranked[2], ranked[0]])
+  })
+
   for (const useJoinAggregations of [true, false]) {
     for (const count of [true, false]) {
       test.describe(`aggregations=${useJoinAggregations}, count=${count}`, () => {
