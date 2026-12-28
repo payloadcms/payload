@@ -531,6 +531,7 @@ describe('generateFileData - client uploads read by byte ranges', () => {
   /** Starts from the file that `getFileFromUploadInstructions` returns for a 'none' requirement. */
   const runRangedClientUpload = ({
     contentType,
+    data = {},
     mimeTypes,
     stored = MINIMAL_MP4,
     transformers,
@@ -538,6 +539,7 @@ describe('generateFileData - client uploads read by byte ranges', () => {
   }: {
     /** The `Content-Type` that storage sends for the object. */
     contentType?: string
+    data?: Record<string, unknown>
     mimeTypes?: string[]
     stored?: Buffer
     transformers: UploadTransformer[]
@@ -563,7 +565,7 @@ describe('generateFileData - client uploads read by byte ranges', () => {
     const result = generateFileData({
       collection: { config: { slug: 'media', upload } } as unknown as Collection,
       config: {} as SanitizedConfig,
-      data: {},
+      data,
       fetchFullClientUpload,
       operation: 'create',
       req: {
@@ -778,6 +780,70 @@ describe('generateFileData - client uploads read by byte ranges', () => {
     expect(fetchFullClientUpload).toHaveBeenCalledOnce()
     expect(transformFile).toHaveBeenCalledOnce()
   })
+
+  it('should check transform keys after detecting an audio-only client upload', async () => {
+    const stored = await fs.readFile(new URL('../fixtures/long-tone.mp4', import.meta.url))
+    const transformFile = vi.fn(async () => ({ status: 'continue' as const }))
+
+    const { fetchFullClientUpload, result } = runRangedClientUpload({
+      contentType: 'video/mp4',
+      data: { _transforms: { clip: { endMs: 1000, startMs: 0 } } },
+      mimeTypes: ['audio/*'],
+      stored,
+      transformers: [
+        {
+          slug: 'audio',
+          canTransform: () => ({ canTransform: true, handledTransformKeys: ['clip'] }),
+          mimeTypes: ['audio/mp4'],
+          transformFile,
+        },
+      ],
+      variantOwners: [],
+    })
+
+    expect((await result).data).toMatchObject({ mimeType: 'audio/mp4' })
+    expect(fetchFullClientUpload).toHaveBeenCalledOnce()
+    expect(transformFile).toHaveBeenCalledOnce()
+  })
+
+  it('should reject an unsupported transform key after detecting an audio-only client upload', async () => {
+    const stored = await fs.readFile(new URL('../fixtures/long-tone.mp4', import.meta.url))
+
+    const { result } = runRangedClientUpload({
+      contentType: 'video/mp4',
+      data: { _transforms: { clip: { endMs: 1000, startMs: 0 } } },
+      mimeTypes: ['audio/*'],
+      stored,
+      transformers: [],
+      variantOwners: [],
+    })
+
+    await expect(result).rejects.toMatchObject({
+      data: { errors: [{ path: '_transforms.clip' }] },
+    })
+  })
+
+  it.each([false, true])(
+    'should store an M4A declared as video with its audio type, transformer=%s',
+    async (withTransformer) => {
+      const stored = await fs.readFile(new URL('../fixtures/tone.m4a', import.meta.url))
+      const transformFile = vi.fn(async () => ({ status: 'continue' as const }))
+
+      const { fetchFullClientUpload, result } = runRangedClientUpload({
+        contentType: 'video/mp4',
+        mimeTypes: ['audio/*'],
+        stored,
+        transformers: withTransformer
+          ? [{ slug: 'audio', mimeTypes: ['audio/x-m4a'], transformFile }]
+          : [],
+        variantOwners: [],
+      })
+
+      expect((await result).data).toMatchObject({ mimeType: 'audio/x-m4a' })
+      expect(fetchFullClientUpload).toHaveBeenCalledTimes(withTransformer ? 1 : 0)
+      expect(transformFile).toHaveBeenCalledTimes(withTransformer ? 1 : 0)
+    },
+  )
 
   it('should keep an audio-only client upload on the range path without a matching transformer', async () => {
     const stored = await fs.readFile(new URL('../fixtures/long-tone.mp4', import.meta.url))

@@ -259,7 +259,9 @@ export const checkFileRestrictions = async ({
             ? 'audio/webm'
             : undefined
       const audioDetected =
-        audioMime && validateMimeType(audioMime, configMimeTypes)
+        hasValidISOBaseMediaBoxes !== false &&
+        audioMime &&
+        validateMimeType(audioMime, configMimeTypes)
           ? await audioMimeForAudioOnlyContainer({
               data: file.data,
               detectedExt: detected.ext,

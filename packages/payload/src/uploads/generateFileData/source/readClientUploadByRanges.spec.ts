@@ -341,6 +341,29 @@ describe('getCheckedClientUploadSource', () => {
     expect(await source).toMatchObject({ mimeType: 'audio/webm', sizeInBytes: stored.length })
   })
 
+  it('should reject an invalid MP4 without reading its tracks', async () => {
+    const stored = Buffer.concat([
+      await fs.readFile(path.join(fixturesDir, 'long-tone.mp4')),
+      Buffer.alloc(4, 0xff),
+    ])
+    const { handler, source } = getSource({
+      collection: createCollection({ mimeTypes: ['audio/*'] }),
+      stored,
+    })
+
+    await expect(source).rejects.toMatchObject({
+      data: {
+        errors: [
+          {
+            message: 'Invalid or corrupted ISO base media file., Invalid MIME type: video/mp4.',
+          },
+        ],
+      },
+    })
+    // The top-level box check reads the movie header. No track data is read after it.
+    expect(getRangeHeaders(handler)).toEqual(['bytes=0-4099', 'bytes=17650-17665'])
+  })
+
   it('should reject an MP4 with a video track when only audio uploads are allowed', async () => {
     const stored = await fs.readFile(path.join(fixturesDir, 'long-video.mp4'))
     const { source } = getSource({

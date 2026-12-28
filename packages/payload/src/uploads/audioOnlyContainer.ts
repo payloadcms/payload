@@ -20,7 +20,9 @@ const EBML_ID_TRACK_TYPE = 0x83
 const EBML_ID_TRACKS = 0x1654ae6b
 const EBML_ID_CLUSTER = 0x1f43b675
 const MAX_EBML_SKIPPED_CLUSTERS = 100_000
+// A file-wide bound, because an unknown-size Cluster requires walking each of its children.
 const MAX_EBML_CLUSTER_CHILDREN = 1_000_000
+const MAX_TEMP_FILE_READS = 10_000
 
 // Elements that can appear inside a WebM or Matroska Cluster, including global elements.
 const EBML_CLUSTER_CHILDREN = new Set([
@@ -47,19 +49,24 @@ const readWithHandle = async (
 
     let cache = Buffer.alloc(0)
     let cacheStart = 0
-    let chunkSize = 256
+    let chunkSize = 4096
+    let reads = 0
 
     return await run(size, async (position, length) => {
       if (position >= cacheStart && position + length <= cacheStart + cache.length) {
         return cache.subarray(position - cacheStart, position - cacheStart + length)
       }
 
-      // Grow the buffer while the parser walks consecutive elements. A jump over media data
-      // starts again with a small read.
-      if (cache.length > 0 && position > cacheStart && position <= cacheStart + cache.length) {
-        chunkSize = Math.min(chunkSize * 2, 64 * 1024)
+      if (++reads > MAX_TEMP_FILE_READS) {
+        throw new Error('Too many reads while inspecting the uploaded container.')
+      }
+
+      // Grow the buffer while the parser moves forward, including jumps over nearby media data.
+      const distance = position - cacheStart
+      if (cache.length > 0 && distance > 0 && distance <= 256 * 1024) {
+        chunkSize = Math.min(Math.max(chunkSize * 2, distance * 4), 256 * 1024)
       } else {
-        chunkSize = 256
+        chunkSize = 4096
       }
 
       const buffer = Buffer.allocUnsafe(
@@ -177,8 +184,8 @@ const collectISOHandlers = async ({
       if (parent === 'mdia' && track) {
         track.handlers.push(handler)
         handlers.push(handler)
-      } else if (handler === 'vide' || track) {
-        // A handler outside the media of its track makes the classification ambiguous.
+      } else if (handler === 'vide' || (track && parent !== 'minf')) {
+        // QuickTime stores a data handler in minf. Other handlers outside mdia are ambiguous.
         return false
       }
     } else if (ISO_CONTAINER_BOXES.has(header.boxType)) {

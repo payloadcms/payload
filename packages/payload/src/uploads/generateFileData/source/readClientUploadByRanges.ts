@@ -8,6 +8,7 @@ import type { UploadStages } from '../plan/planUploadStages.js'
 import { canCheckContentsByRanges } from '../../canCheckContentsByRanges.js'
 import { checkFileRestrictions } from '../../checkFileRestrictions.js'
 import { hasMimeTypeAllowList } from '../../getFileContentRequirement.js'
+import { getMimeTypeEssence } from '../../getFileTypeIdentity.js'
 import { hasFullFileContents } from '../../hasFullFileContents.js'
 import {
   isISOBaseMediaMimeType,
@@ -184,7 +185,11 @@ export async function getCheckedClientUploadSource({
     return undefined
   }
 
-  if (checkedType?.mime === 'audio/mp4' || checkedType?.mime === 'audio/webm') {
+  if (
+    checkedType?.mime === 'audio/mp4' ||
+    checkedType?.mime === 'audio/webm' ||
+    (checkedType?.mime === 'audio/x-m4a' && getMimeTypeEssence(file.mimetype) === 'video/mp4')
+  ) {
     file.mimetype = checkedType.mime
     fileSource.mimeType = checkedType.mime
   }

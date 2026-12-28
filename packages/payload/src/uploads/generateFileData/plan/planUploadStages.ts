@@ -2,6 +2,7 @@ import type { Document, PayloadRequest } from '../../../types/index.js'
 import type { UploadTransformer } from '../../transformers/types.js'
 import type { PlannedHookOwner, UploadPlan } from '../../transformState/planUpload.js'
 
+import { ValidationError } from '../../../errors/ValidationError.js'
 import { planUploadPipeline, resolveTransformKeyCoverage } from '../../transformState/planUpload.js'
 import { isFocalPointKey } from '../../transformState/transformKeyClaims.js'
 import { toFileUploadError } from '../utils/toFileUploadError.js'
@@ -15,6 +16,8 @@ export type EarlierUploadPlan = {
 }
 
 export type UploadStages = {
+  /** A coverage error for the declared MIME type, which content detection may still change. */
+  deferredCoverageError?: { error: unknown }
   /**
    * The variants owners whose `transformVariant` builds stored variants. Empty when
    * `isAppliedAtRequest`.
@@ -41,6 +44,7 @@ export type UploadStages = {
 export async function planUploadStages({
   canApplyAtRequest,
   collectionSlug,
+  deferCoverageValidation = false,
   documentID,
   earlierPlan,
   mimeType,
@@ -51,6 +55,8 @@ export async function planUploadStages({
   /** False when no original would be stored for request-time stages to start from. */
   canApplyAtRequest: boolean
   collectionSlug: string
+  /** Return a coverage error so the caller can check the file contents before failing. */
+  deferCoverageValidation?: boolean
   documentID?: number | string
   /** The rebuild plan, made with the stored MIME type before the stored file was read. */
   earlierPlan?: EarlierUploadPlan
@@ -76,22 +82,33 @@ export async function planUploadStages({
     throw toFileUploadError({ err, req })
   }
 
-  const { isAppliedAtRequest } =
-    plan === earlierPlan?.plan
-      ? earlierPlan
-      : await resolveTransformKeyCoverage({
-          // Request-time stages start from the stored original, so one must be stored.
-          canApplyAtRequest,
-          collectionSlug,
-          documentID,
-          mimeType,
-          pipelineDoc,
-          pipelineOriginalDoc,
-          plan,
-          req,
-        }).catch((err: unknown) => {
-          throw toFileUploadError({ err, req })
-        })
+  let isAppliedAtRequest = false
+  let deferredCoverageError: { error: unknown } | undefined
+
+  if (plan === earlierPlan?.plan) {
+    isAppliedAtRequest = earlierPlan.isAppliedAtRequest
+  } else {
+    try {
+      const coverage = await resolveTransformKeyCoverage({
+        // Request-time stages start from the stored original, so one must be stored.
+        canApplyAtRequest,
+        collectionSlug,
+        documentID,
+        mimeType,
+        pipelineDoc,
+        pipelineOriginalDoc,
+        plan,
+        req,
+      })
+      isAppliedAtRequest = coverage.isAppliedAtRequest
+    } catch (err) {
+      const error = toFileUploadError({ err, req })
+      if (!deferCoverageValidation || !(err instanceof ValidationError)) {
+        throw error
+      }
+      deferredCoverageError = { error }
+    }
+  }
 
   return {
     // Like upload stages, hook owners build stored files, so they do not run either.
@@ -103,6 +120,7 @@ export async function planUploadStages({
     // Upload stages build stored files. A default file built at request time has none to build.
     pipeline: isAppliedAtRequest ? [] : plan.pipeline,
     plan,
+    ...(deferredCoverageError && { deferredCoverageError }),
   }
 }
 
