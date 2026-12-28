@@ -26,10 +26,10 @@ export const i18n: Partial<GenericLanguages> = {
     toolbarItemsActive: '{{count}} actiu',
   },
   cs: {
-    placeholder: "Začněte psát nebo stiskněte '/' pro příkazy...",
+    placeholder: 'Začněte psát nebo stiskněte „/“ pro příkazy...',
     slashMenuBasicGroupLabel: 'Základní',
     slashMenuListGroupLabel: 'Seznamy',
-    toolbarItemsActive: '{{count}} aktivní',
+    toolbarItemsActive: 'Aktivní: {{count}}',
   },
   da: {
     placeholder: "Begynd at skrive, eller tryk på '/' for kommandoer...",
