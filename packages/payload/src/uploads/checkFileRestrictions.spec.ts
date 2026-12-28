@@ -254,43 +254,132 @@ describe('checkFileRestrictions', () => {
     })
   })
 
-  it('reads a WebM temp file with many small clusters in buffered chunks', async () => {
-    const data = await webmWithUnknownCluster(
-      Buffer.concat(
-        Array.from({ length: 10_050 }, () =>
-          Buffer.from([0x1f, 0x43, 0xb6, 0x75, 0x83, 0xe7, 0x81, 0x00]),
-        ),
-      ),
-    )
-    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'payload-audio-only-'))
-    const tempFilePath = path.join(directory, 'tone.webm')
-    await fs.writeFile(tempFilePath, data)
+  it.each([
+    { clusterSize: 8, maxReads: 50 },
+    { clusterSize: 512, maxReads: 50 },
+  ])(
+    'reads a WebM temp file with many $clusterSize-byte clusters in buffered chunks',
+    async ({ clusterSize, maxReads }) => {
+      const cluster = Buffer.alloc(clusterSize)
+      if (clusterSize === 8) {
+        cluster.set([0x1f, 0x43, 0xb6, 0x75, 0x83, 0xe7, 0x81, 0x00])
+      } else {
+        cluster.set([0x1f, 0x43, 0xb6, 0x75])
+        cluster.writeUInt16BE(0x4000 | (clusterSize - 6), 4)
+        cluster.set([0xe7, 0x81, 0x00], 6)
+      }
+      const data = await webmWithUnknownCluster(
+        Buffer.concat(Array.from({ length: 10_050 }, () => cluster)),
+      )
+      const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'payload-audio-only-'))
+      const tempFilePath = path.join(directory, 'tone.webm')
+      await fs.writeFile(tempFilePath, data)
 
-    const originalOpen = fs.open
+      const originalOpen = fs.open
+      let reads = 0
+      const spy = vi.spyOn(fs, 'open').mockImplementation(async (...args) => {
+        const handle = await originalOpen(...args)
+        const originalRead = handle.read.bind(handle)
+        handle.read = ((...readArgs: Parameters<typeof handle.read>) => {
+          reads += 1
+          return originalRead(...readArgs)
+        }) as typeof handle.read
+        return handle
+      })
+
+      try {
+        await expect(
+          audioMimeForAudioOnlyContainer({
+            detectedExt: 'webm',
+            detectedMime: 'video/webm',
+            tempFilePath,
+          }),
+        ).resolves.toEqual({ ext: 'webm', mime: 'audio/webm' })
+        expect(reads).toBeGreaterThan(0)
+        expect(reads).toBeLessThan(maxReads)
+      } finally {
+        spy.mockRestore()
+        await fs.rm(directory, { force: true, recursive: true })
+      }
+    },
+  )
+
+  it('stops reading a WebM temp file when widely spaced clusters exceed the read budget', async () => {
+    const prefix = await webmWithUnknownCluster()
+    const spacing = 1024 * 1024
+    const clusterCount = 10_100
+    const header = Buffer.alloc(8)
+    header.set([0x1f, 0x43, 0xb6, 0x75])
+    header.writeUInt32BE(0x10000000 | (spacing - 8), 4)
+    const size = prefix.length + spacing * clusterCount
     let reads = 0
-    const spy = vi.spyOn(fs, 'open').mockImplementation(async (...args) => {
-      const handle = await originalOpen(...args)
-      const originalRead = handle.read.bind(handle)
-      handle.read = ((...readArgs: Parameters<typeof handle.read>) => {
-        reads += 1
-        return originalRead(...readArgs)
-      }) as typeof handle.read
-      return handle
-    })
+
+    const spy = vi.spyOn(fs, 'open').mockImplementation(
+      async () =>
+        ({
+          close: async () => {},
+          read: async (buffer: Buffer, offset: number, length: number, position: number) => {
+            reads += 1
+            const bytesRead = Math.max(0, Math.min(length, size - position))
+            buffer.fill(0, offset, offset + bytesRead)
+            const end = position + bytesRead
+            if (position < prefix.length) {
+              prefix.copy(buffer, offset, position, Math.min(end, prefix.length))
+            }
+            const first = Math.max(0, Math.floor((position - prefix.length) / spacing))
+            for (let index = first; index < clusterCount; index++) {
+              const start = prefix.length + index * spacing
+              if (start >= end) {
+                break
+              }
+              for (let byte = 0; byte < header.length; byte++) {
+                if (start + byte >= position && start + byte < end) {
+                  buffer[offset + start + byte - position] = header[byte]!
+                }
+              }
+            }
+            return { buffer, bytesRead }
+          },
+          stat: async () => ({ size }),
+        }) as any,
+    )
 
     try {
       await expect(
         audioMimeForAudioOnlyContainer({
           detectedExt: 'webm',
           detectedMime: 'video/webm',
-          tempFilePath,
+          tempFilePath: '/tmp/payload-spaced-clusters.webm',
         }),
-      ).resolves.toEqual({ ext: 'webm', mime: 'audio/webm' })
-      expect(reads).toBeGreaterThan(0)
-      expect(reads).toBeLessThan(50)
+      ).resolves.toBeUndefined()
+      expect(reads).toBe(10_000)
     } finally {
       spy.mockRestore()
-      await fs.rm(directory, { force: true, recursive: true })
     }
   })
+
+  it.each([
+    { accepted: true, handler: 'alis' },
+    { accepted: false, handler: 'vide' },
+  ])(
+    'handles a $handler data handler inside minf, accepted=$accepted',
+    async ({ accepted, handler }) => {
+      const dataHandler = Buffer.alloc(24)
+      dataHandler.write(handler, 8, 'latin1')
+      const soundHandler = Buffer.alloc(24)
+      soundHandler.write('soun', 8, 'latin1')
+      const data = await appendToMovie(
+        box('trak', box('mdia', box('hdlr', soundHandler), box('minf', box('hdlr', dataHandler)))),
+      )
+
+      const result = checkAudio(data, 'tone.mp4')
+      if (accepted) {
+        await expect(result).resolves.toEqual({ ext: 'mp4', mime: 'audio/mp4' })
+      } else {
+        await expect(result).rejects.toMatchObject({
+          data: { errors: [{ message: 'Invalid MIME type: video/mp4.' }] },
+        })
+      }
+    },
+  )
 })
