@@ -181,3 +181,46 @@ test('should request validated field state for a previously submitted autosave, 
   expect(draft?.title).toMatchObject({ valid: true })
   await hook.unmount()
 })
+
+test.each([
+  { name: 'unchanged field', value: 'duplicate', passesCondition: true, retain: true },
+  { name: 'changed field', value: 'unique', passesCondition: true, retain: false },
+  { name: 'hidden field', value: 'duplicate', passesCondition: false, retain: false },
+])(
+  'should retain only applicable server errors after an autosave: $name',
+  async ({ value, passesCondition, retain }) => {
+    const { args, refreshFormState } = setup()
+    const serverError = { path: 'title', message: 'Title must be unique' }
+    const rejectedFields = {
+      title: { value: 'duplicate', valid: false, errorMessage: serverError.message },
+    }
+    const refreshedFields = {
+      title: { value, valid: true, errorMessage: '', passesCondition },
+    }
+    args.contextRef.current.fields = refreshedFields
+    args.contextRef.current.submitted = true
+    args.submissionErrorsRef.current = {
+      fields: rejectedFields,
+      isCurrent: () => false,
+      serverErrors: [serverError],
+    }
+    refreshFormState.mockResolvedValueOnce(refreshedFields)
+    const hook = await renderHook(() => useFormSubmission(args))
+
+    await hook.result.current.submit({ skipValidation: true, submissionType: 'autosave' })
+
+    if (retain) {
+      expect(args.dispatchFields).toHaveBeenCalledWith({
+        type: 'ADD_SERVER_ERRORS',
+        errors: [serverError],
+      })
+      expect(args.submissionErrorsRef.current?.serverErrors).toEqual([serverError])
+      expect(args.setIsValid).toHaveBeenLastCalledWith(false)
+    } else {
+      expect(args.dispatchFields).not.toHaveBeenCalled()
+      expect(args.submissionErrorsRef.current).toBeUndefined()
+      expect(args.setIsValid).toHaveBeenLastCalledWith(true)
+    }
+    await hook.unmount()
+  },
+)

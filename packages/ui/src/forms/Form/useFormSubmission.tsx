@@ -617,6 +617,8 @@ export const useFormSubmission = ({
           }
         } finally {
           const isSuccessfulResponse = res?.status < 400
+          const previousSubmissionErrors =
+            preserveSubmitted && isSuccessfulResponse && submissionErrorsRef.current
 
           if (isSuccessfulResponse && requestContext.isCurrent()) {
             submissionErrorsRef.current = undefined
@@ -638,8 +640,44 @@ export const useFormSubmission = ({
                   : { type: 'refresh', isCurrent: requestContext.isCurrent },
               )
               if (refreshedFields) {
-                if (preserveSubmitted) {
-                  setIsValid(Object.values(refreshedFields).every((field) => field.valid !== false))
+                if (preserveSubmitted && isSuccessfulResponse && requestContext.isCurrent()) {
+                  // A draft save cannot revalidate submit-only errors. Keep errors for
+                  // unchanged fields even if an unrelated edit invalidated the old request.
+                  const retainedErrors = previousSubmissionErrors
+                    ? (previousSubmissionErrors.serverErrors ?? []).filter(({ path }) => {
+                        const previousField = previousSubmissionErrors.fields[path]
+                        const currentField = refreshedFields[path]
+                        if (
+                          !previousField ||
+                          !currentField ||
+                          currentField.passesCondition === false
+                        ) {
+                          return false
+                        }
+
+                        const previousValue = Array.isArray(previousField.rows)
+                          ? getDataByPath(previousSubmissionErrors.fields, path)
+                          : previousField.value
+                        const currentValue = Array.isArray(currentField.rows)
+                          ? getDataByPath(refreshedFields, path)
+                          : currentField.value
+
+                        return dequal(previousValue, currentValue)
+                      })
+                    : []
+
+                  if (retainedErrors.length) {
+                    applyFieldErrors({ errors: retainedErrors })
+                    submissionErrorsRef.current = {
+                      fields: contextRef.current.fields,
+                      isCurrent: requestContext.isCurrent,
+                      serverErrors: retainedErrors,
+                    }
+                  }
+                  setIsValid(
+                    !retainedErrors.length &&
+                      Object.values(refreshedFields).every((field) => field.valid !== false),
+                  )
                 }
                 onRefresh()
               }
@@ -647,6 +685,9 @@ export const useFormSubmission = ({
               if (isSuccessfulResponse) {
                 // Persistence succeeded; a refresh failure must not turn this into a failed save.
                 if (requestContext.isCurrent()) {
+                  if (previousSubmissionErrors) {
+                    submissionErrorsRef.current = previousSubmissionErrors
+                  }
                   toast.error(err instanceof Error ? err.message : t('error:unknown'))
                 }
               } else {
@@ -693,6 +734,7 @@ export const useFormSubmission = ({
             submissionErrorsRef.current = {
               fields: contextRef.current.fields,
               isCurrent: requestContext.isCurrent,
+              serverErrors: serverValidationErrors,
             }
           }
         }
@@ -828,6 +870,7 @@ export const useFormSubmission = ({
             submissionErrorsRef.current = {
               fields: contextRef.current.fields,
               isCurrent: requestContext.isCurrent,
+              serverErrors: fieldErrors,
             }
 
             nonFieldErrors.forEach((error) => {

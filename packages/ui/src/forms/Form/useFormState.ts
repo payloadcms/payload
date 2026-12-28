@@ -1,6 +1,13 @@
 'use client'
 
-import type { BuildFormStateArgs, Data, FormState, PayloadRequest, User } from 'payload'
+import type {
+  BuildFormStateArgs,
+  Data,
+  FormState,
+  PayloadRequest,
+  User,
+  ValidationFieldError,
+} from 'payload'
 import type { Dispatch, RefObject } from 'react'
 
 import { dequal } from 'dequal/lite'
@@ -90,7 +97,10 @@ export type UseFormStateResult = {
   setIsValid: FormContextType['setIsValid']
   setModified: FormContextType['setModified']
   setModifiedWithoutTracking: FormContextType['setModified']
-  submissionErrorsRef: RefObject<{ fields: FormState; isCurrent: () => boolean } | undefined>
+  submissionErrorsRef: RefObject<
+    | { fields: FormState; isCurrent: () => boolean; serverErrors?: ValidationFieldError[] }
+    | undefined
+  >
   /** Checks the form before submission and returns its fields, data, and whether it's valid. */
   validateForm: (args?: ValidateArgs) => Promise<FormValidationResult>
 }
@@ -198,9 +208,10 @@ export const useFormState = ({
     },
     [formSequenceRef],
   )
-  const submissionErrorsRef = useRef<{ fields: FormState; isCurrent: () => boolean } | undefined>(
-    undefined,
-  )
+  const submissionErrorsRef = useRef<
+    | { fields: FormState; isCurrent: () => boolean; serverErrors?: ValidationFieldError[] }
+    | undefined
+  >(undefined)
   const lastRefreshSequenceRef = useRef(-1)
 
   const { user } = useAuth()
@@ -728,6 +739,7 @@ export const useFormState = ({
   const resetFormState = useCallback<UseFormStateResult['resetFormState']>(
     async (data) => {
       latestRef.current.onReset()
+      submissionErrorsRef.current = undefined
       abortAndIgnore(abortControllerRef.current)
       abortAndIgnore(resetAbortControllerRef.current)
       await refreshFormState({ type: 'reset', data })
