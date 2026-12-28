@@ -4,7 +4,7 @@ export const csTranslations: PluginDefaultTranslationsObject = {
   $schema: './translation-schema.json',
   'plugin-form-builder': {
     name: 'Název (malá písmena, žádné speciální znaky)',
-    add: 'Přidat',
+    add: 'Přičíst',
     allowedFileTypes: 'Povolené typy souborů',
     allowedFileTypesDescription:
       'Omezte povolené typy souborů (např. image/*, application/pdf). Chcete-li povolit všechny typy, ponechte prázdné.',
@@ -18,14 +18,14 @@ export const csTranslations: PluginDefaultTranslationsObject = {
     checkboxSingular: 'Zaškrtávací pole',
     checkedByDefault: 'Ve výchozím nastavení zaškrtnuto',
     chooseConfirmationType:
-      'Vyberte, zda chcete po odeslání formuláře zobrazit zprávu na stránce nebo přesměrovat na jinou stránku.',
+      'Vyberte, zda chcete po odeslání formuláře zobrazit zprávu na stránce, nebo přesměrovat na jinou stránku.',
     condition: 'Podmínka',
     confirmationMessage: 'Potvrzovací zpráva',
     confirmationType: 'Typ potvrzení',
     countryPlural: 'Pole pro zemi',
     countrySingular: 'Země',
     creditCard: 'Kreditní karta',
-    customURL: 'Vlastní adresa URL',
+    customURL: 'Vlastní URL',
     datePlural: 'Pole pro datum',
     dateSingular: 'Datum',
     defaultValue: 'Výchozí hodnota',
@@ -35,7 +35,7 @@ export const csTranslations: PluginDefaultTranslationsObject = {
     emailFrom: 'E-mail od',
     emailPlural: 'Pole pro e-mail',
     emailsDescription:
-      'Odešlete vlastní e-maily při odeslání formuláře. Chcete-li odeslat stejný e-mail více příjemcům, použijte seznamy oddělené čárkami. Chcete-li odkazovat na hodnotu z tohoto formuláře, zabalte název pole do dvojitých složených závorek, tj. {{firstName}}. Pro výstup všech dat můžete použít zástupný znak {{*}} a {{*:table}} je naformátovat jako HTML tabulku v e-mailu.',
+      'Odešlete vlastní e-maily při odeslání formuláře. Chcete-li odeslat stejný e-mail více příjemcům, použijte seznamy oddělené čárkami. Chcete-li odkazovat na hodnotu z tohoto formuláře, uzavřete název pole do dvojitých složených závorek, např. {{firstName}}. Zástupným znakem {{*}} vypíšete všechna data a pomocí {{*:table}} je v e-mailu naformátujete jako HTML tabulku.',
     emailSingular: 'E-mail',
     emailTo: 'E-mail komu',
     equals: 'Rovná se',
@@ -90,7 +90,7 @@ export const csTranslations: PluginDefaultTranslationsObject = {
     title: 'Název',
     token: 'token',
     uploadCollection: 'Kolekce pro nahrávání',
-    uploadCollectionDescription: 'Vyberte, do které kolekce pro nahrání se mají ukládat soubory',
+    uploadCollectionDescription: 'Vyberte, do které kolekce pro nahrávání se mají ukládat soubory',
     uploadFieldPlural: 'Pole pro nahrávání',
     uploadFieldSingular: 'Nahrávání',
     urlToRedirectTo: 'URL, na kterou se má přesměrovat',

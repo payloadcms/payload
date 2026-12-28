@@ -3,7 +3,7 @@ import type { PluginLanguage } from '../types.js'
 export const csTranslations = {
   $schema: './translation-schema.json',
   'plugin-ecommerce': {
-    abandoned: 'Opuštěný',
+    abandoned: 'Opuštěno',
     active: 'Aktivní',
     address: 'Adresa',
     addressCity: 'Město',
@@ -19,7 +19,7 @@ export const csTranslations = {
     addressPhone: 'Telefon',
     addressPostalCode: 'PSČ',
     addressState: 'Kraj',
-    addressTitle: 'Název',
+    addressTitle: 'Oslovení',
     amount: 'Částka',
     availableVariants: 'Dostupné varianty',
     billing: 'Fakturace',
@@ -66,7 +66,7 @@ export const csTranslations = {
     purchased: 'Zakoupeno',
     purchasedAt: 'Zakoupeno dne',
     quantity: 'Množství',
-    refunded: 'Vráceno',
+    refunded: 'Platba vrácena',
     shipping: 'Doprava',
     shippingAddress: 'Doručovací adresa',
     status: 'Stav',

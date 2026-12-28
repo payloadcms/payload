@@ -59,11 +59,11 @@ export const i18n: Partial<GenericLanguages> = {
   },
   cs: {
     insertParagraph: 'Vložit odstavec',
-    placeholder: "Začněte psát nebo stiskněte '/' pro příkazy...",
+    placeholder: 'Začněte psát nebo stiskněte „/“ pro příkazy...',
     slashMenuBasicGroupLabel: 'Základní',
     slashMenuListGroupLabel: 'Seznamy',
     textStyle: 'Styl textu',
-    toolbarItemsActive: '{{count}} aktivní',
+    toolbarItemsActive: 'Aktivní: {{count}}',
   },
   da: {
     insertParagraph: 'Indsæt afsnit',
