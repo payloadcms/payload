@@ -1,3 +1,4 @@
+import type { Config } from '../../config/types.js'
 import type { CollectionConfig } from './types.js'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -536,5 +537,44 @@ describe('warnOnInvalidCustomViews', () => {
     warnOnInvalidCustomViews(collection)
 
     expect(warnSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('frontendURL field', () => {
+  const config = { collections: [], globals: [] } as unknown as Config
+
+  it('should add a hidden, read-only virtual frontendURL field when generateFrontendURL is set', () => {
+    const result = sanitizeCollection(config, {
+      slug: 'pages',
+      fields: [{ name: 'slug', type: 'text' }],
+      generateFrontendURL: ({ doc }) => `/${doc.slug}`,
+    })
+
+    expect(
+      result.fields.find((field) => 'name' in field && field.name === 'frontendURL'),
+    ).toMatchObject({
+      type: 'text',
+      admin: { hidden: true, readOnly: true },
+      virtual: true,
+    })
+  })
+
+  it('should not add a frontendURL field when generateFrontendURL is not set', () => {
+    const result = sanitizeCollection(config, {
+      slug: 'pages',
+      fields: [{ name: 'slug', type: 'text' }],
+    })
+
+    expect(result.flattenedFields.some((field) => field.name === 'frontendURL')).toBe(false)
+  })
+
+  it('should throw when a field named frontendURL exists and generateFrontendURL is set', () => {
+    expect(() =>
+      sanitizeCollection(config, {
+        slug: 'pages',
+        fields: [{ type: 'row', fields: [{ name: 'frontendURL', type: 'text' }] }],
+        generateFrontendURL: () => '/',
+      }),
+    ).toThrow('Collection "pages" has a field named "frontendURL"')
   })
 })

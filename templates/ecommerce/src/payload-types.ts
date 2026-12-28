@@ -476,6 +476,7 @@ export interface Product {
   };
   categories?: (string | Category)[] | null;
   slug: string;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -644,6 +645,7 @@ export interface Page {
     relationTo: 'users';
     value: string | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1358,6 +1360,7 @@ export interface PagesSelect<T extends boolean = true> {
   slug?: T;
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1779,6 +1782,7 @@ export interface ProductsSelect<T extends boolean = true> {
       };
   categories?: T;
   slug?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;

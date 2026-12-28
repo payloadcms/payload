@@ -139,21 +139,21 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_281C11F8".
+ * via the `definition` "LexicalNodes_E1DE78B4".
  */
-export type LexicalNodes_281C11F8 =
+export type LexicalNodes_E1DE78B4 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_281C11F8>
+  | SerializedParagraphNode<LexicalNodes_E1DE78B4>
   | SerializedBlockNode<MyBlock>
-  | SerializedHeadingNode<LexicalNodes_281C11F8>
+  | SerializedHeadingNode<LexicalNodes_E1DE78B4>
   | SerializedUploadNode<'media', LexicalUploadFields_1AB4670B>
-  | SerializedQuoteNode<LexicalNodes_281C11F8>
-  | SerializedListNode<LexicalNodes_281C11F8>
-  | SerializedListItemNode<LexicalNodes_281C11F8>
-  | SerializedAutoLinkNode<LexicalNodes_281C11F8, LexicalLinkFields_55CDBFD1>
-  | SerializedLinkNode<LexicalNodes_281C11F8, LexicalLinkFields_55CDBFD1>
+  | SerializedQuoteNode<LexicalNodes_E1DE78B4>
+  | SerializedListNode<LexicalNodes_E1DE78B4>
+  | SerializedListItemNode<LexicalNodes_E1DE78B4>
+  | SerializedAutoLinkNode<LexicalNodes_E1DE78B4, LexicalLinkFields_0A7E9EC0>
+  | SerializedLinkNode<LexicalNodes_E1DE78B4, LexicalLinkFields_0A7E9EC0>
   | SerializedRelationshipNode<
       | 'users'
       | 'pages'
@@ -314,6 +314,7 @@ export interface Page {
     relationTo: 'users';
     value: string | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -326,7 +327,7 @@ export interface Page {
 export interface Media {
   id: string;
   media?: (string | null) | Media;
-  richText?: LexicalRichText<LexicalNodes_281C11F8> | null;
+  richText?: LexicalRichText<LexicalNodes_E1DE78B4> | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -389,6 +390,7 @@ export interface PagesWithImportedField {
     relationTo: 'users';
     value: string | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -546,6 +548,7 @@ export interface PagesSelect<T extends boolean = true> {
   slug?: T;
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -612,6 +615,7 @@ export interface PagesWithImportedFieldsSelect<T extends boolean = true> {
       };
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -803,13 +807,12 @@ export interface LexicalUploadFields_1AB4670B {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_55CDBFD1".
+ * via the `definition` "LexicalLinkFields_0A7E9EC0".
  */
-export interface LexicalLinkFields_55CDBFD1 {
+export interface LexicalLinkFields_0A7E9EC0 {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: {
-    frontendURL?: string | null;
     relationTo: string;
     value:
       | string
@@ -938,7 +941,6 @@ export interface SerializedListItemNode<TChildren> extends SerializedLexicalElem
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
-    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

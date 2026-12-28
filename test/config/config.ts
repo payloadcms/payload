@@ -40,7 +40,13 @@ export default buildConfigWithDefaults({
             path: '/hello',
           },
         ],
-        generateFrontendURL: ({ doc }) => (doc.title ? `/pages/${doc.title}` : null),
+        generateFrontendURL: ({ doc }) => {
+          if (doc.title === 'throw') {
+            throw new Error('Failed to generate the frontend URL')
+          }
+
+          return doc.title ? `/pages/${doc.title}` : null
+        },
         fields: [
           {
             name: 'title',

@@ -17,7 +17,6 @@ import { createNode } from '../../typeUtilities.js'
 import { createPayloadLinkTransformer } from '../markdownTransformer.js'
 import { AutoLinkNode } from '../nodes/AutoLinkNode.js'
 import { LinkNode } from '../nodes/LinkNode.js'
-import { attachFrontendURL, stripFrontendURLs } from './frontendURL.js'
 import { linkPopulationPromiseHOC } from './graphQLPopulationPromise.js'
 import { i18n } from './i18n.js'
 import { createAutoLinkNodeJSONSchema, createLinkNodeJSONSchema } from './schema.js'
@@ -159,9 +158,6 @@ export const LinkFeature = createServerFeature<
 
         return schemaMap
       },
-      hooks: {
-        beforeChange: [stripFrontendURLs],
-      },
       i18n,
       markdownTransformers: [createPayloadLinkTransformer()],
       nodes: [
@@ -181,9 +177,6 @@ export const LinkFeature = createServerFeature<
             return node?.fields
           },
           graphQLPopulationPromises: [linkPopulationPromiseHOC(props)],
-          hooks: {
-            afterPopulate: [attachFrontendURL],
-          },
           jsonSchema: createLinkNodeJSONSchema(sanitizedFieldsWithoutText),
           node: LinkNode,
           validations: [linkValidation(props, sanitizedFieldsWithoutText)],

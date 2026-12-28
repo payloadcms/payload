@@ -175,6 +175,7 @@ export interface Page {
     relationTo: 'users';
     value: string | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -252,6 +253,7 @@ export interface Category {
     relationTo: 'users';
     value: string | User;
   } | null;
+  frontendURL?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -485,6 +487,7 @@ export interface PagesSelect<T extends boolean = true> {
       };
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -508,6 +511,7 @@ export interface CategoriesSelect<T extends boolean = true> {
   owner?: T;
   createdBy?: T;
   updatedBy?: T;
+  frontendURL?: T;
   updatedAt?: T;
   createdAt?: T;
 }
