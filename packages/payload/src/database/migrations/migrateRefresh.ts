@@ -26,8 +26,7 @@ export async function migrateRefresh(this: BaseDatabaseAdapter): Promise<Migrati
     payload.logger.info({
       msg: `Rolling back all ${existingMigrations.length} migration(s).`,
     })
-    // Reverse order of migrations to rollback
-    existingMigrations.reverse()
+    // getMigrations already sorts newest batch and name first, which is the order to roll back in
 
     for (const migration of existingMigrations) {
       try {
@@ -78,12 +77,14 @@ export async function migrateRefresh(this: BaseDatabaseAdapter): Promise<Migrati
     try {
       const start = Date.now()
       await initTransaction(req)
-      await migration.up({ payload, req })
+      const session = payload.db.sessions?.[await req.transactionID!]
+      await migration.up({ payload, req, session })
       await payload.create({
         collection: 'payload-migrations',
         data: {
           name: migration.name,
-          executed: true,
+          // Every migration was rolled back above, so the replayed ones form batch 1, like on a fresh database
+          batch: 1,
         },
         overrideAccess: true,
         req,
