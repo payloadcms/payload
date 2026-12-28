@@ -157,6 +157,10 @@ const DateFields: CollectionConfig = {
               },
               timezone: true,
             },
+            {
+              name: 'date',
+              type: 'date',
+            },
           ],
         },
       ],

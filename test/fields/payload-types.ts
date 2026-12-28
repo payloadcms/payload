@@ -1141,6 +1141,7 @@ export interface DateField {
     | {
         dayAndTime?: string | null;
         dayAndTime_tz?: SupportedTimezones;
+        date?: string | null;
         id?: string | null;
         blockName?: string | null;
         blockType: 'dateBlock';
@@ -3089,6 +3090,7 @@ export interface DateFieldsSelect<T extends boolean = true> {
           | {
               dayAndTime?: T;
               dayAndTime_tz?: T;
+              date?: T;
               id?: T;
               blockName?: T;
             };

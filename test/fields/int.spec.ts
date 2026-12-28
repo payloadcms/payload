@@ -5540,6 +5540,40 @@ describe('Fields', () => {
       }
     })
 
+    it('should apply every date-only operator on the same path inside blocks', async () => {
+      const documents = await Promise.all(
+        ['2027-04-30T12:00:00.000Z', '2027-05-15T12:00:00.000Z', '2027-06-15T12:00:00.000Z'].map(
+          (date) =>
+            payload.create({
+              collection: dateFieldsSlug,
+              data: { ...dateDoc, timezoneBlocks: [{ blockType: 'dateBlock', date }] },
+            }),
+        ),
+      )
+
+      try {
+        const where: Where = {
+          and: [
+            { id: { in: documents.map(({ id }) => id) } },
+            {
+              'timezoneBlocks.date': {
+                greater_than_equal: '2027-05-01',
+                less_than_equal: '2027-05-31',
+              },
+            },
+          ],
+        }
+        const result = await payload.find({ collection: dateFieldsSlug, where })
+
+        expect(result.docs.map(({ id }) => id)).toEqual([documents[1]!.id])
+        expect((await payload.count({ collection: dateFieldsSlug, where })).totalDocs).toEqual(1)
+      } finally {
+        await Promise.all(
+          documents.map(({ id }) => payload.delete({ collection: dateFieldsSlug, id })),
+        )
+      }
+    })
+
     it('should use the sole supported timezone for calendar-day boundaries', () => {
       const comparison = getDateOnlyComparison({
         config: payload.config,

@@ -307,7 +307,14 @@ export const getTableColumnFromPath = ({
           selectFields = { ...selectFields, ...blockSelectFields }
 
           const previousLength = joins.length
-          joins.push(blockJoin)
+          // Another operator on this path may already have joined the block table, and a query
+          // can't join the same table twice.
+          const isAlreadyJoined = joins.some(
+            (join) => join.queryPath === constraintPath && join.table === blockJoin.table,
+          )
+          if (!isAlreadyJoined) {
+            joins.push({ ...blockJoin, queryPath: constraintPath })
+          }
           // Append new joins AFTER the block join to prevent errors with missing FROM clause.
           if (newJoins.length > previousLength) {
             for (let i = previousLength; i < newJoins.length; i++) {
