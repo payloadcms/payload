@@ -195,7 +195,7 @@ export const arTranslations: DefaultTranslationsObject = {
     swapRelationship: 'تبديل العلاقة',
     swapUpload: 'تبديل المحتوى المرفوع',
     textToDisplay: 'النصّ الذي تريد إظهاره',
-    toggleBlock: 'Toggle block',
+    toggleBlock: 'توسيع وحدة المحتوى أو طيّها',
     uploadNewLabel: 'رفع {{label}} جديد',
   },
   folder: {
