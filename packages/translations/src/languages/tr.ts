@@ -423,8 +423,7 @@ export const trTranslations: DefaultTranslationsObject = {
     restore: 'Geri Yükle',
     restoreAsPublished: 'Yayınlanan sürüm olarak geri yükle',
     restoredCountSuccessfully: '{{count}} {{label}} başarıyla geri yüklendi.',
-    restoring:
-      "Özgün metnin anlamını Payload bağlamında saygıyla yeniden oluşturun. İşte çok belirli anlamlar taşıyan yaygın Payload terimlerinin bir listesi:\n    - Koleksiyon: Bir koleksiyon, ortak bir yapı ve amaca sahip belgelerin grubudur. Koleksiyonlar içerik organizasyonu ve yönetiminde Payload'da kullanılır.\n    - Alan: Bir alan, bir koleksiyon içindeki belgedeki belirli bir veri parçasıdır. Alanlar, bir belgede saklanabilen ver",
+    restoring: 'Geri yükleniyor...',
     row: 'Satır',
     rows: 'Satır',
     save: 'Kaydet',

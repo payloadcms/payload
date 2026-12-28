@@ -424,8 +424,7 @@ export const roTranslations: DefaultTranslationsObject = {
     restore: 'Restaurare',
     restoreAsPublished: 'Restabilește ca versiune publicată',
     restoredCountSuccessfully: '{{count}} {{label}} restabilite cu succes.',
-    restoring:
-      'Respectați semnificația textului original în contextul Payload. Iată o listă de termeni obișnuiți Payload care au semnificații foarte specifice:\n    - Colectie: O colectie este un grup de documente care împart o structură și un scop comun. Colectiile sunt utilizate pentru a organiza și gestiona conținutul în Payload.\n    - Câmp: Un câmp este o piesă specifică de date dintr-un document dintr-o colecție. Câmpurile definesc structura și tipul de date care pot fi stocate într-un document.\n    - Document',
+    restoring: 'Restaurare...',
     row: 'Rând',
     rows: 'Rânduri',
     save: 'Salvează',
