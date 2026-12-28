@@ -127,7 +127,13 @@ export const buildJoinAggregation = async ({
     const projectSort = Object.fromEntries(
       sortEntries
         .filter(({ property }) => property !== '_id' && property !== 'relationTo')
-        .map(({ property, sortKey }) => [sortKey, `$${property}`]),
+        .map(({ direction, property, sortKey }) => [
+          sortKey,
+          // A dotted path may traverse an array of documents, where a native
+          // document sort and an expression path resolve values differently.
+          // Keep the existing projection for those paths.
+          property.includes('.') ? `$${property}` : buildProjectedSortKey(property, direction),
+        ]),
     )
     const projectedSortSpec = Object.fromEntries(
       sortEntries.map(({ direction, sortKey }) => [sortKey, direction]),
@@ -548,3 +554,33 @@ const buildMultiKeySortSpec = (sort: Record<string, string>): Record<string, -1 
   Object.fromEntries(
     Object.entries(sort).map(([property, direction]) => [property, direction === 'asc' ? 1 : -1]),
   )
+
+// A document sort uses the smallest array element for ascending order and the
+// largest for descending order. $sortArray instead compares whole array values
+// lexicographically. Project comparable keys so lookup pagination and the
+// merged sort use the same ordering, without discarding the lookup's limit.
+// Empty arrays sort before null/missing in MongoDB, so distinguish them from
+// ordinary values; null and missing share the same sort key.
+const buildProjectedSortKey = (property: string, direction: -1 | 1) => ({
+  $let: {
+    vars: { source: `$${property}` },
+    in: {
+      $cond: [
+        { $isArray: '$$source' },
+        {
+          $cond: [
+            { $eq: [{ $size: '$$source' }, 0] },
+            { rank: 0, value: null },
+            {
+              rank: 1,
+              value: {
+                $arrayElemAt: [{ $sortArray: { input: '$$source', sortBy: direction } }, 0],
+              },
+            },
+          ],
+        },
+        { rank: 1, value: { $ifNull: ['$$source', null] } },
+      ],
+    },
+  },
+})

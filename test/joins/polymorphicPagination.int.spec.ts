@@ -86,6 +86,128 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
     expect(sortedByAliasName.children?.docs).toEqual([ranked[1], ranked[2], ranked[0]])
   })
 
+  for (const direction of ['tags', '-tags'] as const) {
+    test(`should keep array-valued secondary sort pagination consistent with MongoDB (${direction})`, async ({
+      payload,
+    }) => {
+      const { parentID } = await createJoinedDocuments({ payload })
+      const collections = [accessJoinArticlesSlug, accessJoinNotesSlug] as const
+      const cases = [
+        ['unavailable', 'allowed-marker'],
+        ['not-permitted', 'available'],
+        ['not-permitted'],
+        ['allowed-marker', 'unavailable'],
+        [],
+        undefined,
+      ] as const
+      for (const tags of cases) {
+        await payload.create({
+          collection: collections[0],
+          data: { parent: parentID, tags: tags ? [...tags] : undefined, title: 'Same title' },
+          depth: 0,
+          overrideAccess: true,
+        })
+      }
+
+      const sort = ['title', direction, 'id']
+      const direct = await payload.find({
+        collection: collections[0],
+        depth: 0,
+        limit: 0,
+        overrideAccess: true,
+        pagination: false,
+        sort,
+        where: { parent: { equals: parentID } },
+      })
+
+      const ids = direct.docs.map(({ id }) => ({ relationTo: collections[0], value: id }))
+      const documents = []
+      for (let page = 1; page <= cases.length; page++) {
+        const parent = await payload.findByID({
+          collection: accessJoinParentsSlug,
+          depth: 0,
+          id: parentID,
+          joins: { children: { count: true, limit: 1, page, sort } },
+          overrideAccess: true,
+        })
+        documents.push(...(parent.children?.docs ?? []))
+      }
+      expect(documents).toEqual(ids)
+    })
+  }
+
+  test('should merge bounded pages of array sort keys across both targets', async ({ payload }) => {
+    const { parentID } = await createJoinedDocuments({ payload })
+    const cases = [
+      [accessJoinArticlesSlug, ['unavailable', 'allowed-marker']],
+      [accessJoinNotesSlug, ['not-permitted', 'available']],
+      [accessJoinArticlesSlug, ['not-permitted']],
+      [accessJoinNotesSlug, ['allowed-marker', 'unavailable']],
+      [accessJoinArticlesSlug, []],
+      [accessJoinNotesSlug, undefined],
+      [accessJoinArticlesSlug, ['available']],
+      [accessJoinNotesSlug, ['available', 'not-permitted']],
+      [accessJoinNotesSlug, null],
+      [accessJoinArticlesSlug, undefined],
+    ] as const
+
+    const adapter = payload.db as unknown as MongooseAdapter
+    for (const [collection, tags] of cases) {
+      const child = await payload.create({
+        collection,
+        data: { parent: parentID, tags: tags ? [...tags] : undefined, title: 'Same title' },
+        depth: 0,
+        overrideAccess: true,
+      })
+      // Distinguish an empty array from an absent or null field in stored
+      // documents even if Payload defaults the omitted select to an array.
+      const model = adapter.collections[collection]!
+      if (tags === undefined) {
+        await model.updateOne({ _id: child.id }, { $unset: { tags: 1 } })
+      } else if (tags === null) {
+        await model.updateOne({ _id: child.id }, { $set: { tags: null } })
+      }
+    }
+
+    const articles = adapter.collections[accessJoinArticlesSlug]!
+    const notes = adapter.collections[accessJoinNotesSlug]!
+    const match = { $match: { $expr: { $eq: [{ $toString: '$parent' }, String(parentID)] } } }
+
+    for (const order of [1, -1] as const) {
+      // A single native MongoDB document sort after a union is the independent
+      // reference for the two bounded lookups and their in-memory merge.
+      const native = await articles.aggregate([
+        match,
+        { $set: { relationTo: { $literal: accessJoinArticlesSlug } } },
+        {
+          $unionWith: {
+            coll: notes.collection.name,
+            pipeline: [match, { $set: { relationTo: { $literal: accessJoinNotesSlug } } }],
+          },
+        },
+        { $sort: { title: 1, tags: order, relationTo: 1, _id: 1 } },
+        { $project: { _id: 0, relationTo: 1, value: { $toString: '$_id' } } },
+      ])
+
+      const documents = []
+      const sort = ['title', order === 1 ? 'tags' : '-tags']
+      for (let page = 1; page <= cases.length / 2; page++) {
+        const parent = await payload.findByID({
+          collection: accessJoinParentsSlug,
+          depth: 0,
+          id: parentID,
+          joins: { children: { count: true, limit: 2, page, sort } },
+          overrideAccess: true,
+        })
+        documents.push(...(parent.children?.docs ?? []))
+        expect(parent.children?.totalDocs).toBe(cases.length)
+        expect(parent.children?.hasNextPage).toBe(page < cases.length / 2)
+      }
+
+      expect(documents).toEqual(native)
+    }
+  })
+
   for (const useJoinAggregations of [true, false]) {
     for (const count of [true, false]) {
       test.describe(`aggregations=${useJoinAggregations}, count=${count}`, () => {

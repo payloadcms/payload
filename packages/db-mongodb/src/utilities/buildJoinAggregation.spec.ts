@@ -16,6 +16,30 @@ let stationsConfig: SanitizedCollectionConfig
 const expectedSortSpec = { featured: -1, name: 1, createdAt: -1 }
 const expectedPolySort = { featured: -1, name: 1 }
 
+const expectedProjectedSort = (property: string, direction: -1 | 1) => ({
+  $let: {
+    vars: { source: `$${property}` },
+    in: {
+      $cond: [
+        { $isArray: '$$source' },
+        {
+          $cond: [
+            { $eq: [{ $size: '$$source' }, 0] },
+            { rank: 0, value: null },
+            {
+              rank: 1,
+              value: {
+                $arrayElemAt: [{ $sortArray: { input: '$$source', sortBy: direction } }, 0],
+              },
+            },
+          ],
+        },
+        { rank: 1, value: { $ifNull: ['$$source', null] } },
+      ],
+    },
+  },
+})
+
 const getAdapter = (disableFallbackSort = false): MongooseAdapter => {
   const connectionsConfig = config.collections.find((c) => c.slug === 'connections')!
 
@@ -67,6 +91,11 @@ describe('buildJoinAggregation multi-key sort', () => {
             { name: 'featured', type: 'checkbox' },
             { name: 'value', type: 'number' },
             { name: '_joinSort0', type: 'number' },
+            {
+              name: 'items',
+              type: 'array',
+              fields: [{ name: 'tags', type: 'text', hasMany: true }],
+            },
             { name: 'station', relationTo: 'stations', type: 'relationship' },
           ],
           slug: 'connections',
@@ -144,8 +173,8 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     // every sort key must be projected so that $sortArray can sort on it
     expect(projectStage.$project).toStrictEqual({
-      _joinSort0: '$featured',
-      _joinSort1: '$name',
+      _joinSort0: expectedProjectedSort('featured', -1),
+      _joinSort1: expectedProjectedSort('name', 1),
       relationTo: 1,
       value: '$_id',
     })
@@ -198,6 +227,27 @@ describe('buildJoinAggregation multi-key sort', () => {
     })
   })
 
+  it('should preserve the existing projection for a sort through a dotted path', async () => {
+    const aggregation = await buildJoinAggregation({
+      adapter: getAdapter(),
+      collection: 'stations' as CollectionSlug,
+      collectionConfig: stationsConfig,
+      joins: { connectionsPolyJoin: { sort: ['name', '-items.tags'] } },
+    })
+    const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
+    expect(lookup.pipeline.find((stage) => '$sort' in stage)).toStrictEqual({
+      $sort: { name: 1, 'items.tags': -1, _id: 1 },
+    })
+    expect(lookup.pipeline.find((stage) => '$project' in stage)).toStrictEqual({
+      $project: {
+        _joinSort0: expectedProjectedSort('name', 1),
+        _joinSort1: '$items.tags',
+        relationTo: 1,
+        value: '$_id',
+      },
+    })
+  })
+
   it('should preserve explicitly requested directions for polymorphic tiebreaker keys', async () => {
     const aggregation = await buildJoinAggregation({
       adapter: getAdapter(true),
@@ -216,7 +266,7 @@ describe('buildJoinAggregation multi-key sort', () => {
       $project: Record<string, unknown>
     }
     expect(projectStage.$project).toStrictEqual({
-      _joinSort0: '$name',
+      _joinSort0: expectedProjectedSort('name', 1),
       relationTo: 1,
       value: '$_id',
     })
@@ -241,8 +291,8 @@ describe('buildJoinAggregation multi-key sort', () => {
     const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
     expect(lookup.pipeline.find((stage) => '$project' in stage)).toStrictEqual({
       $project: {
-        _joinSort0: '$_joinSort0',
-        _joinSort1: '$name',
+        _joinSort0: expectedProjectedSort('_joinSort0', -1),
+        _joinSort1: expectedProjectedSort('name', 1),
         relationTo: 1,
         value: '$_id',
       },
@@ -259,8 +309,8 @@ describe('buildJoinAggregation multi-key sort', () => {
     const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
     expect(lookup.pipeline.find((stage) => '$project' in stage)).toStrictEqual({
       $project: {
-        _joinSort0: '$name',
-        _joinSort1: '$value',
+        _joinSort0: expectedProjectedSort('name', 1),
+        _joinSort1: expectedProjectedSort('value', 1),
         relationTo: 1,
         value: '$_id',
       },
