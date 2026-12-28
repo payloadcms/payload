@@ -11,7 +11,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'Хоризонтална линия',
   },
   cs: {
-    label: 'Vodorovný pravítko',
+    label: 'Vodorovná čára',
   },
   da: {
     label: 'Horisontal Regel',

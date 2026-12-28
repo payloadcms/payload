@@ -28,7 +28,7 @@ export const csTranslations = {
     cart: 'Košík',
     carts: 'Košíky',
     cartsCollectionDescription:
-      'Košíky představují výběr produktů, které zákazník hodlá zakoupit. Jsou spojeny se zákazníkem, kde je to možné, a hostující uživatelé nemají přiřazeného zákazníka.',
+      'Košíky představují výběr produktů, které zákazník hodlá zakoupit. Pokud je to možné, jsou propojeny se zákazníkem; nepřihlášení uživatelé přiřazeného zákazníka nemají.',
     cartSecret: 'Tajný kód košíku',
     completed: 'Dokončeno',
     currency: 'Měna',
@@ -40,7 +40,7 @@ export const csTranslations = {
     enableVariants: 'Povolit varianty',
     expired: 'Vypršelo',
     failed: 'Selhalo',
-    inventory: 'Inventář',
+    inventory: 'Skladové zásoby',
     item: 'Položka',
     items: 'Položky',
     open: 'Otevřeno',

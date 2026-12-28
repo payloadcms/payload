@@ -30,10 +30,10 @@ export const i18n: Partial<GenericLanguages> = {
   },
   cs: {
     inlineBlocks: {
-      create: 'Vytvořte {{label}}',
+      create: 'Vytvořit {{label}}',
       edit: 'Upravit {{label}}',
       label: 'Inline bloky',
-      remove: 'Odstraňte {{label}}',
+      remove: 'Odstranit {{label}}',
     },
     label: 'Bloky',
   },

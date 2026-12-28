@@ -11,7 +11,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'Списък за проверка',
   },
   cs: {
-    label: 'Seznam kontrol',
+    label: 'Zaškrtávací seznam',
   },
   da: {
     label: 'Tjekliste',
