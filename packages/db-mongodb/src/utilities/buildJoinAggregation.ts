@@ -563,7 +563,6 @@ const buildMultiKeySortSpec = (sort: Record<string, string>): Record<string, -1 
 // ordinary values; null and missing share the same sort key.
 const buildProjectedSortKey = (property: string, direction: -1 | 1) => ({
   $let: {
-    vars: { source: `$${property}` },
     in: {
       $cond: [
         { $isArray: '$$source' },
@@ -582,5 +581,6 @@ const buildProjectedSortKey = (property: string, direction: -1 | 1) => ({
         { rank: 1, value: { $ifNull: ['$$source', null] } },
       ],
     },
+    vars: { source: `$${property}` },
   },
 })
