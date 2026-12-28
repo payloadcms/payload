@@ -130,6 +130,7 @@ export function parseParams({
           // It's a path - and there can be multiple comparisons on a single path.
           // For example - title like 'test' and title not equal to 'tester'
           // So we need to loop on keys again here to handle each operator independently
+          const path = relationOrPath.replace(/__/g, '.')
           const pathOperators = where[relationOrPath]
           if (typeof pathOperators === 'object') {
             for (let operator of Object.keys(pathOperators)) {
@@ -147,7 +148,7 @@ export function parseParams({
                     fields,
                     locale,
                     parentIsLocalized,
-                    path: relationOrPath.replace(/__/g, '.'),
+                    path,
                   })
 
                   if (
@@ -176,7 +177,7 @@ export function parseParams({
                   if (operator === 'contains' && !relationshipPath) {
                     const joinField = getFieldByPath({
                       fields,
-                      path: relationOrPath.replace(/__/g, '.'),
+                      path,
                     })?.field
 
                     if (joinField?.type === 'join') {
@@ -203,18 +204,32 @@ export function parseParams({
                   }
                 }
 
+                const presence = resolvePolymorphicPresence({
+                  adapter,
+                  fields,
+                  locale,
+                  operator,
+                  parentIsLocalized,
+                  path,
+                  value: val,
+                })
+                // A presence check has no ID to match. Passing null keeps all target ID types.
+                const columnValue = presence ? null : val
+
                 if (
                   positiveOperatorByNegated[operator as Operator] &&
+                  (!presence || presence.comparesRows) &&
                   comparesDocumentRows({
                     adapter,
                     aliasTable,
                     fields,
+                    isBarePolymorphicPresence: presence?.isBare,
                     locale,
                     operator,
                     parentIsLocalized,
                     relationOrPath,
                     tableName,
-                    val,
+                    val: columnValue,
                   })
                 ) {
                   constraints.push(
@@ -266,14 +281,15 @@ export function parseParams({
                   aliasTable,
                   collectionPath: relationOrPath,
                   fields,
+                  isBarePolymorphicPresence: presence?.isBare,
                   joins,
                   locale,
                   parentIsLocalized,
-                  pathSegments: relationOrPath.replace(/__/g, '.').split('.'),
+                  pathSegments: path.split('.'),
                   selectFields,
                   selectLocale,
                   tableName,
-                  value: val,
+                  value: columnValue,
                 })
 
                 const resolvedColumn =
@@ -393,6 +409,24 @@ export function parseParams({
                   constraints.push(sql.raw(rawSQLQuery))
 
                   break
+                }
+
+                if (presence) {
+                  if (
+                    !columns?.length ||
+                    columns.length !== presence.targetCount ||
+                    columns.some((column) => !column?.rawColumn)
+                  ) {
+                    throw new QueryError([{ path: relationOrPath }])
+                  }
+
+                  // Only one target column can be populated, so an empty relationship needs all nulls.
+                  constraints.push(
+                    presence.exists
+                      ? or(...columns.map(({ rawColumn }) => isNotNull(rawColumn)))!
+                      : and(...columns.map(({ rawColumn }) => isNull(rawColumn)))!,
+                  )
+                  continue
                 }
 
                 if (getNotNullColumnByValue) {
@@ -709,6 +743,56 @@ export function parseParams({
   return result
 }
 
+function resolvePolymorphicPresence({
+  operator,
+  path,
+  value,
+  ...args
+}: {
+  operator: string
+  path: string
+  value: unknown
+} & Pick<Args, 'adapter' | 'fields' | 'locale' | 'parentIsLocalized'>) {
+  let exists: boolean
+  if (
+    (operator === 'equals' || operator === 'not_equals') &&
+    (value === null || value === 'null')
+  ) {
+    exists = operator === 'not_equals'
+  } else if (
+    operator === 'exists' &&
+    (typeof value === 'boolean' || value === 'true' || value === 'false')
+  ) {
+    exists = value === true || value === 'true'
+  } else {
+    return
+  }
+
+  // Resolve the full path first in case a group has a field named `value`.
+  let relationship = resolveRelationshipPath({ ...args, path })
+  const isBare = Boolean(relationship)
+  if (!relationship && path.endsWith('.value')) {
+    relationship = resolveRelationshipPath({ ...args, path: path.slice(0, -'.value'.length) })
+  }
+
+  if (
+    !relationship ||
+    relationship.field.hasMany ||
+    !Array.isArray(relationship.field.relationTo)
+  ) {
+    return
+  }
+
+  return {
+    comparesRows:
+      relationship.arrayPositionIndices.length > 0 ||
+      (relationship.isLocalized && relationship.locale === 'all'),
+    exists,
+    isBare,
+    targetCount: relationship.field.relationTo.length,
+  }
+}
+
 type NegatedComparisonArgs = {
   adapter: DrizzleAdapter
   aliasTable?: Table
@@ -733,13 +817,14 @@ function comparesDocumentRows({
   adapter,
   aliasTable,
   fields,
+  isBarePolymorphicPresence,
   locale,
   operator,
   parentIsLocalized,
   relationOrPath,
   tableName,
   val,
-}: NegatedComparisonArgs): boolean {
+}: { isBarePolymorphicPresence?: boolean } & NegatedComparisonArgs): boolean {
   const path = relationOrPath.replace(/__/g, '.')
 
   const pathsByCollection = getLocalizedPaths({
@@ -762,6 +847,7 @@ function comparesDocumentRows({
     aliasTable,
     collectionPath: relationOrPath,
     fields,
+    isBarePolymorphicPresence,
     joins: pathJoins,
     locale,
     parentIsLocalized,

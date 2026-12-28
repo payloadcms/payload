@@ -56,6 +56,8 @@ type Args = {
   constraintPath?: string
   constraints?: Constraint[]
   fields: FlattenedField[]
+  /** The full path names the polymorphic field itself, even if its name is `value`. */
+  isBarePolymorphicPresence?: boolean
   joins: BuildQueryJoinAliases
   locale?: string
   /** The aliased table that owns a field nested inside an array or block. */
@@ -97,6 +99,7 @@ export const getTableColumnFromPath = ({
   constraintPath: incomingConstraintPath,
   constraints = [],
   fields,
+  isBarePolymorphicPresence = false,
   joins,
   locale: incomingLocale,
   parentAliasTable,
@@ -207,6 +210,7 @@ export const getTableColumnFromPath = ({
           constraintPath: `${fieldStoragePath}.`,
           constraints,
           fields: field.flattenedFields,
+          isBarePolymorphicPresence,
           joins,
           locale,
           parentAliasTable: tableContainingField,
@@ -224,7 +228,7 @@ export const getTableColumnFromPath = ({
         if (adapter.blocksAsJSON) {
           break
         }
-        let blockTableColumn: TableColumn
+        let blockTableColumn: TableColumn | undefined
         let newTableName: string
 
         // handle blockType queries
@@ -270,45 +274,28 @@ export const getTableColumnFromPath = ({
           }
         }
 
-        const hasBlockField = field.blocks.some((_block) => {
+        field.blocks.some((_block) => {
           const block = typeof _block === 'string' ? adapter.payload.blocks[_block] : _block
 
+          // Even nested blocks are stored under the root document and join on its ID.
           newTableName = resolveBlockTableName(
             block,
-            adapter.tableNameMap.get(`${tableName}_blocks_${toSnakeCase(block.slug)}`),
+            adapter.tableNameMap.get(`${rootTableName}_blocks_${toSnakeCase(block.slug)}`),
           )
 
           let result: TableColumn
           const blockConstraints = []
           const blockSelectFields = {}
 
-          let blockJoin: BuildQueryJoinAliases[0]
-          if (isFieldLocalized && adapter.payload.config.localization) {
-            const conditions = [
-              eq(
-                (aliasTable || adapter.tables[tableName]).id,
-                adapter.tables[newTableName]._parentID,
-              ),
-            ]
-
-            if (locale !== 'all') {
-              conditions.push(eq(adapter.tables[newTableName]._locale, locale))
-            }
-
-            blockJoin = {
-              condition: and(...conditions),
-              fansOut: true,
-              table: adapter.tables[newTableName],
-            }
-          } else {
-            blockJoin = {
-              condition: eq(
-                (aliasTable || adapter.tables[tableName]).id,
-                adapter.tables[newTableName]._parentID,
-              ),
-              fansOut: true,
-              table: adapter.tables[newTableName],
-            }
+          const blockTable = adapter.tables[newTableName]
+          const conditions = [eq(tableContainingField.id, blockTable._parentID)]
+          if (isFieldLocalized && adapter.payload.config.localization && locale !== 'all') {
+            conditions.push(eq(blockTable._locale, locale))
+          }
+          const blockJoin: BuildQueryJoinAliases[0] = {
+            condition: and(...conditions),
+            fansOut: true,
+            table: blockTable,
           }
 
           // Create a new reference for nested joins
@@ -321,6 +308,7 @@ export const getTableColumnFromPath = ({
               constraintPath: `${fieldStoragePath}.`,
               constraints: blockConstraints,
               fields: block.flattenedFields,
+              isBarePolymorphicPresence,
               joins: newJoins,
               locale,
               // Relationship and hasMany rows belong to the document, so they join on its table.
@@ -337,7 +325,11 @@ export const getTableColumnFromPath = ({
           } catch (_) {
             // this is fine, not every block will have the field
           }
-          if (!result) {
+          // A nested blocks field can fall back to its own column when no child matches.
+          if (
+            !result ||
+            (result.field.type === 'blocks' && result.columnName && result.pathSegments?.length > 1)
+          ) {
             return
           }
           blockTableColumn = result
@@ -354,9 +346,10 @@ export const getTableColumnFromPath = ({
           }
           return true
         })
-        if (hasBlockField) {
+        if (blockTableColumn) {
           return {
             columnName: blockTableColumn.columnName,
+            columns: blockTableColumn.columns,
             constraints,
             field: blockTableColumn.field,
             pathSegments: pathSegments.slice(1),
@@ -396,6 +389,7 @@ export const getTableColumnFromPath = ({
           constraintPath: `${fieldStoragePath}.`,
           constraints,
           fields: field.flattenedFields,
+          isBarePolymorphicPresence,
           joins,
           locale,
           parentAliasTable: tableContainingField,
@@ -512,6 +506,7 @@ export const getTableColumnFromPath = ({
             collectionPath: newCollectionPath,
             constraints,
             fields: relationshipFields,
+            isBarePolymorphicPresence,
             joins,
             locale,
             // A join reads from a different collection, so localization does not carry over
@@ -602,6 +597,7 @@ export const getTableColumnFromPath = ({
           constraintPath: '',
           constraints,
           fields: adapter.payload.collections[field.collection].config.flattenedFields,
+          isBarePolymorphicPresence,
           joins,
           locale,
           // A join reads from a different collection, so localization does not carry over
@@ -751,7 +747,11 @@ export const getTableColumnFromPath = ({
                 table: aliasRelationshipTable,
               }
             }
-          } else if (newCollectionPath === 'value') {
+          } else if (
+            isBarePolymorphicPresence
+              ? newCollectionPath === '' && !field.hasMany
+              : newCollectionPath === 'value'
+          ) {
             const hasCustomCollectionWithCustomID = field.relationTo.some(
               (relationTo) => !!adapter.payload.collections[relationTo].customIDType,
             )
@@ -886,6 +886,7 @@ export const getTableColumnFromPath = ({
             collectionPath: newCollectionPath,
             constraints,
             fields: relationshipFields,
+            isBarePolymorphicPresence,
             joins,
             locale,
             // A relationship jumps to a different collection, so localization does not carry over
@@ -939,6 +940,7 @@ export const getTableColumnFromPath = ({
             constraintPath: '',
             constraints,
             fields: adapter.payload.collections[field.relationTo].config.flattenedFields,
+            isBarePolymorphicPresence,
             joins,
             locale,
             // A relationship jumps to a different collection, so localization does not carry over
@@ -1006,6 +1008,7 @@ export const getTableColumnFromPath = ({
             constraintPath: `${fieldStoragePath}.`,
             constraints,
             fields: field.flattenedFields,
+            isBarePolymorphicPresence,
             joins,
             locale,
             parentAliasTable,
@@ -1028,6 +1031,7 @@ export const getTableColumnFromPath = ({
           constraintPath,
           constraints,
           fields: field.flattenedFields,
+          isBarePolymorphicPresence,
           joins,
           locale,
           parentAliasTable,

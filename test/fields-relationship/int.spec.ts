@@ -7,7 +7,9 @@ import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
 import {
   collection1Slug,
+  relationOneSlug,
   relationRestrictedSlug,
+  relationTwoSlug,
   slug,
   versionedRelationshipFieldSlug,
 } from './slugs.js'
@@ -66,6 +68,92 @@ test.suite('Relationship Fields', { config: './config.ts' }, () => {
       })
     }
   })
+
+  for (const path of ['relationshipMultiple', 'relationshipMultiple.value']) {
+    test.options(
+      `should filter a single polymorphic relationship by presence at ${path}`,
+      { db: 'drizzle' },
+      async ({ payload, restClient }) => {
+        const options = { depth: 0, overrideAccess: true } as const
+        const first = await payload.create({
+          ...options,
+          collection: relationOneSlug,
+          data: { name: 'First' },
+        })
+        const second = await payload.create({
+          ...options,
+          collection: relationTwoSlug,
+          data: { name: 'Second' },
+        })
+        const parent = { ...options, collection: slug } as const
+        const withFirstTarget = await payload.create({
+          ...parent,
+          data: {
+            filter: 'A',
+            relationshipMultiple: { relationTo: relationOneSlug, value: first.id },
+          },
+        })
+        await payload.create({
+          ...parent,
+          data: {
+            filter: 'B',
+            relationshipMultiple: { relationTo: relationTwoSlug, value: second.id },
+          },
+        })
+        await payload.create({ ...parent, data: { filter: 'C' } })
+        await payload.create({
+          ...parent,
+          data: { filter: 'D', relationshipHasMany: [first.id], relationshipMultiple: null },
+        })
+
+        // Limit the query to these four documents, excluding the suite's seed data.
+        const filter = { in: ['A', 'B', 'C', 'D'] }
+        const response = await restClient.GET(`/${slug}`, {
+          query: {
+            limit: 1,
+            page: 2,
+            sort: 'filter',
+            where: { [path]: { exists: 'false' }, filter },
+          },
+        })
+        expect(response.status).toBe(200)
+        expect(await response.json()).toMatchObject({ docs: [{ filter: 'D' }], totalDocs: 2 })
+
+        const checkPresence = async ({
+          empty,
+          populated,
+        }: {
+          empty: string[]
+          populated: string[]
+        }) => {
+          for (const [condition, expected] of [
+            [{ equals: null }, empty],
+            [{ exists: false }, empty],
+            [{ not_equals: null }, populated],
+            [{ exists: true }, populated],
+          ] as const) {
+            const result = await payload.find({
+              ...parent,
+              sort: 'filter',
+              where: { [path]: condition, filter },
+            })
+            expect(result.totalDocs).toBe(expected.length)
+            expect(result.docs.map((doc) => doc.filter)).toEqual(expected)
+          }
+        }
+
+        await checkPresence({ empty: ['C', 'D'], populated: ['A', 'B'] })
+        await payload.update({
+          ...parent,
+          id: withFirstTarget.id,
+          data: { relationshipMultiple: null },
+        })
+        await checkPresence({ empty: ['A', 'C', 'D'], populated: ['B'] })
+        await payload.delete({ ...options, id: second.id, collection: relationTwoSlug })
+        await checkPresence({ empty: ['A', 'B', 'C', 'D'], populated: [] })
+      },
+    )
+  }
 
   test('should allow elevated callers to set constrained relationship values', async ({
     payload,

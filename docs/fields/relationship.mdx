@@ -355,8 +355,13 @@ Polymorphic and non-polymorphic relationships must be queried differently becaus
 may be inconsistent across different collections. Because of this, filtering polymorphic relationship fields from the
 Collection List admin UI is limited to the `id` value.
 
-For a polymorphic relationship, the response will always be an array of objects. Each object will contain
-the `relationTo` and `value` properties.
+A populated polymorphic relationship returns an object with `relationTo` and `value` properties.
+With `hasMany: true`, it returns an array of these objects.
+
+On PostgreSQL and SQLite, you can check whether a single polymorphic relationship is set
+using either the field name or its `.value` path. For example, `?where[owner][exists]=false`
+and `?where[owner.value][equals]=null` both find documents without an owner.
+Use `exists: true` or `not_equals: null` to find documents with an owner from any target collection.
 
 The data can be queried by the related document ID:
 
