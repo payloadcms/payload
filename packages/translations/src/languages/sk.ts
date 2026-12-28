@@ -445,7 +445,7 @@ export const skTranslations: DefaultTranslationsObject = {
     no: 'Nie',
     noDateSelected: 'Nie je vybraný dátum',
     noFiltersSet: 'Nie sú nastavené žiadne filtre',
-    noLabel: '<Žiadny {{label}}>',
+    noLabel: 'Bez hodnoty',
     noMatchesFound: 'Nenašli sa žiadne zhodné výsledky pre toto vyhľadávanie',
     none: 'Žiadny',
     noOptions: 'Žiadne možnosti',
