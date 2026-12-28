@@ -1,5 +1,6 @@
 import type { SupportedLanguages } from '../types.js'
 
+import { am } from '../languages/am.js'
 import { ar } from '../languages/ar.js'
 import { az } from '../languages/az.js'
 import { bg } from '../languages/bg.js'
@@ -46,6 +47,7 @@ import { zh } from '../languages/zh.js'
 import { zhTw } from '../languages/zhTw.js'
 
 export const translations = {
+  am,
   ar,
   az,
   bg,

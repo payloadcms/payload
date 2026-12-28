@@ -29,7 +29,7 @@ export const getRequestLanguage = ({
   }
 
   const languageFromHeader = headers.get('Accept-Language')
-    ? extractHeaderLanguage(headers.get('Accept-Language')!)
+    ? extractHeaderLanguage(headers.get('Accept-Language')!, supportedLanguageKeys)
     : undefined
 
   if (languageFromHeader && supportedLanguageKeys.includes(languageFromHeader)) {
