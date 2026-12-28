@@ -1,6 +1,7 @@
-import type { CollectionBeforeChangeHook } from 'payload'
-
 import crypto from 'crypto'
+import { APIError, type CollectionBeforeChangeHook } from 'payload'
+
+import { MissingPrice } from '../../utilities/errorCodes.js'
 
 type Props = {
   productsSlug: string
@@ -26,6 +27,8 @@ export const beforeChangeCart: (args: Props) => CollectionBeforeChangeHook =
     // Update subtotal based on items in the cart
     if (data.items && Array.isArray(data.items)) {
       const priceField = `priceIn${data.currency}`
+      const isMissingPrice = (value: unknown): boolean =>
+        typeof value !== 'number' || Number.isNaN(value)
 
       let subtotal = 0
 
@@ -42,7 +45,16 @@ export const beforeChangeCart: (args: Props) => CollectionBeforeChangeHook =
             },
           })
 
-          subtotal += variant[priceField] * item.quantity
+          const price = variant[priceField]
+          if (isMissingPrice(price)) {
+            throw new APIError(
+              `Variant with ID ${variant.id} does not have a price in ${data.currency}.`,
+              400,
+              { code: MissingPrice, codes: [variant.id, data.currency] },
+            )
+          }
+
+          subtotal += price * item.quantity
         } else {
           const id = typeof item.product === 'object' ? item.product.id : item.product
 
@@ -55,7 +67,16 @@ export const beforeChangeCart: (args: Props) => CollectionBeforeChangeHook =
             },
           })
 
-          subtotal += product[priceField] * item.quantity
+          const price = product[priceField]
+          if (isMissingPrice(price)) {
+            throw new APIError(
+              `Product with ID ${product.id} does not have a price in ${data.currency}.`,
+              400,
+              { code: MissingPrice, codes: [product.id, data.currency] },
+            )
+          }
+
+          subtotal += price * item.quantity
         }
       }
 
