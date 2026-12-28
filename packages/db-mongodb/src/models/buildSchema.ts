@@ -169,7 +169,10 @@ export const buildSchema = (args: {
 
   let schemaFields = configFields
 
-  if (!allowIDField) {
+  // Nested group and tab schemas set `_id: false`. An `id` on those fields is not a document id.
+  const isNestedSchema = options?._id === false
+
+  if (!allowIDField && !isNestedSchema) {
     // Use flattenedFields if available to find custom id field regardless of nesting
     const fieldsToSearch = flattenedFields || schemaFields
     const idField = fieldsToSearch.find((field) => fieldAffectsData(field) && field.name === 'id')
