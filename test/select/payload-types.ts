@@ -156,6 +156,7 @@ export type LexicalNodes_D59D388B =
       | 'localized-posts'
       | 'versioned-posts'
       | 'deep-posts'
+      | 'array-side-tables'
       | 'pages'
       | 'points'
       | 'force-select'
@@ -195,6 +196,7 @@ export interface Config {
     'localized-posts': LocalizedPost;
     'versioned-posts': VersionedPost;
     'deep-posts': DeepPost;
+    'array-side-tables': ArraySideTable;
     pages: Page;
     points: Point;
     'force-select': ForceSelect;
@@ -216,6 +218,7 @@ export interface Config {
     'localized-posts': LocalizedPostsSelect<false> | LocalizedPostsSelect<true>;
     'versioned-posts': VersionedPostsSelect<false> | VersionedPostsSelect<true>;
     'deep-posts': DeepPostsSelect<false> | DeepPostsSelect<true>;
+    'array-side-tables': ArraySideTablesSelect<false> | ArraySideTablesSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     points: PointsSelect<false> | PointsSelect<true>;
     'force-select': ForceSelectSelect<false> | ForceSelectSelect<true>;
@@ -609,6 +612,60 @@ export interface Block {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "array-side-tables".
+ */
+export interface ArraySideTable {
+  id: string;
+  title?: string | null;
+  items?:
+    | {
+        label?: string | null;
+        link?:
+          | ({
+              relationTo: 'rels';
+              value: string | Rel;
+            } | null)
+          | ({
+              relationTo: 'upload';
+              value: string | Upload;
+            } | null);
+        related?: (string | Rel)[] | null;
+        tags?: string[] | null;
+        weights?: number[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  blockItems?:
+    | {
+        content?: Values[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Values".
+ */
+export interface Values {
+  related?: (string | Rel)[] | null;
+  tags?: string[] | null;
+  weights?: number[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'values';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
  */
 export interface Page {
@@ -833,6 +890,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'deep-posts';
         value: string | DeepPost;
+      } | null)
+    | ({
+        relationTo: 'array-side-tables';
+        value: string | ArraySideTable;
       } | null)
     | ({
         relationTo: 'pages';
@@ -1146,6 +1207,45 @@ export interface DeepPostsSelect<T extends boolean = true> {
               text?: T;
               number?: T;
               id?: T;
+            };
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "array-side-tables_select".
+ */
+export interface ArraySideTablesSelect<T extends boolean = true> {
+  title?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+        related?: T;
+        tags?: T;
+        weights?: T;
+        id?: T;
+      };
+  blockItems?:
+    | T
+    | {
+        content?:
+          | T
+          | {
+              values?:
+                | T
+                | {
+                    related?: T;
+                    tags?: T;
+                    weights?: T;
+                    id?: T;
+                    blockName?: T;
+                  };
             };
         id?: T;
       };
@@ -1523,6 +1623,7 @@ export interface CollectionQueryWidget {
       | 'localized-posts'
       | 'versioned-posts'
       | 'deep-posts'
+      | 'array-side-tables'
       | 'pages'
       | 'points'
       | 'force-select'
@@ -1559,6 +1660,7 @@ export interface ActivityWidget {
           | 'localized-posts'
           | 'versioned-posts'
           | 'deep-posts'
+          | 'array-side-tables'
           | 'pages'
           | 'points'
           | 'force-select'
