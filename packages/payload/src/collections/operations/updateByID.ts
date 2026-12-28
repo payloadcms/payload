@@ -128,6 +128,12 @@ export const updateByIDOperation = async <
       unpublishAllLocales: Boolean(args.unpublishAllLocales),
     })
 
+    // The status is written into `data` below, which must not reach the caller's object: when reused,
+    // it would look like an explicit request to publish.
+    if (initialAllLocalesPublicationStatus) {
+      args = { ...args, data: { ...args.data } }
+    }
+
     const initialAllLocalesPublicationIntent = normalizeAllLocalesPublicationStatus({
       data: args.data,
       status: initialAllLocalesPublicationStatus,

@@ -59,6 +59,7 @@ import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQu
 import { getQueryDraftsSort } from '../../versions/drafts/getQueryDraftsSort.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
+import { canUpdateDraftStatus } from './utilities/canUpdateDraftStatus.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
 import { sanitizeSortQuery } from './utilities/sanitizeSortQuery.js'
 import { updateDocument } from './utilities/update.js'
@@ -145,6 +146,12 @@ export const updateOperation = async <
           !(hasLocalizeStatusEnabled(initialCollectionConfig) && args.req.locale !== 'all')),
       unpublishAllLocales: Boolean(args.unpublishAllLocales),
     })
+
+    // The status is written into `data` below, which must not reach the caller's object: when reused,
+    // it would look like an explicit request to publish.
+    if (initialAllLocalesPublicationStatus) {
+      args = { ...args, data: { ...args.data } }
+    }
 
     const initialAllLocalesPublicationIntent = normalizeAllLocalesPublicationStatus({
       data: args.data,
@@ -298,6 +305,7 @@ export const updateOperation = async <
     })
 
     let docs
+    const latestDocsByID = new Map<number | string, DataFromCollectionSlug<TSlug>>()
 
     if (hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)) {
       const versionsWhere = appendVersionToQueryKey(fullWhere)
@@ -345,9 +353,10 @@ export const updateOperation = async <
             }),
           ),
         })
-        const latestDocsByID = new Map(latestDocs.map((doc) => [doc.id, doc]))
 
-        docs = docs.map((doc) => latestDocsByID.get(doc.id) ?? doc)
+        for (const latestDoc of latestDocs) {
+          latestDocsByID.set(latestDoc.id, latestDoc)
+        }
       }
     }
 
@@ -367,8 +376,8 @@ export const updateOperation = async <
     const sharedClientUploadDownload = createSharedClientUploadDownload()
 
     const processDocument = async (incomingDoc: (typeof docs)[number]) => {
-      let docWithLocales = incomingDoc
-      const { id } = docWithLocales
+      let storedDoc = incomingDoc
+      const { id } = storedDoc
       let documentTempFilePath: string | undefined
       let documentReq = req
 
@@ -379,6 +388,24 @@ export const updateOperation = async <
           docShouldCommit = await initTransaction(req)
         }
 
+        // Publish the pending draft, unless the user cannot change its status
+        const latestDoc = latestDocsByID.get(id)
+        if (
+          latestDoc &&
+          (await canUpdateDraftStatus<TSlug>({
+            allLocalesPublicationStatus,
+            collectionConfig,
+            data: bulkUpdateData,
+            draftDoc: latestDoc,
+            locale: locale!,
+            overrideAccess: overrideAccess!,
+            req,
+          }))
+        ) {
+          storedDoc = latestDoc
+        }
+
+        let docWithLocales = storedDoc
         const documentFile = req.file ? { ...req.file } : undefined
         if (collectionConfig.upload && documentFile?.tempFilePath) {
           documentTempFilePath = await copyTempFileForDocument({
@@ -473,7 +500,7 @@ export const updateOperation = async <
           ? await runCloudFileUpdate({
               id,
               collection: collectionConfig,
-              current: incomingDoc,
+              current: storedDoc,
               data: updateArgs.data,
               files: generatedFileData.files,
               req: documentReq,
