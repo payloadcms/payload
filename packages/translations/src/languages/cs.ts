@@ -426,7 +426,7 @@ export const csTranslations: DefaultTranslationsObject = {
     locales: 'Lokality',
     lock: 'Zámek',
     manageLabel: 'Spravovat {{label}}',
-    menu: 'Jídelní lístek',
+    menu: 'Menu',
     moreOptions: 'Více možností',
     move: 'Pohnout',
     moveConfirm:
