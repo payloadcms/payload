@@ -3,6 +3,8 @@ import type { RichTextField, ValidateOptions } from 'payload'
 
 import type { NodeValidation } from '../features/typesServer.js'
 
+import { getSerializedNodeChildren } from '../utilities/getSerializedNodeChildren.js'
+
 export async function validateNodes({
   nodes,
   nodeValidations,
@@ -31,10 +33,11 @@ export async function validateNodes({
       }
     }
 
-    // Validate node's children
-    if ('children' in node && node?.children) {
+    // Validate node's children and named slot nodes
+    const children = getSerializedNodeChildren(node)
+    if (children.length) {
       const childrenValidationResult = await validateNodes({
-        nodes: node.children as SerializedLexicalNode[],
+        nodes: children,
         nodeValidations,
         validation: validationFromProps,
       })

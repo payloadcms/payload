@@ -47,4 +47,54 @@ describe('getLexicalHooks', () => {
     expect(received).toEqual([replaced])
     expect(result).toBe(replaced)
   })
+
+  it('runs afterRead node hooks for nodes stored in named slots', async () => {
+    const slotUpload = { relationTo: 'media', type: 'upload', value: 854, version: 1 }
+    const value = {
+      root: {
+        children: [
+          {
+            $slots: {
+              column1: {
+                children: [slotUpload],
+                type: 'column',
+                version: 1,
+              },
+            },
+            children: [],
+            type: 'columns',
+            version: 1,
+          },
+        ],
+        type: 'root',
+        version: 1,
+      },
+    } as unknown as SerializedEditorState
+    const hookedNodes: unknown[] = []
+
+    const editorConfig = {
+      features: {
+        getSubFields: new Map(),
+        hooks: {},
+        nodeHooks: {
+          afterRead: new Map([
+            [
+              'upload',
+              [
+                ({ node }: { node: unknown }) => {
+                  hookedNodes.push(node)
+                  return node
+                },
+              ],
+            ],
+          ]),
+        },
+      },
+    } as unknown as SanitizedServerEditorConfig
+
+    const [afterRead] = getLexicalHooks({ editorConfig }).afterRead!
+    await afterRead!({ value } as never)
+
+    expect(hookedNodes).toEqual([slotUpload])
+  })
 })
