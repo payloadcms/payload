@@ -74,6 +74,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .drawer__content {
+      transition: none;
+    }
+
     .drawer__fade-in {
       animation: none;
     }
