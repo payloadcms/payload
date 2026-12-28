@@ -156,6 +156,12 @@ const ArrayFields: CollectionConfig = {
               name: 'text',
               type: 'text',
             },
+            {
+              name: 'days',
+              type: 'select',
+              hasMany: true,
+              options: ['monday', 'tuesday'],
+            },
           ],
           type: 'array',
         },
