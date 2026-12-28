@@ -57,7 +57,11 @@ const posterTransformer: UploadTransformer = {
 
 const posterOwner: PlannedHookOwner = {
   options: undefined,
-  owner: { slug: 'poster', mimeTypes: ['video/mp4'], variantNames: ['thumbnail'] },
+  owner: {
+    slug: 'poster',
+    mimeTypes: ['video/mp4'],
+    variantNames: ['thumbnail'],
+  },
   transformer: posterTransformer as PlannedHookOwner['transformer'],
 }
 
@@ -91,7 +95,10 @@ const createReq = ({ contentType, stored }: { contentType?: string; stored: Buff
       info.type === 'partial' ? stored.subarray(info.rangeStart, info.rangeEnd + 1) : stored
 
     return new Response(body, {
-      headers: { ...info.headers, ...(contentType && { 'Content-Type': contentType }) },
+      headers: {
+        ...info.headers,
+        ...(contentType && { 'Content-Type': contentType }),
+      },
       status: info.status,
     })
   })
@@ -115,7 +122,11 @@ describe('shouldReadClientUploadByRanges', () => {
 
   it('should read by ranges when only a hook owner reads a header-only client upload', () => {
     expect(
-      shouldReadClientUploadByRanges({ collection, file: probedClientUpload, stages: getStages() }),
+      shouldReadClientUploadByRanges({
+        collection,
+        file: probedClientUpload,
+        stages: getStages(),
+      }),
     ).toBe(true)
   })
 
@@ -181,8 +192,14 @@ describe('shouldReadClientUploadByRanges', () => {
 
   it.for([
     { name: 'an image', file: { mimetype: 'image/png', name: 'photo.png' } },
-    { name: 'a PDF', file: { mimetype: 'application/pdf', name: 'document.pdf' } },
-    { name: 'an SVG named as a video', file: { mimetype: 'video/mp4', name: 'clip.svg' } },
+    {
+      name: 'a PDF',
+      file: { mimetype: 'application/pdf', name: 'document.pdf' },
+    },
+    {
+      name: 'an SVG named as a video',
+      file: { mimetype: 'video/mp4', name: 'clip.svg' },
+    },
   ])('should not read by ranges for $name', ({ file }) => {
     expect(
       shouldReadClientUploadByRanges({
@@ -206,7 +223,10 @@ describe('hasDeferredContentChecks', () => {
 
   it('should not defer the checks in a collection without MIME types', () => {
     expect(
-      hasDeferredContentChecks({ collection: createCollection(), file: probedClientUpload }),
+      hasDeferredContentChecks({
+        collection: createCollection(),
+        file: probedClientUpload,
+      }),
     ).toBe(false)
   })
 
@@ -243,7 +263,10 @@ describe('getCheckedClientUploadSource', () => {
   it('should return a ranged source for a valid MP4', async () => {
     const { handler, source } = getSource({ stored: MINIMAL_MP4 })
 
-    expect(await source).toMatchObject({ mimeType: 'video/mp4', sizeInBytes: MINIMAL_MP4.length })
+    expect(await source).toMatchObject({
+      mimeType: 'video/mp4',
+      sizeInBytes: MINIMAL_MP4.length,
+    })
     expect(getRangeHeaders(handler)).not.toContain(null)
   })
 
@@ -264,7 +287,9 @@ describe('getCheckedClientUploadSource', () => {
     })
 
     await expect(source).rejects.toMatchObject({
-      data: { errors: [{ message: 'Invalid MIME type: video/mp4.', path: 'file' }] },
+      data: {
+        errors: [{ message: 'Invalid MIME type: video/mp4.', path: 'file' }],
+      },
     })
   })
 
@@ -275,7 +300,14 @@ describe('getCheckedClientUploadSource', () => {
 
     await expect(source).rejects.toBeInstanceOf(ValidationError)
     await expect(source).rejects.toMatchObject({
-      data: { errors: [{ message: 'Invalid or corrupted ISO base media file.', path: 'file' }] },
+      data: {
+        errors: [
+          {
+            message: 'Invalid or corrupted ISO base media file.',
+            path: 'file',
+          },
+        ],
+      },
     })
   })
 
@@ -286,7 +318,14 @@ describe('getCheckedClientUploadSource', () => {
     })
 
     await expect(source).rejects.toMatchObject({
-      data: { errors: [{ message: 'Invalid or corrupted ISO base media file.', path: 'file' }] },
+      data: {
+        errors: [
+          {
+            message: 'Invalid or corrupted ISO base media file.',
+            path: 'file',
+          },
+        ],
+      },
     })
   })
 
@@ -306,14 +345,20 @@ describe('getCheckedClientUploadSource', () => {
   })
 
   it('should return a source when the provider content type is the claimed type', async () => {
-    const { source } = getSource({ contentType: 'video/mp4', stored: MINIMAL_MP4 })
+    const { source } = getSource({
+      contentType: 'video/mp4',
+      stored: MINIMAL_MP4,
+    })
 
     expect(await source).toMatchObject({ mimeType: 'video/mp4' })
   })
 
   it('should return no source when the provider content type is not the claimed type', async () => {
     // The download path saves the provider's type, so that path and its checks run instead.
-    const { source } = getSource({ contentType: 'video/quicktime', stored: MINIMAL_MP4 })
+    const { source } = getSource({
+      contentType: 'video/quicktime',
+      stored: MINIMAL_MP4,
+    })
 
     expect(await source).toBeUndefined()
   })
@@ -325,7 +370,10 @@ describe('getCheckedClientUploadSource', () => {
       stored,
     })
 
-    expect(await source).toMatchObject({ sizeInBytes: stored.length })
+    expect(await source).toMatchObject({
+      mimeType: 'audio/mp4',
+      sizeInBytes: stored.length,
+    })
   })
 
   it('should accept an audio-only WebM when only audio uploads are allowed', async () => {
@@ -346,7 +394,9 @@ describe('getCheckedClientUploadSource', () => {
     })
 
     await expect(source).rejects.toMatchObject({
-      data: { errors: [{ message: 'Invalid MIME type: video/mp4.', path: 'file' }] },
+      data: {
+        errors: [{ message: 'Invalid MIME type: video/mp4.', path: 'file' }],
+      },
     })
   })
 
@@ -448,7 +498,10 @@ describe('getCheckedClientUploadSource with storage that ignores Range', () => {
   it.each([206, 200] as const)(
     'should pull no more than one copy of the file when storage answers a range with a whole-file %i',
     async (status) => {
-      const stored = createFragmentedMP4({ fragmentCount: 16, mediaDataSize: 100_000 })
+      const stored = createFragmentedMP4({
+        fragmentCount: 16,
+        mediaDataSize: 100_000,
+      })
       const { handler, req, sent } = createRangeIgnoringReq({ status, stored })
 
       await getCheckedClientUploadSource({
@@ -465,7 +518,10 @@ describe('getCheckedClientUploadSource with storage that ignores Range', () => {
   )
 
   it('should return no source when storage answers the first range with a wider range', async () => {
-    const stored = createFragmentedMP4({ fragmentCount: 16, mediaDataSize: 100_000 })
+    const stored = createFragmentedMP4({
+      fragmentCount: 16,
+      mediaDataSize: 100_000,
+    })
     const blockSize = 64 * 1024
     // A proxy can align each range to blocks and answer with the wider range.
     const handler = vi.fn((req: PayloadRequest) => {
@@ -475,7 +531,9 @@ describe('getCheckedClientUploadSource with storage that ignores Range', () => {
 
       return Promise.resolve(
         new Response(stored.subarray(blockStart, blockEnd), {
-          headers: { 'Content-Range': `bytes ${blockStart}-${blockEnd - 1}/${stored.length}` },
+          headers: {
+            'Content-Range': `bytes ${blockStart}-${blockEnd - 1}/${stored.length}`,
+          },
           status: 206,
         }),
       )

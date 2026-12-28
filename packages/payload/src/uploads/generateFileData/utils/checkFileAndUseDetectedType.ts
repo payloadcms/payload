@@ -14,11 +14,19 @@ export async function checkFileAndUseDetectedType({
   file: NonNullable<PayloadRequest['file']>
   req: PayloadRequest
 }): Promise<NonNullable<PayloadRequest['file']>> {
-  const detectedFileType = await checkFileRestrictions({ collection, file, req })
+  const detectedFileType = await checkFileRestrictions({
+    collection,
+    file,
+    req,
+  })
 
+  const detectedAudioContainer =
+    detectedFileType?.mime === 'audio/mp4' || detectedFileType?.mime === 'audio/webm'
   const shouldUseDetectedFileType =
     detectedFileType &&
-    (isProcessableImage(file.mimetype) || isProcessableImage(detectedFileType.mime))
+    (isProcessableImage(file.mimetype) ||
+      isProcessableImage(detectedFileType.mime) ||
+      detectedAudioContainer)
 
   if (shouldUseDetectedFileType && detectedFileType.mime !== file.mimetype) {
     return { ...file, mimetype: detectedFileType.mime }

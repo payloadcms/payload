@@ -29,7 +29,10 @@ describe('checkFileRestrictions', () => {
     async ({ mimeTypes, isAllowed }) => {
       const fileContent = Buffer.from('<document><title>Reference</title></document>')
       const result = checkFileRestrictions({
-        collection: { slug: 'media', upload: { mimeTypes, staticDir: '/tmp' } } as any,
+        collection: {
+          slug: 'media',
+          upload: { mimeTypes, staticDir: '/tmp' },
+        } as any,
         file: {
           data: fileContent,
           mimetype: 'text/xsl',
@@ -40,10 +43,15 @@ describe('checkFileRestrictions', () => {
       })
 
       if (isAllowed) {
-        await expect(result).resolves.toEqual({ ext: 'xml', mime: 'application/xml' })
+        await expect(result).resolves.toEqual({
+          ext: 'xml',
+          mime: 'application/xml',
+        })
       } else {
         await expect(result).rejects.toMatchObject({
-          data: { errors: [{ message: 'Invalid MIME type: application/xml.', path: 'file' }] },
+          data: {
+            errors: [{ message: 'Invalid MIME type: application/xml.', path: 'file' }],
+          },
         })
       }
     },
@@ -95,7 +103,11 @@ describe('checkFileRestrictions', () => {
         checkFileRestrictions({
           collection: {
             slug: 'media',
-            upload: { allowRestrictedFileTypes, mimeTypes: ['image/avif'], staticDir: '/tmp' },
+            upload: {
+              allowRestrictedFileTypes,
+              mimeTypes: ['image/avif'],
+              staticDir: '/tmp',
+            },
           } as any,
           file: {
             data: fileContent,
@@ -107,7 +119,12 @@ describe('checkFileRestrictions', () => {
         }),
       ).rejects.toMatchObject({
         data: {
-          errors: [{ message: 'Invalid or corrupted ISO base media file.', path: 'file' }],
+          errors: [
+            {
+              message: 'Invalid or corrupted ISO base media file.',
+              path: 'file',
+            },
+          ],
         },
       })
     },
@@ -138,7 +155,9 @@ describe('checkFileRestrictions', () => {
         req: createReq(),
       }),
     ).rejects.toMatchObject({
-      data: { errors: [{ message: 'Invalid MIME type: image/png.', path: 'file' }] },
+      data: {
+        errors: [{ message: 'Invalid MIME type: image/png.', path: 'file' }],
+      },
     })
   })
 
@@ -163,7 +182,12 @@ describe('checkFileRestrictions', () => {
       }),
     ).rejects.toMatchObject({
       data: {
-        errors: [{ message: 'SVG file contains potentially harmful content.', path: 'file' }],
+        errors: [
+          {
+            message: 'SVG file contains potentially harmful content.',
+            path: 'file',
+          },
+        ],
       },
     })
   })
@@ -190,6 +214,74 @@ describe('checkFileRestrictions', () => {
         req: createReq(),
       }),
     ).resolves.toEqual(expected)
+  })
+
+  it('accepts an audio-only WebM whose segment size is unknown', async () => {
+    const fileContent = Buffer.from(await readFixture('tone.webm'))
+    const segment = fileContent.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]))
+    fileContent.set([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], segment + 4)
+
+    await expect(
+      checkFileRestrictions({
+        collection: {
+          slug: 'media',
+          upload: { mimeTypes: ['audio/*'], staticDir: '/tmp' },
+        } as any,
+        file: {
+          data: fileContent,
+          mimetype: 'audio/webm',
+          name: 'tone.webm',
+          size: fileContent.length,
+        },
+        req: createReq(),
+      }),
+    ).resolves.toEqual({ ext: 'webm', mime: 'audio/webm' })
+  })
+
+  it('accepts an audio-only WebM with more clusters than the metadata element limit', async () => {
+    const fileContent = Buffer.from(await readFixture('tone.webm'))
+    const segment = fileContent.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]))
+    fileContent.set([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], segment + 4)
+    const cluster = Buffer.from([0x1f, 0x43, 0xb6, 0x75, 0x81, 0x00])
+    const manyClusters = Buffer.concat([
+      fileContent,
+      ...Array.from({ length: 10_050 }, () => cluster),
+    ])
+
+    await expect(
+      checkFileRestrictions({
+        collection: {
+          slug: 'media',
+          upload: { mimeTypes: ['audio/*'], staticDir: '/tmp' },
+        } as any,
+        file: {
+          data: manyClusters,
+          mimetype: 'audio/webm',
+          name: 'tone.webm',
+          size: manyClusters.length,
+        },
+        req: createReq(),
+      }),
+    ).resolves.toEqual({ ext: 'webm', mime: 'audio/webm' })
+  })
+
+  it('lets a declared video MP4 through the metadata check when audio uploads are allowed', async () => {
+    await expect(
+      checkFileRestrictions({
+        checkFileContents: false,
+        collection: {
+          slug: 'media',
+          upload: { mimeTypes: ['audio/*'], staticDir: '/tmp' },
+        } as any,
+        file: {
+          data: Buffer.alloc(0),
+          mimetype: 'video/mp4',
+          name: 'tone.mp4',
+          size: 12,
+        },
+        req: createReq(),
+      }),
+    ).resolves.toBeUndefined()
   })
 
   it('accepts an audio-only MP4 read from a temp file', async () => {
@@ -240,7 +332,9 @@ describe('checkFileRestrictions', () => {
         req: createReq(),
       }),
     ).rejects.toMatchObject({
-      data: { errors: [{ message: `Invalid MIME type: ${detected}.`, path: 'file' }] },
+      data: {
+        errors: [{ message: `Invalid MIME type: ${detected}.`, path: 'file' }],
+      },
     })
   })
 })

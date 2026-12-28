@@ -27,6 +27,9 @@ const FILE_TYPE_SAMPLE_BYTE_LENGTH = 4100
  */
 const MAX_BOX_HEADER_READS = 32
 
+/** Storage reads allowed while deciding whether an MP4 or WebM upload is audio-only. */
+const MAX_AUDIO_CONTAINER_READS = 64
+
 /**
  * True when the content checks of a client upload that arrived without its whole contents were
  * not run yet, because its collection has a MIME type allow-list and the checks can run over byte
@@ -127,19 +130,50 @@ export async function getCheckedClientUploadSource({
     return undefined
   }
 
-  await checkFileRestrictions({
-    collection,
-    file: { ...file, data: firstBytes },
-    hasValidISOBaseMediaBoxes: boxCheck === undefined ? undefined : boxCheck === 'valid',
-    readUploadBytes: async (position, length) =>
-      Buffer.from(
-        await fileSource.readFileBytes({
-          numberOfBytes: length,
-          startByte: position,
-        }),
-      ),
-    req,
-  })
+  let storageReads = 0
+  let readBudgetExceeded = false
+  let checkedType: { mime: string } | undefined
+
+  try {
+    checkedType = await checkFileRestrictions({
+      collection,
+      file: { ...file, data: firstBytes },
+      hasValidISOBaseMediaBoxes: boxCheck === undefined ? undefined : boxCheck === 'valid',
+      readUploadBytes: async (position, length) => {
+        if (position + length <= firstBytes.length) {
+          return firstBytes.subarray(position, position + length)
+        }
+
+        storageReads += 1
+        if (storageReads > MAX_AUDIO_CONTAINER_READS) {
+          readBudgetExceeded = true
+          return Buffer.alloc(0)
+        }
+
+        return Buffer.from(
+          await fileSource.readFileBytes({
+            numberOfBytes: length,
+            startByte: position,
+          }),
+        )
+      },
+      req,
+    })
+  } catch (error) {
+    if (readBudgetExceeded) {
+      return undefined
+    }
+    throw error
+  }
+
+  if (readBudgetExceeded) {
+    return undefined
+  }
+
+  if (checkedType?.mime === 'audio/mp4' || checkedType?.mime === 'audio/webm') {
+    file.mimetype = checkedType.mime
+    fileSource.mimeType = checkedType.mime
+  }
 
   return fileSource
 }
