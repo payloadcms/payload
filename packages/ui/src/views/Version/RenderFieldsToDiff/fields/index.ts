@@ -43,4 +43,5 @@ export const diffComponents: Record<
   textarea: Text,
   ui: null,
   upload: Upload,
+  uuid: Text,
 }

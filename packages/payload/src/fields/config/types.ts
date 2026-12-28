@@ -666,6 +666,28 @@ export type TextFieldClient = {
 } & FieldBaseClient &
   Pick<TextField, 'hasMany' | 'maxLength' | 'maxRows' | 'minLength' | 'minRows' | 'type'>
 
+export type UUIDField = {
+  admin?: {
+    autoComplete?: BrowserAutoComplete
+    components?: {
+      afterInput?: CustomComponent[]
+      beforeInput?: CustomComponent[]
+      Error?: PayloadComponent<TextFieldErrorServerProps, TextFieldErrorClientProps>
+      Label?: PayloadComponent<TextFieldLabelServerProps, TextFieldLabelClientProps>
+    } & FieldAdmin['components']
+    placeholder?: Record<string, string> | string
+    rtl?: boolean
+  } & FieldAdmin
+  type: 'uuid'
+  validate?: TextFieldSingleValidation
+} & Omit<FieldBase, 'validate'>
+
+export type UUIDFieldClient = {
+  admin?: AdminClient &
+    PickPreserveOptional<NonNullable<UUIDField['admin']>, 'autoComplete' | 'placeholder' | 'rtl'>
+} & FieldBaseClient &
+  Pick<UUIDField, 'type'>
+
 export type EmailField = {
   admin?: {
     autoComplete?: BrowserAutoComplete
@@ -1819,6 +1841,7 @@ export type FlattenedField =
   | TextareaField
   | TextField
   | UploadField
+  | UUIDField
 export type Field =
   | ArrayField
   | BlocksField
@@ -1843,6 +1866,7 @@ export type Field =
   | TextField
   | UIField
   | UploadField
+  | UUIDField
 
 export type ClientField =
   | ArrayFieldClient
@@ -1868,6 +1892,7 @@ export type ClientField =
   | TextFieldClient
   | UIFieldClient
   | UploadFieldClient
+  | UUIDFieldClient
 
 export type ClientFieldProps =
   | ArrayFieldClientProps
@@ -1918,6 +1943,7 @@ export type FieldAffectingData =
   | TextareaField
   | TextField
   | UploadField
+  | UUIDField
 
 export type FieldAffectingDataClient =
   | ArrayFieldClient
@@ -1940,6 +1966,7 @@ export type FieldAffectingDataClient =
   | TextareaFieldClient
   | TextFieldClient
   | UploadFieldClient
+  | UUIDFieldClient
 
 export type NonPresentationalField =
   | ArrayField
@@ -1963,6 +1990,7 @@ export type NonPresentationalField =
   | TextareaField
   | TextField
   | UploadField
+  | UUIDField
 
 export type NonPresentationalFieldClient =
   | ArrayFieldClient
@@ -1986,6 +2014,7 @@ export type NonPresentationalFieldClient =
   | TextareaFieldClient
   | TextFieldClient
   | UploadFieldClient
+  | UUIDFieldClient
 
 export type FieldWithPath = {
   path?: string

@@ -25,6 +25,7 @@ import type {
   TextareaField,
   TextField,
   UploadField,
+  UUIDField,
   Validate,
   ValueWithRelation,
 } from './config/types.js'
@@ -94,6 +95,22 @@ export const text: TextFieldValidation = (
     if (!value || ((typeof value === 'string' || Array.isArray(value)) && value.length === 0)) {
       return t('validation:required')
     }
+  }
+
+  return true
+}
+
+export type UUIDFieldValidation = Validate<string, unknown, unknown, UUIDField>
+
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const uuid: UUIDFieldValidation = (value, { req: { t }, required }) => {
+  if (!required && (value === undefined || value === null || value === '')) {
+    return true
+  }
+
+  if (typeof value !== 'string' || !uuidRegex.test(value)) {
+    return t('validation:invalidInput')
   }
 
   return true
@@ -1096,4 +1113,5 @@ export const validations = {
   text,
   textarea,
   upload,
+  uuid,
 }

@@ -1,7 +1,10 @@
 import { isValidObjectIdHex } from './objectIdHex.js'
 
-export const isValidID = (value: unknown, type: 'number' | 'ObjectID' | 'text'): boolean => {
-  if (type === 'text' && value) {
+export const isValidID = (
+  value: unknown,
+  type: 'number' | 'ObjectID' | 'text' | 'uuid',
+): boolean => {
+  if ((type === 'text' || type === 'uuid') && value) {
     return typeof value === 'string' || isValidObjectIdHex(value)
   }
 

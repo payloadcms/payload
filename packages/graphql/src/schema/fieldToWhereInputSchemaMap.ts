@@ -18,6 +18,7 @@ import type {
   TextareaField,
   TextField,
   UploadField,
+  UUIDField,
 } from 'payload'
 
 import { GraphQLEnumType, GraphQLInputObjectType } from 'graphql'
@@ -161,4 +162,7 @@ export const fieldToSchemaMap = ({ nestedFieldName, parentName }: Args): any => 
       type: withOperators(field, parentName),
     }
   },
+  uuid: (field: UUIDField) => ({
+    type: withOperators(field as unknown as TextField, parentName),
+  }),
 })

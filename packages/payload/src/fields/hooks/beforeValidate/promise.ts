@@ -108,7 +108,7 @@ export const promise = async <T>({
       }
 
       if (
-        field.type === 'text' &&
+        (field.type === 'text' || field.type === 'uuid') &&
         typeof siblingData[field.name]?.toString === 'function' &&
         typeof siblingData[field.name] !== 'string'
       ) {

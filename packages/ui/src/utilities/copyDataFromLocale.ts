@@ -124,6 +124,7 @@ function iterateFields(
         case 'text':
         case 'textarea':
         case 'upload':
+        case 'uuid':
           if (
             field.name in toLocaleData &&
             // only replace if the target value is null or undefined

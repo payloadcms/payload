@@ -29,7 +29,10 @@ export const create: Create = async function create(
   })
 
   if (customIDType) {
-    data._id = data.id
+    if (data.id) {
+      data._id =
+        customIDType === 'uuid' && typeof data.id === 'string' ? new Types.UUID(data.id) : data.id
+    }
   } else if (customID) {
     // Mongoose 9 no longer treats numbers as valid ObjectIDs, so only strings are worth casting
     if (typeof customID === 'string' && Types.ObjectId.isValid(customID)) {

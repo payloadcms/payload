@@ -83,7 +83,8 @@ export function countChangedFields({
       case 'slug':
       case 'text':
       case 'textarea':
-      case 'upload': {
+      case 'upload':
+      case 'uuid': {
         // Fields that have a name and contain data. We can just check if the data has changed.
         if (locales && fieldShouldBeLocalized({ field, parentIsLocalized })) {
           locales.forEach((locale) => {

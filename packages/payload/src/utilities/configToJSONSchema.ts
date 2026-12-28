@@ -955,6 +955,13 @@ export function fieldsToJSONSchema({
               }
             }
             break
+          case 'uuid': {
+            fieldSchema = {
+              ...baseFieldSchema,
+              type: withNullableJSONSchemaType('string', isRequired),
+            }
+            break
+          }
 
           default: {
             break

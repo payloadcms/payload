@@ -31,6 +31,7 @@ import {
   type TextareaField,
   type TextField,
   type UploadField,
+  type UUIDField,
 } from 'payload'
 import { createSchemaBuildContext } from 'payload/internal'
 import {
@@ -40,6 +41,7 @@ import {
   fieldShouldBeLocalized,
   tabHasName,
 } from 'payload/shared'
+import { v7 as uuidv7 } from 'uuid'
 
 import type { MongoSchemaBuildContext } from './schemaBuildContext.js'
 
@@ -117,9 +119,9 @@ const getIdFieldSchema = (idType: MongooseSchemaIDType): SchemaTypeOptions<unkno
     required: true,
   }
 
-  // UUID types need a default generator
+  // UUID types need a default generator. UUID v7 is time-ordered and index-friendly.
   if (idType === mongoose.Schema.Types.UUID) {
-    baseSchema.default = () => new mongoose.Types.UUID()
+    baseSchema.default = () => new mongoose.Types.UUID(uuidv7())
   }
 
   return baseSchema
@@ -229,7 +231,9 @@ export const buildSchema = (args: {
           ? payload.db.useBigIntForNumberIDs
             ? mongoose.Schema.Types.BigInt
             : Number
-          : String
+          : idField.type === 'uuid'
+            ? mongoose.Schema.Types.UUID
+            : String
       fields = {
         _id: getIdFieldSchema(idType),
       }
@@ -935,6 +939,23 @@ const tabs: FieldSchemaGenerator<TabsField> = (
   })
 }
 
+const uuid: FieldSchemaGenerator<UUIDField> = (
+  field,
+  schema,
+  payload,
+  buildSchemaOptions,
+  parentIsLocalized,
+): void => {
+  const baseSchema = {
+    ...formatBaseSchema({ buildSchemaOptions, field, parentIsLocalized }),
+    type: String,
+  }
+
+  schema.add({
+    [field.name]: localizeSchema(field, baseSchema, payload.config.localization, parentIsLocalized),
+  })
+}
+
 const text: FieldSchemaGenerator<TextField> = (
   field,
   schema,
@@ -1100,6 +1121,7 @@ const fieldToSchemaMap = {
   text,
   textarea,
   upload,
+  uuid,
 }
 
 const getRelationshipValueType = (field: RelationshipField | UploadField, payload: Payload) => {
@@ -1120,6 +1142,10 @@ const getRelationshipValueType = (field: RelationshipField | UploadField, payloa
       } else {
         return mongoose.Schema.Types.Number
       }
+    }
+
+    if (customIDType === 'uuid') {
+      return mongoose.Schema.Types.UUID
     }
 
     return mongoose.Schema.Types.String

@@ -30,7 +30,7 @@ const castRelationIDValue = ({
 }): unknown => {
   const customIDType = payload.collections[relationTo]?.customIDType
 
-  if (!customIDType && usesUUIDDefaultID(payload)) {
+  if (customIDType === 'uuid' || (!customIDType && usesUUIDDefaultID(payload))) {
     return isValidUUID(val) ? new Types.UUID(val as string) : undefined
   }
 
@@ -147,11 +147,12 @@ export const sanitizeQueryValue = ({
   }
 
   const useUUIDForDefaultID = usesUUIDDefaultID(payload)
+  const useUUIDForID = field.type === 'uuid' || (!hasCustomID && useUUIDForDefaultID)
 
   // Disregard invalid _ids
   if (path === '_id') {
     if (typeof val === 'string' && val.split(',').length === 1) {
-      if (!hasCustomID && useUUIDForDefaultID) {
+      if (useUUIDForID) {
         if (!isValidUUID(val)) {
           return { operator: formattedOperator, val: undefined }
         }
@@ -193,7 +194,7 @@ export const sanitizeQueryValue = ({
 
       if (Array.isArray(formattedValue)) {
         formattedValue = formattedValue.reduce<unknown[]>((formattedValues, inVal) => {
-          if (!hasCustomID && useUUIDForDefaultID) {
+          if (useUUIDForID) {
             if (isValidUUID(inVal)) {
               formattedValues.push(new Types.UUID(inVal))
             }
@@ -338,6 +339,11 @@ export const sanitizeQueryValue = ({
             }
           }
 
+          if (payload.collections[relationTo].customIDType === 'uuid' && isValidUUID(inVal)) {
+            formattedValues.push(new Types.UUID(inVal))
+            return formattedValues
+          }
+
           formattedValues.push(inVal)
           return formattedValues
         }
@@ -398,7 +404,7 @@ export const sanitizeQueryValue = ({
             const parsed = parseFloat(v)
             return Number.isNaN(parsed) ? v : parsed
           }
-          if (!customIDType && useUUIDForDefaultID) {
+          if (customIDType === 'uuid' || (!customIDType && useUUIDForDefaultID)) {
             return isValidUUID(v) ? new Types.UUID(v) : v
           }
           if (!Types.ObjectId.isValid(v)) {
@@ -446,6 +452,11 @@ export const sanitizeQueryValue = ({
             if (Number.isNaN(formattedValue)) {
               return { operator: formattedOperator, val: undefined }
             }
+          } else if (customIDType === 'uuid') {
+            if (!isValidUUID(formattedValue)) {
+              return { operator: formattedOperator, val: undefined }
+            }
+            formattedValue = new Types.UUID(formattedValue)
           }
         } else if (useUUIDForDefaultID) {
           if (!isValidUUID(formattedValue)) {

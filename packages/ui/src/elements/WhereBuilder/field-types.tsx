@@ -146,6 +146,10 @@ export const fieldTypeConditions: {
     component: 'Relationship',
     operators: [...base],
   },
+  uuid: {
+    component: 'Text',
+    operators: [...base, like, notLike, contains],
+  },
 }
 
 export const getValidFieldOperators = ({

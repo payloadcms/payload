@@ -1945,6 +1945,8 @@ export type {
   UnnamedTab,
   UploadField,
   UploadFieldClient,
+  UUIDField,
+  UUIDFieldClient,
   Validate,
   ValidateOptions,
   ValueWithRelation,

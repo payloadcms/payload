@@ -27,6 +27,7 @@ import type {
   TextareaField,
   TextField,
   UploadField,
+  UUIDField,
 } from 'payload'
 
 import type { BuildQueryArgs } from './queries/getBuildQueryPlugin.js'
@@ -100,6 +101,7 @@ export type FieldToSchemaMap<TSchema> = {
   text: FieldGeneratorFunction<TSchema, TextField>
   textarea: FieldGeneratorFunction<TSchema, TextareaField>
   upload: FieldGeneratorFunction<TSchema, UploadField>
+  uuid: FieldGeneratorFunction<TSchema, UUIDField>
 }
 
 export type MigrateUpArgs = {

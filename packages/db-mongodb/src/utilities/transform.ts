@@ -116,6 +116,17 @@ const convertRelationshipValue = ({
   }
 
   if (customIDField) {
+    if (operation === 'write' && customIDField.type === 'uuid' && typeof value === 'string') {
+      try {
+        return new Types.UUID(value)
+      } catch (e) {
+        if (validateRelationships) {
+          throw e
+        }
+        return value
+      }
+    }
+
     return value
   }
 

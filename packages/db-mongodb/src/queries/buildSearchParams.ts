@@ -26,6 +26,10 @@ import { isUUID } from '../utilities/isUUID.js'
 import { operatorMap } from './operatorMap.js'
 import { sanitizeQueryValue } from './sanitizeQueryValue.js'
 
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const isValidUUID = (val: unknown): boolean => typeof val === 'string' && uuidRegex.test(val)
+
 type SearchParam = {
   path?: string
   rawQuery?: unknown
@@ -71,11 +75,15 @@ export async function buildSearchParam({
   let hasCustomID = false
 
   if (sanitizedPath === '_id') {
-    const customIDFieldType = collectionSlug
-      ? payload.collections[collectionSlug]?.customIDType
-      : undefined
+    const isVersionQuery = fields.some(
+      (field) => field.name === 'version' && field.type === 'group',
+    )
+    const customIDFieldType =
+      !isVersionQuery && collectionSlug
+        ? payload.collections[collectionSlug]?.customIDType
+        : undefined
 
-    let idFieldType: 'number' | 'text' = 'text'
+    let idFieldType: 'number' | 'text' | 'uuid' = 'text'
 
     if (customIDFieldType) {
       idFieldType = customIDFieldType
@@ -408,16 +416,28 @@ export async function buildSearchParam({
               [path]: { [operatorKey]: new Types.ObjectId(formattedValue) },
             })
           } else {
+            let hasUUIDIDRelation = false
             ;(Array.isArray(field.relationTo) ? field.relationTo : [field.relationTo]).forEach(
               (relationTo) => {
                 const isRelatedToCustomNumberID =
                   payload.collections[relationTo]?.customIDType === 'number'
+                const isRelatedToCustomUUIDID =
+                  payload.collections[relationTo]?.customIDType === 'uuid'
 
                 if (isRelatedToCustomNumberID) {
                   hasNumberIDRelation = true
                 }
+                if (isRelatedToCustomUUIDID) {
+                  hasUUIDIDRelation = true
+                }
               },
             )
+
+            if (hasUUIDIDRelation && isValidUUID(formattedValue)) {
+              result.value[multiIDCondition]?.push({
+                [path]: { [operatorKey]: new Types.UUID(formattedValue) },
+              })
+            }
 
             if (hasNumberIDRelation) {
               result.value[multiIDCondition]?.push({
