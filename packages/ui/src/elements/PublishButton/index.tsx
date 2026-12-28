@@ -8,7 +8,12 @@ import * as qs from 'qs-esm'
 import React, { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
-import { useForm, useFormModified } from '../../forms/Form/context.js'
+import {
+  useForm,
+  useFormBackgroundProcessing,
+  useFormModified,
+  useFormProcessing,
+} from '../../forms/Form/context.js'
 import { FormSubmit } from '../../forms/Submit/index.js'
 import { useHotkey } from '../../hooks/useHotkey.js'
 import { useConfig } from '../../providers/Config/index.js'
@@ -42,6 +47,8 @@ export function PublishButton({
 
   const { config, getEntityConfig } = useConfig()
   const { getData, submit } = useForm()
+  const backgroundProcessing = useFormBackgroundProcessing()
+  const processing = useFormProcessing()
   const { uploadEdits } = useUploadEdits()
   const modified = useFormModified()
   const editDepth = useEditDepth()
@@ -147,7 +154,8 @@ export function PublishButton({
     e.preventDefault()
     e.stopPropagation()
 
-    if (saveDraft && hasAutosave) {
+    // Buttons are disabled while an autosave or submit is in flight, so the hotkey must not bypass that
+    if (saveDraft && hasAutosave && !backgroundProcessing && !processing) {
       void saveDraft()
     }
   })

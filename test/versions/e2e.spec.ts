@@ -1127,6 +1127,38 @@ describe('Versions', () => {
       }).toPass({ timeout: POLL_TOPASS_TIMEOUT })
     })
 
+    test('collection - autosave - should ignore the save hotkey while an autosave is in flight', async () => {
+      await page.goto(autosaveURL.create)
+      await page.locator('#field-title').fill('autosave title')
+      await waitForAutoSaveToRunAndComplete(page)
+
+      let releaseAutosave: () => void = () => {}
+      const autosaveHeld = new Promise<void>((resolve) => {
+        releaseAutosave = resolve
+      })
+      let draftSaveRequests = 0
+
+      await page.route(/\/api\/autosave-posts\/.+/, async (route) => {
+        const url = route.request().url()
+        if (route.request().method() === 'PATCH' && url.includes('autosave=true')) {
+          await autosaveHeld
+        } else if (route.request().method() === 'PATCH' && url.includes('draft=true')) {
+          draftSaveRequests++
+        }
+        await route.continue()
+      })
+
+      await page.locator('#field-title').fill('autosave title updated')
+      await expect(page.locator('#action-save')).toBeDisabled()
+
+      await page.keyboard.press('ControlOrMeta+s')
+      await wait(500)
+      expect(draftSaveRequests).toBe(0)
+
+      releaseAutosave()
+      await page.unroute(/\/api\/autosave-posts\/.+/)
+    })
+
     test('should retain localized data during autosave', async () => {
       const en = 'en'
       const es = 'es'
