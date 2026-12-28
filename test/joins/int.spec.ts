@@ -3505,6 +3505,53 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
       },
     )
 
+    test('should filter joins by custom id', async ({ payload }) => {
+      const parent = await payload.create({
+        collection: operatorHandlerJoinParentsSlug,
+        data: {},
+        depth: 0,
+        overrideAccess: true,
+      })
+      const matchingArticle = await payload.create({
+        collection: operatorHandlerJoinArticlesSlug,
+        data: {
+          id: `custom-id-match-${parent.id}`,
+          parent,
+        },
+        depth: 0,
+        overrideAccess: true,
+      })
+      await payload.create({
+        collection: operatorHandlerJoinArticlesSlug,
+        data: {
+          id: `custom-id-other-${parent.id}`,
+          parent,
+        },
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      const result = await payload.findByID({
+        id: parent.id,
+        collection: operatorHandlerJoinParentsSlug,
+        depth: 0,
+        joins: {
+          articles: {
+            count: true,
+            where: {
+              id: {
+                equals: matchingArticle.id,
+              },
+            },
+          },
+        },
+        overrideAccess: true,
+      })
+
+      expect(result.articles?.docs).toStrictEqual([matchingArticle.id])
+      expect(result.articles?.totalDocs).toBe(1)
+    })
+
     test.options(
       'should apply configured operator handlers to system IDs in polymorphic join constraints',
       { db: (adapter) => adapter === 'postgres' },

@@ -203,6 +203,7 @@ export interface Config {
       'join_group.children': 'access-join-articles' | 'access-join-notes';
     };
     'operator-handler-join-parents': {
+      articles: 'operator-handler-join-articles';
       children: 'operator-handler-join-articles' | 'operator-handler-join-notes';
     };
     users: {
@@ -988,6 +989,11 @@ export interface OperatorHandlerJoinParent {
           value: string | OperatorHandlerJoinNote;
         }
     )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  articles?: {
+    docs?: (string | OperatorHandlerJoinArticle)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -1820,6 +1826,7 @@ export interface OperatorHandlerJoinNotesSelect<T extends boolean = true> {
  */
 export interface OperatorHandlerJoinParentsSelect<T extends boolean = true> {
   children?: T;
+  articles?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
