@@ -23,12 +23,17 @@ type Args = {
   value: string
 }
 
-// Bounded so a pathological run of taken suffixes can't loop forever; the check below is the guard.
-const MAX_SUFFIX_ATTEMPTS = 50
+// Suffixes tried one by one, so a small gap is reused, before switching to larger steps.
+const MAX_SEQUENTIAL_ATTEMPTS = 50
 
 /**
- * Returns the first available value for `field` in `collection` — either the bare `value` or a
- * `value-N` variant. Useful when a unique field value is minted outside the operation pipeline.
+ * Returns an available value for `field` in `collection` — either the bare `value` or a `value-N`
+ * variant. Useful when a unique field value is minted outside the operation pipeline.
+ *
+ * The first suffixes are tried in order. If they are all taken, the step doubles until a free suffix
+ * is found, then the range is halved back down to a free suffix that directly follows a taken one.
+ * This keeps the number of queries logarithmic, however many documents share the value.
+ * Past the first suffixes, a lower gap can be skipped, so the result is free but not always the lowest.
  */
 export const getUniqueFieldValue = async ({
   id,
@@ -41,10 +46,10 @@ export const getUniqueFieldValue = async ({
   startIndex = 0,
   value,
 }: Args): Promise<string> => {
-  for (let index = startIndex; index <= startIndex + MAX_SUFFIX_ATTEMPTS; index++) {
-    const candidate = index === 0 ? value : `${value}-${index}`
+  const getCandidate = (index: number) => (index === 0 ? value : `${value}-${index}`)
 
-    const taken = await fieldValueExists({
+  const isTaken = (index: number) =>
+    fieldValueExists({
       id,
       collection,
       draftsEnabled,
@@ -52,13 +57,41 @@ export const getUniqueFieldValue = async ({
       locale,
       overrideAccess,
       req,
-      value: candidate,
+      value: getCandidate(index),
     })
 
-    if (!taken) {
-      return candidate
+  let lastTaken = startIndex + MAX_SEQUENTIAL_ATTEMPTS
+
+  for (let index = startIndex; index <= lastTaken; index++) {
+    if (!(await isTaken(index))) {
+      return getCandidate(index)
     }
   }
 
-  return `${value}-${startIndex + MAX_SUFFIX_ATTEMPTS}`
+  let step = 1
+  let firstFree = lastTaken + step
+
+  while (await isTaken(firstFree)) {
+    lastTaken = firstFree
+    step *= 2
+    firstFree = lastTaken + step
+
+    // Guards against looping forever if every lookup reports a match. The value is taken, so the
+    // unique check on save rejects it.
+    if (!Number.isSafeInteger(firstFree)) {
+      return getCandidate(lastTaken)
+    }
+  }
+
+  while (firstFree - lastTaken > 1) {
+    const middle = lastTaken + Math.floor((firstFree - lastTaken) / 2)
+
+    if (await isTaken(middle)) {
+      lastTaken = middle
+    } else {
+      firstFree = middle
+    }
+  }
+
+  return getCandidate(firstFree)
 }

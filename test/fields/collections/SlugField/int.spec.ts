@@ -61,6 +61,25 @@ test.suite('Slug fields', { config: '../../config.ts', resetBetweenTests: false 
       expect(doc.slug).toBe('custom-slug')
     })
 
+    test('should keep deduping once the first 50 suffixes are taken', async ({ payload }) => {
+      const slugs: (null | string | undefined)[] = []
+
+      for (let index = 0; index < 54; index++) {
+        const doc = await payload.create({
+          collection: 'slug-fields',
+          data: { title: 'Weekly update' },
+          overrideAccess: true,
+        })
+        created.push(doc.id)
+        slugs.push(doc.slug)
+      }
+
+      expect(slugs).toEqual([
+        'weekly-update',
+        ...Array.from({ length: 53 }, (_, index) => `weekly-update-${index + 1}`),
+      ])
+    })
+
     test('should slugify an unnormalized explicit value', async ({ payload }) => {
       const doc = await payload.create({
         collection: 'slug-fields',
