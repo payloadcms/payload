@@ -10,7 +10,9 @@
     gap: var(--spacer-2-5);
   }
 
-  .doc-header__title {
+  .doc-header .doc-header__title {
+    /* `text-overflow` has no effect on the text of a flex container. */
+    display: block;
     flex-grow: 1;
     white-space: nowrap;
     overflow: hidden;
