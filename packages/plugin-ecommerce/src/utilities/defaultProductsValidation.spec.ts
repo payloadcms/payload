@@ -247,6 +247,39 @@ describe('defaultProductsValidation', () => {
       }).not.toThrow()
     })
 
+    it('should pass when product has a zero price in requested currency', () => {
+      const product = {
+        id: 'product-1',
+        priceInUSD: 0,
+        inventory: 10,
+      }
+
+      expect(() => {
+        defaultProductsValidation({
+          currenciesConfig,
+          currency: 'usd',
+          product: product as any,
+          quantity: 1,
+        })
+      }).not.toThrow()
+    })
+
+    it('should pass when variant has a zero price in requested currency', () => {
+      const variant = {
+        id: 'variant-1',
+        priceInUSD: 0,
+        inventory: 10,
+      }
+
+      expect(() => {
+        defaultProductsValidation({
+          currenciesConfig,
+          currency: 'usd',
+          variant: variant as any,
+        })
+      }).not.toThrow()
+    })
+
     it('should throw error when product inventory is 0', () => {
       const product = {
         id: 'product-1',
