@@ -7,7 +7,22 @@ type JobStatsScheduledRuns = NonNullable<
   NonNullable<NonNullable<JobStats['stats']>['scheduledRuns']>['queues']
 >[string]
 
-export const defaultAfterSchedule: AfterScheduleFn = async ({ jobStats, queueable, req }) => {
+export const defaultAfterSchedule: AfterScheduleFn = async ({
+  jobStats,
+  queueable,
+  req,
+  status,
+}) => {
+  // Only a queued job claims a cron slot. If skipped or errored checks also moved the schedule,
+  // the next slot would be computed from the time of the last check, which can be the slot that
+  // just ran (see #20327).
+  if (status !== 'success') {
+    return
+  }
+
+  // Store the cron slot the job was queued for, not the time the scheduler ran.
+  const lastScheduledRun = (queueable.waitUntil ?? getCurrentDate()).toISOString()
+
   const existingQueuesConfig =
     jobStats?.stats?.scheduledRuns?.queues?.[queueable.scheduleConfig.queue] || {}
 
@@ -16,15 +31,14 @@ export const defaultAfterSchedule: AfterScheduleFn = async ({ jobStats, queueabl
   }
   if (queueable.taskConfig) {
     ;(queueConfig.tasks ??= {})[queueable.taskConfig.slug] = {
-      lastScheduledRun: getCurrentDate().toISOString(),
+      lastScheduledRun,
     }
   } else if (queueable.workflowConfig) {
     ;(queueConfig.workflows ??= {})[queueable.workflowConfig.slug] = {
-      lastScheduledRun: getCurrentDate().toISOString(),
+      lastScheduledRun,
     }
   }
 
-  // Add to payload-jobs-stats global regardless of the status
   if (jobStats) {
     await req.payload.db.updateGlobal({
       slug: jobStatsGlobalSlug,

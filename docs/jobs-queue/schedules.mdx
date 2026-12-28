@@ -244,14 +244,15 @@ With any of these options, Payload's scheduler will automatically enqueue the jo
 Here's how the scheduling process operates in detail:
 
 1. **Cron evaluation**: Payload (or your external trigger in `manual` mode) identifies which schedules are due to run. To do that, it will
-   read the `payload-jobs-stats` global which contains information about the last time each scheduled task or workflow was run.
+   read the `payload-jobs-stats` global which contains the last cron slot each scheduled task or workflow was queued for. The next slot is the first one after it.
+   If several slots were missed, for example because the previous job was still pending or the scheduler was down, only the most recent one is queued.
 2. **BeforeSchedule hook**:
    - The default beforeSchedule hook checks how many active or runnable jobs of the same type that have been queued by the scheduling system currently exist.
      If such a job exists, it will skip scheduling a new one.
    - You can provide your own `beforeSchedule` hook to customize this behavior. For example, you might want to allow multiple overlapping Jobs or dynamically set the Job input data.
 3. **Enqueue Job**: Payload queues up a new job. This job will have `waitUntil` set to the next scheduled time based on the cron expression.
 4. **AfterSchedule hook**:
-   - The default afterSchedule hook updates the `payload-jobs-stats` global metadata with the last scheduled time for the Job.
+   - When a job was queued, the default afterSchedule hook records the cron slot it was queued for (its `waitUntil`) in the `payload-jobs-stats` global. Skipped or errored attempts don't change it.
    - You can provide your own afterSchedule hook to it for custom logging, metrics, or other post-scheduling actions.
 
 ## Customizing concurrency and input
