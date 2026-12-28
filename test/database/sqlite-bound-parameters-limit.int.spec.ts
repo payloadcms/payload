@@ -140,6 +140,62 @@ describe(
       await payload.delete({ collection: 'draft-with-array', id: created!.id })
     })
 
+    it('should publish more pending drafts at once than the bound parameters limit', async () => {
+      const docs = await Promise.all(
+        Array.from({ length: 101 }, () =>
+          payload.create({ collection: 'draft-with-array', data: { _status: 'published' } }),
+        ),
+      )
+      const lastDoc = docs[docs.length - 1]!
+
+      await payload.update({
+        id: lastDoc.id,
+        collection: 'draft-with-array',
+        data: { items: [{ text1: 'pending' }] },
+        draft: true,
+      })
+
+      const originalExecute = payload.db.drizzle.$client.execute.bind(payload.db.drizzle.$client)
+
+      payload.db.drizzle.$client.execute = async function execute(...args) {
+        const [{ args: boundParameters }] = args as [{ args: any[] }]
+
+        if (Array.isArray(boundParameters) && boundParameters.length > 100) {
+          throw new Error('Exceeded limit of bound parameters!')
+        }
+
+        return await originalExecute(...args)
+      }
+
+      payload.db.limitedBoundParameters = true
+
+      let result: Awaited<ReturnType<typeof payload.update>> | undefined
+
+      try {
+        result = await payload.update({
+          collection: 'draft-with-array',
+          data: { _status: 'published' },
+          where: { _status: { equals: 'published' } },
+        })
+      } finally {
+        payload.db.drizzle.$client.execute = originalExecute
+      }
+
+      expect(result).toMatchObject({ errors: [] })
+      expect(result?.docs).toHaveLength(101)
+
+      const publishedDoc = await payload.findByID({
+        id: lastDoc.id,
+        collection: 'draft-with-array',
+      })
+
+      expect(publishedDoc.items?.[0]?.text1).toBe('pending')
+
+      for (const { id } of docs) {
+        await payload.delete({ id, collection: 'draft-with-array' })
+      }
+    })
+
     it('should count omitted columns with defaults toward the bound parameters limit when batch inserting', async () => {
       // Drizzle binds a default for every omitted column that has one, so sizing batches by row keys undercounts
       const parent = await payload.create({ collection: 'draft-with-array', data: {} })
