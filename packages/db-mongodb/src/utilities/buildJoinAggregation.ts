@@ -104,6 +104,8 @@ export const buildJoinAggregation = async ({
       config: adapter.payload.config,
       fields: aggregatedFields,
       locale,
+      // Polymorphic joins already have stable relationTo and _id tiebreakers.
+      omitFallbackSort: true,
       sort: sortJoin,
       timestamps: true,
     })

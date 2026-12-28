@@ -11,9 +11,10 @@ import { buildJoinAggregation } from './buildJoinAggregation.js'
 let config: SanitizedConfig
 let stationsConfig: SanitizedCollectionConfig
 
-// buildSortParam appends a `-createdAt` fallback tiebreaker, so a
-// `defaultSort` of `['-featured', 'name']` must produce all three keys.
+// Standard joins use the ordinary fallback; polymorphic joins preserve
+// their stable relationTo and _id ordering after explicitly requested keys.
 const expectedSortSpec = { featured: -1, name: 1, createdAt: -1 }
+const expectedPolySort = { featured: -1, name: 1 }
 
 const getAdapter = (disableFallbackSort = false): MongooseAdapter => {
   const connectionsConfig = config.collections.find((c) => c.slug === 'connections')!
@@ -132,7 +133,7 @@ describe('buildJoinAggregation multi-key sort', () => {
     }
 
     expect(Object.entries(sortStage.$sort)).toStrictEqual(
-      Object.entries({ ...expectedSortSpec, _id: 1 }),
+      Object.entries({ ...expectedPolySort, _id: 1 }),
     )
 
     const projectStage = lookup.pipeline.find((stage) => '$project' in stage) as {
@@ -141,7 +142,6 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     // every sort key must be projected so that $sortArray can sort on it
     expect(projectStage.$project).toStrictEqual({
-      createdAt: 1,
       featured: 1,
       name: 1,
       relationTo: 1,
@@ -156,7 +156,44 @@ describe('buildJoinAggregation multi-key sort', () => {
 
     expect(
       Object.entries(sortArrayStage.$set['connectionsPolyJoin.docs']!.$sortArray.sortBy),
-    ).toStrictEqual(Object.entries({ ...expectedSortSpec, relationTo: 1, _id: 1 }))
+    ).toStrictEqual(Object.entries({ ...expectedPolySort, relationTo: 1, _id: 1 }))
+  })
+
+  it('should keep deterministic polymorphic pagination for a single non-unique key', async () => {
+    const aggregation = await buildJoinAggregation({
+      adapter: getAdapter(),
+      collection: 'stations' as CollectionSlug,
+      collectionConfig: stationsConfig,
+      joins: { connectionsPolyJoin: { sort: 'name' } },
+    })
+
+    const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
+    expect(lookup.pipeline.find((stage) => '$sort' in stage)).toStrictEqual({
+      $sort: { name: 1, _id: 1 },
+    })
+
+    const sortArrayStage = aggregation.find(
+      (stage) =>
+        '$set' in stage &&
+        (stage as { $set: Record<string, unknown> }).$set['connectionsPolyJoin.docs'] !== undefined,
+    ) as { $set: Record<string, { $sortArray: { sortBy: Record<string, 1 | -1> } }> }
+
+    expect(
+      Object.entries(sortArrayStage.$set['connectionsPolyJoin.docs']!.$sortArray.sortBy),
+    ).toStrictEqual(Object.entries({ name: 1, relationTo: 1, _id: 1 }))
+  })
+
+  it('should keep explicitly requested createdAt ordering in polymorphic joins', async () => {
+    const aggregation = await buildJoinAggregation({
+      adapter: getAdapter(),
+      collection: 'stations' as CollectionSlug,
+      collectionConfig: stationsConfig,
+      joins: { connectionsPolyJoin: { sort: ['name', '-createdAt'] } },
+    })
+    const lookup = getLookup(aggregation, 'connectionsPolyJoin.docs.connections')
+    expect(lookup.pipeline.find((stage) => '$sort' in stage)).toStrictEqual({
+      $sort: { name: 1, createdAt: -1, _id: 1 },
+    })
   })
 
   it('should preserve explicitly requested directions for polymorphic tiebreaker keys', async () => {
