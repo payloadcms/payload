@@ -1,655 +1,645 @@
 import type {
-  ArrayLiteralExpression,
-  Expression,
-  Identifier,
-  Symbol as MorphSymbol,
+  ImportClause,
   ObjectLiteralExpression,
   PropertyAssignment,
   ShorthandPropertyAssignment,
   SourceFile,
-  StringLiteral,
 } from 'ts-morph'
 
-import { Node, SyntaxKind } from 'ts-morph'
+import { dirname, normalize, parse } from 'node:path'
+import { Node, SymbolFlags, SyntaxKind, VariableDeclarationKind } from 'ts-morph'
 
 import type { Transform } from '../../types.js'
 
 const TRANSFORMER_MODULE = '@payloadcms/transformer-sharp'
 const TRANSFORMER_NAME = 'sharpTransformer'
-const VARIANTS_KEY = 'variants'
-
-const IDENTIFIER_PATTERN = /^[A-Z_$][\w$]*$/i
-/** Whether `value` can be used as a plain (unquoted, non-bracketed) object literal key. */
-function isSafePlainObjectKey(value: string): boolean {
-  return IDENTIFIER_PATTERN.test(value)
-}
-
-/** Fields moved from a collection's `upload` object into `sharpTransformer({ collections })`. */
-const MOVED_UPLOAD_FIELDS = [
+const SHARP_UPLOAD_OPTIONS = [
   'constructorOptions',
   'formatOptions',
   'resizeOptions',
   'trimOptions',
   'withMetadata',
-  'imageSizes',
+]
+const NATIVE_SIZE_OPTIONS = ['name', 'width', 'height', 'admin', 'generateImageName']
+const NATIVE_FITS = ['contain', 'cover']
+const SHARP_FITS = [...NATIVE_FITS, 'fill', 'inside', 'outside']
+const SHARP_SIZE_OPTIONS = [
+  'background',
   'crop',
-  'focalPoint',
+  'fastShrinkOnLoad',
+  'fit',
+  'format',
+  'formatOptions',
+  'kernel',
+  'onSmallerImage',
+  'position',
+  'quality',
+  'trimOptions',
+  'withoutEnlargement',
+  'withoutReduction',
 ]
 
-const findBuildConfigLocalNames = (file: SourceFile): Set<string> => {
-  const localNames = new Set<string>()
+type Property = PropertyAssignment | ShorthandPropertyAssignment
 
-  for (const importDecl of file.getImportDeclarations()) {
-    if (importDecl.getModuleSpecifierValue() !== 'payload') {
-      continue
-    }
-    for (const spec of importDecl.getNamedImports()) {
-      if (spec.getName() === 'buildConfig') {
-        localNames.add(spec.getAliasNode()?.getText() ?? spec.getName())
-      }
-    }
+function literalString({ node }: { node?: Node }): string | undefined {
+  if (Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)) {
+    return node.getLiteralValue()
   }
-
-  return localNames
 }
 
-type SharpTransformerBinding = {
-  /** Whether `localName` is a value import of `sharpTransformer` from `@payloadcms/transformer-sharp`. */
-  isImported: boolean
-  /** The identifier `sharpTransformer` is (or will be) called through in this file. */
-  localName: string
-}
-
-/**
- * Resolves the local binding of the imported `sharpTransformer`, honoring an alias such as
- * `import { sharpTransformer as st }`. When it isn't imported yet, picks a name no other
- * identifier in the file uses, so a local `sharpTransformer` function is never mistaken for it.
- */
-function resolveSharpTransformerBinding(sourceFile: SourceFile): SharpTransformerBinding {
-  const namedImports = sourceFile
-    .getImportDeclarations()
-    .filter((decl) => decl.getModuleSpecifierValue() === TRANSFORMER_MODULE && !decl.isTypeOnly())
-    .flatMap((decl) => decl.getNamedImports())
-    .filter((named) => named.getName() === TRANSFORMER_NAME && !named.isTypeOnly())
-
-  const unaliasedImport = namedImports.find((named) => !named.getAliasNode())
-  const aliasedImport = namedImports.find((named) => named.getAliasNode())
-
-  if (unaliasedImport) {
-    return { isImported: true, localName: TRANSFORMER_NAME }
-  }
-
-  if (aliasedImport) {
-    return { isImported: true, localName: aliasedImport.getAliasNode()!.getText() }
-  }
-
-  const usedIdentifiers = new Set(
-    sourceFile
-      .getDescendantsOfKind(SyntaxKind.Identifier)
-      .map((identifier) => identifier.getText()),
-  )
-
-  let localName = TRANSFORMER_NAME
-  for (let suffix = 2; usedIdentifiers.has(localName); suffix++) {
-    localName = `${TRANSFORMER_NAME}${suffix}`
-  }
-
-  return { isImported: false, localName }
-}
-
-function ensureSharpTransformerImport({
-  localName,
-  sourceFile,
+function propertiesOf({
+  object,
 }: {
-  localName: string
-  sourceFile: SourceFile
-}): void {
-  const namedImport =
-    localName === TRANSFORMER_NAME ? TRANSFORMER_NAME : { name: TRANSFORMER_NAME, alias: localName }
+  object: ObjectLiteralExpression
+}): Map<string, Property> | undefined {
+  const properties = new Map<string, Property>()
+  for (const property of object.getProperties()) {
+    if (!Node.isPropertyAssignment(property) && !Node.isShorthandPropertyAssignment(property)) {
+      return undefined
+    }
 
-  const existing = sourceFile
+    const nameNode = property.getNameNode()
+    const name = Node.isIdentifier(nameNode)
+      ? nameNode.getText()
+      : literalString({ node: nameNode })
+    if (name === undefined || name === '__proto__' || properties.has(name)) {
+      return undefined
+    }
+    properties.set(name, property)
+  }
+
+  return properties
+}
+
+function valueOf({ property }: { property?: Property }): Node | undefined {
+  if (Node.isPropertyAssignment(property)) {
+    return property.getInitializer()
+  }
+  return property?.getNameNode()
+}
+
+function valueDeclaration({ node }: { node?: Node }): Node | undefined {
+  if (Node.isIdentifier(node)) {
+    return (
+      node.getParentIfKind(SyntaxKind.ShorthandPropertyAssignment)?.getValueSymbol() ??
+      node.getSymbol()
+    )?.getDeclarations()[0]
+  }
+}
+
+function unwrap({ expression }: { expression?: Node }): Node | undefined {
+  while (
+    Node.isAsExpression(expression) ||
+    Node.isParenthesizedExpression(expression) ||
+    Node.isSatisfiesExpression(expression)
+  ) {
+    expression = expression.getExpression()
+  }
+  return expression
+}
+
+function collectionObject({ element }: { element: Node }): ObjectLiteralExpression | undefined {
+  let expression = unwrap({ expression: element })
+  if (Node.isIdentifier(expression)) {
+    const symbol = expression.getSymbol()
+    const declaration = (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations()[0]
+    if (
+      Node.isVariableDeclaration(declaration) &&
+      declaration.getVariableStatement()?.getDeclarationKind() === VariableDeclarationKind.Const
+    ) {
+      expression = unwrap({ expression: declaration.getInitializer() })
+    } else if (Node.isExportAssignment(declaration)) {
+      expression = unwrap({ expression: declaration.getExpression() })
+    }
+  }
+
+  return expression?.asKind(SyntaxKind.ObjectLiteralExpression)
+}
+
+function hasOtherCollectionReferences({ element }: { element: Node }): boolean {
+  const usage = unwrap({ expression: element })
+  if (!Node.isIdentifier(usage)) {
+    return false
+  }
+
+  const symbol = usage.getSymbol()
+  const declaration = (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations()[0]
+  const binding = declaration?.asKind(SyntaxKind.VariableDeclaration)?.getNameNode()
+  const references = (Node.isIdentifier(binding) ? binding : usage).findReferencesAsNodes()
+
+  // Import and export aliases, type queries, and slug reads do not change or reuse the upload config.
+  return references.some((reference) => {
+    if (reference === usage || reference === binding) {
+      return false
+    }
+    const parent = reference.getParent()
+    return !(
+      Node.isImportClause(parent) ||
+      Node.isImportSpecifier(parent) ||
+      Node.isExportSpecifier(parent) ||
+      Node.isExportAssignment(parent) ||
+      Node.isTypeQuery(parent) ||
+      (Node.isPropertyAccessExpression(parent) &&
+        parent.getExpression() === reference &&
+        parent.getName() === 'slug')
+    )
+  })
+}
+
+function packageDirectory({
+  file,
+  packageDirectories,
+}: {
+  file: SourceFile
+  packageDirectories: Set<string>
+}) {
+  const filePath = normalize(file.getFilePath())
+  const { root } = parse(filePath)
+  let directory = dirname(filePath)
+  while (directory !== root && !packageDirectories.has(directory)) {
+    directory = dirname(directory)
+  }
+  return packageDirectories.has(directory) ? directory : undefined
+}
+
+function namedImports({ name, file, module }: { file: SourceFile; module: string; name: string }) {
+  return file
     .getImportDeclarations()
-    .find((decl) => decl.getModuleSpecifierValue() === TRANSFORMER_MODULE && !decl.isTypeOnly())
+    .filter(
+      (declaration) =>
+        declaration.getModuleSpecifierValue() === module && !declaration.isTypeOnly(),
+    )
+    .flatMap((declaration) => declaration.getNamedImports())
+    .filter((specifier) => specifier.getName() === name && !specifier.isTypeOnly())
+}
 
-  if (!existing) {
-    const otherImports = sourceFile.getImportDeclarations()
-    const fileOmitsSemicolonsOnImports =
-      otherImports.length > 0 && otherImports.every((decl) => !decl.getText().endsWith(';'))
+function getBuildConfigCalls({ node }: { node: Node }) {
+  const imports = namedImports({
+    name: 'buildConfig',
+    file: node.getSourceFile(),
+    module: 'payload',
+  })
+  if (!imports.length) {
+    return []
+  }
 
-    const insertedImport = sourceFile.addImportDeclaration({
-      moduleSpecifier: TRANSFORMER_MODULE,
-      namedImports: [namedImport],
-    })
+  return node.getDescendantsOfKind(SyntaxKind.CallExpression).filter((call) => {
+    const declaration = valueDeclaration({ node: call.getExpression() })
+    return imports.some((specifier) => specifier === declaration)
+  })
+}
 
-    // ts-morph always appends a semicolon; strip it when the file's other imports don't use them.
-    if (fileOmitsSemicolonsOnImports) {
-      const insertedImportText = insertedImport.getText()
-      if (insertedImportText.endsWith(';')) {
-        insertedImport.replaceWithText(insertedImportText.slice(0, -1))
+function bindingInScope({ name, node }: { name: string; node: Node }) {
+  return node
+    .getSymbolsInScope(SymbolFlags.Value | SymbolFlags.Alias)
+    .find((symbol) => symbol.getName() === name)
+    ?.getDeclarations()[0]
+}
+
+function defaultImport({ node }: { node?: Node }): ImportClause | undefined {
+  const declaration = valueDeclaration({ node })
+  if (
+    Node.isImportClause(declaration) &&
+    !declaration.isTypeOnly() &&
+    declaration.getDefaultImport()?.getText() === node?.getText()
+  ) {
+    return declaration
+  }
+}
+
+function sharpImportIn({ file }: { file: SourceFile }) {
+  return file.getImportDeclaration(
+    (entry) =>
+      entry.getModuleSpecifierValue() === 'sharp' &&
+      !entry.isTypeOnly() &&
+      !!entry.getDefaultImport(),
+  )
+}
+
+function importWithoutSemicolon({
+  declaration,
+  file,
+}: {
+  declaration: Parameters<SourceFile['addImportDeclaration']>[0]
+  file: SourceFile
+}) {
+  const imports = file.getImportDeclarations()
+  const added = file.addImportDeclaration(declaration)
+  const addedText = added.getText()
+  if (
+    imports.length &&
+    imports.every((entry) => !entry.getText().endsWith(';')) &&
+    addedText.endsWith(';')
+  ) {
+    added.replaceWithText(addedText.slice(0, -1))
+  }
+}
+
+function isStaticOption({ value }: { value?: Node }): boolean {
+  const expression = unwrap({ expression: value })
+  if (
+    Node.isLiteralExpression(expression) ||
+    Node.isTrueLiteral(expression) ||
+    Node.isFalseLiteral(expression) ||
+    Node.isNullLiteral(expression)
+  ) {
+    return true
+  }
+  if (Node.isIdentifier(expression)) {
+    const declaration = valueDeclaration({ node: expression })
+    return (
+      (!declaration && expression.getText() === 'undefined') ||
+      (Node.isVariableDeclaration(declaration) &&
+        declaration.getVariableStatement()?.getDeclarationKind() === VariableDeclarationKind.Const)
+    )
+  }
+  if (Node.isObjectLiteralExpression(expression)) {
+    const properties = propertiesOf({ object: expression })
+    return (
+      !!properties &&
+      [...properties.values()].every((property) => isStaticOption({ value: valueOf({ property }) }))
+    )
+  }
+  if (Node.isArrayLiteralExpression(expression)) {
+    return expression.getElements().every((value) => isStaticOption({ value }))
+  }
+  if (Node.isArrowFunction(expression) || Node.isFunctionExpression(expression)) {
+    // Moving a callback does not run it, but copying it would invalidate any nested config plan.
+    return getBuildConfigCalls({ node: expression }).length === 0
+  }
+  return false
+}
+
+function readImageSizes({
+  hasSharp,
+  value,
+}: {
+  hasSharp: boolean
+  value?: Node
+}): { issue: string } | { moved: Property[]; overrides: string[] } {
+  const elements = value?.asKind(SyntaxKind.ArrayLiteralExpression)?.getElements()
+  if (!elements?.every(Node.isObjectLiteralExpression)) {
+    return { issue: 'has computed image sizes. Make the size list and its entries inline.' }
+  }
+
+  const moved: Property[] = []
+  const overrides: string[] = []
+  const seen = new Set<string>()
+  for (const element of elements) {
+    const properties = propertiesOf({ object: element })
+    const name = literalString({ node: valueOf({ property: properties?.get('name') }) })
+    if (!properties || !name) {
+      return {
+        issue: 'has computed image sizes or a spread. Give each size a literal name and options.',
+      }
+    }
+    if (seen.has(name)) {
+      return {
+        issue: `has more than one image size named "${name}". Give each size a unique name.`,
+      }
+    }
+    seen.add(name)
+
+    const fit = literalString({ node: valueOf({ property: properties.get('fit') }) })
+    const allowedFits = hasSharp ? SHARP_FITS : NATIVE_FITS
+    const extra = [...properties].filter(
+      ([key]) => !NATIVE_SIZE_OPTIONS.includes(key) && (key !== 'fit' || hasSharp),
+    )
+    if (
+      (properties.has('fit') && (!fit || !allowedFits.includes(fit))) ||
+      extra.some(([key]) => !hasSharp || !SHARP_SIZE_OPTIONS.includes(key))
+    ) {
+      return {
+        issue: `has computed or unsupported options on image size "${name}". Check its image provider and size options.`,
       }
     }
 
+    if (
+      (properties.has('onSmallerImage') && properties.has('withoutEnlargement')) ||
+      (properties.has('formatOptions') &&
+        (properties.has('format') || properties.has('quality'))) ||
+      (fit === 'contain' &&
+        ['format', 'onSmallerImage', 'quality'].some((key) => properties.has(key)))
+    ) {
+      return {
+        issue: `has conflicting Sharp settings on image size "${name}". Review these options before moving them.`,
+      }
+    }
+
+    if (extra.length) {
+      const key =
+        /^[A-Z_$][\w$]*$/i.test(name) && name !== '__proto__' ? name : `[${JSON.stringify(name)}]`
+      const options = extra.map(([, property]) => property)
+      overrides.push(`${key}: { ${options.map((property) => property.getText()).join(', ')} }`)
+      moved.push(...options)
+    }
+  }
+
+  return { moved, overrides }
+}
+
+function migrateConfig({
+  collections,
+  config,
+  notes,
+  packageDirectories,
+}: {
+  collections: Array<{ element: Node; object: ObjectLiteralExpression | undefined }>
+  config: ObjectLiteralExpression
+  notes: string[]
+  packageDirectories: Set<string>
+}) {
+  const file = config.getSourceFile()
+  const issue = (message: string) => notes.push(`${file.getFilePath()}: ${message}`)
+  const properties = propertiesOf({ object: config })
+  if (!properties) {
+    issue(
+      'The config has computed properties, duplicates, or a spread. Review its Sharp and upload options manually.',
+    )
     return
   }
 
-  const alreadyImported = existing
-    .getNamedImports()
-    .some(
-      (named) =>
-        named.getName() === TRANSFORMER_NAME &&
-        !named.isTypeOnly() &&
-        (named.getAliasNode()?.getText() ?? TRANSFORMER_NAME) === localName,
-    )
-
-  if (!alreadyImported) {
-    existing.addNamedImport(namedImport)
-  }
-}
-
-type CollectionSharpEntry = {
-  /** `<slug>: { ... }` text for the `sharpTransformer({ collections })` map. */
-  entryText: string
-  /** Moved properties, removed from the collection only once `sharpTransformer` is registered. */
-  movedProps: (PropertyAssignment | ShorthandPropertyAssignment)[]
-  uploadObj: ObjectLiteralExpression
-}
-
-/**
- * Reads Sharp-owned fields off one collection's `upload` object literal into
- * a `<slug>: { ... }` entry text for the `sharpTransformer({ collections })` map,
- * without modifying the collection. Returns `undefined` when the collection has nothing to migrate.
- */
-function extractCollectionSharpEntry({
-  collectionObj,
-  configFile,
-  notes,
-}: {
-  collectionObj: ObjectLiteralExpression
-  /** The file the `sharpTransformer` call is written to; a collection declared elsewhere is moved across files. */
-  configFile: SourceFile
-  notes: string[]
-}): CollectionSharpEntry | undefined {
-  const filePath = collectionObj.getSourceFile().getFilePath()
-  const isExternal = collectionObj.getSourceFile() !== configFile
-  const slugProp = collectionObj.getProperty('slug')
-  const slugAssignment = slugProp?.asKind(SyntaxKind.PropertyAssignment)
-  const slugInitializer = slugAssignment?.getInitializer()
-
-  if (!slugInitializer) {
-    return undefined
-  }
-
-  const uploadProp = collectionObj.getProperty('upload')
-  if (!uploadProp || !Node.isPropertyAssignment(uploadProp)) {
-    return undefined
-  }
-
-  const uploadObj = uploadProp.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression)
-  if (!uploadObj) {
-    if (uploadProp.getInitializer()?.getKind() !== SyntaxKind.TrueKeyword) {
-      notes.push(
-        `${filePath}: collection ${slugInitializer.getText()}'s \`upload\` option is not an inline object — check it for Sharp-specific fields (resizeOptions/imageSizes/formatOptions/trimOptions/constructorOptions/withMetadata/crop/focalPoint) manually.`,
-      )
-    }
-    return undefined
-  }
-
-  const uploadHasSpread = uploadObj.getProperties().some((prop) => Node.isSpreadAssignment(prop))
-  if (uploadHasSpread) {
-    notes.push(
-      `${filePath}: collection ${slugInitializer.getText()}'s \`upload\` object contains a spread — Sharp-specific fields (resizeOptions/imageSizes/formatOptions/trimOptions/constructorOptions/withMetadata/crop/focalPoint) hidden inside it need manual review.`,
-    )
-  }
-
-  const movedTexts: string[] = []
-  const movedProps: CollectionSharpEntry['movedProps'] = []
-  for (const name of MOVED_UPLOAD_FIELDS) {
-    const prop = uploadObj.getProperty(name)
-    if (!prop) {
-      continue
-    }
-
-    // A shorthand `imageSizes` reads the same binding from `buildConfig`'s argument,
-    // where the `sharpTransformer` call is inserted, so it moves verbatim.
-    if (Node.isPropertyAssignment(prop) || Node.isShorthandPropertyAssignment(prop)) {
-      const localReference = isExternal ? findLocalReference({ node: prop }) : undefined
-
-      // Moving the text into the config file would leave this reference unresolved there.
-      if (localReference) {
-        notes.push(
-          `${filePath}: collection ${slugInitializer.getText()}'s \`upload.${name}\` refers to \`${localReference.getText()}\`, which isn't available in ${configFile.getFilePath()} — move this collection's Sharp-specific \`upload\` fields into \`sharpTransformer({ collections })\` manually.`,
-        )
-        return undefined
-      }
-
-      movedTexts.push(name === 'imageSizes' ? printAsVariants(prop) : prop.print())
-      movedProps.push(prop)
-      continue
-    }
-
-    notes.push(
-      `${filePath}: collection ${slugInitializer.getText()}'s \`upload.${name}\` isn't a plain property — move it into \`sharpTransformer({ collections })\` manually.`,
-    )
-  }
-
-  if (movedTexts.length === 0) {
-    return undefined
-  }
-
-  const slugLiteralValue = getSlugLiteralValue({ isExternal, slugInitializer })
-
-  if (isExternal && slugLiteralValue === undefined) {
-    notes.push(
-      `${filePath}: collection ${slugInitializer.getText()}'s slug isn't a string constant — move its Sharp-specific \`upload\` fields into \`sharpTransformer({ collections })\` manually.`,
-    )
-    return undefined
-  }
-
-  // A slug constant from another file isn't in scope in the config file, so it's keyed by value.
-  const keyText =
-    slugLiteralValue !== undefined && isSafePlainObjectKey(slugLiteralValue)
-      ? slugLiteralValue
-      : isExternal && !isStringLiteralNode(slugInitializer)
-        ? `'${slugLiteralValue!.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
-        : `[${slugInitializer.getText()}]`
-
-  return { entryText: `${keyText}: { ${movedTexts.join(', ')} }`, movedProps, uploadObj }
-}
-
-function isStringLiteralNode(node: Node): boolean {
-  return Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)
-}
-
-/**
- * A slug written as a string literal or, for a collection in another file, a constant whose
- * type is a string literal (e.g. `slug: mediaSlug` with `const mediaSlug = 'media'`).
- */
-function getSlugLiteralValue({
-  isExternal,
-  slugInitializer,
-}: {
-  isExternal: boolean
-  slugInitializer: Expression
-}): string | undefined {
-  if (isStringLiteralNode(slugInitializer)) {
-    return (slugInitializer as StringLiteral).getLiteralValue()
-  }
-
-  if (!isExternal) {
-    return undefined
-  }
-
-  const slugType = slugInitializer.getType()
-
-  return slugType.isStringLiteral() ? (slugType.getLiteralValue() as string) : undefined
-}
-
-/**
- * The first identifier inside `node` bound to a declaration elsewhere in the project, such as an
- * import or a local variable. Declarations inside `node` itself (parameters, its own property
- * names) and ambient/library ones (`undefined`, `Math`) don't count.
- */
-function findLocalReference({ node }: { node: Node }): Identifier | undefined {
-  const sourceFile = node.getSourceFile()
-
-  return node.getDescendantsOfKind(SyntaxKind.Identifier).find((identifier) =>
-    (identifier.getSymbol()?.getDeclarations() ?? []).some((declaration) => {
-      const declarationFile = declaration.getSourceFile()
-
-      if (declarationFile.isDeclarationFile() || declarationFile.isFromExternalLibrary()) {
-        return false
-      }
-
-      return (
-        declarationFile !== sourceFile ||
-        declaration.getPos() < node.getPos() ||
-        declaration.getEnd() > node.getEnd()
-      )
-    }),
+  const globalUpload = valueOf({ property: properties.get('upload') })?.asKind(
+    SyntaxKind.ObjectLiteralExpression,
   )
-}
-
-/**
- * Follows a `collections` array element written as an identifier (usually an imported
- * collection, e.g. `import { Media } from './collections/Media'`) to the object literal it's
- * declared as, unwrapping `satisfies`/`as`/parentheses. Returns `undefined` for anything else,
- * such as a factory call.
- */
-function resolveCollectionObject({
-  expression,
-}: {
-  expression: Node
-}): ObjectLiteralExpression | undefined {
-  let current: Node | undefined = expression
-
-  for (let depth = 0; current && depth < 5; depth++) {
-    while (
-      Node.isSatisfiesExpression(current) ||
-      Node.isAsExpression(current) ||
-      Node.isParenthesizedExpression(current)
-    ) {
-      current = current.getExpression()
-    }
-
-    if (Node.isObjectLiteralExpression(current)) {
-      return current
-    }
-
-    if (!Node.isIdentifier(current)) {
-      return undefined
-    }
-
-    const symbol: MorphSymbol | undefined = current.getSymbol()
-    const declaration: Node | undefined = (
-      symbol?.isAlias() ? symbol.getAliasedSymbol() : symbol
-    )?.getDeclarations()[0]
-
-    if (Node.isVariableDeclaration(declaration)) {
-      current = declaration.getInitializer()
-    } else if (Node.isExportAssignment(declaration)) {
-      current = declaration.getExpression()
-    } else {
-      return undefined
-    }
-  }
-
-  return undefined
-}
-
-function removeMovedCollectionProps({ movedProps, uploadObj }: CollectionSharpEntry): void {
-  for (const prop of movedProps) {
-    prop.remove()
-  }
-
-  // Avoid leaving `upload: {\n}` spread across two lines once every property moves out.
-  if (uploadObj.getProperties().length === 0) {
-    uploadObj.replaceWithText('{}')
-  }
-}
-
-/**
- * Builds every `<slug>: { ... }` entry for a `buildConfig({ collections })` array,
- * skipping (and, for a present `sharp` signal, noting) entries that aren't inline
- * object literals or whose `collections` array isn't statically analyzable.
- */
-function extractSharpCollectionEntries({
-  configObj,
-  notes,
-}: {
-  configObj: ObjectLiteralExpression
-  notes: string[]
-}): CollectionSharpEntry[] {
-  const configFile = configObj.getSourceFile()
-  const filePath = configFile.getFilePath()
-  const collectionsProp = configObj.getProperty('collections')
-  if (!collectionsProp || !Node.isPropertyAssignment(collectionsProp)) {
-    return []
-  }
-
-  const arrayLiteral = collectionsProp.getInitializerIfKind(SyntaxKind.ArrayLiteralExpression)
-  if (!arrayLiteral) {
-    notes.push(
-      `${filePath}: \`collections\` isn't an inline array — check each collection for Sharp-specific \`upload\` fields (resizeOptions/imageSizes/formatOptions/trimOptions/constructorOptions/withMetadata/crop/focalPoint) and move them into \`sharpTransformer({ collections })\` manually.`,
+  const globalUploadProperties = globalUpload && propertiesOf({ object: globalUpload })
+  if (globalUploadProperties?.has('transformers')) {
+    issue(
+      'Move global `upload.transformers` to the relevant collections manually. Keep the other global upload options in place.',
     )
-    return []
+    return
+  }
+  if (properties.has('upload') && !globalUploadProperties) {
+    issue(
+      'Global `upload` has computed properties, duplicates, or a spread. If it defines transformers, move them to the relevant collections manually.',
+    )
+    return
   }
 
-  const entries: CollectionSharpEntry[] = []
+  const sharp = properties.get('sharp')
+  const sharpValue = valueOf({ property: sharp })
+  const sharpImport = defaultImport({ node: sharpValue })
+  if (sharp && (!sharpValue || !sharpImport)) {
+    issue(
+      'The top-level `sharp` dependency is computed or indirect. Pass it to each collection transformer manually.',
+    )
+    return
+  }
 
-  for (const el of arrayLiteral.getElements()) {
-    const collectionObj = resolveCollectionObject({ expression: el })
+  const collectionArray = valueOf({ property: properties.get('collections') })?.asKind(
+    SyntaxKind.ArrayLiteralExpression,
+  )
+  if (!collectionArray && (sharp || properties.has('collections'))) {
+    issue(
+      'The `collections` list is computed or indirect. Use an inline array or migrate these collections manually.',
+    )
+    return
+  }
 
-    if (!collectionObj) {
-      notes.push(
-        `${filePath}: a collection in \`collections\` (\`${el.getText()}\`) is defined externally — check it for Sharp-specific \`upload\` fields and move them into \`sharpTransformer({ collections })\` manually.`,
+  const changes: (() => void)[] = []
+  const configDirectory = packageDirectory({ file, packageDirectories })
+  for (const { element, object: collection } of collections) {
+    if (!collection) {
+      issue(
+        `Could not resolve collection \`${element.getText()}\` to an object literal. Migrate it manually.`,
       )
+      return
+    }
+
+    const collectionProperties = propertiesOf({ object: collection })
+    const slug = literalString({ node: valueOf({ property: collectionProperties?.get('slug') }) })
+    const label = `Collection "${slug ?? element.getText()}"`
+    if (!collectionProperties) {
+      issue(
+        `${label} has computed properties, duplicates, or a spread. Review its upload options manually.`,
+      )
+      return
+    }
+
+    const uploadProperty = collectionProperties.get('upload')
+    const uploadValue = valueOf({ property: uploadProperty })
+    const upload = uploadValue?.asKind(SyntaxKind.ObjectLiteralExpression)
+    const uploadProperties = upload && propertiesOf({ object: upload })
+    const moved = [...(uploadProperties ?? [])]
+      .filter(([name]) => SHARP_UPLOAD_OPTIONS.includes(name))
+      .map(([, property]) => property)
+    const hasSharp = Boolean(sharp || moved.length)
+    if (hasSharp && hasOtherCollectionReferences({ element })) {
+      issue(`${label} has other references. Review its transformer configuration manually.`)
+      return
+    }
+    if (!uploadProperty || Node.isFalseLiteral(uploadValue)) {
       continue
     }
 
-    const entry = extractCollectionSharpEntry({ collectionObj, configFile, notes })
-    if (entry) {
-      entries.push(entry)
+    if (
+      !Node.isPropertyAssignment(uploadProperty) ||
+      (!uploadProperties && !Node.isTrueLiteral(uploadValue))
+    ) {
+      issue(
+        `${label} has computed upload options, duplicates, or a spread. Review these options manually.`,
+      )
+      return
     }
-  }
 
-  return entries
-}
-
-/** `sharpTransformer` authors image sizes as `variants`; the collection's `imageSizes` is renamed on the way in. */
-function printAsVariants(prop: PropertyAssignment | ShorthandPropertyAssignment): string {
-  return Node.isShorthandPropertyAssignment(prop)
-    ? `${VARIANTS_KEY}: ${prop.getName()}`
-    : `${VARIANTS_KEY}: ${prop.getInitializerOrThrow().print()}`
-}
-
-/**
- * Renames `imageSizes` to `variants` inside every inline `sharpTransformer({ collections })`
- * entry in the file — configs migrated before `variants` existed. Returns whether it changed
- * anything.
- */
-function renameImageSizesInSharpTransformerCalls({
-  notes,
-  sourceFile,
-  transformerLocalName,
-}: {
-  notes: string[]
-  sourceFile: SourceFile
-  transformerLocalName: string
-}): boolean {
-  let hasChanged = false
-
-  const sharpTransformerCalls = sourceFile
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .filter((call) => {
-      const callee = call.getExpression()
-      return Node.isIdentifier(callee) && callee.getText() === transformerLocalName
-    })
-
-  for (const call of sharpTransformerCalls) {
-    const collectionsObj = call
-      .getArguments()[0]
-      ?.asKind(SyntaxKind.ObjectLiteralExpression)
-      ?.getProperty('collections')
-      ?.asKind(SyntaxKind.PropertyAssignment)
-      ?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression)
-
-    for (const entry of collectionsObj?.getProperties() ?? []) {
-      const entryObj = Node.isPropertyAssignment(entry)
-        ? entry.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression)
-        : undefined
-
-      if (!entryObj) {
-        notes.push(
-          `${sourceFile.getFilePath()}: a \`${TRANSFORMER_NAME}({ collections })\` entry isn't an inline object — rename any \`imageSizes\` in it to \`${VARIANTS_KEY}\` manually.`,
-        )
+    if (uploadProperties?.has('transformers')) {
+      if (!hasSharp) {
         continue
       }
+      issue(
+        `${label} has existing transformers. Merge its Sharp options and check the order manually.`,
+      )
+      return
+    }
 
-      const imageSizesProp = entryObj.getProperty('imageSizes')
+    const sizes = uploadProperties?.get('imageSizes')
+    const sizeConfig = sizes
+      ? readImageSizes({ hasSharp, value: valueOf({ property: sizes }) })
+      : undefined
+    if (sizeConfig && 'issue' in sizeConfig) {
+      issue(`${label} ${sizeConfig.issue}`)
+      return
+    }
+    if (!hasSharp) {
+      continue
+    }
+    const movedOptions = [...moved, ...(sizeConfig?.moved ?? [])]
+    const computedOption = movedOptions.find(
+      (property) => !isStaticOption({ value: valueOf({ property }) }),
+    )
+    if (computedOption) {
+      issue(
+        `${label} has a computed Sharp option (${computedOption.getName()}). Move it manually and preserve when it is evaluated.`,
+      )
+      return
+    }
+    const collectionFile = collection.getSourceFile()
+    if (packageDirectory({ file: collectionFile, packageDirectories }) !== configDirectory) {
+      issue(
+        `${label} belongs to a different package. Add its Sharp transformer and dependencies manually.`,
+      )
+      return
+    }
 
-      if (imageSizesProp && Node.isPropertyAssignment(imageSizesProp)) {
-        imageSizesProp.getNameNode().replaceWithText(VARIANTS_KEY)
-        hasChanged = true
-      } else if (imageSizesProp && Node.isShorthandPropertyAssignment(imageSizesProp)) {
-        imageSizesProp.replaceWithText(printAsVariants(imageSizesProp))
-        hasChanged = true
+    const transformerImport = namedImports({
+      name: TRANSFORMER_NAME,
+      file: collectionFile,
+      module: TRANSFORMER_MODULE,
+    })[0]
+    const transformerName = transformerImport?.getAliasNode()?.getText() ?? TRANSFORMER_NAME
+    if (bindingInScope({ name: transformerName, node: collection }) !== transformerImport) {
+      issue(
+        `The Sharp transformer import is shadowed in ${label}. Choose an unambiguous import name.`,
+      )
+      return
+    }
+
+    let sharpName = sharpValue?.getText()
+    let addSharpImport = false
+    if (sharpImport && collectionFile !== file) {
+      if (
+        sharpImport
+          .getParentIfKindOrThrow(SyntaxKind.ImportDeclaration)
+          .getModuleSpecifierValue() !== 'sharp'
+      ) {
+        issue(
+          `${label} uses a custom Sharp dependency from another file. Import it into the collection manually.`,
+        )
+        return
+      }
+      const existing = sharpImportIn({ file: collectionFile })
+      const existingClause = existing?.getImportClause()
+      sharpName = existing?.getDefaultImport()?.getText() ?? 'sharp'
+      addSharpImport = !existingClause
+      if (
+        bindingInScope({ name: sharpName, node: collection }) !== existingClause ||
+        (!transformerImport && sharpName === transformerName)
+      ) {
+        issue(
+          `The Sharp dependency name is already in use in ${label}. Import it with an unambiguous name.`,
+        )
+        return
+      }
+    } else if (
+      sharpImport &&
+      sharpName &&
+      bindingInScope({ name: sharpName, node: collection }) !== sharpImport
+    ) {
+      issue(`The Sharp dependency is shadowed in ${label}. Use an unambiguous name.`)
+      return
+    }
+
+    const options = moved.map((option) => option.getText())
+    if (sharpName) {
+      options.push(sharpName === 'sharp' ? sharpName : `sharp: ${sharpName}`)
+    }
+    if (sizeConfig?.overrides.length) {
+      options.push(`variants: { ${sizeConfig.overrides.join(', ')} }`)
+    }
+
+    const transformers = `[${transformerName}(${options.length ? `{ ${options.join(', ')} }` : ''})]`
+    changes.push(() => {
+      for (const property of movedOptions) {
+        property.remove()
+      }
+      if (upload) {
+        upload.addPropertyAssignment({ name: 'transformers', initializer: transformers })
+      } else {
+        uploadProperty.setInitializer(`{ transformers: ${transformers} }`)
+      }
+      if (addSharpImport && !sharpImportIn({ file: collectionFile })) {
+        importWithoutSemicolon({
+          declaration: { defaultImport: sharpName, moduleSpecifier: 'sharp' },
+          file: collectionFile,
+        })
+      }
+      if (
+        !transformerImport &&
+        !namedImports({
+          name: TRANSFORMER_NAME,
+          file: collectionFile,
+          module: TRANSFORMER_MODULE,
+        }).length
+      ) {
+        importWithoutSemicolon({
+          declaration: { moduleSpecifier: TRANSFORMER_MODULE, namedImports: [TRANSFORMER_NAME] },
+          file: collectionFile,
+        })
+      }
+    })
+  }
+
+  if (sharp && !changes.length) {
+    issue('There is no upload collection for the top-level Sharp dependency. Review it manually.')
+    return
+  }
+
+  for (const change of changes) {
+    change()
+  }
+  sharp?.remove()
+
+  const sharpIdentifier = sharpImport?.getDefaultImport()
+  if (
+    sharpIdentifier?.findReferencesAsNodes().every((reference) => reference === sharpIdentifier)
+  ) {
+    const declaration = sharpImport?.getParentIfKindOrThrow(SyntaxKind.ImportDeclaration)
+    if (declaration?.getModuleSpecifierValue() === 'sharp') {
+      if (declaration.getNamedImports().length || declaration.getNamespaceImport()) {
+        declaration.removeDefaultImport()
+      } else {
+        declaration.remove()
       }
     }
   }
-
-  return hasChanged
-}
-
-function findSharpTransformerCall({
-  transformerLocalName,
-  transformersArray,
-}: {
-  transformerLocalName: string
-  transformersArray: ArrayLiteralExpression
-}) {
-  return transformersArray.getElements().find((el) => {
-    if (!Node.isCallExpression(el)) {
-      return false
-    }
-    const callee = el.getExpression()
-    return Node.isIdentifier(callee) && callee.getText() === transformerLocalName
-  })
 }
 
 export const migrateSharpToTransformer: Transform = {
   name: 'migrate-sharp-to-transformer',
-  apply: ({ project }) => {
-    const filesChanged = new Set<string>()
+  apply: ({ packageJsons, project }) => {
     const notes: string[] = []
-
-    for (const sourceFile of project.getSourceFiles()) {
-      const { isImported, localName: transformerLocalName } =
-        resolveSharpTransformerBinding(sourceFile)
-
-      if (
-        isImported &&
-        renameImageSizesInSharpTransformerCalls({ notes, sourceFile, transformerLocalName })
-      ) {
-        filesChanged.add(sourceFile.getFilePath())
-      }
-
-      const buildConfigLocalNames = findBuildConfigLocalNames(sourceFile)
-      if (buildConfigLocalNames.size === 0) {
-        continue
-      }
-
-      const calls = sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression).filter((call) => {
-        const expr = call.getExpression()
-        return Node.isIdentifier(expr) && buildConfigLocalNames.has(expr.getText())
-      })
-
-      for (const call of calls) {
-        const [arg] = call.getArguments()
-        const configObj = arg?.asKind(SyntaxKind.ObjectLiteralExpression)
-        if (!configObj) {
+    const files = project.getSourceFiles()
+    const original = files.map((file) => file.getFullText())
+    const packageDirectories = new Set(packageJsons.map(({ path }) => dirname(normalize(path))))
+    const sourceFiles = new Set(files)
+    const configs = files.flatMap((file) =>
+      getBuildConfigCalls({ node: file }).flatMap((call) => {
+        const config = call.getArguments()[0]?.asKind(SyntaxKind.ObjectLiteralExpression)
+        if (!config) {
           notes.push(
-            `${sourceFile.getFilePath()}: \`buildConfig\` argument is not an inline object literal — check it manually for a top-level \`sharp\` dependency and per-collection Sharp-specific \`upload\` options.`,
+            `${file.getFilePath()}: Review the computed buildConfig argument for legacy Sharp options and global upload transformers.`,
           )
-          continue
+          return []
         }
+        const property = propertiesOf({ object: config })?.get('collections')
+        const collections =
+          valueOf({ property })
+            ?.asKind(SyntaxKind.ArrayLiteralExpression)
+            ?.getElements()
+            .map((element) => {
+              const object = collectionObject({ element })
+              if (!object || !sourceFiles.has(object.getSourceFile())) {
+                return { element, object: undefined }
+              }
+              return { element, object }
+            }) ?? []
 
-        const uploadProp = configObj.getProperty('upload')
-        const uploadObj = uploadProp
-          ?.asKind(SyntaxKind.PropertyAssignment)
-          ?.getInitializerIfKind(SyntaxKind.ObjectLiteralExpression)
-        const existingTransformersProp = uploadObj?.getProperty('transformers')
-        const existingTransformersArray = existingTransformersProp
-          ?.asKind(SyntaxKind.PropertyAssignment)
-          ?.getInitializerIfKind(SyntaxKind.ArrayLiteralExpression)
+        return [{ collections, config }]
+      }),
+    )
 
-        if (
-          existingTransformersArray &&
-          findSharpTransformerCall({
-            transformerLocalName,
-            transformersArray: existingTransformersArray,
-          })
-        ) {
-          // Already migrated, but a leftover `sharp` property would fail a later
-          // type-check with no signal from this codemod — flag it here.
-          if (configObj.getProperty('sharp')) {
-            notes.push(
-              `${sourceFile.getFilePath()}: a top-level \`sharp\` property remains even though \`sharpTransformer\` is already registered — move any value you still need into the existing \`sharpTransformer\` call, then remove \`sharp\` manually.`,
-            )
-          }
-          continue
-        }
-
-        const sharpProp = configObj.getProperty('sharp')
-        let sharpExpressionText: string | undefined
-        if (sharpProp && Node.isPropertyAssignment(sharpProp)) {
-          sharpExpressionText = sharpProp.getInitializer()?.getText()
-        } else if (sharpProp && Node.isShorthandPropertyAssignment(sharpProp)) {
-          sharpExpressionText = sharpProp.getName()
-        }
-
-        const collectionEntries = extractSharpCollectionEntries({ configObj, notes })
-
-        if (!sharpExpressionText && collectionEntries.length === 0) {
-          continue
-        }
-
-        const transformerArgs: string[] = []
-        if (sharpExpressionText) {
-          transformerArgs.push(
-            sharpExpressionText === 'sharp' ? 'sharp' : `sharp: ${sharpExpressionText}`,
-          )
-        }
-        if (collectionEntries.length > 0) {
-          transformerArgs.push(
-            `collections: { ${collectionEntries.map((entry) => entry.entryText).join(', ')} }`,
-          )
-        }
-
-        const transformerCallText = `${transformerLocalName}({ ${transformerArgs.join(', ')} })`
-
-        // Adding a `transformers` property next to a non-array one, or after a spread
-        // that may already set it, would create a duplicate key whose last value wins
-        // at runtime — silently dropping the existing transformers.
-        const uploadHasSpread = uploadObj
-          ?.getProperties()
-          .some((prop) => Node.isSpreadAssignment(prop))
-
-        // The old settings are only removed once the replacement call is registered —
-        // otherwise the migrated config would silently lose its image processing.
-        let isRegistered = true
-
-        if (existingTransformersArray) {
-          existingTransformersArray.addElement(transformerCallText)
-        } else if (existingTransformersProp) {
-          isRegistered = false
-          notes.push(
-            `${sourceFile.getFilePath()}: \`upload.transformers\` isn't an inline array — add \`${transformerCallText}\` to it manually, then remove the migrated Sharp settings.`,
-          )
-        } else if (uploadHasSpread) {
-          isRegistered = false
-          notes.push(
-            `${sourceFile.getFilePath()}: \`upload\` contains a spread that may already set \`transformers\` — add \`${transformerCallText}\` to its transformers manually, then remove the migrated Sharp settings.`,
-          )
-        } else if (uploadObj) {
-          uploadObj.addPropertyAssignment({
-            name: 'transformers',
-            initializer: `[${transformerCallText}]`,
-          })
-        } else if (uploadProp) {
-          isRegistered = false
-          notes.push(
-            `${sourceFile.getFilePath()}: \`upload\` isn't an inline object — add \`transformers: [${transformerCallText}]\` to it manually, then remove the migrated Sharp settings.`,
-          )
-        } else {
-          configObj.addPropertyAssignment({
-            name: 'upload',
-            initializer: `{ transformers: [${transformerCallText}] }`,
-          })
-        }
-
-        if (!isRegistered) {
-          continue
-        }
-
-        sharpProp?.remove()
-        for (const entry of collectionEntries) {
-          removeMovedCollectionProps(entry)
-          filesChanged.add(entry.uploadObj.getSourceFile().getFilePath())
-        }
-
-        ensureSharpTransformerImport({ localName: transformerLocalName, sourceFile })
-        filesChanged.add(sourceFile.getFilePath())
-      }
+    for (const entry of configs) {
+      migrateConfig({ ...entry, notes, packageDirectories })
+    }
+    const filesChanged = files.flatMap((file, index) =>
+      file.getFullText() === original[index] ? [] : [file.getFilePath()],
+    )
+    if (filesChanged.length > 0) {
+      notes.push('Install @payloadcms/transformer-sharp if your migrated collections use Sharp.')
     }
 
-    if (filesChanged.size > 0) {
-      notes.push(
-        `Install the new dependency this migration relies on: pnpm add @payloadcms/transformer-sharp`,
-      )
-    }
-
-    return { filesChanged: Array.from(filesChanged), notes: notes.length ? notes : undefined }
+    return { filesChanged, notes: notes.length ? notes : undefined }
   },
   description:
-    'Move a top-level `sharp` dependency and per-collection Sharp-specific `upload` options (resizeOptions, imageSizes, formatOptions, trimOptions, constructorOptions, withMetadata, crop, focalPoint) into `sharpTransformer({ collections })`, registered under `upload.transformers`, with `imageSizes` renamed to `variants`. Also renames `imageSizes` to `variants` in existing `sharpTransformer({ collections })` entries.',
+    'Move static v3 Sharp settings to collection transformers and keep native image sizes on the collection.',
 }

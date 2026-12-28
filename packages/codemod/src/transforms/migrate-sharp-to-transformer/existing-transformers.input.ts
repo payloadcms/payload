@@ -7,7 +7,7 @@ export default buildConfig({
       slug: 'media',
       fields: [],
       upload: {
-        imageSizes: [{ name: 'square', height: 400, width: 400 }],
+        imageSizes: [{ name: 'square', height: 400, width: 400, fit: 'contain' }],
       },
     },
   ],
