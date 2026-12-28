@@ -3,4 +3,5 @@ export const slugify = (val?: string): string | undefined =>
     ?.trim()
     .replace(/ /g, '-')
     .replace(/[^\w-]+/g, '')
+    .replace(/^-+|-+$/g, '')
     .toLowerCase()
