@@ -131,6 +131,16 @@ const traverseFields = ({
       case 'blocks': {
         const blocksSelect = select[field.name] as SelectType
 
+        // `blockType` is needed to match each row to its block when transforming the result,
+        // and it is not part of any block's flattened fields.
+        addFieldToProjection({
+          adapter,
+          databaseSchemaPath: fieldDatabaseSchemaPath,
+          field: { name: 'blockType', type: 'text' } as FlattenedField,
+          parentIsLocalized: parentIsLocalized || field.localized || false,
+          projection,
+        })
+
         for (const _block of field.blocks) {
           const block = typeof _block === 'string' ? adapter.payload.blocks[_block] : _block
 

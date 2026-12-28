@@ -2852,6 +2852,139 @@ test.suite('Select', { config: './config.ts', resetBetweenTests: false }, () => 
     expect(result.blocks[0]?.hasOne.text).toBe('rel-1')
     expect(result.blocks[0]?.hasMany[0].text).toBe('rel-1')
   })
+
+  test.describe('Select blocks inside blocks and globals', () => {
+    test('should select a block slug inside a nested blocks field', async ({ payload }) => {
+      const doc = await payload.create({
+        collection: 'nested-blocks',
+        data: {
+          layout: [
+            {
+              blockType: 'section',
+              cards: [{ blockType: 'card', title: 'Hello' }],
+            },
+          ],
+        },
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      const res = await payload.findByID({
+        id: doc.id,
+        collection: 'nested-blocks',
+        depth: 0,
+        select: {
+          layout: {
+            section: {
+              cards: {
+                card: { title: true },
+              },
+            },
+          },
+        },
+        overrideAccess: true,
+      })
+
+      expect(res).toStrictEqual({
+        id: doc.id,
+        layout: [
+          {
+            id: doc.layout?.[0]?.id,
+            blockType: 'section',
+            cards: [
+              {
+                id: doc.layout?.[0]?.cards?.[0]?.id,
+                blockType: 'card',
+                title: 'Hello',
+              },
+            ],
+          },
+        ],
+      })
+    })
+
+    test('should select all fields of a block inside a nested blocks field', async ({
+      payload,
+    }) => {
+      const doc = await payload.create({
+        collection: 'nested-blocks',
+        data: {
+          layout: [
+            {
+              blockType: 'section',
+              cards: [{ blockType: 'card', title: 'Hello' }],
+            },
+          ],
+        },
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      const res = await payload.findByID({
+        id: doc.id,
+        collection: 'nested-blocks',
+        depth: 0,
+        select: {
+          layout: {
+            section: {
+              cards: {
+                card: true,
+              },
+            },
+          },
+        },
+        overrideAccess: true,
+      })
+
+      expect(res).toStrictEqual({
+        id: doc.id,
+        layout: [
+          {
+            id: doc.layout?.[0]?.id,
+            blockType: 'section',
+            cards: [
+              {
+                id: doc.layout?.[0]?.cards?.[0]?.id,
+                blockType: 'card',
+                title: 'Hello',
+              },
+            ],
+          },
+        ],
+      })
+    })
+
+    test('should select a block slug in a global blocks field', async ({ payload }) => {
+      const globalDoc = await payload.updateGlobal({
+        slug: 'blocks-global',
+        data: {
+          cards: [{ blockType: 'card', title: 'Hello' }],
+        },
+        overrideAccess: true,
+      })
+
+      const res = await payload.findGlobal({
+        slug: 'blocks-global',
+        select: {
+          cards: {
+            card: { title: true },
+          },
+        },
+        overrideAccess: true,
+      })
+
+      expect(res).toStrictEqual({
+        id: globalDoc.id,
+        cards: [
+          {
+            id: globalDoc.cards?.[0]?.id,
+            blockType: 'card',
+            title: 'Hello',
+          },
+        ],
+      })
+    })
+  })
 })
 
 async function createPost({ payload }: { payload: Payload }) {
