@@ -10,7 +10,7 @@ import {
   openLocaleSelector,
   saveDocAndAssert,
   saveDocHotkeyAndAssert,
-  // throttleTest,
+  // throttleTest,waitForFormReady
 } from '../../../__helpers/e2e/helpers.js'
 import { test } from '../../../__helpers/e2e/playwright.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
@@ -864,12 +864,17 @@ describe('General', () => {
         await expect(page.locator('.template-default--nav-hydrated')).toBeVisible()
 
         const wrap = page.locator('.template-default__wrap')
+        // The form shifts while its fields load, so scroll once it is ready
+        await waitForFormReady(page)
         await page.evaluate(() => window.scrollTo(0, 200))
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+        const scrollY = await page.evaluate(() => window.scrollY)
         const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
 
         await page.locator('.app-header__sidebar-toggle').dispatchEvent('click')
         await expect(page.locator('.template-default--nav-open .nav')).toBeInViewport()
         await expect(wrap).toBeHidden()
+        await expect(page.locator('body')).toHaveCSS('overflow', 'hidden')
 
         await expect.poll(async () => (await wrap.boundingBox())?.width).toBe(mobile.width)
         await expect
@@ -878,7 +883,7 @@ describe('General', () => {
 
         await page.locator('.nav__close').click()
         await expect(wrap).toBeVisible()
-        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY)
       } finally {
         await page.setViewportSize({ height: 720, width: 1280 })
       }
