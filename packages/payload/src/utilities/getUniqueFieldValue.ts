@@ -1,5 +1,5 @@
 import type { DefaultDocumentIDType, Locale } from '../index.js'
-import type { PayloadRequest } from '../types/index.js'
+import type { PayloadRequest, Where } from '../types/index.js'
 
 import { fieldValueExists } from './fieldValueExists.js'
 
@@ -21,6 +21,8 @@ type Args = {
    */
   startIndex?: number
   value: string
+  /** Only consider documents that also match this constraint, e.g. those of the same tenant. */
+  where?: Where
 }
 
 // Bounded so a pathological run of taken suffixes can't loop forever; the check below is the guard.
@@ -40,6 +42,7 @@ export const getUniqueFieldValue = async ({
   req,
   startIndex = 0,
   value,
+  where,
 }: Args): Promise<string> => {
   for (let index = startIndex; index <= startIndex + MAX_SUFFIX_ATTEMPTS; index++) {
     const candidate = index === 0 ? value : `${value}-${index}`
@@ -53,6 +56,7 @@ export const getUniqueFieldValue = async ({
       overrideAccess,
       req,
       value: candidate,
+      where,
     })
 
     if (!taken) {

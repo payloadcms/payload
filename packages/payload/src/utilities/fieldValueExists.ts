@@ -1,3 +1,4 @@
+import type { Where } from '../types/index.js'
 import type { DocumentMatchingWhereExistsArgs } from './documentMatchingWhereExists.js'
 
 import { documentMatchingWhereExists } from './documentMatchingWhereExists.js'
@@ -5,6 +6,8 @@ import { documentMatchingWhereExists } from './documentMatchingWhereExists.js'
 type Args = {
   field: string
   value: unknown
+  /** Only consider documents that also match this constraint, e.g. those of the same tenant. */
+  where?: Where
 } & Omit<DocumentMatchingWhereExistsArgs, 'where'>
 
 /**
@@ -25,6 +28,7 @@ export const fieldValueExists = async ({
   req,
   shouldUseTransaction,
   value,
+  where,
 }: Args): Promise<boolean> => {
   return documentMatchingWhereExists({
     id,
@@ -34,6 +38,8 @@ export const fieldValueExists = async ({
     overrideAccess,
     req,
     shouldUseTransaction,
-    where: { [field]: { equals: value } },
+    where: where
+      ? { and: [{ [field]: { equals: value } }, where] }
+      : { [field]: { equals: value } },
   })
 }

@@ -1804,6 +1804,7 @@ export { baseBlockFields } from './fields/baseFields/baseBlockFields.js'
 export { baseIDField } from './fields/baseFields/baseIDField.js'
 
 export { getSlugFallbackValue } from './fields/baseFields/slug/getSlugFallbackValue.js'
+export { getSlugScope } from './fields/baseFields/slug/getSlugScope.js'
 
 export interface FieldCustom extends Record<string, any> {}
 

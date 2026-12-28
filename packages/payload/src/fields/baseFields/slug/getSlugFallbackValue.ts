@@ -1,6 +1,6 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { DefaultDocumentIDType, Locale } from '../../../index.js'
-import type { PayloadRequest } from '../../../types/index.js'
+import type { PayloadRequest, Where } from '../../../types/index.js'
 
 import { getUniqueFieldValue } from '../../../utilities/getUniqueFieldValue.js'
 import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
@@ -15,6 +15,8 @@ type Args = {
   overrideAccess?: boolean
   req: PayloadRequest
   slugify: (value: unknown) => Promise<string | undefined> | string | undefined
+  /** Limits the uniqueness check to the slug's scope, see `getSlugScope`. */
+  where?: Where
 }
 
 /**
@@ -31,6 +33,7 @@ export const getSlugFallbackValue = async ({
   overrideAccess = false,
   req,
   slugify,
+  where,
 }: Args): Promise<string> => {
   const singularLabel = collection.labels?.singular
   const base = typeof singularLabel === 'string' ? singularLabel : collection.slug
@@ -45,5 +48,6 @@ export const getSlugFallbackValue = async ({
     req,
     startIndex: 1,
     value: (await slugify(base)) || collection.slug,
+    where,
   })
 }
