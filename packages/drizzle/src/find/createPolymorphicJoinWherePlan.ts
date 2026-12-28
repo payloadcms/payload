@@ -6,6 +6,7 @@ import toSnakeCase from 'to-snake-case'
 
 import type { DrizzleAdapter, GenericTable } from '../types.js'
 
+import { getCollectionQueryIDFieldType } from '../utilities/getCollectionIdType.js'
 import { isUUIDType } from '../utilities/isUUIDType.js'
 import { sanitizePathSegment } from '../utilities/sanitizePathSegment.js'
 
@@ -112,6 +113,7 @@ export const createPolymorphicJoinWherePlan = ({
           hasUnsupportedFieldShape = true
         } else {
           scalarQueryValueSignatures.add(`id:${idColumn.getSQLType()}`)
+          const collectionID = adapter.payload.collections[collection]
           fieldsByCollection.set(collection, {
             type: 'scalar',
             ...(readLatestChildVersion && { columnPath: 'parent' }),
@@ -119,9 +121,15 @@ export const createPolymorphicJoinWherePlan = ({
               fieldAtPath?.field ??
               ({
                 name: 'id',
-                type: isUUIDType(adapter.idType) ? 'text' : 'number',
+                type: getCollectionQueryIDFieldType({
+                  adapter,
+                  collection: collectionID,
+                }),
               } as FlattenedField),
-            isUUID: !fieldAtPath && isUUIDType(adapter.idType),
+            isUUID:
+              fieldAtPath?.field.type === 'uuid' ||
+              collectionID.customIDType === 'uuid' ||
+              (!collectionID.customIDType && isUUIDType(adapter.idType)),
           })
         }
 

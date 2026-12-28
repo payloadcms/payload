@@ -16,6 +16,20 @@ export const getCollectionIdType = ({
 }: {
   adapter: DrizzleAdapter
   collection: Collection
-}) => {
-  return collection.customIDType ?? typeMap[adapter.idType]
+}): 'number' | 'text' | 'uuid' => {
+  return collection.customIDType ?? typeMap[adapter.idType] ?? 'number'
+}
+
+/**
+ * Query field descriptors only distinguish number vs string IDs.
+ * Custom uuid IDs are stored and queried as strings on SQL adapters.
+ */
+export const getCollectionQueryIDFieldType = ({
+  adapter,
+  collection,
+}: {
+  adapter: DrizzleAdapter
+  collection: Collection
+}): 'number' | 'text' => {
+  return getCollectionIdType({ adapter, collection }) === 'number' ? 'number' : 'text'
 }

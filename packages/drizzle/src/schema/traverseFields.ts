@@ -1031,6 +1031,9 @@ export const traverseFields = ({
           if (relatedCollectionCustomID?.type === 'text') {
             colType = 'varchar'
           }
+          if (relatedCollectionCustomID?.type === 'uuid') {
+            colType = 'uuid'
+          }
 
           // make the foreign key column for relationship using the correct id column type
           targetTable[fieldName] = {

@@ -111,7 +111,7 @@ export const sanitizeQueryValue = ({
     }
   }
 
-  if (isUUID && typeof formattedValue === 'string') {
+  if ((isUUID || field.type === 'uuid') && typeof formattedValue === 'string') {
     if (!uuidValidate(val)) {
       formattedValue = null
     }
@@ -156,7 +156,7 @@ export const sanitizeQueryValue = ({
       formattedValue = null
     } else if (!(formattedValue === null || typeof formattedValue === 'boolean')) {
       // convert the value to the idType of the relationship
-      let idType: 'number' | 'text'
+      let idType: 'number' | 'text' | 'uuid'
       if (typeof field.relationTo === 'string') {
         idType = getCollectionIdType({
           adapter,
@@ -178,6 +178,12 @@ export const sanitizeQueryValue = ({
             return {
               operator,
               value: val.value.value,
+            }
+          }
+          if (idType === 'uuid' && !uuidValidate(String(val.value))) {
+            return {
+              operator,
+              value: null,
             }
           }
           return {
@@ -234,8 +240,12 @@ export const sanitizeQueryValue = ({
           if (idType === 'number') {
             return Number(value)
           }
-          if (idType === 'text') {
-            return String(value)
+          if (idType === 'text' || idType === 'uuid') {
+            const stringValue = String(value)
+            if (idType === 'uuid' && !uuidValidate(stringValue)) {
+              return null
+            }
+            return stringValue
           }
           return value
         })
@@ -243,8 +253,9 @@ export const sanitizeQueryValue = ({
         if (idType === 'number') {
           formattedValue = Number(val)
         }
-        if (idType === 'text') {
-          formattedValue = String(val)
+        if (idType === 'text' || idType === 'uuid') {
+          const stringValue = String(val)
+          formattedValue = idType === 'uuid' && !uuidValidate(stringValue) ? null : stringValue
         }
       }
     }
