@@ -14,6 +14,12 @@ export function combineWhereConstraints(
         if (as in constraint) {
           // merge the objects under the shared key
           acc[as] = [...(acc[as] as Where[]), ...(constraint[as] as Where[])]
+
+          // preserve any field constraints mixed alongside the shared key
+          const { [as]: _shared, ...rest } = constraint
+          if (Object.keys(rest).length > 0) {
+            acc[as]?.push(rest as Where)
+          }
         } else {
           // the constraint does not share the key
           acc[as]?.push(constraint)
