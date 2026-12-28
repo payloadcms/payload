@@ -37,6 +37,19 @@ describe('parseCSV', () => {
       ])
     })
 
+    it('should preserve number-like text that would lose precision as a number', async () => {
+      const csvData = Buffer.from('sku,version,price\n"1.10","2.0","3.14"')
+      const result = await parseCSV({ data: csvData, req: mockReq })
+
+      expect(result).toEqual([
+        {
+          sku: '1.10',
+          version: '2.0',
+          price: 3.14,
+        },
+      ])
+    })
+
     it('should handle booleans correctly', async () => {
       const csvData = Buffer.from('bool1,bool2,notBool\n"true","false","True"')
       const result = await parseCSV({ data: csvData, req: mockReq })

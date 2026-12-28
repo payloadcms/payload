@@ -42,7 +42,10 @@ export const parseCSV = async ({ data, req }: ParseCSVArgs): Promise<Record<stri
 
         if (!isNaN(Number(value)) && value !== '') {
           const num = Number(value)
-          if (String(num) === value || value.includes('.')) {
+          // Only cast when lossless: "1.10"/"2.0" must stay strings so text
+          // fields keep their exact value. Number fields parse strings in
+          // their beforeImport hook, so they still import as numbers.
+          if (String(num) === value) {
             return num
           }
         }

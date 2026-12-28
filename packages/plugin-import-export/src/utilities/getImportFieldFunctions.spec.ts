@@ -136,4 +136,18 @@ describe('getImportFieldFunctions empty-cell guards', () => {
       expect(callHook(hooks, 'meta', '{"a":1}')).toEqual({ a: 1 })
     })
   })
+
+  describe('text-like fields', () => {
+    it.each(['text', 'textarea', 'code', 'email'] as const)(
+      'should restore number/boolean cells to strings for %s',
+      (type) => {
+        const fields: FlattenedField[] = [{ name: 'sku', type } as FlattenedField]
+        const hooks = getImportFieldFunctions({ fields })
+        expect(callHook(hooks, 'sku', 42)).toBe('42')
+        expect(callHook(hooks, 'sku', true)).toBe('true')
+        expect(callHook(hooks, 'sku', '1.10')).toBe('1.10')
+        expect(callHook(hooks, 'sku', null)).toBeNull()
+      },
+    )
+  })
 })
