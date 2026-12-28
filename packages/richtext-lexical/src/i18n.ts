@@ -275,11 +275,11 @@ export const i18n: Partial<GenericLanguages> = {
   },
   sk: {
     insertParagraph: 'Vložiť odsek',
-    placeholder: "Začnite písať alebo stlačte '/' pre príkazy...",
-    slashMenuBasicGroupLabel: 'Základný',
+    placeholder: 'Začnite písať alebo stlačte „/“ na zobrazenie príkazov...',
+    slashMenuBasicGroupLabel: 'Základné',
     slashMenuListGroupLabel: 'Zoznamy',
     textStyle: 'Štýl textu',
-    toolbarItemsActive: '{{count}} aktívne',
+    toolbarItemsActive: 'Aktívne: {{count}}',
   },
   sl: {
     insertParagraph: 'Vstavi odstavek',

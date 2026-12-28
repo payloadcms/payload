@@ -3,9 +3,9 @@ import type { PluginDefaultTranslationsObject, PluginLanguage } from '../types.j
 export const skTranslations: PluginDefaultTranslationsObject = {
   'plugin-multi-tenant': {
     'assign-tenant-button-label': 'Priradiť nájomcu',
-    'assign-tenant-modal-title': 'Priradiť "{{title}}"',
-    'field-assignedTenant-label': 'Pridelený nájomca',
-    'nav-tenantSelector-label': 'Nájomca',
+    'assign-tenant-modal-title': 'Priradiť „{{title}}“',
+    'field-assignedTenant-label': 'Priradený nájomca',
+    'nav-tenantSelector-label': 'Filtrovať podľa nájomcu',
   },
 }
 
