@@ -252,8 +252,7 @@ export const heTranslations: DefaultTranslationsObject = {
     backToDashboard: 'חזרה ללוח המחוונים',
     cancel: 'ביטול',
     changesNotSaved: 'השינויים שלך לא נשמרו. אם תצא כעת, תאבד את השינויים שלך.',
-    clear:
-      'בהתחשב במשמעות של הטקסט המקורי בהקשר של Payload. הנה רשימה של מונחים מקוריים של Payload שנושאים משמעויות מסוימות:\n- אוסף: אוסף הוא קבוצה של מסמכים ששותפים למבנה ולמטרה משות',
+    clear: 'נקה',
     clearAll: 'נקה הכל',
     close: 'סגור',
     collapse: 'כווץ',
@@ -404,8 +403,7 @@ export const heTranslations: DefaultTranslationsObject = {
     restore: 'שחזור',
     restoreAsPublished: 'שחזר כגרסה שפורסמה',
     restoredCountSuccessfully: 'שוחזרו בהצלחה {{count}} {{label}}.',
-    restoring:
-      'שמעו למשמעות של הטקסט המקורי בהקשר של Payload. הנה רשימה של מונחים נפוצים של Payload שנושאים משמעויות מאוד מסוימות:\n- אוסף: אוסף הוא קבוצה של מסמכים ששותפים למבנה ולמטרה מש',
+    restoring: 'משחזר...',
     row: 'שורה',
     rows: 'שורות',
     save: 'שמירה',

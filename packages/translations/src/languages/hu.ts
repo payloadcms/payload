@@ -423,8 +423,7 @@ export const huTranslations: DefaultTranslationsObject = {
     restore: 'Visszaállítás',
     restoreAsPublished: 'Állítsa vissza közzétett változatként',
     restoredCountSuccessfully: 'Sikeresen visszaállított {{count}} {{label}}.',
-    restoring:
-      'Tartsa tiszteletben az eredeti szöveg jelentését a Payload kontextusában. Íme egy lista a Payloadban gyakran használt kifejezésekről, amelyek rendkívül specifikus jelentéssel bírnak:\n    - Gyűjtemény: A gyűjtemény egy olyan dokumentumcsoport, amelyek közös struktúrával és céllal rendelkeznek. A gyűjteményeket a tartalom szervezésére és kezelésére használjuk a Payloadban.\n    - Mező',
+    restoring: 'Visszaállítás...',
     row: 'Sor',
     rows: 'Sorok',
     save: 'Mentés',
