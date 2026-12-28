@@ -17,5 +17,15 @@ export const LocalizedDateFields: CollectionConfig = {
       type: 'date',
       name: 'date',
     },
+    {
+      name: 'count',
+      type: 'number',
+      localized: true,
+    },
+    {
+      name: 'active',
+      type: 'checkbox',
+      localized: true,
+    },
   ],
 }
