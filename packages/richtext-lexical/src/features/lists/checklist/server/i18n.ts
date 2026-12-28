@@ -83,7 +83,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'Список Проверки',
   },
   sk: {
-    label: 'Kontrolný zoznam',
+    label: 'Začiarkavací zoznam',
   },
   sl: {
     label: 'Nimekiri',

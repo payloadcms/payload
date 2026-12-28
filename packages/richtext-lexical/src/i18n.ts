@@ -182,10 +182,10 @@ export const i18n: Partial<GenericLanguages> = {
     toolbarItemsActive: '{{count}} активных',
   },
   sk: {
-    placeholder: "Začnite písať alebo stlačte '/' pre príkazy...",
-    slashMenuBasicGroupLabel: 'Základný',
+    placeholder: 'Začnite písať alebo stlačte „/“ na zobrazenie príkazov...',
+    slashMenuBasicGroupLabel: 'Základné',
     slashMenuListGroupLabel: 'Zoznamy',
-    toolbarItemsActive: '{{count}} aktívne',
+    toolbarItemsActive: 'Aktívne: {{count}}',
   },
   sl: {
     placeholder: 'Začnite tipkati ali pritisnite "/" za ukaze...',

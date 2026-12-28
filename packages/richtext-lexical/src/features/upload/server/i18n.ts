@@ -83,7 +83,7 @@ export const i18n: Partial<GenericLanguages> = {
     label: 'Загрузить',
   },
   sk: {
-    label: 'Nahrať',
+    label: 'Nahrať súbor',
   },
   sl: {
     label: 'Naloži',

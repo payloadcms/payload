@@ -110,7 +110,7 @@ export const i18n: Partial<GenericLanguages> = {
     increaseLabel: 'Увеличить отступ',
   },
   sk: {
-    decreaseLabel: 'Znížiť odsadenie',
+    decreaseLabel: 'Zmenšiť odsadenie',
     increaseLabel: 'Zväčšiť odsadenie',
   },
   sl: {
