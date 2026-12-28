@@ -360,7 +360,7 @@ export const csTranslations: DefaultTranslationsObject = {
     locale: 'Místní verze',
     locales: 'Lokality',
     lock: 'Zámek',
-    menu: 'Jídelní lístek',
+    menu: 'Menu',
     moreOptions: 'Více možností',
     move: 'Pohnout',
     moveConfirm:
