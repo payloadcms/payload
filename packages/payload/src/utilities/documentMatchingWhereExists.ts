@@ -6,9 +6,9 @@ import { isolateObjectProperty } from './isolateObjectProperty.js'
 export type DocumentMatchingWhereExistsArgs = {
   collection: string
   /**
-   * When true, also matches documents whose value only exists in a draft version. A versioned
-   * collection keeps draft data in `_versions`, which the main-collection query — and the unique
-   * index — would miss.
+   * When true, matches documents in either their latest draft version or their persisted non-draft
+   * state. A versioned collection keeps draft data in `_versions`, while the main collection may
+   * still hold an earlier published value that a draft-only query would miss.
    */
   draftsEnabled?: boolean
   /** Exclude this document, so a document does not conflict with itself on update. */
@@ -41,19 +41,27 @@ export const documentMatchingWhereExists = async ({
 
   const includeTrashed = Boolean(req.payload.collections[collection]?.config.trash)
 
-  const { docs } = await req.payload.find({
-    collection,
-    depth: 0,
-    disableErrors: true,
-    draft: Boolean(draftsEnabled),
-    limit: 2,
-    locale,
-    overrideAccess,
-    pagination: false,
-    req: queryReq,
-    trash: includeTrashed,
-    where,
-  })
+  const findMatches = async (draft: boolean): Promise<boolean> => {
+    const { docs } = await req.payload.find({
+      collection,
+      depth: 0,
+      disableErrors: true,
+      draft,
+      limit: 2,
+      locale,
+      overrideAccess,
+      pagination: false,
+      req: queryReq,
+      trash: includeTrashed,
+      where,
+    })
 
-  return docs.some((doc) => doc.id !== id)
+    return docs.some((doc) => doc.id !== id)
+  }
+
+  if (draftsEnabled && (await findMatches(true))) {
+    return true
+  }
+
+  return findMatches(false)
 }
