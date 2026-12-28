@@ -1,7 +1,7 @@
 @layer payload-default {
   .dialog.hierarchy-modal {
     width: min(900px, calc(100vw - var(--spacer-6)));
-    height: min(700px, calc(100vh - var(--spacer-6)));
+    height: min(700px, calc(100dvh - var(--spacer-6)));
     max-width: calc(100vw - var(--spacer-6));
   }
 
