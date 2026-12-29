@@ -60,3 +60,32 @@ export async function withoutAutoSchedule<T>(fn: () => Promise<T>): Promise<T> {
     _internal_jobSystemGlobals.shouldAutoSchedule = originalValue
   }
 }
+
+let activeParallelJobBarrier: (() => Promise<void>) | null = null
+
+export function setParallelJobBarrier(expectedCount: number): () => void {
+  let arrived = 0
+  let resolveGate!: () => void
+  const gate = new Promise<void>((resolve) => {
+    resolveGate = resolve
+  })
+
+  activeParallelJobBarrier = async () => {
+    arrived += 1
+    if (arrived >= expectedCount) {
+      resolveGate()
+    }
+    await gate
+  }
+
+  return () => {
+    activeParallelJobBarrier = null
+    resolveGate()
+  }
+}
+
+export async function waitAtParallelJobBarrier(): Promise<void> {
+  if (activeParallelJobBarrier) {
+    await activeParallelJobBarrier()
+  }
+}
