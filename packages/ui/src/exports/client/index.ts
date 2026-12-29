@@ -617,5 +617,10 @@ export { BranchSelector } from '../../elements/BranchSelector/index.js'
 export { BranchStatusCell } from '../../elements/Table/DefaultCell/fields/BranchStatus/index.js'
 export { ChangeSummary, type SummarizableChange } from '../../elements/ChangeSummary/index.js'
 export { type MergeTarget, useMergeBranch } from '../../elements/MergeBranch/context.js'
-export { BranchProvider, useBranch, useShowBranchSelector } from '../../providers/Branch/index.js'
+export {
+  BranchProvider,
+  useBranch,
+  useBranchParam,
+  useShowBranchSelector,
+} from '../../providers/Branch/index.js'
 export type { BranchContext, BranchOption } from '../../providers/Branch/index.js'
