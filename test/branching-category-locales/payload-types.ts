@@ -130,6 +130,7 @@ export interface Config {
   jobs: {
     tasks: {
       schedulePublish: TaskSchedulePublish;
+      scheduleMerge: TaskScheduleMerge;
       inline: {
         input: unknown;
         output: unknown;
@@ -365,7 +366,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'schedulePublish';
+        taskSlug: 'inline' | 'schedulePublish' | 'scheduleMerge';
         taskID: string;
         input:
           | {
@@ -396,13 +397,13 @@ export interface PayloadJob {
           | boolean
           | null;
         parent?: {
-          taskSlug?: ('inline' | 'schedulePublish') | null;
+          taskSlug?: ('inline' | 'schedulePublish' | 'scheduleMerge') | null;
           taskID?: string | null;
         };
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'schedulePublish' | 'scheduleMerge') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processingUntil?: string | null;
@@ -1009,6 +1010,22 @@ export interface TaskSchedulePublish {
       value: string | Page;
     } | null;
     global?: string | null;
+    user?: {
+      relationTo: 'users';
+      value: string | User;
+    } | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskScheduleMerge".
+ */
+export interface TaskScheduleMerge {
+  input: {
+    branch: string;
+    changes?: string[] | null;
+    closeBranch?: boolean | null;
     user?: {
       relationTo: 'users';
       value: string | User;
