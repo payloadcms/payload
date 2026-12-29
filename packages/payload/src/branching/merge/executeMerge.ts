@@ -6,7 +6,6 @@ import type { PreparedBranchChange } from './prepareMerge.js'
 import type { AppliedChangeResult } from './utilities.js'
 
 import { APIError, Forbidden } from '../../errors/index.js'
-import { throwOnFieldAccessDeniedContextKey } from '../../fields/hooks/beforeValidate/throwOnAccessDenied.js'
 import {
   commitTransaction,
   isUnknownTransactionCommitResult,
@@ -206,7 +205,6 @@ export const executeMerge = async ({
   const appliedChangeIDs = new Set<string>()
   const reqContext = req.context as Record<PropertyKey, unknown>
   const previousBranchMergeWriteGuard = reqContext[branchMergeWriteGuardContextKey]
-  const previousThrowOnFieldAccessDenied = reqContext[throwOnFieldAccessDeniedContextKey]
 
   reqContext[branchMergeWriteGuardContextKey] = (async ({
     collectionSlug,
@@ -240,10 +238,6 @@ export const executeMerge = async ({
       )
     }
   }) satisfies BranchMergeWriteGuard
-
-  if (!overrideAccess) {
-    reqContext[throwOnFieldAccessDeniedContextKey] = true
-  }
 
   let activeChangeID: number | string | undefined
   let isFinalCommitInProgress = false
@@ -664,14 +658,6 @@ export const executeMerge = async ({
       delete reqContext[branchMergeWriteGuardContextKey]
     } else {
       reqContext[branchMergeWriteGuardContextKey] = previousBranchMergeWriteGuard
-    }
-
-    if (!overrideAccess) {
-      if (previousThrowOnFieldAccessDenied === undefined) {
-        delete reqContext[throwOnFieldAccessDeniedContextKey]
-      } else {
-        reqContext[throwOnFieldAccessDeniedContextKey] = previousThrowOnFieldAccessDenied
-      }
     }
 
     if (incomingReq) {

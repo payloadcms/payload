@@ -13,6 +13,13 @@ import type { BranchMergeValidate } from './validation.js'
  */
 export const MAIN_BRANCH = 'main'
 
+// Mark only the operation being merged so nested writes still check field access.
+export const branchMergeInfoKey = Symbol('branchMergeInfo')
+
+export type BranchMergeOptions = {
+  [branchMergeInfoKey]?: boolean
+}
+
 export const branchesCollectionSlug = 'payload-branches'
 export const branchChangesCollectionSlug = 'payload-branch-changes'
 /**

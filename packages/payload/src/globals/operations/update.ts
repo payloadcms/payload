@@ -2,6 +2,7 @@ import type { DeepPartial } from 'ts-essentials'
 
 import { isDeepStrictEqual } from 'node:util'
 
+import type { BranchMergeOptions } from '../../branching/types.js'
 import type { FindOptions } from '../../collections/operations/local/find.js'
 import type { Args as BeforeChangeArgs } from '../../fields/hooks/beforeChange/index.js'
 import type { GlobalSlug, JsonObject } from '../../index.js'
@@ -26,7 +27,7 @@ import {
   assertBranchMergeValidationWriteAllowed,
   runBranchMergeWriteGuard,
 } from '../../branching/mergeWriteGuard.js'
-import { branchField, MAIN_BRANCH } from '../../branching/types.js'
+import { branchField, branchMergeInfoKey, MAIN_BRANCH } from '../../branching/types.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { Forbidden, ValidationError } from '../../errors/index.js'
 import { afterChange } from '../../fields/hooks/afterChange/index.js'
@@ -78,7 +79,8 @@ type Args<TSlug extends GlobalSlug> = {
   showHiddenFields?: boolean
   slug: string
   unpublishAllLocales?: boolean
-} & Pick<FindOptions<string, SelectType>, 'select'>
+} & BranchMergeOptions &
+  Pick<FindOptions<string, SelectType>, 'select'>
 
 export const updateOperation = async <
   TSlug extends GlobalSlug,
@@ -88,6 +90,7 @@ export const updateOperation = async <
 ): Promise<TransformGlobalWithSelect<TSlug, TSelect>> => {
   assertNoValidationWrite(args.req)
 
+  const merge = args[branchMergeInfoKey]
   const req = args.req
   const initialGlobalConfig = args.globalConfig
 
@@ -315,6 +318,7 @@ export const updateOperation = async <
       docForHooks: publicationFieldPolicyDoc,
       draft: isSavingDraft,
       global: globalConfig,
+      merge,
       onFieldAccess: ({ accessResult, path }) => {
         if (path === '_status') {
           statusFieldAccess = accessResult
