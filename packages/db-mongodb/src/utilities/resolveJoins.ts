@@ -1,6 +1,11 @@
 import type { JoinQuery, SanitizedJoins, Where } from 'payload'
 
-import { appendVersionToQueryKey, buildVersionCollectionFields, combineQueries } from 'payload'
+import {
+  appendVersionToQueryKey,
+  buildVersionCollectionFields,
+  combineQueries,
+  hasDraftsEnabled,
+} from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
 import type { MongooseAdapter } from '../index.js'
@@ -231,6 +236,7 @@ export async function resolveJoins({
       const documentSort = buildSortParam({
         adapter,
         config: adapter.payload.config,
+        draftsEnabled: hasDraftsEnabled(targetConfig),
         fields: targetConfig.flattenedFields,
         locale,
         sort: requestedSort,
@@ -348,8 +354,13 @@ export async function resolveJoins({
           if (!grouped[parentKey]) {
             grouped[parentKey] = {
               docs: [],
-              sort,
+              sort: {},
             }
+          }
+
+          // Targets can differ in whether they get a fallback sort, so keep every target's keys
+          for (const [key, direction] of Object.entries(sort)) {
+            grouped[parentKey].sort[key] ??= direction
           }
 
           // Always store the ObjectID reference in polymorphic format
@@ -363,12 +374,16 @@ export async function resolveJoins({
     }
 
     for (const results of Object.values(grouped)) {
+      // Match MongoDB's order: missing or null values come first when ascending and last when descending
       results.docs.sort((a, b) => {
         for (const [fieldName, sortOrder] of Object.entries(results.sort)) {
           const sort = sortOrder === 'asc' ? 1 : -1
           const aValue = getJoinSortValue({ ascending: sort === 1, doc: a, path: fieldName })
           const bValue = getJoinSortValue({ ascending: sort === 1, doc: b, path: fieldName })
           if (aValue === undefined || bValue === undefined) {
+            if (aValue !== bValue) {
+              return (aValue === undefined ? -1 : 1) * sort
+            }
             continue
           }
           if (aValue < bValue) {
@@ -510,7 +525,11 @@ function buildJoinProjection(
   return projection
 }
 
-/** MongoDB sorts arrays by their minimum ascending or maximum descending value. */
+/**
+ * MongoDB sorts arrays by their minimum ascending or maximum descending value.
+ * Returns `undefined` for a missing or null value. Null sorts lowest, so when ascending
+ * an array holding a null also returns `undefined`.
+ */
 function getJoinSortValue({
   ascending,
   doc,
@@ -520,16 +539,22 @@ function getJoinSortValue({
   doc: unknown
   path: string
 }): Date | number | string | undefined {
-  const values = getByPathWithArrays(doc, path) as (Date | number | string)[]
-  let sortValue = values[0]
+  const values = getByPathWithArrays(doc, path) as (Date | null | number | string | undefined)[]
+  let sortValue: Date | number | string | undefined
 
   for (const value of values) {
-    if (sortValue === undefined) {
-      sortValue = value
+    if (value === undefined || value === null) {
+      if (ascending) {
+        return undefined
+      }
       continue
     }
 
-    if ((ascending && value < sortValue) || (!ascending && value > sortValue)) {
+    if (
+      sortValue === undefined ||
+      (ascending && value < sortValue) ||
+      (!ascending && value > sortValue)
+    ) {
       sortValue = value
     }
   }
