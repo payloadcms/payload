@@ -532,6 +532,14 @@ For example, preview a tenant's proposed menu alongside the shared site header. 
 
 The Admin supplies the branch ID when scheduling a merge. If you queue `scheduleMerge` directly, include `branchID: String(release.id)` alongside the branch name and scheduling user. The worker checks the branch ID and the user's current access when the job runs.
 
+## First-party plugins
+
+| Plugin                                    | What you can stage                                                                                                                                | What happens immediately                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Form Builder](../plugins/form-builder)   | Form definitions, including fields and email templates                                                                                            | Submissions are shared. A submission uses the selected branch's form, including its email recipients and templates. It can send real email or process a payment. Merging a form does not replay submissions.                                                                                                                                          |
+
+A request without a branch targets `main`, even if an editor has a branch open in the Admin. Forward the branch when calling a plugin from a custom interface. Excluding a collection alone still allows writes to the shared records.
+
 ## Search plugin limitation
 
 The [Search plugin](/docs/plugins/search) does not support branch-specific search results during the beta. It excludes its generated collection from Content Branching. All branches share one search index. Edits to a search entry, including its priority and custom fields, take effect immediately and do not appear in the merge preview.

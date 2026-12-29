@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 import path from 'path'
 import { ValidationError } from 'payload'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { Form } from './payload-types.js'
 
@@ -12,6 +12,7 @@ import { keyValuePairToHtmlTable } from '../../packages/plugin-form-builder/src/
 import { serializeLexical } from '../../packages/plugin-form-builder/src/utilities/lexical/serializeLexical.js'
 import { replaceDoubleCurlys } from '../../packages/plugin-form-builder/src/utilities/replaceDoubleCurlys.js'
 import { test } from '../__helpers/int/vitest.js'
+import { devUser } from '../credentials.js'
 import { createStreamableFile } from '../uploads/createStreamableFile.js'
 import { documentsSlug, formsSlug, formSubmissionsSlug, mediaSlug } from './shared.js'
 
@@ -30,7 +31,7 @@ const suiteOptions = {
 
 test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
   test.beforeAll(async ({ payloadInstance: payload }) => {
-    const formConfig: Omit<Form, 'createdAt' | 'id' | 'updatedAt'> = {
+    const formConfig: Omit<Form, '_branch' | 'createdAt' | 'id' | 'updatedAt'> = {
       confirmationType: 'message',
       confirmationMessage: {
         root: {
@@ -117,9 +118,92 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
     })
   })
 
+  test('content branching keeps submissions live without replaying them on merge', async ({
+    payload,
+  }) => {
+    const { user } = await payload.login({ collection: 'users', data: devUser })
+    const branch = 'forms-release'
+    const release = await payload.create({
+      collection: 'payload-branches',
+      data: { name: branch },
+      user,
+    })
+    for (const locale of ['es', 'de'] as const) {
+      await payload.update({
+        id: form.id,
+        collection: formsSlug,
+        data: { confirmationMessage: form.confirmationMessage },
+        locale,
+        user,
+      })
+    }
+    await payload.update({
+      id: form.id,
+      collection: formsSlug,
+      data: { emails: [{ emailTo: 'main@example.com', subject: 'Main receipt' }] },
+      user,
+    })
+    await payload.update({
+      id: form.id,
+      branch,
+      collection: formsSlug,
+      data: {
+        emails: [{ emailTo: 'branch@example.com', subject: 'Staged receipt' }],
+        title: 'Staged',
+      },
+      user,
+    })
+    const context = { onSubmissionEmail: vi.fn(), onSubmissionPayment: vi.fn() }
+    const submit = ({ anonymous = false, branch }: { anonymous?: boolean; branch?: string } = {}) =>
+      payload.create({
+        branch,
+        collection: formSubmissionsSlug,
+        context: { ...context },
+        data: { form: form.id, submissionData: [{ field: 'name', value: 'Test' }] },
+        overrideAccess: false,
+        user: anonymous ? undefined : user,
+      })
+    const send = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined)
+    try {
+      await expect(submit({ branch, anonymous: true })).rejects.toMatchObject({ status: 403 })
+      expect(send).not.toHaveBeenCalled()
+      expect(context.onSubmissionPayment).not.toHaveBeenCalled()
+      const submitted = await submit({ branch })
+      expect(send).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ subject: 'Staged receipt', to: 'branch@example.com' }),
+      )
+      const live = await submit()
+      expect(send).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ subject: 'Main receipt', to: 'main@example.com' }),
+      )
+      await payload.delete({ id: live.id, collection: formSubmissionsSlug, user })
+      expect(
+        (await payload.findByID({ id: submitted.id, collection: formSubmissionsSlug, user })).id,
+      ).toBe(submitted.id)
+      expect(payload.config.branching.branchableCollections.has(formSubmissionsSlug)).toBe(false)
+      const result = await payload.branches.merge({ branch, user })
+      expect(result.validationErrors).toEqual([])
+      expect(result.merged).toMatchObject([{ collectionSlug: formsSlug }])
+      await payload.delete({ id: submitted.id, collection: formSubmissionsSlug, user })
+      expect(context.onSubmissionPayment).toHaveBeenCalledTimes(2)
+      expect(context.onSubmissionEmail).toHaveBeenCalledTimes(2)
+      expect(send).toHaveBeenCalledTimes(2)
+    } finally {
+      send.mockRestore()
+      await payload.update({
+        id: form.id,
+        collection: formsSlug,
+        data: { emails: [], title: form.title },
+        user,
+      })
+      await payload.delete({ id: release.id, collection: 'payload-branches', user })
+    }
+  })
+
   test.describe('form building', () => {
     test('can create a simple form', async ({ payload }) => {
-      const formConfig: Omit<Form, 'createdAt' | 'id' | 'updatedAt'> = {
+      const formConfig: Omit<Form, '_branch' | 'createdAt' | 'id' | 'updatedAt'> = {
         confirmationType: 'message',
         confirmationMessage: {
           root: {
@@ -173,7 +257,7 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
     })
 
     test('can use form overrides', async ({ payload }) => {
-      const formConfig: Omit<Form, 'createdAt' | 'id' | 'updatedAt'> = {
+      const formConfig: Omit<Form, '_branch' | 'createdAt' | 'id' | 'updatedAt'> = {
         confirmationType: 'message',
         confirmationMessage: {
           root: {
