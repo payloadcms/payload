@@ -50,6 +50,60 @@ const makeTwoColorImage = async ({
   return pipeline.toBuffer()
 }
 
+const makeAnimatedTwoColorWebp = async ({
+  height,
+  splitAxis,
+  width,
+}: {
+  height: number
+  splitAxis: 'x' | 'y'
+  width: number
+}): Promise<Buffer> => {
+  const frameColors: readonly [[number, number, number], [number, number, number]][] = [
+    [
+      [255, 0, 0],
+      [0, 0, 255],
+    ],
+    [
+      [0, 255, 0],
+      [255, 255, 0],
+    ],
+    [
+      [0, 255, 255],
+      [255, 0, 255],
+    ],
+  ]
+  const pages = frameColors.length
+  const raw = Buffer.alloc(width * height * pages * 3)
+
+  for (let page = 0; page < pages; page++) {
+    const [firstHalfColor, secondHalfColor] = frameColors[page]!
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = ((page * height + y) * width + x) * 3
+        const isFirstHalf = splitAxis === 'x' ? x < width / 2 : y < height / 2
+        const color = isFirstHalf ? firstHalfColor : secondHalfColor
+
+        raw[idx] = color[0]
+        raw[idx + 1] = color[1]
+        raw[idx + 2] = color[2]
+      }
+    }
+  }
+
+  return sharp(raw, {
+    raw: {
+      channels: 3,
+      height: height * pages,
+      pageHeight: height,
+      width,
+    },
+  })
+    .webp({ delay: [100, 100, 100], lossless: true })
+    .toBuffer()
+}
+
 const sampleRawPixel = ({
   data,
   info,
@@ -87,7 +141,8 @@ const makeVariant = ({
     collections: { media: sharpConfig },
     sharpDependency,
   })
-  const filename = mimeType === 'image/jpeg' ? 'photo.jpg' : 'photo.png'
+  const filename =
+    mimeType === 'image/jpeg' ? 'photo.jpg' : mimeType === 'image/webp' ? 'photo.webp' : 'photo.png'
   const source = createFileSource({ file: new File([image], filename, { type: mimeType }) })
 
   return transformVariant({
@@ -395,6 +450,62 @@ describe('createTransformVariant', () => {
 
       expect(result).toMatchObject({ height: 50, status: 'complete', width: 50 })
       expect(sampleRawPixel({ ...(await readRaw({ result })), x: 25, y: 25 })).toEqual(expected)
+    },
+  )
+
+  // Multi-frame animated WebP inputs carry per-frame dimensions from probeSource; Sharp's
+  // animated pipeline resizes and extracts each page using those per-frame coordinates.
+  it.each<{
+    focalPoint: { x: number; y: number }
+    height: number
+    splitAxis: 'x' | 'y'
+    width: number
+  }>([
+    { focalPoint: { x: 80, y: 50 }, height: 100, splitAxis: 'x', width: 200 },
+    { focalPoint: { x: 50, y: 80 }, height: 200, splitAxis: 'y', width: 100 },
+  ])(
+    'should preserve all frames and per-frame focal crops on animated WebP along the $splitAxis axis',
+    async ({ focalPoint, height, splitAxis, width }) => {
+      const result = await makeVariant({
+        doc: { _transforms: { focalPoint } },
+        image: await makeAnimatedTwoColorWebp({ height, splitAxis, width }),
+        mimeType: 'image/webp',
+        sharpConfig: { variants: [{ name: 'thumb', height: 50, width: 50 }] },
+      })
+
+      if (result.status !== 'complete') {
+        throw new Error('Expected a variant file.')
+      }
+
+      expect(result).toMatchObject({ height: 50, status: 'complete', width: 50 })
+
+      const outputBuffer = Buffer.from(await result.file.arrayBuffer())
+      const outputMeta = await sharp(outputBuffer, { animated: true }).metadata()
+
+      expect(outputMeta).toMatchObject({
+        height: 150,
+        pageHeight: 50,
+        pages: 3,
+        width: 50,
+      })
+
+      const { data, info } = await sharp(outputBuffer, { animated: true })
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+
+      // Each frame's second half has a distinct colour: blue, yellow, magenta.
+      const frame0 = sampleRawPixel({ data, info, x: 25, y: 25 })
+      const frame1 = sampleRawPixel({ data, info, x: 25, y: 75 })
+      const frame2 = sampleRawPixel({ data, info, x: 25, y: 125 })
+
+      expect(frame0.b).toBeGreaterThan(240)
+      expect(frame0.r).toBeLessThan(15)
+      expect(frame1.r).toBeGreaterThan(240)
+      expect(frame1.g).toBeGreaterThan(240)
+      expect(frame1.b).toBeLessThan(15)
+      expect(frame2.r).toBeGreaterThan(240)
+      expect(frame2.b).toBeGreaterThan(240)
+      expect(frame2.g).toBeLessThan(15)
     },
   )
 })
