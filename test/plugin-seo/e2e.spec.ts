@@ -64,18 +64,6 @@ describe('SEO Plugin', () => {
       overrideAccess: true,
     })
     id = createdPage.id
-    await payload.create({
-      collection: 'payload-branches',
-      data: { name: 'SEO release' },
-      overrideAccess: true,
-    })
-    await payload.update({
-      id,
-      branch: 'SEO release',
-      collection: 'pages',
-      data: { _status: 'published', title: 'Staged page' },
-      overrideAccess: true,
-    })
   })
 
   beforeEach(async () => {
@@ -111,37 +99,61 @@ describe('SEO Plugin', () => {
     })
 
     test('content branching uses the selected page when generating metadata', async () => {
-      await page.goto(url.edit(id))
-      await waitForFormReady(page)
-      for (const name of ['SEO release', 'main']) {
-        await page.locator('.branch-selector__trigger').click()
-        await page
-          .locator('.branch-selector__popup .combobox__entry', { hasText: name })
-          .first()
-          .click()
-        await expect(page).toHaveURL(
-          (url) => url.searchParams.get('branch') === (name === 'main' ? null : name),
-        )
+      const branchName = `SEO release ${id}`
+      const branch = await payload.create({
+        collection: 'payload-branches',
+        data: { name: branchName },
+        overrideAccess: true,
+      })
+      try {
+        await payload.update({
+          id,
+          branch: branchName,
+          collection: 'pages',
+          data: { _status: 'published', title: 'Staged page' },
+          overrideAccess: true,
+        })
+        await page.goto(url.edit(id))
         await waitForFormReady(page)
-        await switchTab(page, '.tabs-field__tab-button:has-text("SEO")')
-        const buttons = page.locator('.plugin-seo__field button')
-        for (const [index, field] of ['title', 'description', 'image'].entries()) {
-          const pending = page.waitForResponse((response) => {
-            const url = new URL(response.url())
-            return (
-              url.pathname.endsWith(`/plugin-seo/generate-${field}`) &&
-              url.searchParams.get('branch') === (name === 'main' ? null : name) &&
-              response.ok()
+        for (const name of [branchName, 'main']) {
+          const title = name === 'main' ? 'Test Page' : 'Staged page'
+          await page.locator('.branch-selector__trigger').click()
+          await page
+            .locator('.branch-selector__popup .combobox__entry', { hasText: name })
+            .first()
+            .click()
+          await expect(page).toHaveURL(
+            (url) => url.searchParams.get('branch') === (name === 'main' ? null : name),
+          )
+          // The URL can change before the selected branch's document has rendered.
+          await expect(
+            page.getByRole('heading', { level: 1, name: title, exact: true }),
+          ).toBeVisible()
+          await waitForFormReady(page)
+          await switchTab(page, '.tabs-field__tab-button:has-text("SEO")')
+          const buttons = page.getByRole('button', { name: 'Auto-generate', exact: true })
+          for (const [index, field] of ['title', 'description', 'image'].entries()) {
+            const [response] = await Promise.all([
+              page.waitForResponse((response) =>
+                new URL(response.url()).pathname.endsWith(`/plugin-seo/generate-${field}`),
+              ),
+              buttons.nth(index).click(),
+            ])
+            expect(response.ok()).toBe(true)
+            expect(new URL(response.url()).searchParams.get('branch')).toBe(
+              name === 'main' ? null : name,
             )
-          })
-          await buttons.nth(index).press('Enter')
-          await pending
+          }
+          await expect(page.locator('#field-meta__title')).toHaveValue(`Website.com — ${title}`)
+          await page.reload()
+          await waitForFormReady(page)
         }
-        await expect(page.locator('#field-meta__title')).toHaveValue(
-          name === 'main' ? 'Website.com — Test Page' : 'Website.com — Staged page',
-        )
-        await page.reload()
-        await waitForFormReady(page)
+      } finally {
+        await payload.delete({
+          id: branch.id,
+          collection: 'payload-branches',
+          overrideAccess: true,
+        })
       }
     })
 
