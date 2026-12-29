@@ -65,6 +65,18 @@ describe('SEO Plugin', () => {
       overrideAccess: true,
     })
     id = createdPage.id
+    await payload.create({
+      collection: 'payload-branches',
+      data: { name: 'SEO release' },
+      overrideAccess: true,
+    })
+    await payload.update({
+      id,
+      branch: 'SEO release',
+      collection: 'pages',
+      data: { _status: 'published', title: 'Staged page' },
+      overrideAccess: true,
+    })
   })
 
   beforeEach(async () => {
@@ -97,6 +109,41 @@ describe('SEO Plugin', () => {
       await autoGenButton.click()
 
       await expect(metaTitle).toHaveValue('Website.com — Test Page')
+    })
+
+    test('content branching uses the selected page when generating metadata', async () => {
+      await page.goto(url.edit(id))
+      await waitForFormReady(page)
+      for (const name of ['SEO release', 'main']) {
+        await page.locator('.branch-selector__trigger').click()
+        await page
+          .locator('.branch-selector__popup .combobox__entry', { hasText: name })
+          .first()
+          .click()
+        await expect(page).toHaveURL(
+          (url) => url.searchParams.get('branch') === (name === 'main' ? null : name),
+        )
+        await waitForFormReady(page)
+        await switchTab(page, '.tabs-field__tab-button:has-text("SEO")')
+        const buttons = page.locator('.plugin-seo__field button')
+        for (const [index, field] of ['title', 'description', 'image'].entries()) {
+          const pending = page.waitForResponse((response) => {
+            const url = new URL(response.url())
+            return (
+              url.pathname.endsWith(`/plugin-seo/generate-${field}`) &&
+              url.searchParams.get('branch') === (name === 'main' ? null : name) &&
+              response.ok()
+            )
+          })
+          await buttons.nth(index).press('Enter')
+          await pending
+        }
+        await expect(page.locator('#field-meta__title')).toHaveValue(
+          name === 'main' ? 'Website.com — Test Page' : 'Website.com — Staged page',
+        )
+        await page.reload()
+        await waitForFormReady(page)
+      }
     })
 
     // todo: Re-enable this test once required attributes are fixed

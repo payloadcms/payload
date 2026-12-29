@@ -8,7 +8,7 @@ import type { TextareaFieldClientProps } from 'payload'
 import {
   FieldLabel,
   TextareaInput,
-  useConfig,
+  toast,
   useDocumentInfo,
   useDocumentTitle,
   useEditDepth,
@@ -18,7 +18,6 @@ import {
   useTranslation,
 } from '@payloadcms/ui'
 import { generateFieldID, reduceToSerializableFields } from '@payloadcms/ui/shared'
-import { formatAdminURL } from 'payload/shared'
 import React, { useCallback } from 'react'
 
 import type { PluginSEOTranslationKeys, PluginSEOTranslations } from '../../translations/index.js'
@@ -26,6 +25,7 @@ import type { GenerateDescription } from '../../types.js'
 
 import { defaults } from '../../defaults.js'
 import { LengthIndicator } from '../../ui/LengthIndicator.js'
+import { useGenerationURL } from '../useGenerationURL.js'
 
 const { maxLength: maxLengthDefault, minLength: minLengthDefault } = defaults.description
 
@@ -46,14 +46,9 @@ export const MetaDescriptionComponent: React.FC<MetaDescriptionProps> = (props) 
     readOnly,
   } = props
 
-  const {
-    config: {
-      routes: { api },
-    },
-  } = useConfig()
-
   const { t } = useTranslation<PluginSEOTranslations, PluginSEOTranslationKeys>()
 
+  const endpoint = useGenerationURL({ field: 'description' })
   const locale = useLocale()
   const { getData, uuid } = useForm()
   const editDepth = useEditDepth()
@@ -79,11 +74,6 @@ export const MetaDescriptionComponent: React.FC<MetaDescriptionProps> = (props) 
       return
     }
 
-    const endpoint = formatAdminURL({
-      apiRoute: api,
-      path: '/plugin-seo/generate-description',
-    })
-
     const genDescriptionResponse = await fetch(endpoint, {
       body: JSON.stringify({
         id: docInfo.id,
@@ -108,13 +98,19 @@ export const MetaDescriptionComponent: React.FC<MetaDescriptionProps> = (props) 
       method: 'POST',
     })
 
+    if (!genDescriptionResponse.ok) {
+      const { errors } = await genDescriptionResponse.json()
+      toast.error(errors?.[0]?.message || t('error:notAllowedToPerformAction'))
+      return
+    }
+
     const { result: generatedDescription } = await genDescriptionResponse.json()
 
     setValue(generatedDescription || '')
   }, [
     hasGenerateDescriptionFn,
 
-    api,
+    endpoint,
     docInfo.id,
     docInfo.collectionSlug,
     docInfo.docPermissions,
@@ -126,6 +122,7 @@ export const MetaDescriptionComponent: React.FC<MetaDescriptionProps> = (props) 
     getData,
     locale,
     setValue,
+    t,
     title,
   ])
 
