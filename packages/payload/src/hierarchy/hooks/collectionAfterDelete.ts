@@ -50,15 +50,9 @@ const removeIDFromValue = (value: unknown, id: string | number): unknown => {
 }
 
 /**
- * Locales the hook must sweep for the given field. A localized relationship
- * field can hold the deleted id in any locale, so every configured locale is
- * visited for such fields. Returns undefined for non-localized fields (and
- * when localization is disabled), meaning a single pass with no locale
- * override.
- *
- * Note: `locale: 'all'` is deliberately not used here. The database adapters
- * resolve it to the default locale for query paths, so it would not match ids
- * stored in other locales.
+ * Locales to sweep for the field: every configured locale for a localized
+ * field, otherwise undefined (single pass). `locale: 'all'` is not used, as
+ * adapters resolve it to the default locale for query paths.
  */
 const getFieldLocales = (
   req: PayloadRequest,

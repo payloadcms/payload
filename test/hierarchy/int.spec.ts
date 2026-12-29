@@ -2,6 +2,7 @@ import { getInitialTreeData } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
+import type { Payload } from 'payload'
 import type { Organization } from './payload-types.js'
 
 import { test } from '../__helpers/int/vitest.js'
@@ -1769,7 +1770,7 @@ test.suite('Hierarchy', { config: './config.ts', resetBetweenTests: false }, () 
       }
     })
 
-    const createFolder = async (payload, name: string) => {
+    const createFolder = async (payload: Payload, name: string) => {
       const folder = await payload.create({
         collection: foldersSlug,
         data: { name },
