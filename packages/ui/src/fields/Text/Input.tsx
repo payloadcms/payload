@@ -25,6 +25,7 @@ export const TextInput: React.FC<TextInputProps> = (props) => {
     Description,
     description,
     Error,
+    errorID: errorIDFromProps,
     hasMany,
     htmlAttributes,
     inputRef,
@@ -47,6 +48,11 @@ export const TextInput: React.FC<TextInputProps> = (props) => {
   } = props
 
   const { i18n, t } = useTranslation()
+
+  const inputID = idFromProps ?? `field-${path.replace(/\./g, '__')}`
+  const errorID = showError
+    ? (errorIDFromProps ?? `field-error-${path.replace(/\./g, '__')}`)
+    : undefined
 
   const editableProps: ReactSelectAdapterProps['customProps']['editableProps'] = (
     data,
@@ -117,7 +123,8 @@ export const TextInput: React.FC<TextInputProps> = (props) => {
         CustomComponent={Label}
         Fallback={
           <FieldLabel
-            htmlFor={idFromProps}
+            hasRequiredAccessibleState
+            htmlFor={inputID}
             label={label}
             localized={localized}
             path={path}
@@ -128,11 +135,14 @@ export const TextInput: React.FC<TextInputProps> = (props) => {
       <div className={`${fieldBaseClass}__wrap`}>
         <RenderCustomComponent
           CustomComponent={Error}
-          Fallback={<FieldError path={path} showError={showError} />}
+          Fallback={<FieldError id={errorID} path={path} showError={showError} />}
         />
         {BeforeInput}
         {hasMany ? (
           <ReactSelect
+            aria-describedby={errorID}
+            aria-invalid={showError || undefined}
+            aria-required={required || undefined}
             className={`field-${path.replace(/\./g, '__')}`}
             components={{ DropdownIndicator: null }}
             customProps={{
@@ -143,6 +153,7 @@ export const TextInput: React.FC<TextInputProps> = (props) => {
             filterOption={() =>
               !maxRows ? true : !(Array.isArray(value) && maxRows && value.length >= maxRows)
             }
+            inputId={inputID}
             isClearable={false}
             isCreatable
             isMulti
@@ -163,10 +174,13 @@ export const TextInput: React.FC<TextInputProps> = (props) => {
           />
         ) : (
           <input
+            aria-describedby={errorID}
+            aria-invalid={showError || undefined}
+            aria-required={required || undefined}
             className="form-input"
             data-rtl={rtl}
             disabled={readOnly}
-            id={idFromProps ?? `field-${path?.replace(/\./g, '__')}`}
+            id={inputID}
             name={path}
             onChange={onChange as (e: ChangeEvent<HTMLInputElement>) => void}
             onKeyDown={onKeyDown}

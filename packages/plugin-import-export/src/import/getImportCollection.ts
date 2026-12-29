@@ -1,5 +1,6 @@
 import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
 
+import { readFile } from 'fs/promises'
 import { FileRetrievalError } from 'payload'
 
 import type { ImportConfig, ImportExportPluginConfig } from '../types.js'
@@ -44,6 +45,8 @@ export const getImportCollection = ({
           collectionSlugs,
         },
       },
+      // Files here are data, not media, so a table suits them better than a grid of thumbnails.
+      defaultDocumentLayout: 'table',
       disableCopyToLocale: true,
       group: false,
       useAsTitle: 'filename',
@@ -99,13 +102,19 @@ export const getImportCollection = ({
     try {
       // Get file data from the uploaded document
       // First try req.file which is available during the same request (especially important for cloud storage)
+      // Client uploads and `useTempFiles` leave `data` empty and put the file in `tempFilePath`
       // Fall back to getFileFromDoc for cases where req.file isn't available
-      let fileData: Buffer
+      let fileData: Buffer | undefined
       let fileMimetype: string
 
-      if (req.file?.data) {
+      if (req.file?.data?.length) {
         fileData = req.file.data
-        fileMimetype = req.file.mimetype || doc.mimeType
+      } else if (req.file?.tempFilePath) {
+        fileData = await readFile(req.file.tempFilePath)
+      }
+
+      if (fileData) {
+        fileMimetype = req.file?.mimetype || doc.mimeType
 
         if (!fileMimetype) {
           throw new FileRetrievalError(
@@ -155,6 +164,7 @@ export const getImportCollection = ({
           mimetype: fileMimetype,
         },
         format: fileMimetype === 'text/csv' ? 'csv' : 'json',
+        importDoc: doc,
         importMode: doc.importMode || 'create',
         matchField: doc.matchField,
         maxLimit,
@@ -354,6 +364,7 @@ export const getImportCollection = ({
 
       await req.payload.jobs.queue({
         input,
+        overrideAccess: true,
         task: 'createCollectionImport',
       })
     } catch (err) {

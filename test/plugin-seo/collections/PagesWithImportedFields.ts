@@ -16,6 +16,7 @@ export const PagesWithImportedFields: CollectionConfig = {
     singular: 'Page with imported fields',
     plural: 'Pages with imported fields',
   },
+  generateFrontendURL: ({ doc, req }) => `/${req.locale}/${doc.slug ?? ''}`,
   admin: {
     useAsTitle: 'title',
   },
@@ -70,7 +71,6 @@ export const PagesWithImportedFields: CollectionConfig = {
               },
             }),
             PreviewField({
-              hasGenerateFn: true,
               titlePath: 'metaAndSEO.title',
               descriptionPath: 'metaAndSEO.innerMeta.description',
             }),

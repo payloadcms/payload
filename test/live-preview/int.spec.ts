@@ -3,14 +3,15 @@ import {
   type LivePreviewMessageEvent,
   mergeData as mergeDataImport,
 } from '@payloadcms/live-preview'
+import { handleLivePreview, handlePreview } from '@payloadcms/ui/rsc'
 import path from 'path'
-import { getFileByPath } from 'payload'
+import { createPayloadRequest, getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import type { Media, Page, Post, Tenant } from './payload-types.js'
 
-import { pagesSlug, postsSlug, tenantsSlug } from './shared.js'
+import { conditionalURLSlug, pagesSlug, postsSlug, tenantsSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -19,10 +20,12 @@ import type { CollectionPopulationRequestHandler } from '../../packages/live-pre
 
 import { test } from '../__helpers/int/vitest.js'
 
-test.suite({
+const suiteOptions = {
   config: './config.ts',
   resetBetweenTests: false,
-})('Collections - Live Preview', () => {
+}
+
+test.suite('Collections - Live Preview', suiteOptions, () => {
   const serverURL: string = `http://localhost:${process.env.PORT || 3000}`
 
   let testPost: Post
@@ -90,6 +93,7 @@ test.suite({
           ...initialData,
           slug: 'testPage',
         } as Page,
+        overrideAccess: true,
       })
     }
 
@@ -99,6 +103,7 @@ test.suite({
         title: 'Tenant 1',
         clientURL: `http://localhost:${process.env.PORT || 3000}`,
       },
+      overrideAccess: true,
     })
 
     // Create image
@@ -112,6 +117,7 @@ test.suite({
         alt: 'Image 1',
       },
       file,
+      overrideAccess: true,
     })
 
     testPost = await payload.create({
@@ -126,6 +132,7 @@ test.suite({
           media: media.id,
         },
       },
+      overrideAccess: true,
     })
   })
 
@@ -770,6 +777,7 @@ test.suite({
       data: {
         title: 'Test Post (Recently Updated)',
       },
+      overrideAccess: true,
     })
 
     const merge2 = await mergeData({
@@ -811,6 +819,7 @@ test.suite({
         localizedTitle: 'Test Post Spanish',
       },
       locale: 'es',
+      overrideAccess: true,
     })
 
     await payload.update({
@@ -820,6 +829,7 @@ test.suite({
       data: {
         localizedTitle: 'Test Post English',
       },
+      overrideAccess: true,
     })
 
     const page = await payload.create({
@@ -830,6 +840,7 @@ test.suite({
         slug: 'testpage',
       },
       locale: 'en',
+      overrideAccess: true,
     })
 
     const initialData = await createPageWithInitialData({
@@ -961,5 +972,51 @@ test.suite({
 
     // Check that the block has been removed
     expect(merge3.layout).toHaveLength(0)
+  })
+
+  test('should pass the frontendURL of the document to the preview functions', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: conditionalURLSlug,
+      data: { enabled: true },
+      overrideAccess: true,
+    })
+
+    const req = await createPayloadRequest({ payload })
+    const args = {
+      collectionSlug: conditionalURLSlug,
+      config: payload.config,
+      data: doc,
+      operation: 'update' as const,
+      req,
+    }
+
+    const { previewURL } = await handlePreview(args)
+    const { livePreviewURL } = await handleLivePreview(args)
+
+    await payload.delete({ id: doc.id, collection: conditionalURLSlug, overrideAccess: true })
+
+    expect(doc).not.toHaveProperty('frontendURL')
+    expect(previewURL).toBe('/live-preview/static')
+    expect(livePreviewURL).toBe('/live-preview/static')
+  })
+
+  test('should reuse the frontendURL passed to the preview functions', async ({ payload }) => {
+    const req = await createPayloadRequest({ payload })
+    const args = {
+      collectionSlug: conditionalURLSlug,
+      config: payload.config,
+      data: { id: 'unsaved', enabled: true },
+      frontendURL: '/from-form-state',
+      operation: 'update' as const,
+      req,
+    }
+
+    const { previewURL } = await handlePreview(args)
+    const { livePreviewURL } = await handleLivePreview(args)
+
+    expect(previewURL).toBe('/from-form-state')
+    expect(livePreviewURL).toBe('/from-form-state')
   })
 })

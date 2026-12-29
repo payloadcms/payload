@@ -14,7 +14,6 @@ import type { JSONSchema4 } from 'json-schema'
 import type { Metadata } from 'next'
 import type { DestinationStream, Level, LoggerOptions } from 'pino'
 import type React from 'react'
-import type { default as sharp } from 'sharp'
 
 import type { ComponentRenderer } from '../admin/adapters/render.js'
 import type { ServerAdapter } from '../admin/adapters/server.js'
@@ -72,7 +71,12 @@ import type {
 } from '../index.js'
 import type { QueryPreset, QueryPresetConstraints } from '../query-presets/types.js'
 import type { SanitizedJobsConfig } from '../queues/config/types/index.js'
-import type { MaybePromise, PayloadRequest, Where } from '../types/index.js'
+import type { MaybePromise, PayloadRequest, Where, WithFrontendURL } from '../types/index.js'
+import type {
+  UploadSessionsConfig,
+  UploadSessionTransferConfig,
+} from '../uploads/sessions/types.js'
+import type { UploadTransformer } from '../uploads/transformers/types.js'
 import type { PayloadLogger } from '../utilities/logger.js'
 
 /**
@@ -323,18 +327,14 @@ export type LivePreviewConfig = {
    * or if you need to do something more complex, cache your function as needed.
    */
   url?:
-    | ((args: {
-        collectionConfig?: SanitizedCollectionConfig
-        data: Record<string, any>
-        globalConfig?: SanitizedGlobalConfig
-        locale: Locale
-        /**
-         * @deprecated
-         * Use `req.payload` instead. This will be removed in the next major version.
-         */
-        payload: Payload
-        req: PayloadRequest
-      }) => LivePreviewURLType | Promise<LivePreviewURLType>)
+    | ((
+        args: {
+          collectionConfig?: SanitizedCollectionConfig
+          data: Record<string, any>
+          globalConfig?: SanitizedGlobalConfig
+          req: PayloadRequest
+        } & WithFrontendURL,
+      ) => LivePreviewURLType | Promise<LivePreviewURLType>)
     | LivePreviewURLType
 }
 
@@ -369,10 +369,9 @@ export type MetaConfig = {
 export type ServerOnlyLivePreviewProperties = keyof Pick<RootLivePreviewConfig, 'url'>
 
 type GeneratePreviewURLOptions = {
-  locale: string
   req: PayloadRequest
   token: null | string
-}
+} & WithFrontendURL
 
 export type GeneratePreviewURL = (
   doc: Record<string, unknown>,
@@ -400,6 +399,7 @@ export type GraphQLInfo = {
     groupTypes: Record<string, GraphQL.GraphQLObjectType>
     localeInputType?: GraphQL.GraphQLEnumType | GraphQL.GraphQLScalarType
     tabTypes: Record<string, GraphQL.GraphQLObjectType>
+    validationResultType?: GraphQL.GraphQLObjectType
   }
 }
 export type GraphQLExtension = (
@@ -495,6 +495,11 @@ export type PayloadHandler = (req: PayloadRequest) => Promise<Response> | Respon
 export type Endpoint = {
   /** Extension point to add your custom data. */
   custom?: Record<string, any>
+  /**
+   * Skip Payload's authentication before the handler runs, so `req.user` is `null`. Use this when
+   * the handler authenticates the request itself, e.g. with `req.payload.auth()`.
+   */
+  disableAuth?: boolean
 
   /**
    * Middleware that will be called when the path/method matches
@@ -510,13 +515,6 @@ export type Endpoint = {
    * Compatible with the Express router
    */
   path: string
-  /**
-   * Please add "root" routes under the /api folder in the Payload Project.
-   * https://nextjs.org/docs/app/api-reference/file-conventions/route
-   *
-   * @deprecated in 3.0
-   */
-  root?: never
 }
 
 /**
@@ -727,7 +725,8 @@ export type SanitizedLocalizationConfig = Prettify<
      * @example `["en", "es", "fr", "nl", "de", "jp"]`
      */
     localeCodes: string[]
-  } & Omit<LocalizationConfigWithLabels, 'fallback'> &
+    locales: Locale[]
+  } & Omit<LocalizationConfigWithLabels, 'fallback' | 'locales'> &
     Required<Pick<LocalizationConfigWithLabels, 'fallback'>>
 >
 
@@ -744,23 +743,6 @@ export type LabelFunction<TTranslationKeys = ClientTranslationKeys> = (args: {
 }) => string
 
 export type StaticLabel = Record<string, string> | string
-
-export type SharpDependency = (
-  input?:
-    | ArrayBuffer
-    | Buffer
-    | Float32Array
-    | Float64Array
-    | Int8Array
-    | Int16Array
-    | Int32Array
-    | string
-    | Uint8Array
-    | Uint8ClampedArray
-    | Uint16Array
-    | Uint32Array,
-  options?: sharp.SharpOptions,
-) => sharp.Sharp
 
 export type CORSConfig = {
   headers?: string[]
@@ -888,6 +870,26 @@ export type FetchAPIFileUploadOptions = {
   useTempFiles?: boolean | undefined
 } & Partial<BusboyConfig>
 
+export type GlobalUploadConfig = {
+  /**
+   * Lifetime and quota policies for durable browser upload sessions.
+   * @experimental
+   */
+  sessions?: UploadSessionsConfig
+  /**
+   * Transfer preferences for segmented browser uploads. Storage provider limits always win.
+   * @experimental
+   */
+  transfer?: UploadSessionTransferConfig
+  /**
+   * Ordered list of file transformers. Every eligible transformer joins the pipeline
+   * for a given upload or dynamic request in declaration order. Slugs must be unique.
+   *
+   * @see https://payloadcms.com/docs/upload/transformers
+   */
+  transformers?: UploadTransformer[]
+} & FetchAPIFileUploadOptions
+
 export type ErrorResult = {
   data?: any
   errors: {
@@ -933,6 +935,14 @@ export type ImportMapGenerators = Array<
 export type AfterErrorHook = (
   args: AfterErrorHookArgs,
 ) => AfterErrorResult | Promise<AfterErrorResult>
+
+export type AfterInitHook = (args: { payload: Payload }) => Promise<void> | void
+
+export type AfterHotReloadHook = (args: { payload: Payload }) => Promise<void> | void
+
+export type BeforeBuildHook = (args: { config: SanitizedConfig }) => Promise<void> | void
+
+export type AfterBuildHook = (args: { config: SanitizedConfig }) => Promise<void> | void
 
 export type WidgetWidth = 'full' | 'large' | 'medium' | 'small' | 'x-large' | 'x-small'
 
@@ -1004,8 +1014,6 @@ export type SidebarTab = {
   }
   /** Disable this tab */
   disabled?: boolean
-  /** Make this tab active by default */
-  isDefaultActive?: boolean
   /**
    * Label for accessibility and tab display.
    * Supports i18n by passing an object with locale keys, or a function with `t` for translations.
@@ -1124,7 +1132,16 @@ type RootAdminConfig = {
     /** Sidebar configuration */
     sidebar?: {
       /** Extensible tab system */
-      tabs?: SidebarTab[]
+      tabs?: {
+        /** Tabs to add to the sidebar. Hierarchy collections add their tabs here. */
+        items?: SidebarTab[]
+        /**
+         * Tab slugs in the order to show them. The built-in Collections tab has the slug `nav`.
+         * Tabs that are not listed come after the listed ones, in their default order.
+         * The first tab is active until the user selects another one.
+         */
+        order?: string[]
+      }
     }
     /**
      * Add custom items to the user menu popup in the admin panel header.
@@ -1149,6 +1166,13 @@ type RootAdminConfig = {
       dashboard?: AdminViewConfig
     }
   }
+  /**
+   * Constrain the Admin Panel content width to 1080px on desktop.
+   *
+   * @experimental This property is subject to change in future releases.
+   * @default false
+   */
+  constrainWidth?: boolean
   /** Extension point to add your custom data. Available in server and client. */
   custom?: Record<string, any>
   /**
@@ -1267,7 +1291,7 @@ type RootAdminConfig = {
   toast?: {
     /**
      * Time in milliseconds until the toast automatically closes.
-     * @default 4000
+     * @default 6000
      */
     duration?: number
     /**
@@ -1449,6 +1473,15 @@ export type Config = {
      * Defaults to ['JWT', 'Bearer', 'cookie]
      */
     jwtOrder?: ('Bearer' | 'cookie' | 'JWT')[]
+    /**
+     * PBKDF2-SHA256 iterations used when hashing new passwords for the local auth strategy.
+     *
+     * Use `100000` in environments that do not support 600,000 iterations, such as Cloudflare
+     * Workers. Stored hashes that use a different count are rehashed on the next successful login.
+     *
+     * @default 600000
+     */
+    passwordHashIterations?: 100000 | 600000
   }
   /**
    * Define Collection and Global access constraints that are combined with document Access Control using AND semantics.
@@ -1479,6 +1512,8 @@ export type Config = {
   collections?: CollectionConfig[]
   /**
    * Prefix a string to all cookies that Payload sets.
+   * Must contain only valid cookie-name characters; whitespace is not allowed.
+   * Empty strings use the default prefix.
    *
    * @default "payload"
    */
@@ -1535,7 +1570,15 @@ export type Config = {
    * @see https://payloadcms.com/docs/hooks/overview
    */
   hooks?: {
+    /** Runs after `payload build` finishes the framework build successfully. */
+    afterBuild?: AfterBuildHook[]
     afterError?: AfterErrorHook[]
+    /** Runs in development after the config changed and Payload reloaded it. */
+    afterHotReload?: AfterHotReloadHook[]
+    /** Runs after Payload initializes, right after `onInit`. */
+    afterInit?: AfterInitHook[]
+    /** Runs during `payload build`, after the import map and types are generated and before the framework build. */
+    beforeBuild?: BeforeBuildHook[]
   }
   /** i18n config settings */
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -1555,6 +1598,17 @@ export type Config = {
    * ```
    */
   kv?: KVAdapterResult
+  /** Manage instructions shared by MCP and CLI consumers. Set to false to disable the management UI and collection. */
+  llmInstructions?:
+    | {
+        /** Who may edit saved instructions, in addition to the target's read and update access. Defaults to users of the admin auth collection. */
+        access?: Access
+        /** Editor for instructions. Defaults to the root editor's llmInstructions preset, or plain text if unavailable. */
+        editor?: Config['editor']
+      }
+    | false
+  /** Attach methods to the Payload instance before database initialization and again on config reload. */
+  localAPI?: Array<(args: { payload: Payload }) => Promise<void> | void>
   /**
    * Translate your content to different languages/locales.
    *
@@ -1745,11 +1799,6 @@ export type Config = {
    */
   serverURL?: string
   /**
-   * Pass in a local copy of Sharp if you'd like to use it.
-   *
-   */
-  sharp?: SharpDependency
-  /**
    * Storage adapters that handle where uploaded files are stored (S3, GCS, Azure, Vercel Blob, etc.).
    *
    * Adapters are initialized **before** `plugins`, so file handling is fully wired before any plugin
@@ -1768,13 +1817,15 @@ export type Config = {
   /** Control how typescript interfaces are generated from your collections. */
   typescript?: RootTypeScriptConfig
   /**
-   * Customize the handling of incoming file uploads for collections that have uploads enabled.
+   * Customize the handling of incoming file uploads for collections that have uploads enabled,
+   * including the `transformers` pipeline.
    */
-  upload?: FetchAPIFileUploadOptions
+  upload?: GlobalUploadConfig
 }
 
 interface SanitizedAdminConfig
-  extends Omit<
+  extends
+    Omit<
       RootAdminConfig,
       | 'avatar'
       | 'components'
@@ -1825,7 +1876,8 @@ type SanitizedTypeScriptConfig = Omit<RootTypeScriptConfig, 'autoGenerate' | 'ou
   Required<Pick<RootTypeScriptConfig, 'autoGenerate' | 'outputFile'>>
 
 export interface SanitizedConfig
-  extends Omit<
+  extends
+    Omit<
       Config,
       | 'admin'
       | 'auth'
@@ -1898,7 +1950,8 @@ export interface SanitizedConfig
      * Deduped list of adapters used in the project
      */
     adapters: string[]
-  } & FetchAPIFileUploadOptions
+  } & GlobalUploadConfig &
+    Required<Pick<GlobalUploadConfig, 'transformers'>>
 }
 
 export type EditConfig = EditConfigWithoutRoot | EditConfigWithRoot

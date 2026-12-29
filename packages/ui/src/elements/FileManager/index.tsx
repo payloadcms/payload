@@ -4,6 +4,7 @@ import type { SanitizedCollectionConfig, UploadEdits } from 'payload'
 import { useModal } from '@faceless-ui/modal'
 import { formatFilesize, isImage } from 'payload/shared'
 import React, { Fragment, useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 
 import { FieldError } from '../../fields/FieldError/index.js'
 import { fieldBaseClass } from '../../fields/shared/index.js'
@@ -15,12 +16,17 @@ import { EditDepthProvider } from '../../providers/EditDepth/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { useUploadControls } from '../../providers/UploadControls/index.js'
 import { useUploadEdits } from '../../providers/UploadEdits/index.js'
+import { useFileFieldUploadSession } from '../../providers/UploadSessions/useFileFieldUploadSession.js'
+import { isFileTypeAccepted } from '../../utilities/isFileTypeAccepted.js'
 import { Button } from '../Button/index.js'
 import { Drawer } from '../Drawer/index.js'
 import { Dropzone } from '../Dropzone/index.js'
 import { EditUpload } from '../EditUpload/index.js'
 import { PreviewSizes } from '../PreviewSizes/index.js'
 import { Thumbnail } from '../Thumbnail/index.js'
+import { getEditorFileSrc } from '../Upload/getEditorFileSrc.js'
+import { getFileDownloadSrc, getFilePreviewSrc } from '../Upload/getFilePreviewSrc.js'
+import { getInitialCrop } from '../Upload/getInitialCrop.js'
 import { editDrawerSlug, sizePreviewSlug } from '../Upload/index.js'
 import { UploadFromURLModal } from '../Upload/UploadFromURLModal/index.js'
 import { usePasteFromClipboard } from '../Upload/usePasteFromClipboard.js'
@@ -35,19 +41,15 @@ import './index.css'
 
 const baseClass = 'file-manager'
 
-const validate = (value) => {
-  if (!value && value !== undefined) {
-    return 'A file is required.'
-  }
-  if (value && (!value.name || value.name === '')) {
-    return 'A file name is required.'
-  }
-  return true
-}
-
 export type FileManagerProps = {
   readonly collectionSlug: string
   readonly initialState?: import('payload').FormState
+  /**
+   * Whether large files start a resumable upload as soon as they are picked. Bulk upload turns
+   * this off because it uploads its queue sequentially on save.
+   * @default true
+   */
+  readonly isUploadStartedOnSelect?: boolean
   /**
    * When provided, upload edits are sourced from these props instead of the `useUploadEdits`
    * context. The bulk upload drawer uses this to drive per-file edits from its FormsManager.
@@ -58,22 +60,43 @@ export type FileManagerProps = {
   readonly UploadControls?: React.ReactNode
   readonly uploadEdits?: UploadEdits
   readonly UploadFilePreview?: React.ReactNode
+  readonly UploadToolbarActions?: React.ReactNode
 }
 
 export const FileManager: React.FC<FileManagerProps> = ({
   collectionSlug,
   initialState,
+  isUploadStartedOnSelect = true,
   resetUploadEdits: resetUploadEditsFromProps,
   updateUploadEdits: updateUploadEditsFromProps,
   uploadConfig,
   UploadControls,
   uploadEdits: uploadEditsFromProps,
   UploadFilePreview,
+  UploadToolbarActions,
 }) => {
   const { openModal } = useModal()
   const { t } = useTranslation()
   const { setModified } = useForm()
   const { data } = useDocumentInfo()
+  const validate = useCallback(
+    (file: File | null | undefined) => {
+      if (!file && file !== undefined) {
+        return 'A file is required.'
+      }
+      if (file && (!file.name || file.name === '')) {
+        return 'A file name is required.'
+      }
+      if (
+        file instanceof File &&
+        !isFileTypeAccepted({ file, mimeTypes: uploadConfig.mimeTypes })
+      ) {
+        return t('error:invalidFileType')
+      }
+      return true
+    },
+    [t, uploadConfig.mimeTypes],
+  )
   const { errorMessage, setValue, showError, value } = useField<File>({
     path: 'file',
     validate,
@@ -98,24 +121,32 @@ export const FileManager: React.FC<FileManagerProps> = ({
   const acceptMimeTypes = uploadConfig.mimeTypes?.join(', ')
   const imageCacheTag = uploadConfig?.cacheTags && data?.updatedAt
 
-  const hasImageSizes = uploadConfig?.imageSizes?.length > 0
-  const hasResizeOptions = Boolean(uploadConfig?.resizeOptions)
+  const hasVariants = uploadConfig?.variants?.length > 0
+  const hasImageAdjustments = Boolean(uploadConfig?.hasImageAdjustments)
   const focalPointEnabled = uploadConfig?.focalPoint === true
   const { crop: showCrop = true, focalPoint = true } = uploadConfig
-  const showFocalPoint = focalPoint && (hasImageSizes || hasResizeOptions || focalPointEnabled)
+  const showFocalPoint = focalPoint && (hasVariants || hasImageAdjustments || focalPointEnabled)
 
   const selectedSizeData = selectedSize
-    ? (data?.sizes?.[selectedSize] as Record<string, unknown>)
+    ? (data?.variants?.[selectedSize] as Record<string, unknown>)
     : null
-  const sidePanelFileSrc = (selectedSizeData?.url ?? data?.thumbnailURL ?? data?.url ?? null) as
-    | null
-    | string
+  const previewSrc = getFilePreviewSrc({ data, selectedSizeData })
+  const downloadSrc = getFileDownloadSrc({ data, selectedSizeData })
   const sidePanelMimeType = data?.mimeType as string | undefined
   const fileTypeIsAdjustable =
     !!sidePanelMimeType &&
     isImage(sidePanelMimeType) &&
     sidePanelMimeType !== 'image/svg+xml' &&
     sidePanelMimeType !== 'image/jxl'
+
+  const { hasUploadSession, onFileChange: onSessionFileChange } = useFileFieldUploadSession({
+    collectionSlug,
+    hasStoredFile: Boolean(data?.filename),
+    isEnabled: isUploadStartedOnSelect,
+    setFilename,
+    setRemovedFile,
+    setValue,
+  })
 
   const renameFile = (fileToChange: File, newName: string): File =>
     new File([fileToChange], newName, {
@@ -125,15 +156,34 @@ export const FileManager: React.FC<FileManagerProps> = ({
 
   const handleFileChange = useCallback(
     ({ file, isNewFile = true }: { file: File | null; isNewFile?: boolean }) => {
-      if (isNewFile && file instanceof File) {
-        setFileSrc(URL.createObjectURL(file))
+      if (
+        file instanceof File &&
+        !isFileTypeAccepted({ file, mimeTypes: uploadConfig.mimeTypes })
+      ) {
+        toast.error(t('error:invalidFileType'))
+        return
       }
+      if (isNewFile) {
+        setFilename(file?.name ?? '')
+        if (file instanceof File) {
+          setFileSrc(URL.createObjectURL(file))
+        }
+      }
+      onSessionFileChange({ file })
       setValue(file)
       setUploadControlFileUrl('')
       setUploadControlFileName(null)
       setUploadControlFile(null)
     },
-    [setValue, setUploadControlFile, setUploadControlFileName, setUploadControlFileUrl],
+    [
+      onSessionFileChange,
+      setValue,
+      setUploadControlFile,
+      setUploadControlFileName,
+      setUploadControlFileUrl,
+      t,
+      uploadConfig.mimeTypes,
+    ],
   )
 
   const handleFileNameChange = useCallback(
@@ -268,6 +318,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
       <div className={`${baseClass}__selected-preview`}>
         <Thumbnail
           collectionSlug={collectionSlug}
+          doc={{ filename: filename || value?.name }}
           fileSrc={isImage(fileType) ? src : null}
           size="expand"
         />
@@ -281,20 +332,22 @@ export const FileManager: React.FC<FileManagerProps> = ({
         <EditDepthProvider>
           <EditUpload
             fileName={value?.name || (data?.filename as string)}
-            fileSrc={(data?.url as string) || fileSrc}
+            fileSrc={getEditorFileSrc({ data, fileSrc, hasSelectedFile: Boolean(value) })}
             imageCacheTag={imageCacheTag}
-            initialCrop={uploadEdits?.crop ?? undefined}
+            initialCrop={getInitialCrop({ data, hasSelectedFile: Boolean(value), uploadEdits })}
             initialFocalPoint={{
               x: uploadEdits?.focalPoint?.x || (data?.focalX as number) || 50,
               y: uploadEdits?.focalPoint?.y || (data?.focalY as number) || 50,
             }}
+            // The editor keeps its crop in state, so it starts again for each new file.
+            key={value ? `${value.name}-${value.lastModified}` : (data?.filename as string)}
             onSave={onEditsSave}
             showCrop={showCrop}
             showFocalPoint={showFocalPoint}
           />
         </EditDepthProvider>
       )}
-      {data && hasImageSizes && (
+      {data && hasVariants && (
         <Drawer
           className={`${baseClass}__preview-drawer`}
           hoverTitle
@@ -325,8 +378,9 @@ export const FileManager: React.FC<FileManagerProps> = ({
       <div className={`${baseClass}__panel`}>
         {data?.filename && !removedFile && (
           <FileToolbar
+            actions={UploadToolbarActions}
             filename={data.filename as string}
-            fileSrc={sidePanelFileSrc}
+            fileSrc={downloadSrc}
             fileUrl={data?.url as string}
             hideRemoveFile={uploadConfig?.hideRemoveFile}
             isAdjustable={fileTypeIsAdjustable}
@@ -338,7 +392,8 @@ export const FileManager: React.FC<FileManagerProps> = ({
           {data?.filename && !removedFile ? (
             <FilePreview
               collectionSlug={collectionSlug}
-              data={data as Record<string, unknown>}
+              data={data}
+              fileSrc={previewSrc}
               imageCacheTag={imageCacheTag}
               selectedSize={selectedSize}
               selectedSizeData={selectedSizeData}
@@ -350,6 +405,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
             <div className={`${baseClass}__upload`}>
               {!value && removedFile && data?.filename && (
                 <Button
+                  aria-label={t('general:cancel')}
                   buttonStyle="secondary"
                   className={`${baseClass}__remove`}
                   icon="x"
@@ -370,9 +426,10 @@ export const FileManager: React.FC<FileManagerProps> = ({
                   />
                 </Dropzone>
               )}
-              {value && fileSrc && (
+              {value && (
                 <Fragment>
                   <Button
+                    aria-label={t('general:cancel')}
                     buttonStyle="secondary"
                     className={`${baseClass}__remove`}
                     icon="x"
@@ -380,7 +437,8 @@ export const FileManager: React.FC<FileManagerProps> = ({
                     round
                     tooltip={t('general:cancel')}
                   />
-                  {renderSelectedFilePreview(fileSrc)}
+                  {/* An adopted upload's bytes are in storage, so it has nothing to preview. */}
+                  {fileSrc && renderSelectedFilePreview(fileSrc)}
                   <div className={`${baseClass}__file-adjustments`}>
                     {/* Custom id so this editor doesn't collide with the hidden auto `filename` field. */}
                     <TextInput
@@ -388,6 +446,7 @@ export const FileManager: React.FC<FileManagerProps> = ({
                       label={t('upload:fileName')}
                       onChange={handleFileNameChange}
                       path="filename"
+                      readOnly={hasUploadSession}
                       value={filename || value.name}
                     />
                     {(value.size || value.type) && (

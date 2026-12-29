@@ -1,5 +1,7 @@
+import { sharpTransformer } from '@payloadcms/transformer-sharp'
 import { fileURLToPath } from 'node:url'
 import path from 'path'
+import sharp from 'sharp'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { Array } from './collections/Array.js'
@@ -31,7 +33,7 @@ import { CollectionNotInView } from './collections/NotInView.js'
 import { Placeholder } from './collections/Placeholder.js'
 import { Posts } from './collections/Posts.js'
 import { ReorderTabs } from './collections/ReorderTabs.js'
-import { UploadCollection } from './collections/Upload.js'
+import { UploadCollection, uploadCollectionSharpOptions } from './collections/Upload.js'
 import { UploadTwoCollection } from './collections/UploadTwo.js'
 import { UseAsTitleGroupField } from './collections/UseAsTitleGroupField.js'
 import { Users } from './collections/Users.js'
@@ -57,8 +59,9 @@ import {
   customViewPath,
   protectedCustomNestedViewPath,
   publicCustomViewPath,
+  searchParamsViewPath,
 } from './shared.js'
-import { editMenuItemsSlug, reorderTabsSlug } from './slugs.js'
+import { editMenuItemsSlug, reorderTabsSlug, uploadCollectionSlug } from './slugs.js'
 process.env.NEXT_BASE_PATH = BASE_PATH
 
 const filename = fileURLToPath(import.meta.url)
@@ -96,41 +99,46 @@ export default buildConfigWithDefaults({
           '/components/SettingsMenuItems/Item2.tsx#SettingsMenuItem2',
         ],
         sidebar: {
-          tabs: [
-            {
-              slug: 'custom-tab',
-              components: {
-                Content: {
-                  clientProps: {
-                    content: 'Example folders tab content.',
-                    heading: 'Folders',
+          tabs: {
+            // Collections stays first so other admin e2e suites still see the collection links.
+            // custom-tab is left out on purpose: tabs not in `order` go after the listed ones.
+            order: ['nav', 'custom-tab-2'],
+            items: [
+              {
+                slug: 'custom-tab',
+                components: {
+                  Content: {
+                    clientProps: {
+                      content: 'Example folders tab content.',
+                      heading: 'Folders',
+                    },
+                    path: '/components/CustomTab.js#CustomTab',
                   },
-                  path: '/components/CustomTab.js#CustomTab',
+                  Icon: '@payloadcms/ui#FolderIcon',
                 },
-                Icon: '@payloadcms/ui#FolderIcon',
+                label: 'Folders',
               },
-              label: 'Folders',
-            },
-            {
-              slug: 'custom-tab-2',
-              components: {
-                Content: {
-                  clientProps: {
-                    content: 'Example settings tab content.',
-                    heading: 'Settings',
+              {
+                slug: 'custom-tab-2',
+                components: {
+                  Content: {
+                    clientProps: {
+                      content: 'Example settings tab content.',
+                      heading: 'Settings',
+                    },
+                    path: '/components/CustomTab.js#CustomTab',
                   },
-                  path: '/components/CustomTab.js#CustomTab',
-                },
-                Icon: {
-                  clientProps: {
-                    size: 24,
+                  Icon: {
+                    clientProps: {
+                      size: 24,
+                    },
+                    path: '@payloadcms/ui#GearIcon',
                   },
-                  path: '@payloadcms/ui#GearIcon',
                 },
+                label: 'Settings',
               },
-              label: 'Settings',
-            },
-          ],
+            ],
+          },
         },
         views: {
           // Dashboard: CustomDashboardView,
@@ -179,6 +187,10 @@ export default buildConfigWithDefaults({
             exact: true,
             path: publicCustomViewPath,
             strict: true,
+          },
+          SearchParamsView: {
+            Component: '/components/views/SearchParamsView/index.js#SearchParamsView',
+            path: searchParamsViewPath,
           },
           TooltipShowcase: {
             Component: '/components/views/TooltipShowcase/index.js#TooltipShowcase',
@@ -304,6 +316,14 @@ export default buildConfigWithDefaults({
     },
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
+    },
+    upload: {
+      transformers: [
+        sharpTransformer({
+          collections: { [uploadCollectionSlug]: uploadCollectionSharpOptions },
+          sharp,
+        }),
+      ],
     },
   },
   seed,

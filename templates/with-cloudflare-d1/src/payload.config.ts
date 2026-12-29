@@ -1,4 +1,3 @@
-import fs from 'fs'
 import path from 'path'
 import { sqliteD1Adapter } from '@payloadcms/db-d1-sqlite'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
@@ -13,9 +12,7 @@ import { Media } from './collections/Media'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
-const realpath = (value: string) => (fs.existsSync(value) ? fs.realpathSync(value) : undefined)
 
-const isCLI = process.argv.some((value) => realpath(value).endsWith(path.join('payload', 'bin.js')))
 const isProduction = process.env.NODE_ENV === 'production'
 
 const createLog =
@@ -38,10 +35,13 @@ const cloudflareLogger = {
   silent: () => {},
 } as any // Use PayloadLogger type when it's exported
 
-const cloudflare =
-  isCLI || !isProduction
-    ? await getCloudflareContextFromWrangler()
-    : await getCloudflareContext({ async: true })
+// In the deployed Worker, and in `pnpm preview`, OpenNext provides the bindings. Anywhere else, like
+// `next dev`, `next build` and the Payload CLI, they come from wrangler.
+const isWorkerd = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers'
+
+const cloudflare = isWorkerd
+  ? await getCloudflareContext({ async: true })
+  : await getCloudflareContextFromWrangler()
 
 export default buildConfig({
   admin: {
@@ -49,6 +49,10 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+  },
+  // Workers cap PBKDF2 at 100,000 iterations
+  auth: {
+    passwordHashIterations: 100000,
   },
   collections: [Users, Media],
   editor: lexicalEditor(),
@@ -72,7 +76,9 @@ function getCloudflareContextFromWrangler(): Promise<CloudflareContext> {
     ({ getPlatformProxy }) =>
       getPlatformProxy({
         environment: process.env.CLOUDFLARE_ENV,
-        remoteBindings: isProduction,
+        // Local bindings by default, even for those marked `remote` in wrangler.jsonc. Set
+        // `PAYLOAD_CLOUDFLARE_REMOTE=true` to use the remote ones, e.g. to migrate the deployed D1.
+        remoteBindings: process.env.PAYLOAD_CLOUDFLARE_REMOTE === 'true',
       } satisfies GetPlatformProxyOptions),
   )
 }

@@ -9,6 +9,7 @@ export const categoriesSlug = 'categories'
 export const collectionLevelConfigSlug = 'collection-level-config'
 export const openByDefaultSlug = 'open-by-default'
 export const forbiddenURLSlug = 'forbidden-url'
+export const conditionalURLSlug = 'conditional-url'
 export const usersSlug = 'users'
 
 export const mobileBreakpoint = {

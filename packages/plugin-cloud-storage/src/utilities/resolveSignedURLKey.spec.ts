@@ -13,7 +13,7 @@ describe('resolveSignedURLKey', () => {
     vi.clearAllMocks()
   })
 
-  it('checks the normalized filename before resolving the storage key', async () => {
+  it('should sign the plain sanitized filename after checking for collisions', async () => {
     vi.mocked(getSafeFileName).mockResolvedValueOnce('photo-1.png')
 
     const result = await resolveSignedURLKey({
@@ -48,6 +48,19 @@ describe('resolveSignedURLKey', () => {
     })
   })
 
+  it('should use the filename from one collision lookup', async () => {
+    vi.mocked(getSafeFileName).mockResolvedValueOnce('photo-3.png')
+
+    const result = await resolveSignedURLKey({
+      collectionSlug: 'uploads',
+      filename: 'photo.png',
+      req: {} as never,
+    })
+
+    expect(getSafeFileName).toHaveBeenCalledTimes(1)
+    expect(result.sanitizedFilename).toBe('photo-3.png')
+  })
+
   it('should mint the receipt for a key contained by the collection prefix', async () => {
     vi.mocked(getSafeFileName).mockResolvedValueOnce('photo-1.jpg')
 
@@ -77,5 +90,18 @@ describe('resolveSignedURLKey', () => {
         signedReceipt: 'receipt',
       },
     })
+  })
+
+  it('should sign adapterData into the receipt', async () => {
+    await resolveSignedURLKey({
+      adapterData: { providerUploadID: 'provider-1' },
+      collectionSlug: 'media',
+      filename: 'photo.jpg',
+      req: {} as never,
+    })
+
+    expect(createClientUploadReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({ adapterData: { providerUploadID: 'provider-1' } }),
+    )
   })
 })

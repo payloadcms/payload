@@ -1,7 +1,7 @@
 import { execSync } from 'child_process'
 import { existsSync, readFileSync, rmSync } from 'fs'
 import path from 'path'
-import { type BlocksField, getPayload } from 'payload'
+import { type BlocksField, generateFrontendURL, getPayload } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
@@ -12,7 +12,7 @@ import { testFilePath } from './testFilePath.js'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-test.suite({ config: './config.ts' })('Config', () => {
+test.suite('Config', { config: './config.ts' }, () => {
   test.describe('payload config', () => {
     test('allows a custom field at the config root', ({ payload }) => {
       const { config } = payload
@@ -51,6 +51,7 @@ test.suite({ config: './config.ts' })('Config', () => {
       // creation will reset the db schema.
       const result2: any = await payload2.create({
         collection: 'payload2',
+        overrideAccess: true,
         data: {
           title2: 'Payload 2',
         },
@@ -77,6 +78,7 @@ test.suite({ config: './config.ts' })('Config', () => {
       // If payload was still incorrectly cached, this would fail, as the old payload config would still be used
       const result3: any = await payload3.create({
         collection: 'payload3',
+        overrideAccess: true,
         data: {
           title3: 'Payload 3',
         },
@@ -128,6 +130,14 @@ test.suite({ config: './config.ts' })('Config', () => {
       const [collection] = payload.config.collections
       expect(collection?.labels).toEqual({ plural: 'Pages', singular: 'Page' })
     })
+
+    test('should generate the frontend URL of a document', async ({ payload }) => {
+      expect(
+        await generateFrontendURL({ collection: 'pages', doc: { title: 'hello' }, payload }),
+      ).toBe('/pages/hello')
+      expect(await generateFrontendURL({ collection: 'pages', doc: {}, payload })).toBeNull()
+      expect(await generateFrontendURL({ collection: 'users', doc: {}, payload })).toBeNull()
+    })
   })
 
   test.describe('global config', () => {
@@ -150,6 +160,12 @@ test.suite({ config: './config.ts' })('Config', () => {
       expect(field.custom).toEqual({
         description: 'The title of my global',
       })
+    })
+
+    test('should generate the frontend URL of a global', async ({ payload }) => {
+      expect(await generateFrontendURL({ doc: {}, global: 'my-global', payload })).toBe(
+        'https://my-website.com/',
+      )
     })
   })
 

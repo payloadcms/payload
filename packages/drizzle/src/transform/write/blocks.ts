@@ -8,10 +8,12 @@ import type {
   BlockRowToInsert,
   NumberToDelete,
   RelationshipToDelete,
+  RowToInsert,
   TextToDelete,
 } from './types.js'
 
 import { resolveBlockTableName } from '../../utilities/validateExistingBlockIsIdentical.js'
+import { takePublicRowID } from './takePublicRowID.js'
 import { traverseFields } from './traverseFields.js'
 
 type Args = {
@@ -28,11 +30,9 @@ type Args = {
   numbersToDelete: NumberToDelete[]
   parentIsLocalized: boolean
   path: string
+  pathPrefixesToDelete: RowToInsert['pathPrefixesToDelete']
   relationships: Record<string, unknown>[]
   relationshipsToDelete: RelationshipToDelete[]
-  selects: {
-    [tableName: string]: Record<string, unknown>[]
-  }
   texts: Record<string, unknown>[]
   textsToDelete: TextToDelete[]
   /**
@@ -53,23 +53,26 @@ export const transformBlocks = ({
   numbersToDelete,
   parentIsLocalized,
   path,
+  pathPrefixesToDelete,
   relationships,
   relationshipsToDelete,
-  selects,
   texts,
   textsToDelete,
   withinArrayOrBlockLocale,
 }: Args) => {
+  const publicIDsByTable = new Map<string, Set<string>>()
+
   data.forEach((blockRow, i) => {
     if (typeof blockRow.blockType !== 'string') {
       return
     }
 
-    const matchedBlock =
-      adapter.payload.blocks[blockRow.blockType] ??
-      (field.blocks.find(
-        (block) => typeof block !== 'string' && block.slug === blockRow.blockType,
-      ) as FlattenedBlock | undefined)
+    const fieldBlock = field.blocks.find((block) =>
+      typeof block === 'string' ? block === blockRow.blockType : block.slug === blockRow.blockType,
+    )
+    const registeredBlocks: Record<string, FlattenedBlock | undefined> = adapter.payload.blocks
+    const matchedBlock: FlattenedBlock | undefined =
+      typeof fieldBlock === 'string' ? registeredBlocks[fieldBlock] : fieldBlock
 
     if (!matchedBlock) {
       return
@@ -84,6 +87,7 @@ export const transformBlocks = ({
         _order: i + 1,
         _path: `${path}${field.name}`,
       },
+      selects: {},
     }
 
     if (fieldShouldBeLocalized({ field, parentIsLocalized }) && locale) {
@@ -102,16 +106,10 @@ export const transformBlocks = ({
       blocks[blockTableName] = []
     }
 
-    const hasUUID = adapter.tables[blockTableName]._uuid
-
-    // If we have declared a _uuid field on arrays,
-    // that means the ID has to be unique,
-    // and our ids within arrays are not unique.
-    // So move the ID to a uuid field for storage
-    // and allow the database to generate a serial id automatically
-    if (hasUUID) {
-      newRow.row._uuid = blockRow.id
-      delete blockRow.id
+    if (adapter.tables[blockTableName]._uuid) {
+      const publicIDs = publicIDsByTable.get(blockTableName) ?? new Set<string>()
+      publicIDsByTable.set(blockTableName, publicIDs)
+      newRow.row._uuid = takePublicRowID({ publicIDs, row: blockRow, tableName: blockTableName })
     }
 
     traverseFields({
@@ -132,11 +130,12 @@ export const transformBlocks = ({
       parentIsLocalized: parentIsLocalized || field.localized,
       parentTableName: blockTableName,
       path: `${path || ''}${field.name}.${i}.`,
+      pathPrefixesToDelete,
       relationships,
       relationshipsToAppend: [],
       relationshipsToDelete,
       row: newRow.row,
-      selects,
+      selects: newRow.selects,
       texts,
       textsToDelete,
       withinArrayOrBlockLocale,

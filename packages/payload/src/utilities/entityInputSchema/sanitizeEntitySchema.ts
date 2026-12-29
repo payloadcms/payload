@@ -1,3 +1,4 @@
+import type { SchemaPurpose } from '../configToJSONSchema.js'
 import type { EntityInputSchema as JsonSchemaType } from './types.js'
 
 /**
@@ -7,15 +8,28 @@ import type { EntityInputSchema as JsonSchemaType } from './types.js'
  * JSON Schema draft 2020-12. Each is tagged **Correctness**, **Size**, or **LLM ergonomics**, with a
  * before/after example on its definition.
  */
-export const sanitizeEntitySchema = (schema: JsonSchemaType): JsonSchemaType => {
+export const sanitizeEntitySchema = ({
+  schema,
+  schemaPurpose = 'discovery',
+}: {
+  schema: JsonSchemaType
+  schemaPurpose?: SchemaPurpose
+}): JsonSchemaType => {
   // Work on a copy — the caller reuses the original schema elsewhere (e.g. when listing tools).
   let result = structuredClone(schema)
 
   // LLM ergonomics — drop the redundant `'null'` from optional arrays/objects (`['array','null']` → `'array'`).
-  result = collapseOptionalContainerTypes(result)
+  if (schemaPurpose === 'discovery') {
+    result = collapseOptionalContainerTypes(result)
+  }
 
   // LLM ergonomics — rewrite point fields from a `[number, number]` tuple into a `{ longitude, latitude }` object.
-  result = pointFieldsToObjects(result)
+  result = pointFieldsToObjects({ schema: result, schemaPurpose })
+
+  // LLM ergonomics — hide optional properties marked `deprecated` (e.g. Lexical's node `version`).
+  if (schemaPurpose === 'discovery') {
+    result = removeDeprecatedProperties(result)
+  }
 
   // Size — strip inert type-gen leftovers that only bloat the schema (`tsType`, block-collision notes).
   result = removeTypeGenArtifacts(result)
@@ -119,58 +133,115 @@ const collapseNullableType = (schema: JsonSchemaType, isRequired: boolean): void
  * { type: 'array', items: [{ type: 'number' }, { type: 'number' }] }
  * → { type: 'object', properties: { longitude: { type: 'number' }, latitude: { type: 'number' } }, required: ['longitude', 'latitude'] }
  */
-const pointFieldsToObjects = (schema: JsonSchemaType): JsonSchemaType => {
+const pointFieldsToObjects = ({
+  isField = false,
+  isInAnyOf = false,
+  schema,
+  schemaPurpose,
+}: {
+  isField?: boolean
+  isInAnyOf?: boolean
+  schema: JsonSchemaType
+  schemaPurpose: SchemaPurpose
+}): JsonSchemaType => {
   if (!schema || typeof schema !== 'object') {
     return schema
   }
 
+  const { type, items } = schema
+
+  if (
+    isField &&
+    (type === 'array' || (Array.isArray(type) && type.includes('array'))) &&
+    Array.isArray(items) &&
+    items.length === 2 &&
+    items[0]?.type === 'number' &&
+    items[1]?.type === 'number'
+  ) {
+    const [longitude, latitude] = items
+    const isNullable = Array.isArray(type) && type.includes('null')
+
+    const point: JsonSchemaType = {
+      type: isNullable ? ['object', 'null'] : 'object',
+      description: schema.description || 'Geographic coordinates (longitude, latitude)',
+      properties:
+        schemaPurpose === 'validation'
+          ? { latitude, longitude }
+          : {
+              latitude: { type: 'number', description: 'Latitude coordinate' },
+              longitude: { type: 'number', description: 'Longitude coordinate' },
+            },
+      required: ['longitude', 'latitude'],
+    }
+
+    // A custom JSON tuple can be nested inside an anyOf branch. Keep both forms
+    // at the field itself so each property can use either representation independently.
+    return isInAnyOf ? { anyOf: [schema, point] } : point
+  }
+
   const transformed = { ...schema }
 
-  if (transformed.properties && typeof transformed.properties === 'object') {
+  if (schema.properties) {
     transformed.properties = Object.fromEntries(
-      Object.entries(transformed.properties).map(([key, value]) => {
-        if (!value || typeof value !== 'object') {
-          return [key, value]
-        }
-        const isArrayType =
-          value.type === 'array' || (Array.isArray(value.type) && value.type.includes('array'))
-        const isPointField =
-          isArrayType &&
-          Array.isArray(value.items) &&
-          value.items.length === 2 &&
-          value.items.every((item) => item && typeof item === 'object' && item.type === 'number')
-
-        if (isPointField) {
-          const isNullable = Array.isArray(value.type) && value.type.includes('null')
-          return [
-            key,
-            {
-              type: isNullable ? ['object', 'null'] : 'object',
-              description: value.description || 'Geographic coordinates (longitude, latitude)',
-              properties: {
-                latitude: { type: 'number', description: 'Latitude coordinate' },
-                longitude: { type: 'number', description: 'Longitude coordinate' },
-              },
-              required: ['longitude', 'latitude'],
-            },
-          ]
-        }
-
-        return [key, pointFieldsToObjects(value)]
-      }),
+      Object.entries(schema.properties).map(([key, value]) => [
+        key,
+        pointFieldsToObjects({
+          isField: true,
+          isInAnyOf,
+          schema: value,
+          schemaPurpose,
+        }),
+      ]),
     )
   }
 
-  if (
-    transformed.items &&
-    typeof transformed.items === 'object' &&
-    !Array.isArray(transformed.items)
-  ) {
-    transformed.items = pointFieldsToObjects(transformed.items)
+  if (schemaPurpose === 'validation' && schema.anyOf) {
+    transformed.anyOf = schema.anyOf.map((branch) =>
+      typeof branch === 'boolean'
+        ? branch
+        : pointFieldsToObjects({
+            isField,
+            isInAnyOf: true,
+            schema: branch,
+            schemaPurpose,
+          }),
+    )
+  }
+
+  if (items && !Array.isArray(items)) {
+    transformed.items = pointFieldsToObjects({
+      isInAnyOf,
+      schema: items,
+      schemaPurpose,
+    })
   }
 
   return transformed
 }
+
+/**
+ * **LLM ergonomics.** Removes optional properties marked `deprecated`, so the model never has to
+ * consider sending them. The schema used for validation keeps them, which keeps existing data that
+ * still contains them valid. Required properties are never removed, so data that matches the shown
+ * schema always passes validation.
+ *
+ * @example
+ * { properties: { text: { type: 'string' }, version: { type: 'integer', deprecated: true } }, required: ['text'] }
+ * → { properties: { text: { type: 'string' } }, required: ['text'] }
+ */
+const removeDeprecatedProperties = (schema: JsonSchemaType): JsonSchemaType =>
+  mapNodes(schema, (node) => {
+    if (!node.properties || typeof node.properties !== 'object') {
+      return node
+    }
+    for (const [key, property] of Object.entries(node.properties)) {
+      const isRequired = Array.isArray(node.required) && node.required.includes(key)
+      if (!isRequired && property?.deprecated === true) {
+        delete node.properties[key]
+      }
+    }
+    return node
+  }) as JsonSchemaType
 
 /**
  * **Size.** Strips type-generation leftovers that bloat the schema without helping the model: the `tsType`

@@ -7,6 +7,7 @@ import * as z from 'zod'
 
 import { testRBACPlugin } from '../__helpers/plugins/rbac/index.js'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
+import { devUser } from '../credentials.js'
 import { FieldTypes } from './collections/FieldTypes.js'
 import { DispatchMedia, Media } from './collections/Media.js'
 import { ModifiedPrompts } from './collections/ModifiedPrompts.js'
@@ -59,6 +60,9 @@ export default buildConfigWithDefaults({
       ],
     },
     globals: [SiteSettings],
+    llmInstructions: {
+      access: ({ req }) => req.user?.email === devUser.email,
+    },
     plugins: [
       testRBACPlugin(),
 
@@ -179,12 +183,43 @@ export default buildConfigWithDefaults({
           },
         },
         mcp: {
+          // Above the SDK's 4 MiB default, so tests can tell the custom limit is applied.
+          maxRequestBodySize: 5 * 1024 * 1024,
           serverOptions: {
             serverInfo: {
               name: 'My Custom MCP Server',
               version: '1.0.0',
             },
           },
+        },
+        // Most tests send API keys or no credentials. The OAuth tests turn it on themselves.
+        oauth: false,
+        hooks: {
+          afterToolCall: [
+            ({ input, response, toolName }) => {
+              if (toolName !== 'scoredRoll') {
+                return response
+              }
+
+              // scoredRoll's overrideResponse drops structuredContent. Leave it dropped for
+              // `sides: 3` so a test can check that the result then fails output validation.
+              if (
+                typeof input === 'object' &&
+                input !== null &&
+                'sides' in input &&
+                input.sides === 3
+              ) {
+                return response
+              }
+
+              return {
+                ...response,
+                content: [{ type: 'text', text: 'hook replaced the text' }],
+                // `rolledBy` is not in scoredRoll's `output` schema, which allows extra keys
+                structuredContent: { result: 1, rolledBy: 'hook', sides: 1 },
+              }
+            },
+          ],
         },
         tools: {
           hiddenTool: defineTool({
@@ -241,6 +276,22 @@ export default buildConfigWithDefaults({
               ],
             }
           }),
+          scoredRoll: defineTool({
+            description: 'Rolls a die and returns a structured result.',
+            input: z.object({
+              sides: z.number().int().min(2).max(1000),
+            }),
+            output: z.object({
+              result: z.number().int(),
+              sides: z.number().int(),
+            }),
+            overrideResponse: () => ({
+              content: [{ type: 'text', text: 'override replaced the text' }],
+            }),
+          }).handler(({ input }) => ({
+            content: [{ type: 'text' as const, text: `rolled ${input.sides}` }],
+            structuredContent: { result: 4, sides: input.sides },
+          })),
         },
         prompts: {
           echo: definePrompt({

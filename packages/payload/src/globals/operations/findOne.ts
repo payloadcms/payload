@@ -158,12 +158,10 @@ export const findOneOperation = async <T extends Record<string, unknown>>(
         typeof lockDocumentsProp === 'object' ? lockDocumentsProp.duration : lockDurationDefault
       const lockDurationInMilliseconds = lockDuration * 1000
 
-      const lockedDocument = await req.payload.find({
+      const lockedDocument = await req.payload.findOne({
         collection: lockedDocumentsCollectionSlug,
         depth: 1,
-        limit: 1,
         overrideAccess: false,
-        pagination: false,
         req,
         where: {
           and: [
@@ -181,8 +179,8 @@ export const findOneOperation = async <T extends Record<string, unknown>>(
         },
       })
 
-      if (lockedDocument && lockedDocument.docs.length > 0) {
-        lockStatus = lockedDocument.docs[0]!
+      if (lockedDocument) {
+        lockStatus = lockedDocument
       }
     } catch {
       // swallow error

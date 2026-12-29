@@ -10,15 +10,17 @@ const baseClass = 'react-select--single-value'
 
 export const SingleValue: React.FC<SingleValueProps<Option>> = (props) => {
   const { children, className } = props
+  const { id, title, ...innerProps } = props.innerProps ?? {}
 
   return (
-    <React.Fragment>
-      <SelectComponents.SingleValue
-        {...props}
-        className={[baseClass, className].filter(Boolean).join(' ')}
-      >
+    <SelectComponents.SingleValue
+      {...props}
+      className={[baseClass, className].filter(Boolean).join(' ')}
+      innerProps={innerProps}
+    >
+      <span aria-hidden={id ? true : undefined} id={id} title={title}>
         {children}
-      </SelectComponents.SingleValue>
-    </React.Fragment>
+      </span>
+    </SelectComponents.SingleValue>
   )
 }

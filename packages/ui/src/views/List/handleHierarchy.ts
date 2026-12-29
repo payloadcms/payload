@@ -10,7 +10,11 @@ import type {
 
 import { getTranslation } from '@payloadcms/translations'
 import { getAncestors } from 'payload'
-import { combineWhereConstraints, DEFAULT_HIERARCHY_LIST_LIMIT } from 'payload/shared'
+import {
+  combineWhereConstraints,
+  DEFAULT_HIERARCHY_LIST_LIMIT,
+  HIERARCHY_CONTENTS_FIELD,
+} from 'payload/shared'
 
 /**
  * Fetches hierarchy data for a collection with a selected parent.
@@ -62,6 +66,7 @@ export const handleHierarchy = async ({
           id: parentId,
           collection: collectionSlug,
           depth: 0,
+          joins: { [HIERARCHY_CONTENTS_FIELD]: false },
           overrideAccess: false,
           req,
           user,
@@ -136,6 +141,7 @@ export const handleHierarchy = async ({
     draft: true,
     fallbackLocale: false,
     includeLockStatus: true,
+    joins: { [HIERARCHY_CONTENTS_FIELD]: false },
     limit: DEFAULT_HIERARCHY_LIST_LIMIT,
     locale: req.locale,
     overrideAccess: false,
@@ -223,6 +229,7 @@ export const handleHierarchy = async ({
         draft: true,
         fallbackLocale: false,
         includeLockStatus: true,
+        joins: { [HIERARCHY_CONTENTS_FIELD]: false },
         limit: DEFAULT_HIERARCHY_LIST_LIMIT,
         locale: req.locale,
         overrideAccess: false,
