@@ -1,3 +1,5 @@
+import type { Access } from 'payload'
+
 import { fileURLToPath } from 'node:url'
 import path from 'path'
 
@@ -7,9 +9,13 @@ import { AutosavePostsCollection, DraftPostsCollection } from './collections/Aut
 import { AutosaveReorderCorruption } from './collections/AutosaveReorderCorruption/index.js'
 import { ConditionsCollection } from './collections/Conditions/index.js'
 import { PostsCollection, postsSlug } from './collections/Posts/index.js'
+import { staleDataGlobalSlug, staleDataPostsSlug } from './slugs.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+
+const hasStaleCheckCookie: Access = ({ req }) =>
+  Boolean(req.headers.get('cookie')?.includes('stale-check=allowed'))
 
 export default buildConfigWithDefaults({
   suite: 'form-state',
@@ -33,6 +39,32 @@ export default buildConfigWithDefaults({
       AutosavePostsCollection,
       ConditionsCollection,
       DraftPostsCollection,
+      {
+        slug: staleDataPostsSlug,
+        access: {
+          read: hasStaleCheckCookie,
+        },
+        fields: [
+          {
+            name: 'title',
+            type: 'text',
+          },
+        ],
+      },
+    ],
+    globals: [
+      {
+        slug: staleDataGlobalSlug,
+        access: {
+          read: hasStaleCheckCookie,
+        },
+        fields: [
+          {
+            name: 'title',
+            type: 'text',
+          },
+        ],
+      },
     ],
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
