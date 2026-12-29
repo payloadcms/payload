@@ -24,6 +24,7 @@ type Args<T> = {
   fields: (Field | TabAsField)[]
   global: null | SanitizedGlobalConfig
   id?: number | string
+  merge?: boolean
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
   operation: BeforeValidateOperation
   overrideAccess: boolean
@@ -55,6 +56,7 @@ export const traverseFields = async <T>({
   draft,
   fields,
   global,
+  merge,
   onFieldAccess,
   operation,
   overrideAccess,
@@ -86,6 +88,7 @@ export const traverseFields = async <T>({
         field,
         fieldIndex,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,

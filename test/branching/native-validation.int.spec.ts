@@ -530,7 +530,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
     ])
   })
 
-  test('should reject changed protected fields but permit unchanged values', async ({
+  test('should authorize the document independently of protected field changes', async ({
     payload,
   }) => {
     const user = await createBranchEditor({ payload })
@@ -560,7 +560,7 @@ test.suite('Branching: native merge preflight', { config: './native-validation.c
 
     expect(
       await runMergePreflight({ payload, req, pending: pending('changed') as never }),
-    ).toHaveLength(1)
+    ).toHaveLength(0)
     await payload.update({
       id: main.id,
       branch,

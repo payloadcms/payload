@@ -20,10 +20,12 @@ import { readBranchGlobalWrite, resolveGlobalMergeWrites } from '../globalMergeW
 import { readLocalizedBranchWrite } from '../readLocalizedBranchWrite.js'
 import { isolateBranchState, withoutBranch } from '../resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from '../stripBranchMergeData.js'
-import { branchField, branchParentField, MAIN_BRANCH } from '../types.js'
+import { branchField, branchMergeInfoKey, branchParentField, MAIN_BRANCH } from '../types.js'
 import { createMainBranchRequest } from '../validation.js'
 import { deleteBranchGlobalVersionChain, deleteBranchVersionChain } from '../versions.js'
 import { getGlobalSourceRevision, getTimestamp } from './utilities.js'
+
+const mergeOptions = { [branchMergeInfoKey]: true }
 
 const forMain = ({
   collectionSlug,
@@ -391,6 +393,7 @@ export const applyChange = async ({
     try {
       return (await payload.update({
         id,
+        ...mergeOptions,
         collection: collectionSlug,
         data: data as never,
         draft,
@@ -464,6 +467,7 @@ export const applyChange = async ({
       const data = stripBranchMergeData({ data: branchDoc, fields })
       await updateByIDOperationForBranchMerge({
         id: shadowID,
+        ...mergeOptions,
         branchMergeStorageReq: withoutBranch({ req }),
         collection: payload.collections[collectionSlug]!,
         data: data as never,
@@ -521,6 +525,7 @@ export const applyChange = async ({
     if (write.trashState === 'apply') {
       await payload.update({
         id: docID,
+        ...mergeOptions,
         collection: collectionSlug,
         data: { deletedAt: write.data.deletedAt ?? null } as never,
         draft: false,
@@ -985,6 +990,7 @@ export const applyGlobalChange = async ({
 
       await payload.updateGlobal({
         slug: globalSlug,
+        ...mergeOptions,
         data: stripBranchMergeGlobalData({ data, fields: globalConfig.fields }) as never,
         draft: write.draft,
         locale,
