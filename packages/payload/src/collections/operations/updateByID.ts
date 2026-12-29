@@ -358,6 +358,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
     args = await buildBeforeOperation({
       args,
       collection: args.collection.config,
+      merge,
       operation: 'update',
       overrideAccess: args.overrideAccess!,
     })
@@ -598,6 +599,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
     result = (await buildAfterOperation({
       args,
       collection: collectionConfig,
+      merge,
       operation: 'updateByID',
       overrideAccess,
       result,

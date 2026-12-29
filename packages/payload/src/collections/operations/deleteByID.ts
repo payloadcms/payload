@@ -1,4 +1,5 @@
 import type { BranchDeleteOutcome } from '../../branching/tombstone.js'
+import type { BranchMergeOptions } from '../../branching/types.js'
 import type { CollectionSlug, FindOptions } from '../../index.js'
 import type {
   PayloadRequest,
@@ -30,7 +31,7 @@ import {
   setConcurrentBranchDelete,
   willBranchAbsorbDelete,
 } from '../../branching/tombstone.js'
-import { branchField, MAIN_BRANCH } from '../../branching/types.js'
+import { branchField, branchMergeInfoKey, MAIN_BRANCH } from '../../branching/types.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { Forbidden, NotFound } from '../../errors/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
@@ -84,7 +85,8 @@ export type Arguments<TSlug extends CollectionSlug, TSelect extends SelectType> 
   req: PayloadRequest
   showHiddenFields?: boolean
   trash?: boolean
-} & Pick<FindOptions<TSlug, TSelect>, 'select'>
+} & BranchMergeOptions &
+  Pick<FindOptions<TSlug, TSelect>, 'select'>
 
 export const deleteByIDOperation = async <TSlug extends CollectionSlug, TSelect extends SelectType>(
   incomingArgs: Arguments<TSlug, TSelect>,
@@ -189,6 +191,7 @@ const deleteByIDOperationAttempt = async <
   reportFinalCommit: () => void
   reportTransactionOwnership: (args: { isOperationTransaction: boolean }) => void
 }): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
+  const merge = incomingArgs[branchMergeInfoKey]
   let args = incomingArgs
   let cleanupScope: DeferredCleanupScope | null = null
   let shouldCommit = false
@@ -215,6 +218,7 @@ const deleteByIDOperationAttempt = async <
     args = await buildBeforeOperation({
       args,
       collection: args.collection.config,
+      merge,
       operation: 'delete',
       overrideAccess: args.overrideAccess!,
     })
@@ -241,7 +245,7 @@ const deleteByIDOperationAttempt = async <
       Boolean(
         config.branching?.enabled &&
         config.branching.branchableCollections.has(collectionConfig.slug),
-      ) && resolveBranch({ req: req }) !== MAIN_BRANCH
+      ) && resolveBranch({ req }) !== MAIN_BRANCH
 
     // /////////////////////////////////////
     // Access
@@ -294,7 +298,7 @@ const deleteByIDOperationAttempt = async <
 
     const documentToDelete = docToDelete as Record<string, unknown>
 
-    const branch = resolveBranch({ req: req })
+    const branch = resolveBranch({ req })
     const isBranchingDocument =
       branch !== MAIN_BRANCH &&
       req.payload.config.branching?.branchableCollections.has(collectionConfig.slug)
@@ -326,6 +330,7 @@ const deleteByIDOperationAttempt = async <
           id,
           collection: collectionConfig,
           context: req.context,
+          merge,
           overrideAccess,
           overrideLock,
           req,
@@ -574,6 +579,7 @@ const deleteByIDOperationAttempt = async <
             collection: collectionConfig,
             context: req.context,
             doc: result,
+            merge,
             req,
           })) || result
       }
@@ -586,6 +592,7 @@ const deleteByIDOperationAttempt = async <
     result = await buildAfterOperation({
       args,
       collection: collectionConfig,
+      merge,
       operation: 'deleteByID',
       overrideAccess,
       result,
@@ -608,7 +615,7 @@ const deleteByIDOperationAttempt = async <
     }
 
     if (isDeletingFromBranch) {
-      refreshBranchState({ req: req })
+      refreshBranchState({ req })
     }
 
     return result as TransformCollectionWithSelect<TSlug, TSelect>

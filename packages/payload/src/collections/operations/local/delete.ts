@@ -1,3 +1,4 @@
+import type { BranchMergeOptions } from '../../../branching/types.js'
 import type {
   CollectionSlug,
   FindOptions,
@@ -17,6 +18,7 @@ import type { SharedLocalAPIOptions } from '../../../types/operations.js'
 import type { CreatePayloadRequestArgs } from '../../../utilities/createPayloadRequest.js'
 import type { BulkOperationResult, SelectFromCollectionSlug } from '../../config/types.js'
 
+import { branchMergeInfoKey } from '../../../branching/types.js'
 import { APIError } from '../../../errors/index.js'
 import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
 import { deleteOperation } from '../delete.js'
@@ -149,7 +151,7 @@ async function deleteLocal<
   TSelect extends SelectFromCollectionSlug<TSlug>,
 >(
   payload: Payload,
-  options: Options<TSlug, TSelect>,
+  options: BranchMergeOptions & Options<TSlug, TSelect>,
 ): Promise<BulkOperationResult<TSlug, TSelect> | TransformCollectionWithSelect<TSlug, TSelect>> {
   const {
     id,
@@ -175,6 +177,7 @@ async function deleteLocal<
 
   const args = {
     id,
+    [branchMergeInfoKey]: options[branchMergeInfoKey],
     collection,
     depth,
     disableTransaction,

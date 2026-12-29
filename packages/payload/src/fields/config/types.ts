@@ -138,6 +138,7 @@ import type {
   EmailFieldValidation,
   FieldCustom,
   JSONFieldValidation,
+  MergeInfo,
   PointFieldValidation,
   RadioFieldValidation,
   RequestContext,
@@ -205,6 +206,8 @@ export type FieldHookArgs<TData extends TypeWithID = any, TValue = any, TSibling
   /** The global which the field belongs to. If the field belongs to a collection, this will be null. */
   global: null | SanitizedGlobalConfig
   indexPath: number[]
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** A string relating to which operation the field type is currently executing within. Useful within beforeValidate, beforeChange, and afterChange hooks to differentiate between create and update operations. */
   operation?: FieldOperation
   /** The full original document in `update` operations. In the `afterChange` hook, this is the resulting document of the operation. */

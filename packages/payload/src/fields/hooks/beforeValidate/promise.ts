@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type { RichTextAdapter } from '../../../admin/RichText.js'
 import type { SanitizedCollectionConfig, TypeWithID } from '../../../collections/config/types.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type {
   BeforeValidateOperation,
   JsonObject,
@@ -41,7 +41,7 @@ type Args<T> = {
   fieldIndex: number
   global: null | SanitizedGlobalConfig
   id?: number | string
-  merge?: boolean
+  merge?: MergeInfo
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
   operation: BeforeValidateOperation
   overrideAccess: boolean
@@ -327,6 +327,7 @@ export const promise = async <T>({
           field,
           global,
           indexPath: indexPathSegments,
+          merge,
           operation,
           originalDoc: policyDoc,
           overrideAccess,
@@ -653,6 +654,7 @@ export const promise = async <T>({
             field,
             global,
             indexPath: indexPathSegments,
+            merge,
             operation,
             originalDoc: doc,
             overrideAccess,

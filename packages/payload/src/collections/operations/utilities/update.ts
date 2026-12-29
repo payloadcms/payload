@@ -5,6 +5,7 @@ import type { Args } from '../../../fields/hooks/beforeChange/index.js'
 import type {
   CollectionSlug,
   FileToSave,
+  MergeInfo,
   SanitizedConfig,
   TypedFallbackLocale,
 } from '../../../index.js'
@@ -74,7 +75,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   filesToUpload: FileToSave[]
   id: number | string
   locale: string
-  merge?: boolean
+  merge?: MergeInfo
   onBeforeDocumentWrite?: () => void
   /**
    * Hook `operation` label. Merge reports a branch-created document as a
@@ -299,6 +300,7 @@ export const updateDocument = async <
           context: req.context,
           data,
           draft: isSavingDraft,
+          merge,
           operation,
           originalDoc: publicationHookDoc,
           req,
@@ -318,6 +320,7 @@ export const updateDocument = async <
           context: req.context,
           data,
           draft: isSavingDraft,
+          merge,
           operation,
           originalDoc: publicationHookDoc,
           overrideAccess,
@@ -346,6 +349,7 @@ export const updateDocument = async <
     draft: isSavingDraft,
     fieldsToValidate: submittedTopLevelFieldNames,
     global: null,
+    merge,
     operation,
     overrideAccess,
     req,
@@ -708,6 +712,7 @@ export const updateDocument = async <
       doc: result,
       draft: isSavingDraft,
       global: null,
+      merge,
       operation,
       previousDoc: originalDoc,
       req,
@@ -726,6 +731,7 @@ export const updateDocument = async <
             data,
             doc: result,
             draft: isSavingDraft,
+            merge,
             operation,
             overrideAccess,
             previousDoc: originalDoc,
