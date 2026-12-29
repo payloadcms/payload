@@ -242,7 +242,8 @@ export const buildSchema = (args: {
       )
     } else {
       const resolvedIDType = resolveMongooseIDType(buildSchemaOptions.idType)
-      if (resolvedIDType) {
+      // ObjectId keeps the implicit `_id`, because Mongoose only auto-generates it when undeclared
+      if (resolvedIDType && resolvedIDType !== mongoose.Schema.Types.ObjectId) {
         fields = {
           _id: getIdFieldSchema(resolvedIDType),
         }

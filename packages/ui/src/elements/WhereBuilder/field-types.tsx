@@ -148,7 +148,7 @@ export const fieldTypeConditions: {
   },
   uuid: {
     component: 'Text',
-    operators: [...base, like, notLike, contains],
+    operators: [...base],
   },
 }
 

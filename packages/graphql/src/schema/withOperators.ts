@@ -239,7 +239,7 @@ const defaults: DefaultsType = {
   },
   uuid: {
     operators: [
-      ...[...operators.equality, ...operators.partial, ...operators.contains].map((operator) => ({
+      ...[...operators.equality, ...operators.contains].map((operator) => ({
         name: operator,
         type: GraphQLString,
       })),

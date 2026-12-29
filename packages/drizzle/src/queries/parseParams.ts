@@ -410,6 +410,7 @@ export function parseParams({
                   (field.type === 'number' ||
                     field.type === 'relationship' ||
                     field.type === 'upload' ||
+                    (field.type === 'uuid' && field.name === 'id') ||
                     table[columnName].columnType === 'PgUUID')
                 ) {
                   operator = 'equals'

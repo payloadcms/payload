@@ -4,9 +4,36 @@ import { Types } from 'mongoose'
 import { createArrayFromCommaDelineated, escapeRegExp } from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
 
-const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { isUUID, isValidUUID } from '../utilities/isUUID.js'
+import { getQueryIDType } from './getQueryIDType.js'
 
-const isValidUUID = (val: unknown): boolean => typeof val === 'string' && uuidRegex.test(val)
+const toUUID = (val: unknown): unknown => {
+  if (isValidUUID(val)) {
+    return new Types.UUID(val)
+  }
+
+  return isUUID(val) ? val : undefined
+}
+
+/**
+ * Binary UUIDs only support exact matches, so partial-match operators compare the whole value.
+ */
+const toExactUUIDOperator = (operator: Operator): Operator => {
+  if (operator === 'contains' || operator === 'like') {
+    return 'equals'
+  }
+
+  return operator === 'not_like' ? 'not_equals' : operator
+}
+
+/**
+ * Builds the condition for a value that cannot be a UUID. Returning an undefined value would
+ * drop the condition for some operators and leave the query unrestricted.
+ */
+const buildUnmatchableUUIDQuery = (operator: Operator) => ({
+  operator: ['not_equals', 'not_in', 'not_like'].includes(operator) ? 'not_in' : 'in',
+  val: [],
+})
 
 /**
  * Whether the adapter is configured to use UUIDs for the default `_id` of collections
@@ -28,10 +55,10 @@ const castRelationIDValue = ({
   relationTo: string
   val: unknown
 }): unknown => {
-  const customIDType = payload.collections[relationTo]?.customIDType
+  const customIDType = getQueryIDType({ collectionSlug: relationTo, payload })
 
   if (customIDType === 'uuid' || (!customIDType && usesUUIDDefaultID(payload))) {
-    return isValidUUID(val) ? new Types.UUID(val as string) : undefined
+    return toUUID(val)
   }
 
   if (!customIDType) {
@@ -40,6 +67,25 @@ const castRelationIDValue = ({
 
   return undefined
 }
+
+/**
+ * Returns the ID types a polymorphic relationship can target, using `'objectId'` for the
+ * Mongoose default.
+ */
+const getPolymorphicIDTypes = ({
+  payload,
+  relationTo,
+}: {
+  payload: Payload
+  relationTo: string[]
+}): Set<string> =>
+  new Set(
+    relationTo.map(
+      (collectionSlug) =>
+        getQueryIDType({ collectionSlug, payload }) ??
+        (usesUUIDDefaultID(payload) ? 'uuid' : 'objectId'),
+    ),
+  )
 
 type SanitizeQueryValueArgs = {
   field: FlattenedField
@@ -149,22 +195,39 @@ export const sanitizeQueryValue = ({
   const useUUIDForDefaultID = usesUUIDDefaultID(payload)
   const useUUIDForID = field.type === 'uuid' || (!hasCustomID && useUUIDForDefaultID)
 
+  if (path === '_id' && useUUIDForID) {
+    if (operator === 'exists') {
+      return buildExistsQuery(val === 'true' || val === true, path, false)
+    }
+
+    if (['all', 'in', 'not_in'].includes(operator)) {
+      const values = Array.isArray(val)
+        ? val
+        : typeof val === 'string'
+          ? createArrayFromCommaDelineated(val)
+          : [val]
+      const uuids = values.map(toUUID).filter((uuid) => uuid !== undefined)
+
+      if (operator === 'all' && uuids.length !== values.length) {
+        return buildUnmatchableUUIDQuery(operator)
+      }
+
+      return { operator, val: uuids }
+    }
+
+    const uuid = toUUID(val)
+
+    if (uuid === undefined) {
+      return buildUnmatchableUUIDQuery(operator)
+    }
+
+    return { operator: toExactUUIDOperator(operator), val: uuid }
+  }
+
   // Disregard invalid _ids
   if (path === '_id') {
     if (typeof val === 'string' && val.split(',').length === 1) {
-      if (useUUIDForID) {
-        if (!isValidUUID(val)) {
-          return { operator: formattedOperator, val: undefined }
-        }
-
-        if (['in', 'not_in'].includes(operator)) {
-          formattedValue = createArrayFromCommaDelineated(formattedValue).map(
-            (id) => new Types.UUID(id),
-          )
-        } else {
-          formattedValue = new Types.UUID(val)
-        }
-      } else if (!hasCustomID) {
+      if (!hasCustomID) {
         const isValid = Types.ObjectId.isValid(val)
 
         if (!isValid) {
@@ -194,14 +257,6 @@ export const sanitizeQueryValue = ({
 
       if (Array.isArray(formattedValue)) {
         formattedValue = formattedValue.reduce<unknown[]>((formattedValues, inVal) => {
-          if (useUUIDForID) {
-            if (isValidUUID(inVal)) {
-              formattedValues.push(new Types.UUID(inVal))
-            }
-
-            return formattedValues
-          }
-
           if (!hasCustomID) {
             if (Types.ObjectId.isValid(inVal)) {
               formattedValues.push(new Types.ObjectId(inVal))
@@ -323,6 +378,19 @@ export const sanitizeQueryValue = ({
     }
 
     const relationTo = (field as RelationshipField).relationTo
+    const customIDType =
+      typeof relationTo === 'string'
+        ? getQueryIDType({ collectionSlug: relationTo, payload })
+        : undefined
+    const polymorphicIDTypes = Array.isArray(relationTo)
+      ? getPolymorphicIDTypes({ payload, relationTo })
+      : new Set<string>()
+    const hasCustomIDType =
+      Array.isArray(relationTo) &&
+      relationTo.some((collectionSlug) => !!getQueryIDType({ collectionSlug, payload }))
+    const usesOnlyUUIDIDs = Array.isArray(relationTo)
+      ? !hasCustomIDType && useUUIDForDefaultID
+      : customIDType === 'uuid' || (!customIDType && useUUIDForDefaultID)
 
     if (['in', 'not_in'].includes(operator) && Array.isArray(formattedValue)) {
       formattedValue = formattedValue.reduce((formattedValues, inVal) => {
@@ -330,8 +398,8 @@ export const sanitizeQueryValue = ({
           return formattedValues
         }
 
-        if (typeof relationTo === 'string' && payload.collections[relationTo]?.customIDType) {
-          if (payload.collections[relationTo].customIDType === 'number') {
+        if (typeof relationTo === 'string' && customIDType) {
+          if (customIDType === 'number') {
             const parsedNumber = parseFloat(inVal)
             if (!Number.isNaN(parsedNumber)) {
               formattedValues.push(parsedNumber)
@@ -339,8 +407,11 @@ export const sanitizeQueryValue = ({
             }
           }
 
-          if (payload.collections[relationTo].customIDType === 'uuid' && isValidUUID(inVal)) {
-            formattedValues.push(new Types.UUID(inVal))
+          if (customIDType === 'uuid') {
+            const uuid = toUUID(inVal)
+            if (uuid !== undefined) {
+              formattedValues.push(uuid)
+            }
             return formattedValues
           }
 
@@ -356,15 +427,12 @@ export const sanitizeQueryValue = ({
           return formattedValues
         }
 
-        if (
-          Array.isArray(relationTo) &&
-          relationTo.some((relationTo) => !!payload.collections[relationTo]?.customIDType)
-        ) {
+        if (hasCustomIDType) {
           if (Types.ObjectId.isValid(inVal.toString())) {
             formattedValues.push(new Types.ObjectId(inVal))
           } else {
-            // Mixed polymorphic: the value may target a collection using the UUID default id.
-            if (useUUIDForDefaultID && isValidUUID(inVal.toString())) {
+            // Mixed polymorphic: the value may target a collection using UUID ids.
+            if (polymorphicIDTypes.has('uuid') && isValidUUID(inVal.toString())) {
               formattedValues.push(new Types.UUID(inVal.toString()))
             }
             formattedValues.push(inVal)
@@ -396,15 +464,13 @@ export const sanitizeQueryValue = ({
       field.hasMany
     ) {
       if (typeof relationTo === 'string') {
-        const customIDType = payload.collections[relationTo]?.customIDType
-
         // Convert array values to proper types (ObjectId, UUID, or custom ID type)
         formattedValue = formattedValue.map((v) => {
           if (customIDType === 'number') {
             const parsed = parseFloat(v)
             return Number.isNaN(parsed) ? v : parsed
           }
-          if (customIDType === 'uuid' || (!customIDType && useUUIDForDefaultID)) {
+          if (usesOnlyUUIDIDs) {
             return isValidUUID(v) ? new Types.UUID(v) : v
           }
           if (!Types.ObjectId.isValid(v)) {
@@ -417,7 +483,7 @@ export const sanitizeQueryValue = ({
         formattedValue = formattedValue.map((item) => {
           if (typeof item === 'object' && 'value' in item) {
             const relTo = item.relationTo
-            const customIDType = payload.collections[relTo]?.customIDType
+            const customIDType = getQueryIDType({ collectionSlug: relTo, payload })
             if (customIDType === 'number') {
               const parsed = parseFloat(item.value)
               return { relationTo: relTo, value: Number.isNaN(parsed) ? item.value : parsed }
@@ -429,8 +495,11 @@ export const sanitizeQueryValue = ({
             return item
           }
           // Non-polymorphic format - just IDs
+          if (polymorphicIDTypes.has('uuid') && isValidUUID(item)) {
+            return new Types.UUID(item)
+          }
           if (useUUIDForDefaultID) {
-            return isValidUUID(item) ? new Types.UUID(item) : item
+            return item
           }
           if (Types.ObjectId.isValid(item)) {
             return new Types.ObjectId(item)
@@ -439,12 +508,27 @@ export const sanitizeQueryValue = ({
         })
       }
     } else if (
+      usesOnlyUUIDIDs &&
+      ['contains', 'equals', 'like', 'not_equals', 'not_like'].includes(operator) &&
+      (!Array.isArray(relationTo) || !path.endsWith('.relationTo'))
+    ) {
+      const uuid = toUUID(formattedValue)
+
+      if (uuid === undefined) {
+        // Keep the ObjectId behavior for explicit null comparisons
+        if (formattedValue == null && (operator === 'equals' || operator === 'not_equals')) {
+          return { operator: formattedOperator, val: undefined }
+        }
+
+        return buildUnmatchableUUIDQuery(operator)
+      }
+
+      return { operator: toExactUUIDOperator(operator), val: uuid }
+    } else if (
       ['contains', 'equals', 'like', 'not_equals'].includes(operator) &&
       (!Array.isArray(relationTo) || !path.endsWith('.relationTo'))
     ) {
       if (typeof relationTo === 'string') {
-        const customIDType = payload.collections[relationTo]?.customIDType
-
         if (customIDType) {
           if (customIDType === 'number') {
             formattedValue = parseFloat(val)
@@ -452,17 +536,7 @@ export const sanitizeQueryValue = ({
             if (Number.isNaN(formattedValue)) {
               return { operator: formattedOperator, val: undefined }
             }
-          } else if (customIDType === 'uuid') {
-            if (!isValidUUID(formattedValue)) {
-              return { operator: formattedOperator, val: undefined }
-            }
-            formattedValue = new Types.UUID(formattedValue)
           }
-        } else if (useUUIDForDefaultID) {
-          if (!isValidUUID(formattedValue)) {
-            return { operator: formattedOperator, val: undefined }
-          }
-          formattedValue = new Types.UUID(formattedValue)
         } else {
           if (!Types.ObjectId.isValid(formattedValue)) {
             return { operator: formattedOperator, val: undefined }
@@ -470,10 +544,6 @@ export const sanitizeQueryValue = ({
           formattedValue = new Types.ObjectId(formattedValue)
         }
       } else {
-        const hasCustomIDType = relationTo.some(
-          (relationTo) => !!payload.collections[relationTo]?.customIDType,
-        )
-
         if (hasCustomIDType) {
           if (typeof val === 'string') {
             const formattedNumber = Number(val)
@@ -482,16 +552,11 @@ export const sanitizeQueryValue = ({
             if (!Number.isNaN(formattedNumber)) {
               formattedValue.push(formattedNumber)
             }
-            // The value may target a collection using the adapter-wide UUID default id.
-            if (useUUIDForDefaultID && isValidUUID(val)) {
+            // The value may target a collection using UUID ids.
+            if (polymorphicIDTypes.has('uuid') && isValidUUID(val)) {
               formattedValue.push(new Types.UUID(val))
             }
           }
-        } else if (useUUIDForDefaultID) {
-          if (!isValidUUID(formattedValue)) {
-            return { operator: formattedOperator, val: undefined }
-          }
-          formattedValue = new Types.UUID(formattedValue)
         } else {
           if (!Types.ObjectId.isValid(formattedValue)) {
             return { operator: formattedOperator, val: undefined }
@@ -507,8 +572,30 @@ export const sanitizeQueryValue = ({
       path.endsWith('.value') &&
       Array.isArray(formattedValue)
     ) {
+      // `$all` accepts one candidate per value, so each value that could be stored as either a
+      // UUID or a string gets its own `$in` condition.
+      if (
+        polymorphicIDTypes.has('uuid') &&
+        polymorphicIDTypes.has('text') &&
+        formattedValue.some(isValidUUID)
+      ) {
+        return {
+          operator,
+          rawQuery: {
+            $and: formattedValue.map((v) => ({
+              [path]: {
+                $in: isValidUUID(v)
+                  ? [new Types.UUID(v), v]
+                  : [Types.ObjectId.isValid(v) ? new Types.ObjectId(v) : v],
+              },
+            })),
+          },
+          val: formattedValue,
+        }
+      }
+
       formattedValue.forEach((v, i) => {
-        if (useUUIDForDefaultID && isValidUUID(v)) {
+        if (polymorphicIDTypes.has('uuid') && isValidUUID(v)) {
           formattedValue[i] = new Types.UUID(v)
         } else if (Types.ObjectId.isValid(v)) {
           formattedValue[i] = new Types.ObjectId(v)

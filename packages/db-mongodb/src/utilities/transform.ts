@@ -95,6 +95,11 @@ const convertRelationshipValue = ({
     (field) => fieldAffectsData(field) && field.name === 'id',
   )
 
+  // `customIDType` also covers an `id` field nested in a row or unnamed tab
+  const hasCustomUUIDID =
+    customIDField?.type === 'uuid' ||
+    adapter.payload.collections?.[relatedCollection.slug]?.customIDType === 'uuid'
+
   if (operation === 'read') {
     if (isObjectID(value)) {
       return value.toHexString()
@@ -115,18 +120,18 @@ const convertRelationshipValue = ({
     return value
   }
 
-  if (customIDField) {
-    if (operation === 'write' && customIDField.type === 'uuid' && typeof value === 'string') {
-      try {
-        return new Types.UUID(value)
-      } catch (e) {
-        if (validateRelationships) {
-          throw e
-        }
-        return value
+  if (hasCustomUUIDID && operation === 'write' && typeof value === 'string') {
+    try {
+      return new Types.UUID(value)
+    } catch (e) {
+      if (validateRelationships) {
+        throw e
       }
+      return value
     }
+  }
 
+  if (customIDField || hasCustomUUIDID) {
     return value
   }
 
@@ -147,6 +152,11 @@ const convertRelationshipValue = ({
     // A `text` `idType` stores relationship ids as-is.
     if (adapter.idType === 'text') {
       return value
+    }
+
+    if (adapter.idType === 'number' || adapter.idType === 'bigint') {
+      const numericValue = Number(value)
+      return Number.isNaN(numericValue) ? value : numericValue
     }
 
     try {

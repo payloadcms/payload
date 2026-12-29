@@ -272,6 +272,8 @@ export function mongooseAdapter({
   useJoinAggregations = true,
   usePipelineInSortLookup = true,
 }: Args): DatabaseAdapterObj {
+  const defaultIDType = idType === 'number' || idType === 'bigint' ? 'number' : 'text'
+
   function adapter({ payload }: { payload: Payload }) {
     const migrationDir = findMigrationDir(migrationDirArg)
     mongoose.set('strictQuery', false)
@@ -316,7 +318,7 @@ export function mongooseAdapter({
       createGlobalVersion,
       createMigration,
       createVersion,
-      defaultIDType: 'text',
+      defaultIDType,
       deleteMany,
       deleteOne,
       deleteVersions,
@@ -352,7 +354,7 @@ export function mongooseAdapter({
   return {
     name: 'mongoose',
     allowIDOnCreate,
-    defaultIDType: 'text',
+    defaultIDType,
     init: adapter,
   }
 }

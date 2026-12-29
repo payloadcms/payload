@@ -34,6 +34,7 @@ export async function parseParams({
   collectionSlug,
   fields,
   globalSlug,
+  isVersionQuery,
   locale,
   parentIsLocalized,
   payload,
@@ -42,6 +43,7 @@ export async function parseParams({
   collectionSlug?: string
   fields: FlattenedField[]
   globalSlug?: string
+  isVersionQuery?: boolean
   locale?: string
   parentIsLocalized: boolean
   payload: Payload
@@ -64,6 +66,7 @@ export async function parseParams({
           collectionSlug,
           fields,
           globalSlug,
+          isVersionQuery,
           locale,
           parentIsLocalized,
           payload,
@@ -88,6 +91,7 @@ export async function parseParams({
               fields,
               globalSlug,
               incomingPath: relationOrPath,
+              isVersionQuery,
               locale,
               operator,
               parentIsLocalized,

@@ -22,13 +22,10 @@ import type { OperatorMapKey } from './operatorMap.js'
 
 import { getCollection } from '../utilities/getEntity.js'
 import { isObjectID } from '../utilities/isObjectID.js'
-import { isUUID } from '../utilities/isUUID.js'
+import { isUUID, isValidUUID } from '../utilities/isUUID.js'
+import { getAdapterCustomIDType, getQueryIDType } from './getQueryIDType.js'
 import { operatorMap } from './operatorMap.js'
 import { sanitizeQueryValue } from './sanitizeQueryValue.js'
-
-const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-const isValidUUID = (val: unknown): boolean => typeof val === 'string' && uuidRegex.test(val)
 
 type SearchParam = {
   path?: string
@@ -48,6 +45,7 @@ export async function buildSearchParam({
   fields,
   globalSlug,
   incomingPath,
+  isVersionQuery,
   locale,
   operator,
   parentIsLocalized,
@@ -58,6 +56,8 @@ export async function buildSearchParam({
   fields: FlattenedField[]
   globalSlug?: string
   incomingPath: string
+  /** Whether the query targets version documents, whose `_id` ignores the custom ID type. */
+  isVersionQuery?: boolean
   locale?: string
   operator: Operator
   parentIsLocalized: boolean
@@ -75,13 +75,10 @@ export async function buildSearchParam({
   let hasCustomID = false
 
   if (sanitizedPath === '_id') {
-    const isVersionQuery = fields.some(
-      (field) => field.name === 'version' && field.type === 'group',
-    )
     const customIDFieldType =
-      !isVersionQuery && collectionSlug
+      (!isVersionQuery && collectionSlug
         ? payload.collections[collectionSlug]?.customIDType
-        : undefined
+        : undefined) ?? getAdapterCustomIDType(payload)
 
     let idFieldType: 'number' | 'text' | 'uuid' = 'text'
 
@@ -281,6 +278,8 @@ export async function buildSearchParam({
 
           const $in: unknown[] = []
 
+          const hasAdapterCustomID = Boolean(getAdapterCustomIDType(payload))
+
           result.forEach((doc: any) => {
             if (joinPath) {
               let ref = doc
@@ -301,16 +300,16 @@ export async function buildSearchParam({
 
               if (Array.isArray(ref)) {
                 for (const item of ref) {
-                  if (isObjectID(item) || isUUID(item)) {
+                  if (isObjectID(item) || isUUID(item) || (hasAdapterCustomID && item != null)) {
                     $in.push(item)
                   }
                 }
-              } else if (isObjectID(ref) || isUUID(ref)) {
+              } else if (isObjectID(ref) || isUUID(ref) || (hasAdapterCustomID && ref != null)) {
                 $in.push(ref)
               }
             } else {
               const stringID = doc._id.toString()
-              if (Types.ObjectId.isValid(stringID) || isUUID(doc._id)) {
+              if (hasAdapterCustomID || Types.ObjectId.isValid(stringID) || isUUID(doc._id)) {
                 $in.push(doc._id)
               } else {
                 $in.push(stringID)
@@ -419,10 +418,9 @@ export async function buildSearchParam({
             let hasUUIDIDRelation = false
             ;(Array.isArray(field.relationTo) ? field.relationTo : [field.relationTo]).forEach(
               (relationTo) => {
-                const isRelatedToCustomNumberID =
-                  payload.collections[relationTo]?.customIDType === 'number'
-                const isRelatedToCustomUUIDID =
-                  payload.collections[relationTo]?.customIDType === 'uuid'
+                const relatedIDType = getQueryIDType({ collectionSlug: relationTo, payload })
+                const isRelatedToCustomNumberID = relatedIDType === 'number'
+                const isRelatedToCustomUUIDID = relatedIDType === 'uuid'
 
                 if (isRelatedToCustomNumberID) {
                   hasNumberIDRelation = true

@@ -17,6 +17,7 @@ import type {
 
 import { test } from '../__helpers/int/vitest.js'
 import { databaseAdapterSupportsGeospatialQueries } from '../__helpers/shared/databaseAdapterCapabilities.js'
+import { mongooseList } from '../__helpers/shared/isMongoose.js'
 import { devUser } from '../credentials.js'
 import {
   chainedRelSlug,
@@ -1044,7 +1045,8 @@ test.suite('Relationships', { config: './config.ts' }, () => {
 
         test.options(
           'should treat an ObjectId as a relationship ID',
-          { db: 'mongo' },
+          // `mongodb-uuid` stores UUIDs, so its IDs cannot be cast to ObjectId
+          { db: (adapter) => mongooseList.includes(adapter) && adapter !== 'mongodb-uuid' },
           async ({ payload }) => {
             const movie = await payload.create({
               collection: 'movies',
@@ -2194,7 +2196,9 @@ test.suite('Relationships', { config: './config.ts' }, () => {
         })
       })
 
-      test('should allow querying two levels deep', async ({ payload }) => {
+      test('should allow querying two levels deep across separate collections', async ({
+        payload,
+      }) => {
         const query = await payload.find({
           collection: 'screenings',
           where: {

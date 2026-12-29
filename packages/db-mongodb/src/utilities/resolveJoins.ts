@@ -140,7 +140,9 @@ export async function resolveJoins({
         const condition = resolveWhereForCollection({
           collectionSlug: joinCollectionSlug,
           flattenedFields: targetConfig.flattenedFields,
-          usesObjectIDs: !adapter.payload.collections[joinCollectionSlug]?.customIDType,
+          usesObjectIDs:
+            !adapter.payload.collections[joinCollectionSlug]?.customIDType &&
+            (!adapter.idType || adapter.idType === 'objectId'),
           where: joinQuery.where || {},
         })
 

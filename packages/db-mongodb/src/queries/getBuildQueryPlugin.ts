@@ -64,6 +64,7 @@ export const getBuildQueryPlugin = ({
         collectionSlug,
         fields,
         globalSlug,
+        isVersionQuery: Boolean(versionsFields),
         locale,
         parentIsLocalized: false,
         payload,

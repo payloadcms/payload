@@ -163,6 +163,6 @@ export const fieldToSchemaMap = ({ nestedFieldName, parentName }: Args): any => 
     }
   },
   uuid: (field: UUIDField) => ({
-    type: withOperators(field as unknown as TextField, parentName),
+    type: withOperators(field, parentName),
   }),
 })

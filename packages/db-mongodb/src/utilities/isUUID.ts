@@ -1,3 +1,11 @@
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Whether a value is a canonical hyphenated UUID string.
+ */
+export const isValidUUID = (value: unknown): value is string =>
+  typeof value === 'string' && uuidRegex.test(value)
+
 type BinaryUUID = {
   buffer: Buffer
   sub_type: number
