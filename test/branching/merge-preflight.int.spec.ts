@@ -375,89 +375,62 @@ test.suite(
         )
       })
 
-      test('should block a change to a protected nested field', async () => {
-        const result = await payload.branches.merge({
+      const mergeAsEditor = async ({
+        collectionSlug,
+        id,
+      }: {
+        collectionSlug: string
+        id: number | string
+      }) => {
+        const { docs } = await payload.find({
+          collection: branchChangesSlug,
+          overrideAccess: true,
+          pagination: false,
+          where: { branch: { equals: 'accesswork' } },
+        })
+        const change = docs.find(
+          (row) => row.collectionSlug === collectionSlug && row.doc?.value === id,
+        )
+        expect(change).toBeDefined()
+        const options = {
           branch: 'accesswork',
-          dryRun: true,
+          changes: [change!.id],
           overrideAccess: false,
           user: editor,
-        })
+        }
+        expect((await payload.branches.merge({ ...options, dryRun: true })).blocked).toEqual([])
+        expect((await payload.branches.merge(options)).merged).toHaveLength(1)
+      }
 
-        const blocked = result.blocked.find(
-          (each) => each.collectionSlug === nestedSlug && String(each.docID) === String(nestedID),
-        )
-
-        expect(blocked).toMatchObject({
-          collectionSlug: nestedSlug,
-          operation: 'update',
-          reason: 'access',
+      test('should promote nested values the merger cannot author', async () => {
+        const target = { id: nestedID, collection: nestedSlug }
+        const attempted = await payload.update({
+          ...target,
+          branch: 'accesswork',
+          data: { items: [{ label: 'unauthorized' }] },
+          user: editor,
         })
+        expect(attempted.items?.[0]?.label).not.toBe('unauthorized')
+        await payload.update({
+          ...target,
+          branch: 'accesswork',
+          data: { items: [{ label: 'authorized' }] },
+          user,
+        })
+        await mergeAsEditor({ collectionSlug: nestedSlug, id: nestedID })
+        expect((await payload.findByID({ ...target, user })).items?.[0]?.label).toBe('authorized')
       })
 
-      test('should block a create containing a protected nested field', async () => {
+      test('should promote protected fields in newly authored rows on create', async () => {
         const created = await payload.create({
           branch: 'accesswork',
           collection: nestedSlug,
           data: { items: [{ label: 'protected branch create' }], title: 'created on branch' },
           user,
         })
-
-        const result = await payload.branches.merge({
-          branch: 'accesswork',
-          dryRun: true,
-          overrideAccess: false,
-          user: editor,
-        })
-
-        expect(result.blocked).toContainEqual(
-          expect.objectContaining({
-            collectionSlug: nestedSlug,
-            docID: created.id,
-            operation: 'create',
-          }),
-        )
-      })
-
-      test('should treat unmatched nested rows as new when checking protected fields', async () => {
-        const nested = await payload.create({
-          collection: nestedSlug,
-          data: {
-            items: [
-              { label: 'protected first', note: 'first note' },
-              { label: 'protected second', note: 'second note' },
-            ],
-            title: 'nested row identity',
-          },
-          user,
-        })
-
-        await payload.update({
-          id: nested.id,
-          branch: 'accesswork',
-          collection: nestedSlug,
-          data: {
-            items: [
-              { label: 'protected first', note: 'second note' },
-              { label: 'protected second', note: 'first note' },
-            ],
-          },
-          user,
-        })
-
-        const result = await payload.branches.merge({
-          branch: 'accesswork',
-          dryRun: true,
-          overrideAccess: false,
-          user: editor,
-        })
-
-        expect(result.blocked).toContainEqual(
-          expect.objectContaining({
-            collectionSlug: nestedSlug,
-            docID: nested.id,
-            operation: 'update',
-          }),
-        )
+        await mergeAsEditor({ collectionSlug: nestedSlug, id: created.id })
+        const saved = await payload.findByID({ id: created.id, collection: nestedSlug, user })
+        expect(saved.items?.[0]?.label).toBe('protected branch create')
       })
 
       test('should block a publication denied by _status field access', async () => {
@@ -718,49 +691,14 @@ test.suite(
         )
       })
 
-      test('should abort rather than consume a change when field access changes before write', async () => {
+      test('should retain staged values if field edit access changes before writing', async () => {
         hookSpy.allowRestrictedNestedFieldWrite = true
         hookSpy.beforeMerge = () => {
           hookSpy.allowRestrictedNestedFieldWrite = false
         }
-
-        const nestedChange = (
-          await payload.find({
-            collection: branchChangesSlug,
-            overrideAccess: true,
-            pagination: false,
-            where: {
-              and: [
-                { branch: { equals: 'accesswork' } },
-                { collectionSlug: { equals: nestedSlug } },
-              ],
-            },
-          })
-        ).docs.find((change) => String(change.doc?.value) === String(nestedID))
-
-        expect(nestedChange).toBeDefined()
-
-        const result = await payload.branches.merge({
-          branch: 'accesswork',
-          changes: [nestedChange!.id],
-          overrideAccess: false,
-          user: editor,
-        })
-
-        const onMain = await payload.findByID({ id: nestedID, collection: nestedSlug, user })
-        const pending = await payload.findByID({
-          id: nestedChange!.id,
-          collection: branchChangesSlug,
-          disableErrors: true,
-          overrideAccess: true,
-        })
-
-        expect(onMain.items?.[0]?.label).toBe('protected on main')
-        expect(result.canMerge).toBe(false)
-        expect(result.blocked).toContainEqual(
-          expect.objectContaining({ collectionSlug: nestedSlug, docID: nestedID }),
-        )
-        expect(pending).not.toBeNull()
+        await mergeAsEditor({ collectionSlug: nestedSlug, id: nestedID })
+        const saved = await payload.findByID({ id: nestedID, collection: nestedSlug, user })
+        expect(saved.items?.[0]?.label).toBe('protected on branch')
       })
 
       test('should enforce create access when promoting a branch-created document', async () => {
@@ -958,112 +896,34 @@ test.suite(
         expect(pending).not.toBeNull()
       })
 
-      test('should block a localized create containing a protected hidden field', async () => {
+      test('should promote hidden and selected-out localized values on create', async () => {
         hookSpy.allowRestrictedLocalizedCreate = true
-
+        hookSpy.restrictLocalizedReadSelect = true
         const created = await payload.create({
           branch: 'accesswork',
           collection: localizedSlug,
           data: {
             _status: 'published',
             restrictedHidden: 'protected branch value',
-            title: 'allowed localized create',
-          },
-          locale: 'en',
-          user,
-        })
-        const createdChange = (
-          await payload.find({
-            collection: branchChangesSlug,
-            overrideAccess: true,
-            pagination: false,
-            where: {
-              and: [
-                { branch: { equals: 'accesswork' } },
-                { collectionSlug: { equals: localizedSlug } },
-              ],
-            },
-          })
-        ).docs.find((change) => String(change.doc?.value) === String(created.id))
-
-        expect(createdChange).toBeDefined()
-
-        const result = await payload.branches.merge({
-          branch: 'accesswork',
-          changes: [createdChange!.id],
-          overrideAccess: false,
-          user: editor,
-        })
-
-        const onMain = await payload.find({
-          collection: localizedSlug,
-          pagination: false,
-          user,
-          where: { id: { equals: created.id } },
-        })
-        const pending = await payload.findByID({
-          id: createdChange!.id,
-          collection: branchChangesSlug,
-          disableErrors: true,
-          overrideAccess: true,
-        })
-
-        expect(result.blocked).toContainEqual(
-          expect.objectContaining({
-            collectionSlug: localizedSlug,
-            docID: created.id,
-            operation: 'create',
-          }),
-        )
-        expect(onMain.docs).toHaveLength(0)
-        expect(pending).not.toBeNull()
-      })
-
-      test('should block a localized create containing a protected field excluded by select', async () => {
-        hookSpy.allowRestrictedLocalizedCreate = true
-        hookSpy.restrictLocalizedReadSelect = true
-
-        const created = await payload.create({
-          branch: 'accesswork',
-          collection: localizedSlug,
-          data: {
-            _status: 'published',
             restrictedSelectedOut: 'protected branch value',
             title: 'allowed localized create',
           },
           locale: 'en',
           user,
         })
-        const createdChange = (
-          await payload.find({
-            collection: branchChangesSlug,
-            overrideAccess: true,
-            pagination: false,
-            where: {
-              and: [
-                { branch: { equals: 'accesswork' } },
-                { collectionSlug: { equals: localizedSlug } },
-              ],
-            },
-          })
-        ).docs.find((change) => String(change.doc?.value) === String(created.id))
-
-        expect(createdChange).toBeDefined()
-
-        const result = await payload.branches.merge({
-          branch: 'accesswork',
-          changes: [createdChange!.id],
-          overrideAccess: false,
-          user: editor,
+        await mergeAsEditor({ collectionSlug: localizedSlug, id: created.id })
+        hookSpy.restrictLocalizedReadSelect = false
+        const saved = await payload.findByID({
+          id: created.id,
+          collection: localizedSlug,
+          locale: 'en',
+          showHiddenFields: true,
+          user,
         })
-
-        expect(result.blocked).toContainEqual(
-          expect.objectContaining({
-            collectionSlug: localizedSlug,
-            docID: created.id,
-            operation: 'create',
-          }),
-        )
+        expect(saved).toMatchObject({
+          restrictedHidden: 'protected branch value',
+          restrictedSelectedOut: 'protected branch value',
+        })
       })
 
       test('should preserve localized nested rows when promoting a branch-created document', async () => {
