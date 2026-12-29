@@ -15,7 +15,7 @@ export const defaultProductsValidation: ProductsValidation = ({
 
   const priceField = `priceIn${currency.toUpperCase()}`
   const isMissingPrice = (value: unknown): boolean =>
-    typeof value !== 'number' || Number.isNaN(value)
+    typeof value !== 'number' || !Number.isFinite(value) || value < 0
 
   if (variant) {
     if (isMissingPrice(variant[priceField])) {

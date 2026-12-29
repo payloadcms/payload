@@ -280,6 +280,45 @@ describe('defaultProductsValidation', () => {
       }).not.toThrow()
     })
 
+    it.each([-1, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NaN])(
+      'should reject invalid product price %s',
+      (priceInUSD) => {
+        const product = {
+          id: 'product-invalid',
+          priceInUSD,
+          inventory: 10,
+        }
+
+        expect(() => {
+          defaultProductsValidation({
+            currenciesConfig,
+            currency: 'usd',
+            product: product as any,
+            quantity: 1,
+          })
+        }).toThrow('Product does not have a price in.')
+      },
+    )
+
+    it.each([-1, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NaN])(
+      'should reject invalid variant price %s',
+      (priceInUSD) => {
+        const variant = {
+          id: 'variant-invalid',
+          priceInUSD,
+          inventory: 10,
+        }
+
+        expect(() => {
+          defaultProductsValidation({
+            currenciesConfig,
+            currency: 'usd',
+            variant: variant as any,
+          })
+        }).toThrow('Variant with ID variant-invalid does not have a price in usd.')
+      },
+    )
+
     it('should throw error when product inventory is 0', () => {
       const product = {
         id: 'product-1',
