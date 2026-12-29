@@ -271,7 +271,10 @@ export async function validateSearchParam({
             const isJoin = traversedField!.type === 'join'
 
             if (isHasManyRelationship || isJoin) {
-              const relatedFieldPath = paths.at(-1)?.path
+              const relatedFieldPath = paths
+                .slice(i)
+                .map(({ path: pathToRelatedField }) => pathToRelatedField)
+                .join('.')
 
               if (relatedFieldPath) {
                 mutableWhere.and = [

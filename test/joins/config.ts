@@ -477,6 +477,66 @@ export default buildConfigWithDefaults({
         ],
         versions: false,
       },
+      {
+        slug: 'nested-venues',
+        access: {
+          read: () => ({ _status: { equals: 'published' } }),
+        },
+        fields: [
+          { name: 'name', type: 'text' },
+          {
+            name: 'performances',
+            type: 'join',
+            collection: 'nested-performances',
+            on: 'venue',
+          },
+        ],
+        versions: { drafts: true },
+      },
+      {
+        slug: 'nested-performances',
+        access: {
+          read: () => ({ _status: { equals: 'published' } }),
+        },
+        fields: [
+          { name: 'name', type: 'text' },
+          {
+            name: 'event',
+            type: 'relationship',
+            relationTo: 'nested-events',
+          },
+          {
+            name: 'venue',
+            type: 'relationship',
+            relationTo: 'nested-venues',
+          },
+        ],
+        versions: { drafts: true },
+      },
+      {
+        slug: 'nested-events',
+        access: {
+          read: () => ({ _status: { equals: 'published' } }),
+        },
+        fields: [
+          { name: 'title', type: 'text' },
+          {
+            name: 'genres',
+            type: 'relationship',
+            relationTo: 'nested-genres',
+            hasMany: true,
+          },
+        ],
+        versions: { drafts: true },
+      },
+      {
+        slug: 'nested-genres',
+        access: {
+          read: () => ({ _status: { equals: 'published' } }),
+        },
+        fields: [{ name: 'name', type: 'text' }],
+        versions: { drafts: true },
+      },
     ],
     localization: {
       defaultLocale: 'en',
