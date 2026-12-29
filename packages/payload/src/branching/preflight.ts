@@ -12,7 +12,7 @@ import {
   hasBranchCreatedDocumentReference,
   hasConfiguredRelationshipValue,
 } from './assertBranchCreatedDocumentsUnreferenced.js'
-import { checkFieldAccess } from './checkFieldAccess.js'
+import { checkPublicationAccess } from './checkPublicationAccess.js'
 import {
   getGlobalMergeLocales,
   readBranchGlobalWrite,
@@ -250,7 +250,7 @@ export const runMergePreflight = async ({
       if (
         proposed.data &&
         operation !== 'delete' &&
-        !(await checkFieldAccess({
+        !(await checkPublicationAccess({
           id: operation === 'create' ? undefined : resolved.docID,
           collection: collectionConfig,
           data: proposed.data,
@@ -475,7 +475,7 @@ export const runGlobalMergePreflight = async ({
         }
 
         if (
-          !(await checkFieldAccess({
+          !(await checkPublicationAccess({
             collection: null,
             data,
             doc: currentGlobal,
