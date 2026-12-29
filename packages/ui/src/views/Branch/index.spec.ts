@@ -7,7 +7,7 @@ vi.mock('../../exports/client/index.js', () => ({
   SetDocumentStepNav: () => null,
 }))
 
-test('should read internal branch state only after the branch access check', async () => {
+test('should read scoped branch state only after the branch access check', async () => {
   const find = vi.fn(async ({ collection }: { collection: string }) => ({
     docs: [],
     totalPages: collection === 'payload-branch-merges' ? 1 : undefined,
@@ -23,7 +23,11 @@ test('should read internal branch state only after the branch access check', asy
       docID: 1,
       req: {
         i18n: { t: (key: string) => key },
-        payload: { find, findByID },
+        payload: {
+          config: { branching: { enabled: true, scope: { field: { name: 'tenant' } } } },
+          find,
+          findByID,
+        },
         user: { id: 1 },
       },
     },
@@ -37,7 +41,16 @@ test('should read internal branch state only after the branch access check', asy
     expect.objectContaining({ collection: 'payload-branch-changes', overrideAccess: true }),
   )
   expect(find).toHaveBeenCalledWith(
-    expect.objectContaining({ collection: 'payload-jobs', overrideAccess: true }),
+    expect.objectContaining({
+      collection: 'payload-jobs',
+      overrideAccess: true,
+      where: expect.objectContaining({
+        and: expect.arrayContaining([
+          { 'input.branch': { equals: 'campaign' } },
+          { 'input.branchID': { equals: '1' } },
+        ]),
+      }),
+    }),
   )
 
   const branchChangeReadIndex = find.mock.calls.findIndex(
@@ -72,7 +85,11 @@ test.each([
       docID: 1,
       req: {
         i18n: { t: (key: string) => key },
-        payload: { find, findByID: vi.fn(async () => ({ name: 'campaign' })) },
+        payload: {
+          config: { branching: { enabled: true } },
+          find,
+          findByID: vi.fn(async () => ({ name: 'campaign' })),
+        },
         user: { id: 1 },
       },
     },

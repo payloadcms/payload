@@ -1,15 +1,17 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import type { SanitizedCollectionConfig } from '../collections/config/types.js'
+import type { CollectionSlug } from '../index.js'
 import type { Payload, PayloadRequest, Where } from '../types/index.js'
 
-import { APIError } from '../errors/index.js'
+import { APIError, Forbidden } from '../errors/index.js'
 import { batchProcessing } from '../utilities/batchProcessing.js'
 import { extractRelationshipID } from '../utilities/extractRelationshipID.js'
 import { projectDataByLocale } from '../utilities/flattenDataByLocale.js'
 import { hasLocalizeStatusEnabled } from '../utilities/getVersionsConfig.js'
 import { getCollectionMergeLocales } from './getLocalizedMergeLocales.js'
 import { isolateBranchState } from './resolveBranch.js'
+import { assertScopeOwner, getBranchScopeID } from './scope.js'
 import { stripBranchMergeData } from './stripBranchMergeData.js'
 import { branchDocIDField, branchField, MAIN_BRANCH } from './types.js'
 
@@ -76,11 +78,13 @@ export const resolveEffectiveOperations = async ({
   payload: Payload
   req: PayloadRequest
 }): Promise<ResolvedChange[]> => {
-  const shadowsByChange = await readChangeShadows({ branch, changes, payload, req })
+  const scope = payload.config?.branching?.scope
+  const owner = scope && changes.length ? await getBranchScopeID({ branch, req }) : undefined
+  const shadowsByChange = await readChangeShadows({ branch, changes, owner, payload, req })
   const resolved: ResolvedChange[] = []
 
   for (const change of changes) {
-    const collectionSlug = change.collectionSlug as string
+    const collectionSlug = change.collectionSlug as CollectionSlug
     const docID = getBranchChangeDocumentID({ change, collectionSlug })
     const shadow = shadowsByChange.get(changeKey({ collectionSlug, docID })) ?? null
 
@@ -100,6 +104,15 @@ export const resolveEffectiveOperations = async ({
       req,
       shadow,
     })
+    if (scope && owner !== undefined) {
+      assertScopeOwner({ data: shadow, fieldName: scope.field.name, owner, req })
+      for (const write of writes) {
+        if (write.operation !== 'delete') {
+          assertScopeOwner({ data: write.data, fieldName: scope.field.name, owner, req })
+        }
+      }
+    }
+
     const collection = payload.collections[collectionSlug]!.config
     for (const write of writes) {
       if (collection.hasLocalizedFields && !write.trashState && !write.locales) {
@@ -135,19 +148,27 @@ const changeKey = ({
 const readChangeShadows = async ({
   branch,
   changes,
+  owner,
   payload,
   req,
 }: {
   branch: string
   changes: Record<string, unknown>[]
+  owner: number | string | undefined
   payload: Payload
   req: PayloadRequest
 }): Promise<Map<string, Record<string, unknown>>> => {
-  const changesByCollection = new Map<string, Record<string, unknown>[]>()
+  const changesByCollection = new Map<CollectionSlug, Record<string, unknown>[]>()
   const shadowsByChange = new Map<string, Record<string, unknown>>()
 
   for (const change of changes) {
-    const collectionSlug = change.collectionSlug as string
+    const collectionSlug = change.collectionSlug as CollectionSlug
+    if (
+      owner !== undefined &&
+      !payload.config.branching.branchableCollections.has(collectionSlug)
+    ) {
+      throw new Forbidden(req.t)
+    }
     const collectionChanges = changesByCollection.get(collectionSlug) ?? []
 
     collectionChanges.push(change)
@@ -173,6 +194,27 @@ const readChangeShadows = async ({
 
         if (existingDocumentIDs.length) {
           identityQueries.push({ [branchDocIDField]: { in: existingDocumentIDs } })
+        }
+
+        // Recheck main at preview, after beforeMerge and again immediately before
+        // each write. A user may still have access after a transfer.
+        const scope = payload.config?.branching?.scope
+        if (scope && owner !== undefined && existingDocumentIDs.length) {
+          const targets = await payload.db.count({
+            branch: false,
+            collection: collectionSlug,
+            req,
+            where: {
+              and: [
+                { [branchField]: { equals: MAIN_BRANCH } },
+                { id: { in: existingDocumentIDs } },
+                { [scope.field.name]: { equals: owner } },
+              ],
+            },
+          })
+          if (targets.totalDocs !== existingDocumentIDs.length) {
+            throw new Forbidden(req.t)
+          }
         }
 
         const identityQuery: Where =

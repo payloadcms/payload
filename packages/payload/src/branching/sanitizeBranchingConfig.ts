@@ -1,6 +1,7 @@
 import type { Config } from '../config/types.js'
 import type { SanitizedBranchingConfig } from './types.js'
 
+import { flattenTopLevelFields } from '../utilities/flattenTopLevelFields.js'
 import {
   branchChangesCollectionSlug,
   branchesCollectionSlug,
@@ -70,7 +71,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
       plugin.slug === '@payloadcms/plugin-multi-tenant' && plugin.options?.enabled !== false,
   )
 
-  if (isMultiTenantPluginEnabled) {
+  if (isMultiTenantPluginEnabled && !branching.scope) {
     // Config sanitization runs before the Payload logger is initialized.
     // oxlint-disable-next-line no-console
     console.warn(
@@ -94,6 +95,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
   }
 
   const branchableCollections = new Set<string>()
+  const scopedCollections = new Set<string>(branching.scope?.collections)
 
   for (const collection of config.collections ?? []) {
     const { slug } = collection
@@ -124,13 +126,34 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
       continue
     }
 
+    const scope = branching.scope
+    if (scope) {
+      if (slug === scope.field.relationTo || !scopedCollections.has(slug)) {
+        continue
+      }
+
+      // A scoped branch can publish only content with a single stored owner.
+      const owner = flattenTopLevelFields(collection.fields).find(
+        (field) => field.name === scope.field.name,
+      )
+      if (
+        owner?.type !== 'relationship' ||
+        owner.hasMany ||
+        owner.localized ||
+        owner.virtual ||
+        owner.relationTo !== scope.field.relationTo
+      ) {
+        continue
+      }
+    }
+
     branchableCollections.add(slug)
   }
 
   const branchableGlobals = new Set<string>()
 
   for (const global of config.globals ?? []) {
-    if (explicitlyExcluded.has(global.slug) || global.branching === false) {
+    if (branching.scope || explicitlyExcluded.has(global.slug) || global.branching === false) {
       continue
     }
 
@@ -143,6 +166,7 @@ export const sanitizeBranchingConfig = (config: Config): SanitizedBranchingConfi
     branchableGlobals,
     enabled: true,
     hooks: branching.hooks,
+    scope: branching.scope,
     validate: branching.validate ?? defaultBranchMergeValidation,
   }
 }

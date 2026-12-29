@@ -2,7 +2,7 @@ import type { PayloadRequest } from '../types/index.js'
 
 import { Forbidden } from '../errors/Forbidden.js'
 import { isolateObjectProperty } from '../utilities/isolateObjectProperty.js'
-import { resolveBranch } from './resolveBranch.js'
+import { resolveBranch, setBranchRow } from './resolveBranch.js'
 import { branchesCollectionSlug, MAIN_BRANCH } from './types.js'
 
 const checkedKey = '_branchReadableChecked'
@@ -105,6 +105,10 @@ export const assertBranchReadable = async ({
     // Unreadable and non-existent are deliberately the same answer: distinguishing
     // them would tell an anonymous caller which branch names exist.
     throw new Forbidden(req.t)
+  }
+
+  if (branching.scope) {
+    setBranchRow({ branch, req, row: docs[0]! })
   }
 
   if (context) {

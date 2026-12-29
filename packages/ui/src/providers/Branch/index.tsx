@@ -33,6 +33,10 @@ export type BranchContext = {
   branches: BranchOption[]
   /** Whether branching is enabled for this Payload instance. */
   isEnabled: boolean
+  /** The relationship to set when creating a branch from the selector. */
+  scope?: { fieldName: string; id: number | string }
+  /** Keep the current branch visible when the view does not allow switching. */
+  selectorDisabled?: boolean
   /** Switches the current view to the selected branch via its URL. */
   setBranch: (name: string, options?: { refresh?: boolean }) => void
 }
@@ -53,6 +57,8 @@ export type BranchProviderProps = {
   children: React.ReactNode
   /** Request origin, including when no serverURL is configured. */
   origin?: string
+  scope?: BranchContext['scope']
+  selectorDisabled?: boolean
 }
 
 /** Holds the request branch and preserves it in admin links and navigation. */
@@ -61,6 +67,8 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
   branches,
   children,
   origin,
+  scope,
+  selectorDisabled,
 }) => {
   const {
     config: {
@@ -210,6 +218,8 @@ export const BranchProvider: React.FC<BranchProviderProps> = ({
             activeBranch,
             branches,
             isEnabled,
+            scope,
+            selectorDisabled,
             setBranch,
           }}
         >

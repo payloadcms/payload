@@ -11,6 +11,7 @@ import {
   resolveBranch,
 } from './resolveBranch.js'
 import { resolveBranchRowID } from './resolveBranchRowID.js'
+import { getBranchScopeID, scopeWhere } from './scope.js'
 import {
   branchChangesCollectionSlug,
   branchField,
@@ -162,11 +163,19 @@ export const resolveBranchVersionQuery = async ({
     return buildBranchVersionQuery({ branch, deletedIDs: [], shadowedIDs: [], where })
   }
 
+  if (branching.scope) {
+    await getBranchScopeID({ branch, req: req as PayloadRequest })
+  }
   const manifest = await loadBranchManifest(req as PayloadRequest)
   const shadowedIDs = manifest.get(collectionSlug) ?? []
   const deletedIDs = (await loadBranchDeletions(req as PayloadRequest)).get(collectionSlug) ?? []
 
-  return buildBranchVersionQuery({ branch, deletedIDs, shadowedIDs, where })
+  return buildBranchVersionQuery({
+    branch,
+    deletedIDs,
+    shadowedIDs,
+    where: scopeWhere({ branch, req: req!, version: true, where }),
+  })
 }
 
 /**
@@ -204,7 +213,12 @@ export const resolveBranchVersionQuerySync = ({
   const shadowedIDs = peekBranchManifest(req as PayloadRequest).get(collectionSlug) ?? []
   const deletedIDs = peekBranchDeletions(req as PayloadRequest).get(collectionSlug) ?? []
 
-  return buildBranchVersionQuery({ branch, deletedIDs, shadowedIDs, where })
+  return buildBranchVersionQuery({
+    branch,
+    deletedIDs,
+    shadowedIDs,
+    where: scopeWhere({ branch, req: req!, version: true, where }),
+  })
 }
 
 /**
@@ -235,7 +249,10 @@ export const resolveBranchVersionHistoryQuery = async ({
     return where
   }
 
-  const branch = branchOverride ?? resolveBranch({ req: req as PayloadRequest })
+  const branch =
+    typeof branchOverride === 'string'
+      ? branchOverride
+      : resolveBranch({ req: req as PayloadRequest })
 
   if (branch === MAIN_BRANCH) {
     const base = where && Object.keys(where).length ? [where] : []
@@ -243,7 +260,12 @@ export const resolveBranchVersionHistoryQuery = async ({
     return { and: [...base, { [branchField]: { equals: MAIN_BRANCH } }] }
   }
 
-  const rewritten = rewriteBranchVersionParents(where)
+  if (branching.scope) {
+    await getBranchScopeID({ branch, req: req as PayloadRequest })
+  }
+  const rewritten = rewriteBranchVersionParents(
+    scopeWhere({ branch, req: req!, version: true, where }),
+  )
   const base = rewritten && Object.keys(rewritten).length ? [rewritten] : []
   const requestedParentIDs = findVersionHistoryParentIDs({ where })
   const changeWhere: Where[] = [

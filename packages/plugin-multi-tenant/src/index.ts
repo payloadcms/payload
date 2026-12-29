@@ -1,7 +1,7 @@
 import type { AcceptedLanguages } from '@payloadcms/translations'
-import type { Block, CollectionConfig } from 'payload'
+import type { Block, CollectionConfig, CollectionSlug } from 'payload'
 
-import { definePlugin } from 'payload'
+import { branchesCollectionSlug, definePlugin, Forbidden } from 'payload'
 import { hasAutosaveEnabled } from 'payload/shared'
 
 import type { MultiTenantPluginConfig } from './types.js'
@@ -17,6 +17,9 @@ import { translations } from './translations/index.js'
 import { addCollectionAccess, type TenantAccessConfig } from './utilities/addCollectionAccess.js'
 import { addFilterOptionsToFields } from './utilities/addFilterOptionsToFields.js'
 import { combineFilters } from './utilities/combineFilters.js'
+import { getCollectionIDType } from './utilities/getCollectionIDType.js'
+import { getTenantFromCookie } from './utilities/getTenantFromCookie.js'
+import { getUserTenantIDs } from './utilities/getUserTenantIDs.js'
 import { miniChalk } from './utilities/miniChalk.js'
 
 export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
@@ -155,6 +158,29 @@ export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
        */
       if (collection.slug === tenantsCollectionSlug) {
         tenantCollection = collection
+
+        if (incomingConfig.branching) {
+          // A tenant must outlive all its branches, even when ordinary cleanup is disabled.
+          collection = {
+            ...collection,
+            hooks: {
+              ...collection.hooks,
+              beforeDelete: [
+                async ({ id, req }) => {
+                  const branch = await req.payload.db.findOne({
+                    collection: branchesCollectionSlug,
+                    req,
+                    where: { [tenantFieldName]: { equals: id } },
+                  })
+                  if (branch) {
+                    throw new Forbidden(req.t)
+                  }
+                },
+                ...(collection.hooks?.beforeDelete ?? []),
+              ],
+            },
+          }
+        }
 
         if (pluginConfig.useTenantsCollectionAccess !== false) {
           /**
@@ -439,6 +465,43 @@ export const multiTenantPlugin = definePlugin<MultiTenantPluginConfig>({
       collectionAccessConfigs,
       config: incomingConfig,
     })
+
+    if (incomingConfig.branching) {
+      if (typeof incomingConfig.branching === 'object' && incomingConfig.branching.scope) {
+        throw new Error(
+          'The multi-tenant plugin requires its own branching.scope. Remove the other scope provider.',
+        )
+      }
+      // Config slugs are strings until types are generated. Both the owner and the
+      // participating collections were matched against the registered collections above.
+      const ownerSlug = tenantCollection.slug as CollectionSlug
+      incomingConfig.branching = {
+        ...(typeof incomingConfig.branching === 'object' ? incomingConfig.branching : {}),
+        scope: {
+          collections: multiTenantCollectionsFound as CollectionSlug[],
+          field: {
+            name: tenantFieldName,
+            type: 'relationship',
+            label: pluginConfig.tenantField?.label,
+            relationTo: ownerSlug,
+          },
+          getAccessibleScopes: ({ req: { user } }) => {
+            if (!user || user.collection !== adminUsersCollection.slug) {
+              return []
+            }
+            return userHasAccessToAllTenants(user)
+              ? null
+              : getUserTenantIDs(user, { tenantsArrayFieldName, tenantsArrayTenantFieldName })
+          },
+          getCurrentScope: ({ req }) =>
+            getTenantFromCookie(
+              req.headers,
+              getCollectionIDType({ collectionSlug: ownerSlug, payload: req.payload }),
+            ),
+          sharedContent: 'readOnly',
+        },
+      }
+    }
 
     const pluginTranslations = Object.fromEntries(
       Object.entries(translations).map(([locale, pluginI18nObject]) => {

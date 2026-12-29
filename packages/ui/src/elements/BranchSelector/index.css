@@ -1,6 +1,10 @@
 @layer payload-default {
   .branch-selector {
     flex-shrink: 0;
+
+    &:has(.branch-selector__trigger:disabled) {
+      pointer-events: none;
+    }
   }
 
   /* The chevron lives inside the label rather than in the button's own icon

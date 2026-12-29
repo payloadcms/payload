@@ -315,6 +315,7 @@ export const loadBranchRow = async ({
     return state.branchRow
   }
 
+  const scope = getBranchingConfig(req)?.scope
   const { docs } = await req.payload.find({
     collection: branchesCollectionSlug,
     depth: 0,
@@ -322,7 +323,11 @@ export const loadBranchRow = async ({
     overrideAccess: true,
     pagination: false,
     req,
-    select: { name: true, status: true },
+    select: {
+      name: true,
+      status: true,
+      ...(scope ? { [scope.field.name]: true } : {}),
+    },
     where: { name: { equals: branch } },
   })
 
@@ -333,6 +338,17 @@ export const loadBranchRow = async ({
   }
 
   return row
+}
+
+export const peekBranchRow = ({
+  branch,
+  req,
+}: {
+  branch: string
+  req: Partial<PayloadRequest>
+}) => {
+  const state = req.context?.[stateKey] as BranchState | undefined
+  return state?.branch === branch ? state.branchRow : undefined
 }
 
 /** Replaces the memoized branch row after something changed it. */
