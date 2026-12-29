@@ -29,6 +29,8 @@ const ctaBlockTable = sqliteTable('_posts_v_blocks_cta', {
 const adapter = {
   blocksAsJSON: false,
   localesSuffix: '_locales',
+  rawRelations: {},
+  rawTables: {},
   tableNameMap: new Map([
     ['_posts_v', '_posts_v'],
     ['_posts_v_blocks_cta', '_posts_v_blocks_cta'],
