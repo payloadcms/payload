@@ -687,6 +687,66 @@ test.suite('Locked documents', { config: './config.ts', resetBetweenTests: false
     expect((docsFromLocksCollection.docs[0]?.user.value as User)?.id).toEqual(user.id)
   })
 
+  test('should not let a user who may not update a document lock it or release its lock', async ({
+    payload,
+  }) => {
+    const viewer = await payload.create({
+      collection: usersSlug,
+      data: { email: 'viewer@payloadcms.com', password: 'test' },
+      overrideAccess: true,
+    })
+    const doc = await payload.create({
+      collection: simpleSlug,
+      data: { fieldA: 'locked by someone else' },
+      overrideAccess: true,
+    })
+    const lock = await payload.create({
+      collection: lockedDocumentCollection,
+      data: {
+        document: { relationTo: simpleSlug, value: doc.id },
+        user: { relationTo: usersSlug, value: user2.id },
+      },
+      overrideAccess: true,
+    })
+    const asViewer = { overrideAccess: false, user: { ...viewer, collection: usersSlug } }
+
+    await expect(
+      payload.delete({ id: lock.id, collection: lockedDocumentCollection, ...asViewer }),
+    ).rejects.toThrow()
+    await expect(
+      payload.update({
+        id: lock.id,
+        collection: lockedDocumentCollection,
+        data: { user: { relationTo: usersSlug, value: viewer.id } },
+        ...asViewer,
+      }),
+    ).rejects.toThrow()
+    await expect(
+      payload.create({
+        collection: lockedDocumentCollection,
+        data: {
+          document: { relationTo: simpleSlug, value: doc.id },
+          user: { relationTo: usersSlug, value: viewer.id },
+        },
+        ...asViewer,
+      }),
+    ).rejects.toThrow()
+
+    // A user who may update the document takes the lock over and releases it.
+    const asEditor = { overrideAccess: false, user: { ...user, collection: usersSlug } }
+
+    await payload.update({
+      id: lock.id,
+      collection: lockedDocumentCollection,
+      data: { user: { relationTo: usersSlug, value: user.id } },
+      ...asEditor,
+    })
+    await payload.delete({ id: lock.id, collection: lockedDocumentCollection, ...asEditor })
+
+    await payload.delete({ id: doc.id, collection: simpleSlug, overrideAccess: true })
+    await payload.delete({ id: viewer.id, collection: usersSlug, overrideAccess: true })
+  })
+
   test.options.describe(
     'Postgres lock transactions',
     { db: (adapter) => adapter === 'postgres' },
