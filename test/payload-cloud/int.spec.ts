@@ -1,4 +1,9 @@
-import type { PutObjectCommand, PutObjectCommandOutput } from '@aws-sdk/client-s3'
+import type {
+  DeleteObjectCommandInput,
+  DeleteObjectCommandOutput,
+  PutObjectCommand,
+  PutObjectCommandOutput,
+} from '@aws-sdk/client-s3'
 import type { Payload } from 'payload'
 
 import { S3 } from '@aws-sdk/client-s3'
@@ -34,13 +39,16 @@ describe('@payloadcms/payload--cloud', () => {
   })
 
   // Exercise the real upload hook and SDK without enabling Cloud for the other tests.
-  function setupCloudUpload() {
-    const collection = payload.collections.documents.config
+  function setupCloudUpload({ slug = 'documents' }: { slug?: 'documents' | 'media' } = {}) {
+    const collection = payload.collections[slug].config
     const { beforeChange } = collection.hooks
     const storageClient = new S3({ region: 'us-east-1' })
-    // Narrow send to the promise overload used by both putObject and Upload.
-    const client: { send(command: PutObjectCommand): Promise<PutObjectCommandOutput> } =
-      storageClient
+    // Narrow the SDK methods to their promise overloads.
+    const client: {
+      deleteObject(input: DeleteObjectCommandInput): Promise<DeleteObjectCommandOutput>
+      send(command: PutObjectCommand): Promise<PutObjectCommandOutput>
+    } = storageClient
+    const deleteObject = vi.spyOn(client, 'deleteObject').mockResolvedValue({ $metadata: {} })
     const send = vi.spyOn(client, 'send').mockResolvedValue({ $metadata: {}, ETag: 'etag' })
     const getClient = vi.spyOn(storage, 'getStorageClient').mockResolvedValue({
       identityID: 'test',
@@ -69,7 +77,15 @@ describe('@payloadcms/payload--cloud', () => {
         overrideAccess: true,
       })
 
-    return { create, getClient, send }
+    const createMedia = () =>
+      payload.create({
+        collection: 'media',
+        data: {},
+        filePath: path.join(dirname, 'image.png'),
+        overrideAccess: true,
+      })
+
+    return { create, createMedia, deleteObject, getClient, send }
   }
 
   it('should upload a buffered file only once and skip metadata-only updates', async () => {
@@ -100,6 +116,71 @@ describe('@payloadcms/payload--cloud', () => {
     expect(send).toHaveBeenCalledTimes(1)
     const { totalDocs } = await payload.count({ collection: 'documents', overrideAccess: true })
     expect(totalDocs).toBe(0)
+  })
+
+  it('should log the first upload failure even if an earlier file fails later', async () => {
+    const { createMedia, send } = setupCloudUpload({ slug: 'media' })
+    const logError = vi.spyOn(payload.logger, 'error')
+    onTestFinished(() => {
+      logError.mockRestore()
+    })
+    const firstFailure = new Error('First failure')
+    send
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        throw new Error('Later failure')
+      })
+      .mockRejectedValueOnce(firstFailure)
+      .mockResolvedValueOnce({ $metadata: {}, VersionId: 'uploaded-version' })
+
+    await expect(createMedia()).rejects.toBeInstanceOf(FileUploadError)
+    expect(logError).toHaveBeenCalledWith(firstFailure)
+  })
+
+  it('should clean up only the versions uploaded by a failed create', async () => {
+    const { createMedia, deleteObject, send } = setupCloudUpload({ slug: 'media' })
+    send
+      .mockRejectedValueOnce(new Error('Upload failed'))
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        return { $metadata: {}, VersionId: 'first-version' }
+      })
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        return { $metadata: {}, VersionId: 'second-version' }
+      })
+    deleteObject.mockRejectedValueOnce(new Error('Cleanup failed'))
+
+    await expect(createMedia()).rejects.toBeInstanceOf(FileUploadError)
+    expect(send).toHaveBeenCalledTimes(3)
+    expect(deleteObject).toHaveBeenCalledTimes(2)
+    for (const [command] of send.mock.calls) {
+      expect(command.input).not.toHaveProperty('IfMatch')
+      expect(command.input).not.toHaveProperty('IfNoneMatch')
+    }
+    expect(deleteObject).toHaveBeenCalledWith({
+      Bucket: 'test-bucket',
+      Key: send.mock.calls[1]?.[0].input.Key,
+      VersionId: 'first-version',
+    })
+    expect(deleteObject).toHaveBeenCalledWith({
+      Bucket: 'test-bucket',
+      Key: send.mock.calls[2]?.[0].input.Key,
+      VersionId: 'second-version',
+    })
+    expect((await payload.count({ collection: 'media', overrideAccess: true })).totalDocs).toBe(0)
+  })
+
+  it('should not clean up uploads without a unique version after a failed create', async () => {
+    const { createMedia, deleteObject, send } = setupCloudUpload({ slug: 'media' })
+    send
+      .mockRejectedValueOnce(new Error('Upload failed'))
+      .mockResolvedValueOnce({ $metadata: {}, ETag: 'unversioned-etag' })
+      .mockResolvedValueOnce({ $metadata: {}, ETag: 'suspended-etag', VersionId: 'null' })
+
+    await expect(createMedia()).rejects.toBeInstanceOf(FileUploadError)
+    expect(send).toHaveBeenCalledTimes(3)
+    expect(deleteObject).not.toHaveBeenCalled()
   })
 
   describe('tests', () => {
