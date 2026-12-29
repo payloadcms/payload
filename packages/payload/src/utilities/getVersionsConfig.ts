@@ -1,10 +1,25 @@
 import type { CollectionConfig } from '../collections/config/types.js'
+import type { Config } from '../config/types.js'
 import type { GlobalConfig } from '../globals/config/types.js'
 import type { Autosave, SanitizedDrafts } from '../versions/types.js'
 
 import { versionDefaults } from '../versions/defaults.js'
 
 type EntityConfig = Pick<CollectionConfig | GlobalConfig, 'versions'>
+
+/**
+ * Resolve `versions.drafts.localizeStatus`, auto-enabling per-locale `_status` when
+ * localization is configured and localized fields exist unless explicitly configured.
+ */
+export const resolveDraftLocalizeStatus = ({
+  drafts,
+  hasLocalizedFields,
+  localization,
+}: {
+  drafts: Pick<SanitizedDrafts, 'localizeStatus'>
+  hasLocalizedFields: boolean
+  localization: Config['localization']
+}): boolean => Boolean(localization) && (drafts.localizeStatus ?? hasLocalizedFields)
 
 /**
  * Check if an entity has versions enabled at all
