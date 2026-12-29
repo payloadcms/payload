@@ -238,11 +238,14 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
           // key column takes FOR UPDATE instead of FOR NO KEY UPDATE, which
           // blocks concurrent inserts of referencing rows until commit.
           const { id: _conflictTargetID, ...rowWithoutID } = rowToInsert.row
+          // Drizzle requires at least one value in the update set. Preserve the
+          // existing upsert behavior when the ID is the only main-table value.
+          const updateSet = Object.keys(rowWithoutID).length ? rowWithoutID : { id }
           ;[insertedRow] = await adapter.insert({
             db,
             onConflictDoUpdate: where
-              ? { set: rowWithoutID, target, where }
-              : { set: rowWithoutID, target },
+              ? { set: updateSet, target, where }
+              : { set: updateSet, target },
             tableName,
             values: rowToInsert.row,
           })
