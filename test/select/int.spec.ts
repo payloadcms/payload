@@ -45,7 +45,7 @@ test.suite('Select', { config: './config.ts', resetBetweenTests: false }, () => 
     const doc = await payload.create({
       collection: 'array-side-tables',
       data: {
-        blockItems: [{ content: [block] }],
+        blockItems: [{ content: [block], label: 'block row' }],
         items: [item],
         title: 'Array selection',
       },
@@ -76,6 +76,43 @@ test.suite('Select', { config: './config.ts', resetBetweenTests: false }, () => 
       select: { items: false, title: false },
     })
     expect(nestedExclude.blockItems?.[0]?.content?.[0]).toMatchObject(block)
+  })
+
+  test('should preserve block side-table data when excluding sibling fields', async ({
+    payload,
+  }) => {
+    const relation = await payload.create({
+      collection: 'rels',
+      data: { text: 'block side-table relation' },
+      overrideAccess: true,
+    })
+    const block = {
+      blockType: 'values' as const,
+      related: [relation.id],
+      tags: ['first', 'second'],
+      weights: [1, 2],
+    }
+    const doc = await payload.create({
+      collection: 'array-side-tables',
+      data: {
+        blockItems: [{ content: [block], label: 'block row' }],
+        items: [],
+        title: 'Partial block exclusion',
+      },
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    const result = await payload.findByID({
+      id: doc.id,
+      collection: 'array-side-tables',
+      depth: 0,
+      overrideAccess: true,
+      select: { blockItems: { label: false } },
+    })
+
+    expect(result.blockItems?.[0]?.label).toBeUndefined()
+    expect(result.blockItems?.[0]?.content?.[0]).toMatchObject(block)
   })
 
   test.describe('Local API - Base', () => {

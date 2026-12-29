@@ -43,6 +43,10 @@ export const ArraySideTables: CollectionConfig = {
       type: 'array',
       fields: [
         {
+          name: 'label',
+          type: 'text',
+        },
+        {
           name: 'content',
           type: 'blocks',
           blocks: [
