@@ -1,5 +1,8 @@
 import { PayloadRequest } from 'payload'
 
+import { stringify } from 'csv-stringify/sync'
+
+import { escapeCSVFormulaString } from './escapeCSVFormulaString.js'
 import { parseCSV } from './parseCSV.js'
 import { describe, it, expect, vi } from 'vitest'
 
@@ -47,6 +50,40 @@ describe('parseCSV', () => {
           bool2: false,
           notBool: 'True', // Case-sensitive
         },
+      ])
+    })
+
+    it('should remove the apostrophe that exports put before formula-like text', async () => {
+      const values = [
+        '=Quarterly total',
+        '+49 30 123456',
+        '-42',
+        '@payloadcms',
+        ' =Indented total',
+        '\tIndented value',
+        '\nLine feed value',
+        '＝Localized total',
+      ]
+      const csvData = stringify(
+        values.map((value) => ({ value })),
+        { cast: { string: escapeCSVFormulaString }, header: true },
+      )
+
+      expect(csvData).toContain("'+49 30 123456")
+      expect(await parseCSV({ data: csvData, req: mockReq })).toEqual(
+        values.map((value) => ({ value })),
+      )
+    })
+
+    it('should keep apostrophes that do not come from an export', async () => {
+      const csvData = Buffer.from(`value\n'90s music\n'quoted'\n'\n''=1`)
+      const result = await parseCSV({ data: csvData, req: mockReq })
+
+      expect(result).toEqual([
+        { value: "'90s music" },
+        { value: "'quoted'" },
+        { value: "'" },
+        { value: "''=1" },
       ])
     })
 
