@@ -3,7 +3,7 @@ import type { FormState, ValidationFieldError } from 'payload'
 import { dequal } from 'dequal/lite'
 import { getDataByPath } from 'payload/shared'
 
-const isFieldActive = (fields: FormState, path: string): boolean => {
+export const isFieldActive = (fields: FormState, path: string): boolean => {
   const segments = path.split('.')
   return segments.every(
     (_, index) => fields[segments.slice(0, index + 1).join('.')]?.passesCondition !== false,

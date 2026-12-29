@@ -540,8 +540,38 @@ test('should ignore a stale invalid descendant when its ancestor is hidden after
   expect(args.contextRef.current.fields['group.title'].valid).toBe(false)
   await expect.poll(() => hook.result.current.isValid).toBe(true)
   expect(hook.result.current.submissionErrorsRef.current).toBeUndefined()
+  args.contextRef.current.getData = () => ({})
+  const validation = await hook.result.current.validateForm()
+  expect(validation.isValid).toBe(true)
   await hook.unmount()
 })
+
+test.each([false, true])(
+  'should validate descendants only when their ancestor passes its condition (%s)',
+  async (passesCondition) => {
+    const { args } = setup()
+    const validate = vi.fn(() => 'Invalid')
+    const initialState: FormState = {
+      group: { passesCondition },
+      'group.title': { value: 'test', valid: false, validate },
+    }
+    args.contextRef.current.getData = () => ({})
+    args.contextRef.current.getSiblingData = () => ({})
+    const hook = await renderHook(() =>
+      useFormState({
+        contextRef: args.contextRef,
+        onApplied: vi.fn(),
+        onReset: vi.fn(),
+        props: { initialState, isDocumentForm: true, schemaPath: 'posts' },
+        resetSequenceRef: { current: 0 },
+      }),
+    )
+    const validation = await hook.result.current.validateForm()
+    expect(validation.isValid).toBe(!passesCondition)
+    expect(validate).toHaveBeenCalledTimes(passesCondition ? 1 : 0)
+    await hook.unmount()
+  },
+)
 
 test('should retain other errors in a block when its filter starts allowing the block type', async () => {
   const { args } = setup()

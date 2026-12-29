@@ -34,7 +34,11 @@ import { abortAndIgnore } from '../../utilities/abortAndIgnore.js'
 import { changesFormData } from './changesFormData.js'
 import { useDocumentForm } from './context.js'
 import { fieldReducer } from './fieldReducer.js'
-import { getRetainedServerErrors, hasActiveValidationErrors } from './getRetainedServerErrors.js'
+import {
+  getRetainedServerErrors,
+  hasActiveValidationErrors,
+  isFieldActive,
+} from './getRetainedServerErrors.js'
 import { mergeServerFormState } from './mergeServerFormState.js'
 import { requestPriority } from './requestPriority.js'
 import { clearRenderPathsForChangedRows } from './rowHelpers.js'
@@ -679,7 +683,7 @@ export const useFormState = ({
           const validatedField = { ...field }
           const pathSegments = path ? path.split('.') : []
 
-          if (field.passesCondition !== false) {
+          if (isFieldActive(contextRef.current.fields, path)) {
             let validationResult: boolean | string = validatedField.valid
 
             if ('validate' in field && typeof field.validate === 'function') {
