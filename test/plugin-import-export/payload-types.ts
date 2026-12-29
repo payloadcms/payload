@@ -188,6 +188,9 @@ export type LexicalNodes_E1DE78B4 =
       | 'custom-id-pages'
       | 'payload-kv'
       | 'payload-jobs'
+      | 'payload-branches'
+      | 'payload-branch-changes'
+      | 'payload-branch-merges'
       | 'payload-locked-documents'
       | 'payload-preferences'
       | 'payload-migrations'
@@ -244,6 +247,9 @@ export interface Config {
     'posts-with-column-map-import': PostsWithColumnMapImport;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
+    'payload-branches': PayloadBranch;
+    'payload-branch-changes': PayloadBranchChange;
+    'payload-branch-merges': PayloadBranchMerge;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -284,6 +290,9 @@ export interface Config {
     'posts-with-column-map-import': PostsWithColumnMapImportSelect<false> | PostsWithColumnMapImportSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
+    'payload-branches': PayloadBranchesSelect<false> | PayloadBranchesSelect<true>;
+    'payload-branch-changes': PayloadBranchChangesSelect<false> | PayloadBranchChangesSelect<true>;
+    'payload-branch-merges': PayloadBranchMergesSelect<false> | PayloadBranchMergesSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -313,6 +322,7 @@ export interface Config {
     tasks: {
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
+      scheduleMerge: TaskScheduleMerge;
       inline: {
         input: unknown;
         output: unknown;
@@ -483,6 +493,8 @@ export interface Page {
   point?: [number, number] | null;
   textHasMany?: string[] | null;
   upload?: (string | null) | Media;
+  _branch: string;
+  _branchDocID?: (string | null) | Page;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -539,6 +551,8 @@ export interface Post {
   id: string;
   title: string;
   content?: LexicalRichText<LexicalNodes_E1DE78B4> | null;
+  _branch: string;
+  _branchDocID?: (string | null) | Post;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -558,6 +572,8 @@ export interface Post {
 export interface Media {
   id: string;
   alt?: string | null;
+  _branch: string;
+  _branchDocID?: (string | null) | Media;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -600,6 +616,8 @@ export interface PostsExportsOnly {
   title: string;
   content?: LexicalRichText<LexicalNodes_E1DE78B4> | null;
   disabledForImportExport?: string | null;
+  _branch: string;
+  _branchDocID?: (string | null) | PostsExportsOnly;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -620,6 +638,8 @@ export interface PostsImportsOnly {
   id: string;
   title: string;
   content?: LexicalRichText<LexicalNodes_E1DE78B4> | null;
+  _branch: string;
+  _branchDocID?: (string | null) | PostsImportsOnly;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -640,6 +660,8 @@ export interface PostsNoJobsQueue {
   id: string;
   title: string;
   content?: LexicalRichText<LexicalNodes_E1DE78B4> | null;
+  _branch: string;
+  _branchDocID?: (string | null) | PostsNoJobsQueue;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -660,6 +682,8 @@ export interface PostsWithLimit {
   id: string;
   title: string;
   content?: string | null;
+  _branch: string;
+  _branchDocID?: (string | null) | PostsWithLimit;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -678,6 +702,8 @@ export interface PostsWithLimit {
 export interface PostsWithS3 {
   id: string;
   title: string;
+  _branch: string;
+  _branchDocID?: (string | null) | PostsWithS3;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -700,6 +726,8 @@ export interface PostsWithHook {
   secret?: string | null;
   count?: number | null;
   email?: string | null;
+  _branch: string;
+  _branchDocID?: (string | null) | PostsWithHook;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -719,6 +747,8 @@ export interface PostsWithHooksJob {
   id: string;
   title: string;
   count?: number | null;
+  _branch: string;
+  _branchDocID?: (string | null) | PostsWithHooksJob;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -761,6 +791,8 @@ export interface PostsWithFieldHook {
     slugFromTitle?: string | null;
     siblingEcho?: string | null;
   };
+  _branch: string;
+  _branchDocID?: (string | null) | PostsWithFieldHook;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -792,6 +824,8 @@ export interface PostsWithColumnMap {
   excerpt?: string | null;
   count?: number | null;
   sharedName?: string | null;
+  _branch: string;
+  _branchDocID?: (string | null) | PostsWithColumnMap;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -810,6 +844,8 @@ export interface PostsWithColumnMap {
 export interface CustomIdPage {
   id: string;
   title: string;
+  _branch: string;
+  _branchDocID?: (string | null) | CustomIdPage;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1916,7 +1952,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'createCollectionExport' | 'createCollectionImport';
+        taskSlug: 'inline' | 'createCollectionExport' | 'createCollectionImport' | 'scheduleMerge';
         taskID: string;
         input:
           | {
@@ -1947,13 +1983,13 @@ export interface PayloadJob {
           | boolean
           | null;
         parent?: {
-          taskSlug?: ('inline' | 'createCollectionExport' | 'createCollectionImport') | null;
+          taskSlug?: ('inline' | 'createCollectionExport' | 'createCollectionImport' | 'scheduleMerge') | null;
           taskID?: string | null;
         };
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'createCollectionExport' | 'createCollectionImport') | null;
+  taskSlug?: ('inline' | 'createCollectionExport' | 'createCollectionImport' | 'scheduleMerge') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processingUntil?: string | null;
@@ -1962,6 +1998,186 @@ export interface PayloadJob {
    * Used for concurrency control. Jobs with the same key are subject to exclusive/supersedes rules.
    */
   concurrencyKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branches".
+ */
+export interface PayloadBranch {
+  id: string;
+  name: string;
+  description?: string | null;
+  status?: ('open' | 'merging' | 'merged' | 'closed') | null;
+  mergedAt?: string | null;
+  mergeProgress?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branch-changes".
+ */
+export interface PayloadBranchChange {
+  id: string;
+  branch: string;
+  entityType?: ('collection' | 'global') | null;
+  collectionSlug?: string | null;
+  documentID?: string | null;
+  globalSlug?: string | null;
+  doc?:
+    | ({
+        relationTo: 'pages';
+        value: string | Page;
+      } | null)
+    | ({
+        relationTo: 'posts';
+        value: string | Post;
+      } | null)
+    | ({
+        relationTo: 'posts-exports-only';
+        value: string | PostsExportsOnly;
+      } | null)
+    | ({
+        relationTo: 'posts-imports-only';
+        value: string | PostsImportsOnly;
+      } | null)
+    | ({
+        relationTo: 'posts-no-jobs-queue';
+        value: string | PostsNoJobsQueue;
+      } | null)
+    | ({
+        relationTo: 'posts-with-limits';
+        value: string | PostsWithLimit;
+      } | null)
+    | ({
+        relationTo: 'posts-with-s3';
+        value: string | PostsWithS3;
+      } | null)
+    | ({
+        relationTo: 'posts-with-hooks';
+        value: string | PostsWithHook;
+      } | null)
+    | ({
+        relationTo: 'posts-with-hooks-jobs';
+        value: string | PostsWithHooksJob;
+      } | null)
+    | ({
+        relationTo: 'posts-with-field-hooks';
+        value: string | PostsWithFieldHook;
+      } | null)
+    | ({
+        relationTo: 'posts-with-column-map';
+        value: string | PostsWithColumnMap;
+      } | null)
+    | ({
+        relationTo: 'media';
+        value: string | Media;
+      } | null)
+    | ({
+        relationTo: 'custom-id-pages';
+        value: string | CustomIdPage;
+      } | null);
+  operation: 'create' | 'update' | 'delete';
+  baseUpdatedAt?: string | null;
+  baseVersionID?: string | null;
+  baseVersionUpdatedAt?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branch-merges".
+ */
+export interface PayloadBranchMerge {
+  id: string;
+  branch: string;
+  mergedAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  targetBranch?: string | null;
+  status?: ('inProgress' | 'awaitingCommit' | 'succeeded' | 'failed' | 'cleanupFailed') | null;
+  error?: string | null;
+  mergedByCollection?: string | null;
+  mergedByID?: string | null;
+  mergedByLabel?: string | null;
+  changes?:
+    | {
+        changeID?: string | null;
+        collectionSlug?: string | null;
+        docID?: string | null;
+        docTitle?: string | null;
+        globalSlug?: string | null;
+        operation?: ('create' | 'update' | 'delete') | null;
+        applicationOutcome?:
+          ('unattempted' | 'attempted' | 'applied' | 'committed' | 'failed' | 'rolledBack' | 'unknown') | null;
+        recoveryOutcome?:
+          ('notNeeded' | 'pending' | 'restored' | 'deleted' | 'unavailable' | 'failed' | 'unknown') | null;
+        cleanupOutcome?: ('pending' | 'completed' | 'failed' | 'notNeeded' | 'superseded' | 'unknown') | null;
+        targetID?: string | null;
+        sourceID?: string | null;
+        sourceRevision?: string | null;
+        sourceUpdatedAt?: string | null;
+        sourceVersionIDs?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        beforeVersionID?: string | null;
+        afterVersionID?: string | null;
+        error?: string | null;
+        recoveryError?: string | null;
+        cleanupError?: string | null;
+        before?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        after?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2218,6 +2434,8 @@ export interface PagesSelect<T extends boolean = true> {
   point?: T;
   textHasMany?: T;
   upload?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2231,6 +2449,8 @@ export interface PagesSelect<T extends boolean = true> {
 export interface PostsSelect<T extends boolean = true> {
   title?: T;
   content?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2245,6 +2465,8 @@ export interface PostsExportsOnlySelect<T extends boolean = true> {
   title?: T;
   content?: T;
   disabledForImportExport?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2258,6 +2480,8 @@ export interface PostsExportsOnlySelect<T extends boolean = true> {
 export interface PostsImportsOnlySelect<T extends boolean = true> {
   title?: T;
   content?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2271,6 +2495,8 @@ export interface PostsImportsOnlySelect<T extends boolean = true> {
 export interface PostsNoJobsQueueSelect<T extends boolean = true> {
   title?: T;
   content?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2284,6 +2510,8 @@ export interface PostsNoJobsQueueSelect<T extends boolean = true> {
 export interface PostsWithLimitsSelect<T extends boolean = true> {
   title?: T;
   content?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2295,6 +2523,8 @@ export interface PostsWithLimitsSelect<T extends boolean = true> {
  */
 export interface PostsWithS3Select<T extends boolean = true> {
   title?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2310,6 +2540,8 @@ export interface PostsWithHooksSelect<T extends boolean = true> {
   secret?: T;
   count?: T;
   email?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2322,6 +2554,8 @@ export interface PostsWithHooksSelect<T extends boolean = true> {
 export interface PostsWithHooksJobsSelect<T extends boolean = true> {
   title?: T;
   count?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2373,6 +2607,8 @@ export interface PostsWithFieldHooksSelect<T extends boolean = true> {
         slugFromTitle?: T;
         siblingEcho?: T;
       };
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2387,6 +2623,8 @@ export interface PostsWithColumnMapSelect<T extends boolean = true> {
   excerpt?: T;
   count?: T;
   sharedName?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2398,6 +2636,8 @@ export interface PostsWithColumnMapSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2434,6 +2674,8 @@ export interface MediaSelect<T extends boolean = true> {
 export interface CustomIdPagesSelect<T extends boolean = true> {
   id?: T;
   title?: T;
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -3301,6 +3543,87 @@ export interface PayloadJobsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branches_select".
+ */
+export interface PayloadBranchesSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
+  status?: T;
+  mergedAt?: T;
+  mergeProgress?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branch-changes_select".
+ */
+export interface PayloadBranchChangesSelect<T extends boolean = true> {
+  branch?: T;
+  entityType?: T;
+  collectionSlug?: T;
+  documentID?: T;
+  globalSlug?: T;
+  doc?: T;
+  operation?: T;
+  baseUpdatedAt?: T;
+  baseVersionID?: T;
+  baseVersionUpdatedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branch-merges_select".
+ */
+export interface PayloadBranchMergesSelect<T extends boolean = true> {
+  branch?: T;
+  mergedAt?: T;
+  startedAt?: T;
+  completedAt?: T;
+  targetBranch?: T;
+  status?: T;
+  error?: T;
+  mergedByCollection?: T;
+  mergedByID?: T;
+  mergedByLabel?: T;
+  changes?:
+    | T
+    | {
+        changeID?: T;
+        collectionSlug?: T;
+        docID?: T;
+        docTitle?: T;
+        globalSlug?: T;
+        operation?: T;
+        applicationOutcome?: T;
+        recoveryOutcome?: T;
+        cleanupOutcome?: T;
+        targetID?: T;
+        sourceID?: T;
+        sourceRevision?: T;
+        sourceUpdatedAt?: T;
+        sourceVersionIDs?: T;
+        beforeVersionID?: T;
+        afterVersionID?: T;
+        error?: T;
+        recoveryError?: T;
+        cleanupError?: T;
+        before?: T;
+        after?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents_select".
  */
 export interface PayloadLockedDocumentsSelect<T extends boolean = true> {
@@ -3532,6 +3855,7 @@ export interface UploadDropzoneWidget {
  */
 export interface TaskCreateCollectionExport {
   input: {
+    branchID?: string | null;
     id: string;
     name: string;
     batchSize?: number | null;
@@ -3596,6 +3920,7 @@ export interface TaskCreateCollectionExport {
  */
 export interface TaskCreateCollectionImport {
   input: {
+    branchID?: string | null;
     importId: string;
     importCollection: string;
     userID?: string | null;
@@ -3604,6 +3929,22 @@ export interface TaskCreateCollectionImport {
     debug?: boolean | null;
     defaultVersionStatus?: ('draft' | 'published') | null;
     maxLimit?: number | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskScheduleMerge".
+ */
+export interface TaskScheduleMerge {
+  input: {
+    branch: string;
+    changes?: string[] | null;
+    closeBranch?: boolean | null;
+    user?: {
+      relationTo: 'users';
+      value: string | User;
+    } | null;
   };
   output?: unknown;
 }

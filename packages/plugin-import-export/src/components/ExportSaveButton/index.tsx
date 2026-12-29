@@ -5,6 +5,7 @@ import {
   SaveButton,
   toast,
   Translation,
+  useBranchParam,
   useConfig,
   useField,
   useForm,
@@ -12,6 +13,7 @@ import {
   useTranslation,
 } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
+import * as qs from 'qs-esm'
 import React from 'react'
 
 import type {
@@ -20,6 +22,7 @@ import type {
 } from '../../translations/index.js'
 
 export const ExportSaveButton: React.FC = () => {
+  const branch = useBranchParam()
   const { t } = useTranslation<PluginImportExportTranslations, PluginImportExportTranslationKeys>()
   const {
     config: {
@@ -63,7 +66,7 @@ export const ExportSaveButton: React.FC = () => {
       const response = await fetch(
         formatAdminURL({
           apiRoute: api,
-          path: '/exports/download',
+          path: `/exports/download${qs.stringify({ branch }, { addQueryPrefix: true })}`,
         }),
         {
           body: JSON.stringify({

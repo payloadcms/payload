@@ -2,6 +2,7 @@ import type { Config, Field, TaskConfig } from 'payload'
 
 import type { Export } from './createExport.js'
 
+import { getJobRequest } from '../utilities/jobBranch.js'
 import { createExport } from './createExport.js'
 
 /**
@@ -29,6 +30,7 @@ const getJobInputSchema = (config: Config): Field[] => {
   })
 
   return [
+    ...(config.branching ? [{ name: 'branchID', type: 'text' as const }] : []),
     {
       name: 'id',
       type: 'text',
@@ -121,13 +123,14 @@ export const getCreateCollectionExportTask = (
 
   return {
     slug: 'createCollectionExport',
-    handler: async ({ input, req }) => {
+    handler: async ({ input, req: workerReq }) => {
       if (!input) {
-        req.payload.logger.error('No input provided to createCollectionExport task')
+        workerReq.payload.logger.error('No input provided to createCollectionExport task')
 
         return { output: {} }
       }
 
+      const req = await getJobRequest({ input, req: workerReq })
       // The job input omits custom fields, so read the export document once for the hooks.
       const exportDoc = await req.payload.findByID({
         id: input.id,

@@ -8,6 +8,7 @@ import {
   PerPage,
   Table,
   Translation,
+  useBranchParam,
   useConfig,
   useDebouncedEffect,
   useDocumentInfo,
@@ -15,6 +16,8 @@ import {
   useFormFields,
   useTranslation,
 } from '@payloadcms/ui'
+import { formatAdminURL } from 'payload/shared'
+import * as qs from 'qs-esm'
 import React, { useEffect, useRef, useState, useTransition } from 'react'
 
 import type {
@@ -40,6 +43,7 @@ export const ExportPreview: React.FC = () => {
     config,
     config: { routes },
   } = useConfig()
+  const branch = useBranchParam()
   const { collectionSlug } = useDocumentInfo()
   const { draft, fields, format, limit, locale, sort, where } = useFormFields(([fields]) => {
     return {
@@ -105,25 +109,31 @@ export const ExportPreview: React.FC = () => {
 
       const fetchData = async () => {
         try {
-          const res = await fetch(`${routes.api}/${collectionSlug}/export-preview`, {
-            body: JSON.stringify({
-              collectionSlug: targetCollectionSlug,
-              draft,
-              fields,
-              format,
-              formData: getSubmittedFormValues({ formData: getData() }),
-              limit,
-              locale,
-              previewLimit,
-              previewPage,
-              sort,
-              where,
+          const res = await fetch(
+            formatAdminURL({
+              apiRoute: routes.api,
+              path: `/${collectionSlug}/export-preview${qs.stringify({ branch }, { addQueryPrefix: true })}`,
             }),
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            method: 'POST',
-            signal: abortController.signal,
-          })
+            {
+              body: JSON.stringify({
+                collectionSlug: targetCollectionSlug,
+                draft,
+                fields,
+                format,
+                formData: getSubmittedFormValues({ formData: getData() }),
+                limit,
+                locale,
+                previewLimit,
+                previewPage,
+                sort,
+                where,
+              }),
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              method: 'POST',
+              signal: abortController.signal,
+            },
+          )
 
           if (!res.ok) {
             return
@@ -201,6 +211,7 @@ export const ExportPreview: React.FC = () => {
       }
     },
     [
+      branch,
       collectionSlug,
       draft,
       fields,

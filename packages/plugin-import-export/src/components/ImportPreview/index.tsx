@@ -7,6 +7,7 @@ import {
   PerPage,
   Table,
   Translation,
+  useBranchParam,
   useConfig,
   useDebouncedEffect,
   useDocumentInfo,
@@ -16,7 +17,8 @@ import {
   useTranslation,
 } from '@payloadcms/ui'
 import { formatDocTitle } from '@payloadcms/ui/shared'
-import { fieldAffectsData, getObjectDotNotation } from 'payload/shared'
+import { fieldAffectsData, formatAdminURL, getObjectDotNotation } from 'payload/shared'
+import * as qs from 'qs-esm'
 import React, { useState, useTransition } from 'react'
 
 import type {
@@ -60,6 +62,7 @@ export const ImportPreview: React.FC = () => {
     config,
     config: { routes },
   } = useConfig()
+  const branch = useBranchParam()
   const { collectionSlug } = useDocumentInfo()
   const { i18n, t } = useTranslation<
     PluginImportExportTranslations,
@@ -166,23 +169,29 @@ export const ImportPreview: React.FC = () => {
           }
 
           // Fetch transformed data from the server
-          const res = await fetch(`${routes.api}/${collectionSlug}/preview-data`, {
-            body: JSON.stringify({
-              collectionSlug: targetCollectionSlug,
-              fileData,
-              format,
-              formData: getSubmittedFormValues({
-                formData: getData(),
-                omit: nonSerializableFormKeys,
-              }),
-              previewLimit,
-              previewPage,
+          const res = await fetch(
+            formatAdminURL({
+              apiRoute: routes.api,
+              path: `/${collectionSlug}/preview-data${qs.stringify({ branch }, { addQueryPrefix: true })}`,
             }),
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            method: 'POST',
-            signal: abortController.signal,
-          })
+            {
+              body: JSON.stringify({
+                collectionSlug: targetCollectionSlug,
+                fileData,
+                format,
+                formData: getSubmittedFormValues({
+                  formData: getData(),
+                  omit: nonSerializableFormKeys,
+                }),
+                previewLimit,
+                previewPage,
+              }),
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              method: 'POST',
+              signal: abortController.signal,
+            },
+          )
 
           if (!res.ok) {
             throw new Error('Failed to process file')
@@ -507,6 +516,7 @@ export const ImportPreview: React.FC = () => {
       }
     },
     [
+      branch,
       collectionSlug,
       targetCollectionSlug,
       url,

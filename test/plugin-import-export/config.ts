@@ -97,6 +97,7 @@ export default buildConfigWithDefaults({
         supportedTimezones: [...defaultTimezones, { label: 'UTC', value: 'UTC' }],
       },
     },
+    branching: true,
     collections: [
       Users,
       Pages,

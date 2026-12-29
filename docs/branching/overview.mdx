@@ -539,6 +539,9 @@ The Admin supplies the branch ID when scheduling a merge. If you queue `schedule
 | [Form Builder](../plugins/form-builder)   | Form definitions, including fields and email templates                                                                                            | Submissions are shared. A submission uses the selected branch's form, including its email recipients and templates. It can send real email or process a payment. Merging a form does not replay submissions.                                                                                                                                          |
 | [eCommerce](../ecommerce/plugin)          | Products, variants and prices                                                                                                                     | Carts, orders, addresses and transactions are shared. Branch checkout uses the selected branch's product and variant prices without changing the shared cart subtotal. Payment can be real. Stock checks and deductions use live inventory on `main`. A price merge keeps live stock and new products and variants start with zero stock when merged. |
 | [Stripe](../plugins/stripe)               | Changes to synced content                                                                                                                         | Direct writes on `main` use the normal sync hooks. Merges defer Stripe requests until commit. Staging, preview, discard and rollback skip sync. Explicit REST proxy and webhook calls still use the plugin's normal authorization.                                                                                                                    |
+| [Import/Export](../plugins/import-export) | Import rows into a branchable collection, preview the changes, then merge or discard them. Export previews and downloads use the selected branch. | Import and export records and files are shared. Restrict access to these files if they contain unpublished data. Imports into excluded collections write to shared records under the application's access rules.                                                                                                                                      |
+
+Queued imports and exports store the branch ID and recheck access as the requesting user when they run. Deleting a branch and creating another with the same name does not redirect pending jobs.
 
 A request without a branch targets `main`, even if an editor has a branch open in the Admin. Forward the branch when calling a plugin from a custom interface. Excluding a collection alone still allows writes to the shared records.
 
@@ -559,7 +562,6 @@ The current implementation does not include:
 - atomic visibility across a transaction-free merge
 - guaranteed recovery for unversioned content
 - automatic repair of unknown, recovery-failed, or cleanup-failed outcomes
-- import/export migration to branch-aware batch processing
 - collections with custom IDs
 - releases spanning multiple tenants
 - branch-specific search results
