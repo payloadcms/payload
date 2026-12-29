@@ -5,6 +5,8 @@ import { Upload } from '@aws-sdk/lib-storage'
 import fs from 'fs'
 import { FileUploadError } from 'payload'
 
+import type { File } from '../types.js'
+
 import { createKey } from '../utilities/createKey.js'
 import { getIncomingFiles } from '../utilities/getIncomingFiles.js'
 import { getStorageClient } from '../utilities/getStorageClient.js'
@@ -32,9 +34,8 @@ export const getBeforeChangeHook =
       const { identityID, storageClient } = await getStorageClient()
       const bucket = process.env.PAYLOAD_CLOUD_BUCKET
 
-      const promises = files.map(async (file) => {
+      const uploadFile = async ({ file, key }: { file: File; key: string }) => {
         const fileKey = file.filename
-        const key = createKey({ collection: collection.slug, filename: fileKey, identityID })
 
         req.payload.logger.debug({
           fileKey,
@@ -71,14 +72,20 @@ export const getBeforeChangeHook =
 
         const { $metadata, VersionId } = await parallelUploadS3.done()
         return { attempts: $metadata?.attempts, key, VersionId }
+      }
+
+      const promises = files.map(async (file) => {
+        const key = createKey({ collection: collection.slug, filename: file.filename, identityID })
+        try {
+          return await uploadFile({ file, key })
+        } catch (err) {
+          req.payload.logger.error({ err, key, msg: 'Upload failed' })
+          throw err
+        }
       })
 
-      try {
-        await Promise.all(promises)
-        return data
-      } catch (uploadError) {
-        const results = await Promise.allSettled(promises)
-
+      const results = await Promise.allSettled(promises)
+      if (results.some((result) => result.status === 'rejected')) {
         // For creates and replacements, roll back only versions S3 acknowledged.
         // A key, ETag or copied metadata can't identify a write whose response was lost.
         await Promise.all(
@@ -114,13 +121,15 @@ export const getBeforeChangeHook =
             }
           }),
         )
-        throw uploadError
+      } else {
+        return data
       }
     } catch (err: unknown) {
       req.payload.logger.error(
         `There was an error while uploading files corresponding to the collection ${collection.slug} with filename ${data.filename}:`,
       )
       req.payload.logger.error(err)
-      throw new FileUploadError(req.t)
     }
+
+    throw new FileUploadError(req.t)
   }
