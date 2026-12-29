@@ -115,7 +115,9 @@ Branch access and content access are separate layers:
 | Schedule or cancel a merge in Admin Panel | Admin Panel access, `readBranch`, `updateBranch`, and `mergeBranch`                                          |
 | Run a scheduled merge                     | `readBranch`, `mergeBranch`, and content access are checked again as the user stored with the job            |
 
-Existing collection, global, and field access functions can read `req.branch` when they need branch-specific rules. Branch access can only restrict content access; it does not grant access to a document or global that its own access functions deny.
+Existing collection, global, and field access functions can read `req.branch` when they need branch-specific rules. A merger needs permission for every selected create, update or delete on `main`, including global updates and any change to draft publication status (`_status`). One denial blocks the selection.
+
+Payload checks ordinary field write access when someone edits the branch. Preview and merge trust those stored field values. For example, a publisher who cannot edit prices can release a price saved by an authorized editor if the publisher can update and publish that product on `main`. Granting field write access on a branch therefore allows those values to reach `main` through a merge. Treat imports and Local API writes that bypass access as trusted authors.
 
 ## Work with branches
 
@@ -228,7 +230,7 @@ The merge body supports `changes`, `closeBranch`, `dryRun`, and `stream`. A stre
 - `validationErrors`: best-effort content validation failures
 - `warnings`: changes on `main` that the branch will overwrite
 
-A branch merge uses source-wins behavior. Payload writes the latest branch state to `main`; it does not reconcile fields. Normal target access control, field access, validation, hooks, versions, and database constraints run again during the real write.
+A branch merge writes the latest branch state to `main` as a whole. Even an unchanged field can overwrite a newer value on `main`. Target document permissions, publication access, validation, hooks, versions and database constraints still apply. Use the `merge` argument in write hooks to protect live values such as stock or external IDs. Handle creates separately because a new document has no previous value on `main`.
 
 For collections and globals with drafts enabled, merging preserves whether the latest branch state is draft or published. Content with `_status: 'draft'` is saved as a draft on `main`; merging does not automatically publish it. For an existing published document, merging a draft leaves the published content unchanged and updates its draft.
 
@@ -338,7 +340,7 @@ export const config: Config = {
 }
 ```
 
-The callback runs against candidates prepared for `main` and replaces only the default precheck. It cannot bypass branch access, document access, field access, normal write validation, hooks, or database constraints.
+The callback runs against candidates prepared for `main` and replaces only the default precheck. It cannot bypass branch access, document access, publication access, normal write validation, hooks, or database constraints.
 
 ## Schedule a merge
 

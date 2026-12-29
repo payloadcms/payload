@@ -65,10 +65,17 @@ export type TransformGlobalWithSelect<
     >
   : T['globals'][TSlug]
 
-type SystemFields = 'collection' | 'createdAt' | 'deletedAt' | 'id' | 'updatedAt' | 'variants'
+type SystemFields<TData> =
+  | ('_branchDocID' extends keyof TData ? '_branch' : never)
+  | 'collection'
+  | 'createdAt'
+  | 'deletedAt'
+  | 'id'
+  | 'updatedAt'
+  | 'variants'
 
-export type RequiredDataFromCollection<TData> = Omit<TData, SystemFields> &
-  Partial<Pick<Record<SystemFields, unknown> & TData, SystemFields>>
+export type RequiredDataFromCollection<TData> = Omit<TData, SystemFields<TData>> &
+  Partial<Pick<Record<SystemFields<TData>, unknown> & TData, SystemFields<TData>>>
 
 export type RequiredDataFromCollectionSlug<
   T extends PayloadTypesShape,
