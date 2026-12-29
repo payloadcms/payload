@@ -5,6 +5,7 @@ const payloadUtilities = vi.hoisted(() => ({
   commitTransaction: vi.fn(),
   initTransaction: vi.fn(),
   killTransaction: vi.fn(),
+  MAIN_BRANCH: 'main',
 }))
 
 vi.mock('payload', () => payloadUtilities)
@@ -371,6 +372,9 @@ describe('confirmOrderHandler', () => {
       },
     })
     expect(harness.create).toHaveBeenCalledTimes(1)
+    expect(harness.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ branch: 'main', collection: 'products', id: 'product-123' }),
+    )
     expect(harness.state.inventoryUpdates).toEqual([
       { collection: 'products', id: 'product-123', quantity: -2 },
     ])
