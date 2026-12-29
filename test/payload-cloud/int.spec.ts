@@ -77,12 +77,13 @@ describe('@payloadcms/payload--cloud', () => {
         overrideAccess: true,
       })
 
-    const createMedia = () =>
+    const createMedia = (overwriteExistingFiles = false) =>
       payload.create({
         collection: 'media',
         data: {},
         filePath: path.join(dirname, 'image.png'),
         overrideAccess: true,
+        overwriteExistingFiles,
       })
 
     return { create, createMedia, deleteObject, getClient, send }
@@ -119,7 +120,8 @@ describe('@payloadcms/payload--cloud', () => {
   })
 
   it('should log the first upload failure even if an earlier file fails later', async () => {
-    const { createMedia, send } = setupCloudUpload({ slug: 'media' })
+    const { createMedia, deleteObject, send } = setupCloudUpload({ slug: 'media' })
+    deleteObject.mockRejectedValueOnce(new Error('Cleanup failed'))
     const logError = vi.spyOn(payload.logger, 'error')
     onTestFinished(() => {
       logError.mockRestore()
@@ -134,7 +136,62 @@ describe('@payloadcms/payload--cloud', () => {
       .mockResolvedValueOnce({ $metadata: {}, VersionId: 'uploaded-version' })
 
     await expect(createMedia()).rejects.toBeInstanceOf(FileUploadError)
+    expect(deleteObject).toHaveBeenCalledTimes(1)
     expect(logError).toHaveBeenCalledWith(firstFailure)
+  })
+
+  it('should roll back only new versions when a same-name replacement fails', async () => {
+    const { createMedia, deleteObject, send } = setupCloudUpload({ slug: 'media' })
+    const upload = payload.collections.media.config.upload
+    const previous = upload.disableLocalStorage
+    upload.disableLocalStorage = true
+    onTestFinished(() => {
+      upload.disableLocalStorage = previous
+    })
+
+    send.mockResolvedValue({ $metadata: {}, VersionId: 'original' })
+    const doc = await createMedia(true)
+    try {
+      expect(deleteObject).not.toHaveBeenCalled()
+      const key = send.mock.calls[0]?.[0].input.Key
+      send.mockClear()
+      send
+        .mockResolvedValueOnce({ $metadata: { attempts: 2 }, VersionId: 'replacement' })
+        .mockRejectedValueOnce(new Error('Variant failed'))
+        .mockResolvedValueOnce({ $metadata: {}, VersionId: 'other-version' })
+
+      await expect(
+        payload.update({
+          collection: 'media',
+          id: doc.id,
+          data: { alt: 'replacement' },
+          filePath: path.join(dirname, 'image.png'),
+          overrideAccess: true,
+          overwriteExistingFiles: true,
+        }),
+      ).rejects.toBeInstanceOf(FileUploadError)
+      expect(send).toHaveBeenCalledTimes(3)
+      expect(send.mock.calls[0]?.[0].input.Key).toBe(key)
+      expect(deleteObject).toHaveBeenCalledTimes(2)
+      expect(deleteObject).toHaveBeenCalledWith({
+        Bucket: 'test-bucket',
+        Key: key,
+        VersionId: 'replacement',
+      })
+      expect(deleteObject).toHaveBeenCalledWith({
+        Bucket: 'test-bucket',
+        Key: send.mock.calls[2]?.[0].input.Key,
+        VersionId: 'other-version',
+      })
+      const saved = await payload.findByID({
+        collection: 'media',
+        id: doc.id,
+        overrideAccess: true,
+      })
+      expect(saved.alt).toBe(doc.alt)
+    } finally {
+      await payload.delete({ collection: 'media', id: doc.id, overrideAccess: true })
+    }
   })
 
   it('should clean up only the versions uploaded by a failed create', async () => {
