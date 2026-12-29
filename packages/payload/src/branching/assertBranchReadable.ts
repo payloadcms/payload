@@ -88,6 +88,7 @@ export const assertBranchReadable = async ({
   const { docs } = await req.payload.find({
     collection: branchesCollectionSlug,
     depth: 0,
+    fallbackLocale: req.fallbackLocale,
     limit: 1,
     overrideAccess: false,
     pagination: false,
