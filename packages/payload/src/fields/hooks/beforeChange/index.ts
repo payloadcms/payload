@@ -1,7 +1,7 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { ValidationFieldError } from '../../../errors/index.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { FieldAffectingData } from '../../config/types.js'
 
@@ -37,6 +37,7 @@ export type Args<T extends JsonObject> = {
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation?: boolean
+  merge?: MergeInfo
   onDataProcessed?: (data: T) => void
   operation: FieldOperation
   overrideAccess?: boolean
@@ -69,6 +70,7 @@ export const beforeChange = async <T extends JsonObject>({
   getFieldValidator,
   global,
   isValidationOperation,
+  merge,
   onDataProcessed,
   operation,
   overrideAccess,
@@ -102,6 +104,7 @@ export const beforeChange = async <T extends JsonObject>({
     getFieldValidator,
     global,
     isValidationOperation,
+    merge,
     mergeLocaleActions,
     operation,
     overrideAccess: overrideAccess!,

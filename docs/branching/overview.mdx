@@ -247,6 +247,63 @@ For example, if a document on `main` has the published title “Original”:
 
 Discard removes only branch-owned work. It does not change `main`. Payload blocks removal of a branch-created document if a surviving document, global, or version still references it.
 
+## Identify merge writes in hooks
+
+An order created on a branch can reach `afterChange` twice with `operation: 'create'`. The first call stages the order. The second applies it to `main`. Payload keeps the normal hook lifecycle for collection creates, updates, deletes, and global updates, including their field hooks.
+
+When Payload applies a selected change to `main`, collection, global, and field write hooks receive an optional `merge` argument of type `MergeInfo`. Check `if (merge)` to identify these writes.
+
+| Property          | Value                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `merge.branch`    | The source branch name. The target is still `req.branch === 'main'`.                                                      |
+| `merge.changedBy` | The source author's unpopulated relationship, for example `{ relationTo: 'users', value: 42 }`, or `null` if unavailable. |
+
+Payload uses the managed `updatedBy` of the source state being applied, including a draft. If several people edited the document, this identifies the last recorded editor of that state. For a permanent delete, Payload uses the author of the deletion record. Missing or disabled author tracking can leave `merge.changedBy` null. Access checks and target authorship use `req.user`, the person merging or the user who scheduled the merge.
+
+The `merge` argument is `undefined` during staging, dry runs, validation-only passes, and direct writes to main. A nested Local API call that reuses the hook's `req` shares application context without inheriting `merge`. Payload leaves application keys in `context` and `req.context` untouched.
+
+Choose which writes an `afterChange` hook should handle.
+
+| Policy                                     | When to run the hook logic                                          |
+| ------------------------------------------ | ------------------------------------------------------------------- |
+| Main including merges                      | `req.branch === 'main'`                                             |
+| Direct writes to main only                 | `req.branch === 'main' && !merge`                                   |
+| Every write, including staging and merging | Always run it. Use this for work that can safely run on every save. |
+
+Suppose direct orders already get a confirmation at checkout. For orders created on a branch, defer the confirmation until the merge commits.
+
+```ts
+import type { CollectionAfterChangeHook } from 'payload'
+
+import { scheduleAfterTransactionCommit } from 'payload'
+import { sendConfirmation } from './orders'
+
+export const confirmMergedOrder: CollectionAfterChangeHook = async ({
+  doc,
+  merge,
+  operation,
+  req,
+}) => {
+  if (operation !== 'create' || !merge) return
+
+  const orderID = doc.id
+  await scheduleAfterTransactionCommit({
+    req,
+    callback: () =>
+      sendConfirmation({
+        orderID,
+        idempotencyKey: `order-confirmed-${orderID}`,
+      }),
+  })
+}
+```
+
+A preview or discard does not run this write hook. A transaction rollback drops the callback. During a merge without transactions, Payload defers the callback until the target writes succeed. For ordinary writes outside a merge, only call `scheduleAfterTransactionCommit` with an active transaction or deferred cleanup scope.
+
+For one rebuild after a successful merge, use `branching.hooks.afterMerge` with its `results` instead of rebuilding in each document hook.
+
+The merge marker cannot guarantee exactly-once delivery. A retry can repeat work, and a process can stop after commit but before sending a message. For reliable delivery, save an outbox entry in the same transaction using `req`, give each logical event a unique key, and have a worker retry with that key. Without transactions, a failed merge can leave individual writes visible. Reconcile against committed content before sending.
+
 ## Customize merge validation
 
 By default, Payload performs a best-effort structural check on the prepared merge candidates. It checks known field structures but does not simulate every hook, relationship state, custom JSON schema, or database constraint.

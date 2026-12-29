@@ -71,6 +71,7 @@ The following arguments are provided to the `beforeOperation` hook:
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`global`**    | The [Global](../configuration/globals) in which this Hook is running against. Available operation include: `countVersions`, `read`, `restoreVersion`, and `update`. |
 | **`context`**   | Custom context passed between Hooks. [More details](./context).                                                                                                     |
+| **`merge`**     | Source branch and last recorded editor for a [merge write](../branching/overview#identify-merge-writes-in-hooks). Otherwise `undefined`.                            |
 | **`operation`** | The name of the operation that this hook is running within.                                                                                                         |
 | **`req`**       | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations.               |
 
@@ -109,6 +110,7 @@ The following arguments are provided to the `beforeValidate` hook:
 | **`context`**     | Custom context passed between Hooks. [More details](./context).                                                                                       |
 | **`data`**        | The incoming data passed through the operation.                                                                                                       |
 | **`draft`**       | Whether the operation saves a draft version; `undefined` during on-demand validation.                                                                 |
+| **`merge`**       | Source branch and last recorded editor for a [merge write](../branching/overview#identify-merge-writes-in-hooks). Otherwise `undefined`.              |
 | **`operation`**   | The name of the operation that this hook is running within.                                                                                           |
 | **`originalDoc`** | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields.    |
 | **`req`**         | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
@@ -147,6 +149,7 @@ The following arguments are provided to the `beforeChange` hook:
 | **`context`**      | Custom context passed between hooks. [More details](./context).                                                                                       |
 | **`data`**         | The incoming data passed through the operation.                                                                                                       |
 | **`draft`**        | Whether the operation saves a draft version; `undefined` during on-demand validation.                                                                 |
+| **`merge`**        | Source branch and last recorded editor for a [merge write](../branching/overview#identify-merge-writes-in-hooks). Otherwise `undefined`.              |
 | **`operation`**    | The name of the operation that this hook is running within.                                                                                           |
 | **`originalDoc`**  | The full document before changes are applied. Present on updates; undefined on creates. Use this to read the document id and any unchanged fields.    |
 | **`overrideLock`** | Whether document locks are bypassed for an update; undefined during on-demand validation.                                                             |
@@ -185,6 +188,7 @@ The following arguments are provided to the `afterChange` hook:
 | **`data`**        | The incoming data passed through the operation.                                                                                                       |
 | **`doc`**         | The resulting Document after changes are applied.                                                                                                     |
 | **`draft`**       | Whether the operation saved a draft version.                                                                                                          |
+| **`merge`**       | Source branch and last recorded editor for a [merge write](../branching/overview#identify-merge-writes-in-hooks). Otherwise `undefined`.              |
 | **`previousDoc`** | The Document before changes were applied.                                                                                                             |
 | **`req`**         | The [Web Request](https://developer.mozilla.org/en-US/docs/Web/API/Request) object. This is mocked for [Local API](../local-api/overview) operations. |
 

@@ -1,7 +1,7 @@
 import type { RichTextAdapter } from '../../../admin/RichText.js'
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { Block, Field, TabAsField } from '../../config/types.js'
 
@@ -23,6 +23,7 @@ type Args = {
   field: Field | TabAsField
   fieldIndex: number
   global: null | SanitizedGlobalConfig
+  merge?: MergeInfo
   operation: 'create' | 'update'
   parentIndexPath: string
   parentIsLocalized: boolean
@@ -49,6 +50,7 @@ export const promise = async ({
   field,
   fieldIndex,
   global,
+  merge,
   operation,
   parentIndexPath,
   parentIsLocalized,
@@ -92,6 +94,7 @@ export const promise = async ({
           field,
           global,
           indexPath: indexPathSegments,
+          merge,
           operation,
           originalDoc: doc,
           path: pathSegments,
@@ -131,6 +134,7 @@ export const promise = async ({
               draft,
               fields: field.fields,
               global,
+              merge,
               operation,
               parentIndexPath: '',
               parentIsLocalized: parentIsLocalized || field.localized,
@@ -178,6 +182,7 @@ export const promise = async ({
                 draft,
                 fields: block.fields,
                 global,
+                merge,
                 operation,
                 parentIndexPath: '',
                 parentIsLocalized: parentIsLocalized || field.localized,
@@ -210,6 +215,7 @@ export const promise = async ({
         draft,
         fields: field.fields,
         global,
+        merge,
         operation,
         parentIndexPath: indexPath,
         parentIsLocalized,
@@ -236,6 +242,7 @@ export const promise = async ({
           draft,
           fields: field.fields,
           global,
+          merge,
           operation,
           parentIndexPath: '',
           parentIsLocalized: parentIsLocalized || field.localized,
@@ -257,6 +264,7 @@ export const promise = async ({
           draft,
           fields: field.fields,
           global,
+          merge,
           operation,
           parentIndexPath: indexPath,
           parentIsLocalized,
@@ -294,6 +302,7 @@ export const promise = async ({
             field,
             global,
             indexPath: indexPathSegments,
+            merge,
             operation,
             originalDoc: doc,
             parentIsLocalized,
@@ -338,6 +347,7 @@ export const promise = async ({
         draft,
         fields: field.fields,
         global,
+        merge,
         operation,
         parentIndexPath: isNamedTab ? '' : indexPath,
         parentIsLocalized: parentIsLocalized || field.localized,
@@ -363,6 +373,7 @@ export const promise = async ({
         draft,
         fields: field.tabs.map((tab) => ({ ...tab, type: 'tab' })),
         global,
+        merge,
         operation,
         parentIndexPath: indexPath,
         parentIsLocalized,

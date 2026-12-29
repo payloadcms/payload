@@ -101,6 +101,7 @@ export default buildConfigWithDefaults({
         },
       },
       hooks: {
+        afterMerge: (args) => hookSpy.afterMerge?.(args),
         beforeMerge: (args) => hookSpy.beforeMerge?.(args),
       },
       validate: (args) =>
@@ -132,6 +133,7 @@ export default buildConfigWithDefaults({
               read: ({ req }) => req.user?.email !== 'ledger-reader@example.com',
             },
             hooks: {
+              afterChange: [(args) => hookSpy.postTitleAfterChange?.(args)],
               afterRead: [
                 ({ value }) => {
                   if (hookSpy.postTitleAfterReadCount !== undefined) {
@@ -566,7 +568,17 @@ export default buildConfigWithDefaults({
           {
             name: 'navItems',
             type: 'array',
-            fields: [{ name: 'label', type: 'text' }],
+            fields: [
+              {
+                name: 'label',
+                type: 'text',
+                hooks: {
+                  afterChange: [(args) => hookSpy.headerItemHooks?.afterChange(args)],
+                  beforeChange: [(args) => hookSpy.headerItemHooks?.beforeChange(args)],
+                  beforeValidate: [(args) => hookSpy.headerItemHooks?.beforeValidate(args)],
+                },
+              },
+            ],
           },
           {
             name: 'navigationBlocks',
@@ -580,6 +592,7 @@ export default buildConfigWithDefaults({
           },
         ],
         hooks: {
+          afterChange: [(args) => hookSpy.headerAfterChange?.(args)],
           beforeOperation: [() => hookSpy.headerBeforeOperation?.()],
           beforeRead: [
             ({ doc }) => {

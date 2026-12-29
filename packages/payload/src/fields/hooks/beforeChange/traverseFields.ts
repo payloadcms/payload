@@ -1,7 +1,7 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { ValidationFieldError } from '../../../errors/index.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { Field, TabAsField } from '../../config/types.js'
 import type { GetFieldValidator } from './index.js'
@@ -39,6 +39,7 @@ type Args = {
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation?: boolean
+  merge?: MergeInfo
   mergeLocaleActions: (() => Promise<void> | void)[]
   operation: FieldOperation
   overrideAccess: boolean
@@ -91,6 +92,7 @@ export const traverseFields = async ({
   getFieldValidator,
   global,
   isValidationOperation,
+  merge,
   mergeLocaleActions,
   operation,
   overrideAccess,
@@ -129,6 +131,7 @@ export const traverseFields = async ({
         getFieldValidator,
         global,
         isValidationOperation: isValidationOperation!,
+        merge,
         mergeLocaleActions,
         operation,
         overrideAccess,

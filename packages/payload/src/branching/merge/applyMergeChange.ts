@@ -1,6 +1,7 @@
 import type { ArrayField, BlocksField, Field } from '../../fields/config/types.js'
 import type { Payload, PayloadRequest } from '../../types/index.js'
 import type { ResolvedChange } from '../effectiveOperations.js'
+import type { BranchMergeOptions } from '../types.js'
 import type { AppliedChangeResult, SourceRecoveryOutcome } from './utilities.js'
 
 import {
@@ -9,7 +10,8 @@ import {
   updateByIDOperationForBranchMerge,
 } from '../../collections/operations/updateByID.js'
 import { copyDataWithFreshRowIDs } from '../../collections/operations/utilities/copyDataWithFreshRowIDs.js'
-import { tabHasName } from '../../fields/config/types.js'
+import { isManagedAuthorshipField } from '../../fields/baseFields/authorship/index.js'
+import { tabHasName, valueIsValueWithRelation } from '../../fields/config/types.js'
 import { getVersionsMax } from '../../utilities/getVersionsConfig.js'
 import {
   enforceMaxVersions,
@@ -21,10 +23,38 @@ import { branchMergeCreatedDocumentKey } from '../mergeWriteGuard.js'
 import { readLocalizedBranchWrite } from '../readLocalizedBranchWrite.js'
 import { isolateBranchState, withoutBranch } from '../resolveBranch.js'
 import { stripBranchMergeData, stripBranchMergeGlobalData } from '../stripBranchMergeData.js'
-import { branchField, branchParentField, MAIN_BRANCH } from '../types.js'
+import {
+  branchChangesCollectionSlug,
+  branchField,
+  branchMergeInfoKey,
+  branchParentField,
+  MAIN_BRANCH,
+} from '../types.js'
 import { createMainBranchRequest } from '../validation.js'
 import { deleteBranchGlobalVersionChain, deleteBranchVersionChain } from '../versions.js'
 import { getGlobalSourceRevision, getTimestamp } from './utilities.js'
+
+// Read the managed author before stripping it from the data written as the merging user.
+// A custom field named updatedBy can hold arbitrary client input.
+const getMergeOptions = ({
+  branch,
+  data,
+  fields,
+}: {
+  branch: string
+  data: Record<string, unknown>
+  fields: Field[]
+}): Required<BranchMergeOptions> => {
+  const author = data.updatedBy
+  const changedBy =
+    valueIsValueWithRelation(author) &&
+    (typeof author.value === 'string' || typeof author.value === 'number') &&
+    fields.some((field) => isManagedAuthorshipField(field) && field.name === 'updatedBy')
+      ? { relationTo: author.relationTo, value: author.value }
+      : null
+
+  return { [branchMergeInfoKey]: { branch, changedBy } }
+}
 
 const forMain = ({
   collectionSlug,
@@ -365,12 +395,14 @@ export const applyChange = async ({
     data,
     draft,
     locale,
+    mergeOptions,
   }: {
     coalesceLatestVersion?: boolean
     data: Record<string, unknown>
     draft: boolean
     id: number | string
     locale?: string
+    mergeOptions: Required<BranchMergeOptions>
   }): Promise<Record<string, unknown>> => {
     const reqContext = mainWriteReq.context as Record<PropertyKey, unknown>
     const previousBranchMergeUploadData = reqContext[branchMergeUploadDataContextKey]
@@ -392,6 +424,7 @@ export const applyChange = async ({
     try {
       return (await payload.update({
         id,
+        ...mergeOptions,
         collection: collectionSlug,
         data: data as never,
         draft,
@@ -416,9 +449,15 @@ export const applyChange = async ({
   }
 
   if (change.operation === 'delete') {
+    // The shadow still names the previous editor. Deleting creates a fresh change record.
     await payload.delete({
       id: docID,
       collection: collectionSlug,
+      ...getMergeOptions({
+        branch,
+        data: change,
+        fields: payload.collections[branchChangesCollectionSlug]!.config.fields,
+      }),
       overrideAccess,
       req: targetReq,
     })
@@ -469,6 +508,7 @@ export const applyChange = async ({
       const data = stripBranchMergeData({ data: branchDoc, fields })
       await updateByIDOperationForBranchMerge({
         id: shadowID,
+        ...getMergeOptions({ branch, data: rowWrite.data, fields }),
         branchMergeStorageReq: withoutBranch({ req }),
         collection: payload.collections[collectionSlug]!,
         data: data as never,
@@ -523,9 +563,12 @@ export const applyChange = async ({
       continue
     }
 
+    const mergeOptions = getMergeOptions({ branch, data: write.data, fields })
+
     if (write.trashState === 'apply') {
       await payload.update({
         id: docID,
+        ...mergeOptions,
         collection: collectionSlug,
         data: { deletedAt: write.data.deletedAt ?? null } as never,
         draft: false,
@@ -555,6 +598,7 @@ export const applyChange = async ({
         // is not what the branch changed, and publishing it would push work the
         // author never published live.
         draft: write.draft,
+        mergeOptions,
       })
 
       recordNestedRowIDs({
@@ -608,6 +652,7 @@ export const applyChange = async ({
         data,
         draft: write.draft,
         locale,
+        mergeOptions,
       })
       hasWrittenLocale = true
 
@@ -990,6 +1035,7 @@ export const applyGlobalChange = async ({
 
       await payload.updateGlobal({
         slug: globalSlug,
+        ...getMergeOptions({ branch, data, fields: globalConfig.fields }),
         data: stripBranchMergeGlobalData({ data, fields: globalConfig.fields }) as never,
         draft: write.draft,
         locale,

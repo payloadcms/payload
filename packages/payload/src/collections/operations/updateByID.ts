@@ -1,5 +1,6 @@
 import type { DeepPartial } from 'ts-essentials'
 
+import type { BranchMergeOptions } from '../../branching/types.js'
 import type { FindOneArgs } from '../../database/types.js'
 import type {
   JsonObject,
@@ -28,7 +29,7 @@ import {
   resetBranchState,
   resolveBranch,
 } from '../../branching/resolveBranch.js'
-import { branchField, MAIN_BRANCH } from '../../branching/types.js'
+import { branchField, branchMergeInfoKey, MAIN_BRANCH } from '../../branching/types.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { APIError, Forbidden, NotFound } from '../../errors/index.js'
 import { type CollectionSlug, deepCopyObjectSimple, type FindOptions } from '../../index.js'
@@ -113,7 +114,8 @@ export type Arguments<TSlug extends CollectionSlug> = {
   showHiddenFields?: boolean
   trash?: boolean
   unpublishAllLocales?: boolean
-} & Pick<FindOptions<TSlug, SelectType>, 'select'>
+} & BranchMergeOptions &
+  Pick<FindOptions<TSlug, SelectType>, 'select'>
 
 export const updateByIDOperation = <
   TSlug extends CollectionSlug,
@@ -290,6 +292,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
   reportFinalCommit: () => void
   reportTransactionOwnership: (args: { isOperationTransaction: boolean }) => void
 }): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
+  const merge = incomingArgs[branchMergeInfoKey]
   let args = incomingArgs
   let cleanupScope: DeferredCleanupScope | null = null
   let didResolveBranchFork = false
@@ -355,6 +358,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
     args = await buildBeforeOperation({
       args,
       collection: args.collection.config,
+      merge,
       operation: 'update',
       overrideAccess: args.overrideAccess!,
     })
@@ -539,6 +543,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
       fallbackLocale: fallbackLocale!,
       filesToUpload,
       locale: locale!,
+      merge,
       operation: lifecycleOperation,
       overrideAccess: overrideAccess!,
       overrideLock: overrideLock!,
@@ -594,6 +599,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
     result = (await buildAfterOperation({
       args,
       collection: collectionConfig,
+      merge,
       operation: 'updateByID',
       overrideAccess,
       result,

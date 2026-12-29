@@ -103,6 +103,7 @@ export const prepareMerge = async ({
   const retryableCleanups = cleanupRetry.retryable
   const allChanges = await payload.find({
     collection: branchChangesCollectionSlug,
+    depth: 0,
     overrideAccess: true,
     pagination: false,
     req,
