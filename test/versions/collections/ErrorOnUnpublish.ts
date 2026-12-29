@@ -36,6 +36,10 @@ const ErrorOnUnpublish: CollectionConfig = {
   hooks: {
     beforeValidate: [
       ({ data, originalDoc, req }) => {
+        if (req.url?.includes('/versions/') && data?.title === 'Blocked restore') {
+          throw new APIError('This is a reproduction validation error.', 400, {}, true)
+        }
+
         const unpublishAllLocales = req.url?.includes('unpublishAllLocales=true')
 
         if (
