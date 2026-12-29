@@ -12,7 +12,7 @@ import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 
-test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration', () => {
+test.suite('localizeStatus migration', { config: './localizeStatus.config.ts' }, () => {
   test.beforeEach(async () => {
     if (process.env.PAYLOAD_DATABASE === 'mongodb' || !process.env.PAYLOAD_DATABASE) {
       // Wait for MongoDB to finish building indexes to avoid
@@ -21,7 +21,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
     }
   })
 
-  test.options({ db: (adapter) => adapter === 'postgres' }).describe('PostgreSQL', () => {
+  test.options.describe('PostgreSQL', { db: (adapter) => adapter === 'postgres' }, () => {
     // Reset both test collections to their pre-migration database shape before every
     // scenario so each test is self-contained and order-independent. Real users' databases
     // will be in this pre-migration state; the runtime schema (localizeStatus auto-inferred)
@@ -82,6 +82,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
         const post1 = await payload.create({
           collection: 'testMigrationPosts',
           data: { title: 'Post 1' },
+          overrideAccess: true,
         })
 
         // Publish the post
@@ -89,6 +90,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
           id: post1.id,
           collection: 'testMigrationPosts',
           data: { _status: 'published', title: 'Post 1 Updated' },
+          overrideAccess: true,
         })
 
         // Step 2: Verify "before" state
@@ -267,6 +269,80 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
           expect(['draft', 'published']).toContain(row._status)
         })
       })
+
+      test('should create localized status columns with the enum types the schema generator declares', async ({
+        payload,
+      }) => {
+        const db = payload.db
+
+        await migratePostgresLocalizeStatus({
+          collectionSlug: 'testMigrationArticles',
+          db,
+          payload,
+          sql,
+        })
+
+        const columnTypes = await db.drizzle.execute(sql`
+          SELECT table_name, column_name, udt_name
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND (
+              (table_name = 'test_migration_articles_locales' AND column_name = '_status')
+              OR (table_name = '_test_migration_articles_v_locales' AND column_name = 'version__status')
+            )
+          ORDER BY table_name ASC, column_name ASC
+        `)
+
+        expect(columnTypes.rows).toEqual([
+          {
+            column_name: 'version__status',
+            table_name: '_test_migration_articles_v_locales',
+            udt_name: 'enum__test_migration_articles_v_version_status',
+          },
+          {
+            column_name: '_status',
+            table_name: 'test_migration_articles_locales',
+            udt_name: 'enum_test_migration_articles_status',
+          },
+        ])
+      })
+
+      test('should migrate with the Drizzle transaction handle a migration receives', async ({
+        payload,
+      }) => {
+        await payload.db.drizzle.transaction(async (transaction) => {
+          await migratePostgresLocalizeStatus({
+            collectionSlug: 'testMigrationArticles',
+            db: transaction,
+            payload,
+            sql,
+          })
+        })
+
+        const columnTypes = await payload.db.drizzle.execute(sql`
+          SELECT table_name, column_name, udt_name
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND (
+              (table_name = 'test_migration_articles_locales' AND column_name = '_status')
+              OR (table_name = '_test_migration_articles_v_locales' AND column_name = 'version__status')
+            )
+          ORDER BY table_name ASC, column_name ASC
+        `)
+
+        expect(columnTypes.rows).toEqual([
+          {
+            column_name: 'version__status',
+            table_name: '_test_migration_articles_v_locales',
+            udt_name: 'enum__test_migration_articles_v_version_status',
+          },
+          {
+            column_name: '_status',
+            table_name: 'test_migration_articles_locales',
+            udt_name: 'enum_test_migration_articles_status',
+          },
+        ])
+      })
     })
 
     test.describe('Scenario 3: Demonstrate version history migration', () => {
@@ -277,6 +353,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
         const post = await payload.create({
           collection: 'testMigrationPosts',
           data: { title: 'Initial Draft' },
+          overrideAccess: true,
         })
 
         // Publish it
@@ -284,6 +361,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
           id: post.id,
           collection: 'testMigrationPosts',
           data: { _status: 'published', title: 'Published Version' },
+          overrideAccess: true,
         })
 
         // Make a draft change
@@ -291,6 +369,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
           id: post.id,
           collection: 'testMigrationPosts',
           data: { _status: 'draft', title: 'Draft Changes' },
+          overrideAccess: true,
         })
 
         // Publish again
@@ -298,6 +377,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
           id: post.id,
           collection: 'testMigrationPosts',
           data: { _status: 'published', title: 'Re-published' },
+          overrideAccess: true,
         })
 
         // Query BEFORE migration
@@ -537,6 +617,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
         const doc = await payload.create({
           collection: 'testNoVersions',
           data: { title: 'Test document' },
+          overrideAccess: true,
         })
 
         expect(doc.id).toBeDefined()
@@ -565,7 +646,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
     })
   })
 
-  test.options({ db: (adapter) => adapter === 'sqlite' }).describe('SQLite', () => {
+  test.options.describe('SQLite', { db: (adapter) => adapter === 'sqlite' }, () => {
     // Mirror the PostgreSQL suite: revert the runtime (post-migration) schema back to its
     // pre-migration shape before every scenario so each test is self-contained. SQLite has no
     // `ADD COLUMN IF NOT EXISTS` / `DROP COLUMN IF EXISTS`, so we guard with pragma_table_info.
@@ -674,18 +755,20 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
     })
 
     test.describe('Scenario 1: Creating new locales table', () => {
-      test('should migrate non-localized _status to localized', async ({ payload }) => {
+      test('should migrate non-localized _status to localized on SQLite', async ({ payload }) => {
         const drizzle = payload.db.drizzle
 
         const post1 = await payload.create({
           collection: 'testMigrationPosts',
           data: { title: 'Post 1' },
+          overrideAccess: true,
         })
 
         await payload.update({
           id: post1.id,
           collection: 'testMigrationPosts',
           data: { _status: 'published', title: 'Post 1 Updated' },
+          overrideAccess: true,
         })
 
         const beforeVersions = (await drizzle.all(
@@ -801,7 +884,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
     })
 
     test.describe('Scenario 3: Test publishedLocale handling', () => {
-      test('should handle publishedLocale correctly', async ({ payload }) => {
+      test('should handle publishedLocale correctly on SQLite', async ({ payload }) => {
         const drizzle = payload.db.drizzle
 
         await drizzle.run(drizzleSql.raw(`DELETE FROM _test_migration_articles_v`))
@@ -891,12 +974,13 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
     })
 
     test.describe('Scenario 4: Skip collections without versions', () => {
-      test('should skip migration for collections without versions enabled', async ({
+      test('should skip migration for collections without versions enabled on SQLite', async ({
         payload,
       }) => {
         const doc = await payload.create({
           collection: 'testNoVersions',
           data: { title: 'Test document' },
+          overrideAccess: true,
         })
 
         expect(doc.id).toBeDefined()
@@ -926,7 +1010,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
     }
   })
 
-  test.options({ db: (adapter) => adapter === 'mongodb' }).describe('MongoDB', () => {
+  test.options.describe('MongoDB', { db: (adapter) => adapter === 'mongodb' }, () => {
     // Force collection and index creation to finish before the timed writes below.
     // With autoIndex enabled on a fresh database, the first write to a versions
     // collection kicks off async index builds; a subsequent write can then race
@@ -950,6 +1034,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
         const post = await payload.create({
           collection: 'testMigrationPosts',
           data: { title: 'MongoDB Test Post' },
+          overrideAccess: true,
         })
 
         // Publish the post
@@ -957,6 +1042,7 @@ test.suite({ config: './localizeStatus.config.ts' })('localizeStatus migration',
           id: post.id,
           collection: 'testMigrationPosts',
           data: { _status: 'published', title: 'MongoDB Test Post Published' },
+          overrideAccess: true,
         })
 
         // Step 2: Get MongoDB connection and verify "before" state

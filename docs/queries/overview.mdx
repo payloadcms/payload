@@ -51,7 +51,7 @@ The following operators are available for use in queries:
 | `contains`           | Must contain the value entered, case-insensitive. With a nested query on a non-polymorphic `hasMany` relationship, at least one related document must match.                     |
 | `in`                 | The value must be found within the provided comma-delimited list of values.                                                                                                      |
 | `not_in`             | The value must NOT be within the provided comma-delimited list of values.                                                                                                        |
-| `all`                | The value must contain all values provided in the comma-delimited list. Note: currently this operator is supported only with the MongoDB adapter.                                |
+| `all`                | Every value in the comma-delimited list must be present. On a single-value field, only one distinct value can match. Through a relationship, one related document must hold all. |
 | `exists`             | Only return documents where the value either exists (`true`) or does not exist (`false`).                                                                                        |
 | `near`               | For distance related to a [Point Field](../fields/point) comma separated as `<longitude>, <latitude>, <maxDistance in meters (nullable)>, <minDistance in meters (nullable)>`.   |
 | `within`             | For [Point Fields](../fields/point) to filter documents based on whether points are inside of the given area defined in GeoJSON. [Example](../fields/point#querying-within)      |
@@ -100,6 +100,26 @@ const query: Where = {
 ```
 
 Written in plain English, if the above query were passed to a `find` operation, it would translate to finding posts where either the `color` is `mint` OR the `color` is `white` AND `featured` is set to false.
+
+### Fields with many values
+
+Arrays, blocks, and `hasMany` fields store many values for one document. A query on their values
+matches a document when at least one value matches. `not_equals`, `not_in`, and `not_like` match a
+document when no value matches, including when the field has no values:
+
+```ts
+import type { Where } from 'payload'
+
+// Posts without a `news` tag, including posts without tags
+const query: Where = {
+  'tags.name': {
+    not_equals: 'news',
+  },
+}
+```
+
+On SQL databases, `not_equals: null` is the exception. It matches documents where at least one value
+is set.
 
 ## Relationship queries
 
@@ -180,6 +200,7 @@ query. All conditions inside one operator are evaluated against the same related
 ```ts
 const burgers = await payload.find({
   collection: 'burgers',
+  overrideAccess: true,
   where: {
     ingredients: {
       contains: {
@@ -218,6 +239,7 @@ import type { Payload } from 'payload'
 const getPosts = async (payload: Payload) => {
   const posts = await payload.find({
     collection: 'posts',
+    overrideAccess: true,
     where: {
       color: {
         equals: 'mint',
@@ -328,6 +350,7 @@ Relationships will only populate down to the specified depth, and any relationsh
 ```ts
 const posts = await payload.find({
   collection: 'posts',
+  overrideAccess: true,
   where: { ... },
   // highlight-start
   depth: 0, // Only return the IDs of related documents
@@ -344,6 +367,7 @@ Set the [Limit](./pagination#limit) if you can reliably predict the number of ma
 ```ts
 const posts = await payload.find({
   collection: 'posts',
+  overrideAccess: true,
   where: {
     slug: {
       equals: 'unique-post-slug',
@@ -371,12 +395,14 @@ This will reduce the amount of data returned from the request, and also skip pro
 ```ts
 const posts = await payload.find({
   collection: 'posts',
+  overrideAccess: true,
   where: { ... },
   // highlight-start
   select: {
     title: true,
   },
   // highlight-end
+})
 ```
 
 This is a basic example, but there are many ways to use the Select API, including selecting specific fields, excluding fields, etc.
@@ -390,6 +416,7 @@ To learn more, see the [Select documentation](./select).
 ```ts
 const posts = await payload.find({
   collection: 'posts',
+  overrideAccess: true,
   where: {
     slug: {
       equals: 'unique-post-slug',

@@ -8,6 +8,7 @@ import type {
   SanitizedGlobalConfig,
   SanitizedGlobalPermission,
 } from '../../index.js'
+import type { SchemaPurpose } from '../configToJSONSchema.js'
 import type { EntityInputSchema } from './types.js'
 
 import { entityToStandaloneJSONSchema } from '../configToJSONSchema.js'
@@ -18,10 +19,13 @@ export const getCollectionInputSchema = ({
   collectionSlug,
   permissions,
   req,
+  schemaPurpose = 'discovery',
 }: {
   collectionSlug: CollectionSlug
   permissions?: SanitizedCollectionPermission
   req: PayloadRequest
+  /** Defaults to discovery for CLI and MCP clients. */
+  schemaPurpose?: SchemaPurpose
 }): EntityInputSchema | null => {
   const collection = req.payload.collections[collectionSlug]?.config
 
@@ -30,7 +34,7 @@ export const getCollectionInputSchema = ({
   }
 
   if (!permissions) {
-    return buildEntityInputSchema({ entity: collection, req })
+    return buildEntityInputSchema({ entity: collection, req, schemaPurpose })
   }
 
   const fieldsAllowedByAccess = filterFieldsByAccess({
@@ -40,17 +44,25 @@ export const getCollectionInputSchema = ({
     shouldExcludeField: ({ create, update }) => !create && !update,
   })
 
-  return buildEntityInputSchema({ entity: collection, fields: fieldsAllowedByAccess, req })
+  return buildEntityInputSchema({
+    entity: collection,
+    fields: fieldsAllowedByAccess,
+    req,
+    schemaPurpose,
+  })
 }
 
 export const getGlobalInputSchema = ({
   globalSlug,
   permissions,
   req,
+  schemaPurpose = 'discovery',
 }: {
   globalSlug: GlobalSlug
   permissions?: SanitizedGlobalPermission
   req: PayloadRequest
+  /** Defaults to discovery for CLI and MCP clients. */
+  schemaPurpose?: SchemaPurpose
 }): EntityInputSchema | null => {
   const global = req.payload.config.globals.find((globalConfig) => globalConfig.slug === globalSlug)
 
@@ -59,7 +71,7 @@ export const getGlobalInputSchema = ({
   }
 
   if (!permissions) {
-    return buildEntityInputSchema({ entity: global, req })
+    return buildEntityInputSchema({ entity: global, req, schemaPurpose })
   }
 
   const fieldsAllowedByAccess = filterFieldsByAccess({
@@ -69,17 +81,24 @@ export const getGlobalInputSchema = ({
     shouldExcludeField: ({ create, update }) => !create && !update,
   })
 
-  return buildEntityInputSchema({ entity: global, fields: fieldsAllowedByAccess, req })
+  return buildEntityInputSchema({
+    entity: global,
+    fields: fieldsAllowedByAccess,
+    req,
+    schemaPurpose,
+  })
 }
 
 const buildEntityInputSchema = ({
   entity,
   fields = entity.flattenedFields,
   req,
+  schemaPurpose,
 }: {
   entity: SanitizedCollectionConfig | SanitizedGlobalConfig
   fields?: FlattenedField[]
   req: PayloadRequest
+  schemaPurpose: SchemaPurpose
 }): EntityInputSchema => {
   // The core schema generator reads flattenedFields from the entity and has no fields argument.
   const entityForSchema = { ...entity, flattenedFields: fields }
@@ -88,8 +107,9 @@ const buildEntityInputSchema = ({
     defaultIDType: req.payload.db.defaultIDType,
     entity: entityForSchema,
     i18n: req.i18n,
+    schemaPurpose,
     variant: 'input',
   }) as unknown as EntityInputSchema
 
-  return sanitizeEntitySchema(schema)
+  return sanitizeEntitySchema({ schema, schemaPurpose })
 }

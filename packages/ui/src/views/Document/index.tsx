@@ -28,6 +28,7 @@ import { buildFormState } from '../../utilities/buildFormState.js'
 import { getDocPreferences } from '../../utilities/getDocPreferences.js'
 import { getDocumentData } from '../../utilities/getDocumentData.js'
 import { getDocumentPermissions } from '../../utilities/getDocumentPermissions.js'
+import { getFrontendURL } from '../../utilities/getFrontendURL.js'
 import { getHasScheduledPublish } from '../../utilities/getHasScheduledPublish.js'
 import { getIsLocked } from '../../utilities/getIsLocked.js'
 import { getVersions } from '../../utilities/getVersions.js'
@@ -363,7 +364,8 @@ export const renderDocument = async ({
       fallbackLocale: false,
       locale: locale?.code,
       overrideAccess: false,
-      req,
+      // Navigation renders concurrently and must not join this create transaction.
+      req: req.transactionID ? req : isolateObjectProperty(req, 'transactionID'),
       user,
     })
 
@@ -384,10 +386,10 @@ export const renderDocument = async ({
     }
   }
 
-  const documentSlots = renderDocumentSlots({
+  const documentSlots = await renderDocumentSlots({
     id,
     collectionConfig,
-    doc: doc as Record<string, unknown>,
+    doc,
     globalConfig,
     hasSavePermission,
     locale,
@@ -406,10 +408,13 @@ export const renderDocument = async ({
     viewType,
   }
 
+  const frontendURL = await getFrontendURL({ collectionSlug, data: doc, globalSlug, req })
+
   const { isLivePreviewEnabled, livePreviewConfig, livePreviewURL } = await handleLivePreview({
     collectionSlug,
     config,
     data: doc,
+    frontendURL,
     globalSlug,
     operation,
     req,
@@ -419,6 +424,7 @@ export const renderDocument = async ({
     collectionSlug,
     config,
     data: doc,
+    frontendURL,
     globalSlug,
     operation,
     req,
@@ -433,6 +439,7 @@ export const renderDocument = async ({
         currentEditor={currentEditor}
         disableActions={disableActions ?? false}
         docPermissions={docPermissions}
+        frontendURL={frontendURL}
         globalSlug={globalConfig?.slug}
         hasDeletePermission={hasDeletePermission}
         hasPublishedDoc={hasPublishedDoc}

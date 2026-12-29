@@ -1,0 +1,6 @@
+interface:
+  display_name: 'PR demo to Figma'
+  short_description: 'Plan, capture, and refresh Figma design handoffs'
+  default_prompt: "Use $pr-demo-to-figma to find this feature's existing Figma review, plan coverage, capture missing states with record-pr-demo, and refresh its Overview, Recordings, and Screenshots rows with all relevant current clips; create a file only when no related review exists."
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,150 @@
+import type { PayloadRequest } from 'payload'
+
+import { createFileSource } from 'payload/internal'
+import sharp from 'sharp'
+import { describe, expect, it } from 'vitest'
+
+import type { SharpCollectionConfig } from './types.js'
+
+import { createTransformFile } from './transformFile.js'
+
+const makeReq = (): PayloadRequest => ({}) as PayloadRequest
+
+const toBuffer = async (file: File): Promise<Buffer> => Buffer.from(await file.arrayBuffer())
+
+const runMain = ({
+  doc = {},
+  file,
+  sharpConfig,
+}: {
+  doc?: Record<string, unknown>
+  file: File
+  sharpConfig: SharpCollectionConfig
+}) => {
+  const source = createFileSource({ file })
+
+  return createTransformFile({ collections: { media: sharpConfig }, sharpDependency: sharp })({
+    collectionSlug: 'media',
+    doc,
+    file,
+    options: undefined,
+    originalDoc: doc,
+    originalSource: source,
+    req: makeReq(),
+    source,
+  })
+}
+
+const makeImageBuffer = async ({
+  background = { b: 0, g: 128, r: 255 },
+  height,
+  width,
+}: {
+  background?: { b: number; g: number; r: number }
+  height: number
+  width: number
+}): Promise<Buffer> =>
+  sharp({ create: { background, channels: 3, height, width } })
+    .png()
+    .toBuffer()
+
+const sampleRawPixel = ({
+  data,
+  info,
+  x,
+  y,
+}: {
+  data: Buffer
+  info: { channels: number; width: number }
+  x: number
+  y: number
+}): { b: number; g: number; r: number } => {
+  const idx = (y * info.width + x) * info.channels
+  return { b: data[idx + 2]!, g: data[idx + 1]!, r: data[idx]! }
+}
+
+describe('createTransformFile', () => {
+  describe('main (transformMain)', () => {
+    it('should trim uniform-colour padding from the main file', async () => {
+      const square = await makeImageBuffer({
+        background: { b: 0, g: 0, r: 0 },
+        height: 20,
+        width: 20,
+      })
+      const framed = await sharp({
+        create: { background: { b: 255, g: 255, r: 255 }, channels: 3, height: 60, width: 60 },
+      })
+        .composite([{ input: square, left: 20, top: 20 }])
+        .png()
+        .toBuffer()
+      const file = new File([framed], 'photo.png', { type: 'image/png' })
+
+      const result = await runMain({ file, sharpConfig: { trimOptions: {} } })
+
+      const metadata = await sharp(await toBuffer(result.file!)).metadata()
+      expect(metadata.width).toBe(20)
+      expect(metadata.height).toBe(20)
+    })
+
+    it.each([
+      // Re-applied by default, so the 40x40 crop is resized down to 20x20.
+      { expectedSize: 20, resizeOptions: { fit: 'cover' as const, height: 20, width: 20 } },
+      { expectedSize: 40, resizeOptions: { height: 20, width: 20, withoutEnlargement: true } },
+    ])(
+      'should re-apply resizeOptions to the crop output unless withoutEnlargement is set (%#)',
+      async ({ expectedSize, resizeOptions }) => {
+        const buffer = await makeImageBuffer({ height: 100, width: 100 })
+        const file = new File([buffer], 'photo.png', { type: 'image/png' })
+
+        const result = await runMain({
+          doc: { _transforms: { crop: { height: 40, width: 40, x: 25, y: 25 } } },
+          file,
+          sharpConfig: { resizeOptions },
+        })
+
+        const metadata = await sharp(await toBuffer(result.file!)).metadata()
+        expect(metadata.width).toBe(expectedSize)
+        expect(metadata.height).toBe(expectedSize)
+      },
+    )
+  })
+
+  describe('main crop', () => {
+    const cropMain = async ({
+      crop,
+      image,
+    }: {
+      crop?: { height: number; width: number; x: number; y: number }
+      image: Buffer
+    }) => {
+      const result = await runMain({
+        doc: crop ? { _transforms: { crop } } : {},
+        file: new File([image], 'photo.png', { type: 'image/png' }),
+        sharpConfig: {},
+      })
+
+      return sharp(await toBuffer(result.file!))
+    }
+
+    it('should start the crop at the saved pixel, not 1px before it', async () => {
+      // Red columns 0-28, blue from column 29. The crop is read from `doc._transforms` in pixels,
+      // so it starts on the first blue column.
+      const blue = await makeImageBuffer({
+        background: { b: 255, g: 0, r: 0 },
+        height: 10,
+        width: 71,
+      })
+      const image = await sharp({
+        create: { background: { b: 0, g: 0, r: 255 }, channels: 3, height: 10, width: 100 },
+      })
+        .composite([{ input: blue, left: 29, top: 0 }])
+        .png()
+        .toBuffer()
+
+      const cropped = await cropMain({ crop: { height: 10, width: 10, x: 29, y: 0 }, image })
+
+      const raw = await cropped.raw().toBuffer({ resolveWithObject: true })
+      expect(sampleRawPixel({ ...raw, x: 0, y: 0 })).toEqual({ b: 255, g: 0, r: 0 })
+    })
+  })
+})

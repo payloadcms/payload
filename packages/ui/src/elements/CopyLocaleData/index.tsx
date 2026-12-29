@@ -81,7 +81,7 @@ export const CopyLocaleData: React.FC = () => {
 
         setCopying(false)
 
-        startRouteTransition(() =>
+        void startRouteTransition(() =>
           router.push(
             formatAdminURL({
               adminRoute: admin,
@@ -91,6 +91,7 @@ export const CopyLocaleData: React.FC = () => {
         )
 
         toggleModal(drawerSlug)
+        toast.success(t('general:copied'))
       } catch (error) {
         setCopying(false)
         const errorMessage = (error as Error).message || 'error:unknown'
@@ -143,6 +144,7 @@ export const CopyLocaleData: React.FC = () => {
           />
         }
         slug={drawerSlug}
+        title={t('localization:copyToLocale')}
       >
         <div className={`${baseClass}__sub-header`}>
           <span>
@@ -196,10 +198,8 @@ export const CopyLocaleData: React.FC = () => {
           <SelectInput
             label={t('localization:copyTo')}
             name="toLocale"
-            onChange={(selectedOption: { value: string }) => {
-              if (selectedOption?.value) {
-                setToLocale(selectedOption.value)
-              }
+            onChange={(selectedOption: { value: string } | null) => {
+              setToLocale(selectedOption?.value ?? null)
             }}
             options={localeOptionsWithoutCurrent}
             path="toLocale"

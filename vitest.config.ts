@@ -2,7 +2,11 @@ import { createRequire } from 'module'
 import path from 'path'
 import fs from 'fs'
 import { playwright } from '@vitest/browser-playwright'
-import { defineConfig } from 'vitest/config'
+import { defaultExclude, defineConfig } from 'vitest/config'
+
+import { prepareUpgradeSources } from './tools/upgrade/prepare.mjs'
+
+prepareUpgradeSources()
 
 // Use process.cwd() to be safe in both CJS and ESM contexts within Vitest
 const ROOT_DIR = process.cwd()
@@ -68,12 +72,22 @@ export default defineConfig({
     projects: [
       {
         test: {
-          include: ['packages/**/*.spec.ts', 'tools/**/*.spec.ts', '.github/scripts/**/*.spec.mjs'],
+          exclude: [...defaultExclude, '**/*.rsc.spec.ts'],
+          include: [
+            'packages/**/*.spec.ts',
+            'tools/**/*.spec.ts',
+            'test/**/*.unit.spec.ts',
+            '.github/scripts/**/*.spec.mjs',
+          ],
           name: 'unit',
           environment: 'node',
+          execArgv: ['--expose-gc'],
         },
       },
       {
+        optimizeDeps: {
+          include: ['monaco-editor'],
+        },
         resolve: {
           dedupe: ['react', 'react-dom'],
         },
@@ -86,6 +100,16 @@ export default defineConfig({
             provider: playwright({ launchOptions: { channel: 'chromium' } }),
             instances: [{ browser: 'chromium' }],
           },
+        },
+      },
+      {
+        resolve: {
+          conditions: ['react-server'],
+        },
+        test: {
+          include: ['packages/next/**/*.rsc.spec.ts'],
+          name: 'rsc',
+          environment: 'node',
         },
       },
       {

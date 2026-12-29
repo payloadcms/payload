@@ -22,6 +22,8 @@ let page: Page
 let serverURL: string
 let adminUrl: AdminUrlUtil
 
+const getSidebarTab = (name: string) => page.locator('.sidebar-tabs').getByRole('tab', { name })
+
 describe('Sidebar Tabs', () => {
   beforeAll(async ({ browser }, testInfo) => {
     const prebuild = false // Boolean(process.env.CI)
@@ -42,11 +44,24 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const foldersTabButton = page.locator('button[title="Folders"]')
-      const settingsTabButton = page.locator('button[title="Settings"]')
+      const foldersTabButton = getSidebarTab('Folders')
+      const settingsTabButton = getSidebarTab('Settings')
 
       await expect(foldersTabButton).toBeVisible()
       await expect(settingsTabButton).toBeVisible()
+    })
+
+    test('should render tabs in the configured order', async () => {
+      await page.goto(adminUrl.admin)
+      await page.waitForURL(adminUrl.admin)
+      await openNav(page)
+
+      // `order` lists collections and custom-tab-2; custom-tab is not listed, so it goes last
+      await expect(page.locator('.sidebar-tabs__tab-label')).toHaveText([
+        'Collections',
+        'Settings',
+        'Folders',
+      ])
     })
 
     test('should switch to custom tab when clicked', async () => {
@@ -54,7 +69,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const customTabButton = page.locator('button[title="Folders"]').first()
+      const customTabButton = getSidebarTab('Folders')
 
       await customTabButton.click()
 
@@ -68,7 +83,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const customTabButton = page.locator('button[title="Folders"]').first()
+      const customTabButton = getSidebarTab('Folders')
 
       await customTabButton.click()
 
@@ -86,7 +101,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const defaultNavButton = page.locator('button[title="Collections"]')
+      const defaultNavButton = getSidebarTab('Collections')
 
       await expect(defaultNavButton).toBeVisible()
     })
@@ -96,7 +111,7 @@ describe('Sidebar Tabs', () => {
       await page.waitForURL(adminUrl.admin)
       await openNav(page)
 
-      const defaultNavButton = page.locator('button[title="Collections"]')
+      const defaultNavButton = getSidebarTab('Collections')
 
       await defaultNavButton.click()
 
