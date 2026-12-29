@@ -254,7 +254,7 @@ export const LivePreviewProvider: React.FC<LivePreviewProviderProps> = ({
         editViewType: isLivePreviewing ? 'live-preview' : 'default',
       },
       true,
-    )
+    ).catch(() => undefined)
   }, [isLivePreviewing, setPreference, collectionSlug, globalSlug])
 
   const dndContextID = useId()

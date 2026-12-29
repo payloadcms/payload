@@ -78,6 +78,24 @@ describe('Sidebar Tabs', () => {
       await expect(customTabContent).toBeVisible()
     })
 
+    test('should keep switching tabs when the sidebar preference fails to save', async ({
+      page: sidebarPage,
+    }) => {
+      const preferenceURL = '**/payload-preferences/nav-sidebar-active-tab'
+
+      await sidebarPage.goto(adminUrl.admin)
+      await openNav(sidebarPage)
+      await sidebarPage.route(preferenceURL, (route) => route.fulfill({ json: {}, status: 500 }))
+      const failed = sidebarPage.waitForResponse(preferenceURL)
+
+      await sidebarPage.getByRole('tab', { name: 'Folders' }).click()
+      await failed
+      await expect(sidebarPage.getByText('Example folders tab content.')).toBeVisible()
+      await sidebarPage.getByRole('tab', { name: 'Collections' }).click()
+      await expect(sidebarPage.locator('#nav-posts')).toBeVisible()
+      await expect.poll(() => sidebarPage.pageErrors()).toEqual([])
+    })
+
     test('should persist active tab in preferences', async () => {
       await page.goto(adminUrl.admin)
       await page.waitForURL(adminUrl.admin)
@@ -85,7 +103,15 @@ describe('Sidebar Tabs', () => {
 
       const customTabButton = getSidebarTab('Folders')
 
-      await customTabButton.click()
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/payload-preferences/nav-sidebar-active-tab') &&
+            response.request().method() === 'POST' &&
+            response.ok(),
+        ),
+        customTabButton.click(),
+      ])
 
       await page.reload()
       await openNav(page)
@@ -93,7 +119,7 @@ describe('Sidebar Tabs', () => {
       const customTabContent = page.locator('text=Example folders tab content.')
 
       await expect(customTabContent).toBeVisible()
-      await expect(customTabButton).toHaveClass(/sidebar-tabs__tab--active/)
+      await expect(customTabButton).toHaveAttribute('aria-selected', 'true')
     })
 
     test('should render default nav tab', async () => {

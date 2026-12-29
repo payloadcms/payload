@@ -3,8 +3,11 @@ import type { PayloadRequest } from '../../types/index.js'
 
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { update } from '../operations/update.js'
+import { assertPreferenceUser } from './assertPreferenceUser.js'
 
 export const updateHandler: PayloadHandler = async (incomingReq) => {
+  assertPreferenceUser(incomingReq)
+
   // We cannot import the addDataAndFileToRequest utility here from the 'next' package because of dependency issues
   // However that utility should be used where possible instead of manually appending the data
   let data

@@ -164,7 +164,9 @@ export const SidebarTabsClient: React.FC<SidebarTabsClientProps> = ({
   const handleTabChange = useCallback(
     (slug: string) => {
       setActiveTabID(slug)
-      void setPreference(PREFERENCE_KEYS.NAV_SIDEBAR_ACTIVE_TAB, { activeTab: slug })
+      void setPreference(PREFERENCE_KEYS.NAV_SIDEBAR_ACTIVE_TAB, { activeTab: slug }).catch(
+        () => undefined,
+      )
       // Only revalidate tabs that can be loaded via serverFunction
       // Pre-rendered React elements (like default nav) can't be revalidated
       const tab = tabs.find((t) => t.slug === slug)

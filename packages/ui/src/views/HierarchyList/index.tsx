@@ -1,17 +1,17 @@
 'use client'
 
-import type { CollectionPreferences, ListViewClientProps } from 'payload'
+import type { ListViewClientProps } from 'payload'
 
 import { getTranslation } from '@payloadcms/translations'
 import * as qs from 'qs-esm'
-import React, { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Fragment, useCallback, useEffect, useMemo } from 'react'
 
 import type { CollectionOption } from '../../elements/CreateDocumentButton/index.js'
-import type { DocumentLayout } from '../../elements/LayoutToggle/index.js'
 import type { StepNavItem } from '../../elements/StepNav/index.js'
 
 import { CreateDocumentButton } from '../../elements/CreateDocumentButton/index.js'
 import { LayoutToggle } from '../../elements/LayoutToggle/index.js'
+import { useDocumentLayout } from '../../elements/LayoutToggle/useDocumentLayout.js'
 import { ListControlsBar } from '../../elements/ListControlsBar/index.js'
 import { useListDrawerContext } from '../../elements/ListDrawer/Provider.js'
 import { RenderCustomComponent } from '../../elements/RenderCustomComponent/index.js'
@@ -21,7 +21,6 @@ import { ViewDescription } from '../../elements/ViewDescription/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { DocumentSelectionProvider } from '../../providers/DocumentSelection/index.js'
 import { useHierarchy } from '../../providers/Hierarchy/index.js'
-import { usePreferences } from '../../providers/Preferences/index.js'
 import { useRouteCache } from '../../providers/RouteCache/index.js'
 import { useRouter, useSearchParams } from '../../providers/RouterAdapter/index.js'
 import { useRouteTransition } from '../../providers/RouteTransition/index.js'
@@ -42,15 +41,13 @@ export function HierarchyListView(props: ListViewClientProps) {
     collectionSlug,
     currentHierarchyItem,
     Description,
-    documentLayout,
     hasCreatePermission: hasCreatePermissionFromProps,
     hierarchyData,
     viewType,
   } = props
 
   const router = useRouter()
-  const { setPreference } = usePreferences()
-  const [layout, setLayout] = useState<DocumentLayout>(documentLayout ?? 'table')
+  const { handleLayoutChange, layout } = useDocumentLayout(props)
   const searchParams = useSearchParams()
   const { startRouteTransition } = useRouteTransition()
 
@@ -89,15 +86,6 @@ export function HierarchyListView(props: ListViewClientProps) {
     clearRouteCache()
     refreshTree(collectionSlug)
   }, [clearRouteCache, collectionSlug, refreshTree])
-
-  const handleLayoutChange = async (nextLayout: DocumentLayout) => {
-    setLayout(nextLayout)
-    await setPreference<CollectionPreferences>(`collection-${collectionSlug}`, (preferences) => ({
-      ...(preferences ?? {}),
-      documentLayout: nextLayout,
-    }))
-    router.refresh()
-  }
 
   // Get search from URL params
   const searchFromURL = searchParams.get('search') || ''

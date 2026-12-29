@@ -3,8 +3,11 @@ import type { PayloadRequest } from '../../types/index.js'
 
 import { httpStatus } from '../../utilities/httpStatus.js'
 import { findOne } from '../operations/findOne.js'
+import { assertPreferenceUser } from './assertPreferenceUser.js'
 
 export const findByIDHandler: PayloadHandler = async (incomingReq): Promise<Response> => {
+  assertPreferenceUser(incomingReq)
+
   // We cannot import the addDataAndFileToRequest utility here from the 'next' package because of dependency issues
   // However that utility should be used where possible instead of manually appending the data
   let data
