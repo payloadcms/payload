@@ -1,12 +1,13 @@
 import type { Endpoint } from 'payload'
 
-import { definePlugin } from 'payload'
+import { definePlugin, MAIN_BRANCH, resolveBranch, scheduleAfterTransactionCommit } from 'payload'
 
 import type { SanitizedStripePluginConfig, StripePluginConfig } from './types.js'
 
 import { getFields } from './fields/getFields.js'
 import { createNewInStripe } from './hooks/createNewInStripe.js'
 import { deleteFromStripe } from './hooks/deleteFromStripe.js'
+import { syncAfterMerge } from './hooks/syncAfterMerge.js'
 import { syncExistingWithStripe } from './hooks/syncExistingWithStripe.js'
 import { stripeREST } from './routes/rest.js'
 import { stripeWebhooks } from './routes/webhooks.js'
@@ -81,32 +82,72 @@ export const stripePlugin = definePlugin<StripePluginConfig>({
         collection.hooks = {}
       }
 
+      if (config.branching) {
+        collection.hooks.afterChange = [
+          ...(existingHooks?.afterChange || []),
+          ({ doc, draft, merge, req }) => {
+            if (merge && !draft) {
+              return syncAfterMerge({ id: doc.id, pluginConfig, req, syncConfig })
+            }
+          },
+        ]
+      }
       collection.hooks.afterDelete = [
         ...(existingHooks?.afterDelete || []),
-        (args) =>
-          deleteFromStripe({
-            ...args,
-            collection,
-            pluginConfig,
-          }),
+        (args) => {
+          if (resolveBranch({ req: args.req }) !== MAIN_BRANCH || !args.doc.stripeID) {
+            return
+          }
+          const remove = () => deleteFromStripe({ ...args, collection, pluginConfig })
+          return args.merge
+            ? scheduleAfterTransactionCommit({ callback: remove, req: args.req })
+            : remove()
+        },
       ]
       collection.hooks.beforeChange = [
         ...(existingHooks?.beforeChange || []),
-        (args) =>
-          syncExistingWithStripe({
-            ...args,
-            collection,
-            pluginConfig,
-          }),
+        async (args) => {
+          if (args.merge) {
+            // Keep the live ID on update. A promoted row has no trusted remote identity.
+            if (args.operation === 'create') {
+              args.data.stripeID = null
+              args.data.skipSync = false
+            } else if (args.draft) {
+              // A draft is a full snapshot. An omitted ID could cause a second create on publish.
+              const live = await args.req.payload.db.findOne<{
+                id: number | string
+                stripeID?: null | string
+              }>({
+                collection: collection.slug,
+                req: args.req,
+                where: { id: { equals: args.originalDoc.id } },
+              })
+              args.data.stripeID = live?.stripeID ?? null
+              args.data.skipSync = false
+            } else {
+              delete args.data.stripeID
+              delete args.data.skipSync
+            }
+            return args.data
+          }
+          if (args.operation === 'validate' || resolveBranch({ req: args.req }) !== MAIN_BRANCH) {
+            return
+          }
+          return syncExistingWithStripe({ ...args, collection, pluginConfig })
+        },
       ]
       collection.hooks.beforeValidate = [
         ...(existingHooks?.beforeValidate || []),
-        (args) =>
-          createNewInStripe({
-            ...args,
-            collection,
-            pluginConfig,
-          }),
+        (args) => {
+          if (
+            args.merge ||
+            args.operation === 'validate' ||
+            resolveBranch({ req: args.req }) !== MAIN_BRANCH
+          ) {
+            return
+          }
+          return createNewInStripe({ ...args, collection, pluginConfig })
+        },
       ]
     }
 
