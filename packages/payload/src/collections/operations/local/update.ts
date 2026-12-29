@@ -1,5 +1,6 @@
 import type { DeepPartial } from 'ts-essentials'
 
+import type { BranchMergeOptions } from '../../../branching/types.js'
 import type {
   CollectionSlug,
   FindOptions,
@@ -26,6 +27,7 @@ import type {
   SelectFromCollectionSlug,
 } from '../../config/types.js'
 
+import { branchMergeInfoKey } from '../../../branching/types.js'
 import { APIError } from '../../../errors/index.js'
 import { getFileByPath } from '../../../uploads/getFileByPath.js'
 import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
@@ -216,7 +218,7 @@ async function updateLocal<
   TSelect extends SelectFromCollectionSlug<TSlug>,
 >(
   payload: Payload,
-  options: Options<TSlug, TSelect>,
+  options: BranchMergeOptions & Options<TSlug, TSelect>,
 ): Promise<BulkOperationResult<TSlug, TSelect> | TransformCollectionWithSelect<TSlug, TSelect>> {
   const {
     id,
@@ -259,6 +261,7 @@ async function updateLocal<
   const args = {
     id,
     autosave,
+    [branchMergeInfoKey]: options[branchMergeInfoKey],
     collection,
     data,
     depth,

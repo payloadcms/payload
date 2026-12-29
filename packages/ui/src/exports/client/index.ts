@@ -621,7 +621,12 @@ export {
   type MergeTarget,
   useMergeBranch,
 } from '../../elements/MergeBranch/context.js'
-export { BranchProvider, useBranch, useShowBranchSelector } from '../../providers/Branch/index.js'
+export {
+  BranchProvider,
+  useBranch,
+  useBranchParam,
+  useShowBranchSelector,
+} from '../../providers/Branch/index.js'
 export type { BranchContext, BranchOption } from '../../providers/Branch/index.js'
 export { BranchChangesPill } from '../../elements/DocumentHeader/Tabs/tabs/BranchChangesPill/index.js'
 export { type BranchChange, ChangedDocuments } from '../../views/Branch/ChangedDocuments/index.js'

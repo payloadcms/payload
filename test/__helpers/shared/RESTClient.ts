@@ -27,7 +27,7 @@ type FileArg = {
   file?: Omit<File, 'webkitRelativePath'>
 }
 
-function generateQueryString(query: RequestOptions['query'], params: ParsedQs): string {
+function generateQueryString(query: RequestOptions['query'], params?: ParsedQs): string {
   return qs.stringify(
     {
       ...(params || {}),
@@ -206,9 +206,10 @@ export class RESTClient {
     options: FileArg & RequestInit & RequestOptions = {},
   ): Promise<Response> {
     const { slug, params, url } = this.generateRequestParts(path)
-    const queryParams = generateQueryString({}, params)
+    const { query, ...rest } = options
+    const queryParams = generateQueryString(query, params)
     const request = new Request(`${url}${queryParams}`, {
-      ...options,
+      ...rest,
       headers: this.buildHeaders(options),
       method: 'POST',
     })

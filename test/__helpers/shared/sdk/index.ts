@@ -39,6 +39,7 @@ import { formatAdminURL } from 'payload/shared'
  * whether it bypasses access control.
  */
 type LocalOnlyOptions = {
+  branch?: false | string
   context?: RequestContext
   disableTransaction?: boolean
   overrideAccess: boolean

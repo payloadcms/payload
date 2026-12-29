@@ -14,13 +14,13 @@ import type { Block, Field, TabAsField } from '../../config/types.js'
 
 import { Forbidden } from '../../../errors/Forbidden.js'
 import { MissingEditorProp, ValidationError } from '../../../errors/index.js'
+import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
 import { fieldAffectsData, tabHasName, valueIsValueWithRelation } from '../../config/types.js'
 import { getFieldPaths } from '../../getFieldPaths.js'
 import { getExistingBlockRowDoc } from '../beforeChange/getExistingBlockRowDoc.js'
 import { getExistingRowDoc } from '../beforeChange/getExistingRowDoc.js'
 import { getFallbackValue } from './getFallbackValue.js'
 import { stripNullRows } from './stripNullRows.js'
-import { throwOnFieldAccessDeniedContextKey } from './throwOnAccessDenied.js'
 import { traverseFields } from './traverseFields.js'
 
 type Args<T> = {
@@ -41,6 +41,7 @@ type Args<T> = {
   fieldIndex: number
   global: null | SanitizedGlobalConfig
   id?: number | string
+  merge?: boolean
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
   operation: BeforeValidateOperation
   overrideAccess: boolean
@@ -78,6 +79,7 @@ export const promise = async <T>({
   field,
   fieldIndex,
   global,
+  merge,
   onFieldAccess,
   operation,
   overrideAccess,
@@ -349,8 +351,14 @@ export const promise = async <T>({
 
     let accessResult = true
 
-    // Execute access control
-    if (!skipAccessControl && field.access && field.access[operation]) {
+    // A merge promotes stored values, not new input from the merger. Keep
+    // publication access on the target and normal checks on nested API calls.
+    if (
+      !skipAccessControl &&
+      (!merge || (path === '_status' && hasDraftsEnabled(collection ?? global!))) &&
+      field.access &&
+      field.access[operation]
+    ) {
       accessResult = overrideAccess
         ? true
         : await field.access[operation](
@@ -381,11 +389,7 @@ export const promise = async <T>({
           policySiblingDoc[field.name!],
         )
 
-        if (
-          req.context?.[throwOnFieldAccessDeniedContextKey] === true &&
-          hasSubmittedValue &&
-          (operation === 'create' || isChangedValue)
-        ) {
+        if (merge && hasSubmittedValue && (operation === 'create' || isChangedValue)) {
           throw new Forbidden(req.t)
         }
 
@@ -438,6 +442,7 @@ export const promise = async <T>({
               draft,
               fields: field.fields,
               global,
+              merge,
               onFieldAccess,
               operation,
               overrideAccess,
@@ -521,6 +526,7 @@ export const promise = async <T>({
                 draft,
                 fields: block.fields,
                 global,
+                merge,
                 onFieldAccess,
                 operation,
                 overrideAccess,
@@ -558,6 +564,7 @@ export const promise = async <T>({
         draft,
         fields: field.fields,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
@@ -604,6 +611,7 @@ export const promise = async <T>({
         draft,
         fields: field.fields,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
@@ -698,6 +706,7 @@ export const promise = async <T>({
         draft,
         fields: field.fields,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
@@ -729,6 +738,7 @@ export const promise = async <T>({
         draft,
         fields: field.tabs.map((tab) => ({ ...tab, type: 'tab' })),
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
