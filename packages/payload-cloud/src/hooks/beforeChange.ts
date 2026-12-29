@@ -3,6 +3,7 @@ import type stream from 'stream'
 
 import { Upload } from '@aws-sdk/lib-storage'
 import fs from 'fs'
+import { FileUploadError } from 'payload'
 
 import { createKey } from '../utilities/createKey.js'
 import { getIncomingFiles } from '../utilities/getIncomingFiles.js'
@@ -19,6 +20,10 @@ export const getBeforeChangeHook =
   async ({ data, req }) => {
     try {
       const files = getIncomingFiles({ data, req })
+
+      if (!files.length) {
+        return data
+      }
 
       req.payload.logger.debug({
         msg: `Preparing to upload ${files.length} files`,
@@ -39,20 +44,7 @@ export const getBeforeChangeHook =
           ? fs.createReadStream(file.tempFilePath)
           : file.buffer
 
-        if (file.buffer.length > 0) {
-          req.payload.logger.debug({
-            fileKey,
-            msg: `Uploading ${fileKey} from buffer. Size: ${file.buffer.length / MB}MB`,
-          })
-
-          await storageClient.putObject({
-            Body: fileBufferOrStream,
-            Bucket: process.env.PAYLOAD_CLOUD_BUCKET,
-            ContentType: file.mimeType,
-            Key: createKey({ collection: collection.slug, filename: fileKey, identityID }),
-          })
-        }
-
+        // Upload handles both single-part and multipart writes for buffers and streams.
         // This will buffer at max 4 * 5MB = 20MB. Default queueSize is 4 and default partSize is 5MB.
         const parallelUploadS3 = new Upload({
           client: storageClient,
@@ -84,6 +76,7 @@ export const getBeforeChangeHook =
         `There was an error while uploading files corresponding to the collection ${collection.slug} with filename ${data.filename}:`,
       )
       req.payload.logger.error(err)
+      throw new FileUploadError(req.t)
     }
     return data
   }
