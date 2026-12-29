@@ -116,9 +116,7 @@ test.suite('@payloadcms/payload--cloud', { config: './config.ts' }, () => {
     expect(totalDocs).toBe(0)
   })
 
-  test('should log the first upload failure even if an earlier file fails later', async ({
-    payload,
-  }) => {
+  test('should log each failed upload with its key in rejection order', async ({ payload }) => {
     const { createMedia, deleteObject, send } = setupCloudUpload({ payload, slug: 'media' })
     deleteObject.mockRejectedValueOnce(new Error('Cleanup failed'))
     const logError = vi.spyOn(payload.logger, 'error')
@@ -126,17 +124,29 @@ test.suite('@payloadcms/payload--cloud', { config: './config.ts' }, () => {
       logError.mockRestore()
     })
     const firstFailure = new Error('First failure')
+    const laterFailure = new Error('Later failure')
+
     send
       .mockImplementationOnce(async () => {
         await new Promise<void>((resolve) => setImmediate(resolve))
-        throw new Error('Later failure')
+        throw laterFailure
       })
       .mockRejectedValueOnce(firstFailure)
       .mockResolvedValueOnce({ $metadata: {}, VersionId: 'uploaded-version' })
 
     await expect(createMedia()).rejects.toBeInstanceOf(FileUploadError)
     expect(deleteObject).toHaveBeenCalledTimes(1)
-    expect(logError).toHaveBeenCalledWith(firstFailure)
+    expect(logError).toHaveBeenNthCalledWith(1, {
+      err: firstFailure,
+      key: send.mock.calls[1]?.[0].input.Key,
+      msg: 'Upload failed',
+    })
+    expect(logError).toHaveBeenNthCalledWith(2, {
+      err: laterFailure,
+      key: send.mock.calls[0]?.[0].input.Key,
+      msg: 'Upload failed',
+    })
+    expect(logError).toHaveBeenCalledTimes(3) // Two uploads and one failed cleanup.
   })
 
   test('should roll back only new versions when a same-name replacement fails', async ({
