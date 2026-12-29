@@ -7,7 +7,7 @@ import type {
   User,
 } from 'payload'
 
-import { formatErrors, UnauthorizedError } from 'payload'
+import { assertBranchReadable, formatErrors, resetBranchState, UnauthorizedError } from 'payload'
 import { getDataFromFormState, getSelectMode } from 'payload/shared'
 
 import { fieldSchemasToFormState } from '../forms/fieldSchemasToFormState/index.js'
@@ -61,9 +61,15 @@ export const buildFormStateHandler: ServerFunction<
   BuildFormStateArgs,
   Promise<BuildFormStateResult>
 > = async (args) => {
-  const { req } = args
+  const { branch, req } = args
 
   try {
+    if (branch) {
+      req.branch = branch
+      resetBranchState({ req })
+      await assertBranchReadable({ req })
+    }
+
     const res = await buildFormState(args)
 
     return res
@@ -89,6 +95,7 @@ export const buildFormState = async (
 ): Promise<BuildFormStateSuccessResult> => {
   const {
     id: idFromArgs,
+    branch,
     checkForStaleData,
     collectionSlug,
     data: incomingData,
@@ -256,6 +263,7 @@ export const buildFormState = async (
   if (checkForStaleData && originalUpdatedAt && ((collectionSlug && id) || globalSlug)) {
     staleDataStateResult = await handleStaleDataCheck({
       id,
+      branch,
       collectionSlug,
       globalSlug,
       originalUpdatedAt,

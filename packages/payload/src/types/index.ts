@@ -42,9 +42,6 @@ export type CustomPayloadRequestProperties = {
    * `branch` argument overrides it. With no branch context, resolution falls back
    * to the `branch` query param, then `'main'`.
    *
-   * Admin rendering resolves the user's stored branch preference separately.
-   * Ordinary API operations do not load that preference.
-   *
    * Pass `branch: 'main'` to explicitly target main. `branch: false` bypasses
    * branch filtering and identity projection rather than selecting main.
    *
