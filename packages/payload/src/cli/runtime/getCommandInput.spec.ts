@@ -54,6 +54,7 @@ describe('getCommandInput', () => {
       setImmediate(() => stdin.end(bytes.subarray(middleOfCharacter)))
 
       await expect(parseInput(['--input', '-'])).resolves.toEqual({ name: 'março' })
+      expect(stdin.readableEncoding).toBeNull()
     } finally {
       Object.defineProperty(process, 'stdin', originalStdin)
     }
