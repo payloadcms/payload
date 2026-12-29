@@ -82,7 +82,7 @@ export const ImageMedia: React.FC<MediaProps> = (props) => {
     ? sizeFromProps
     : Object.entries(breakpoints)
         .sort(([, a], [, b]) => a - b)
-        .map(([, value]) => `(max-width: ${value}px) ${value}px`)
+        .map(([, value], index) => `(max-width: ${value}px) ${index === 0 ? '100vw' : `${value}px`}`)
         .concat('100vw')
         .join(', ')
 
