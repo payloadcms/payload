@@ -493,10 +493,12 @@ describe('createTransformVariant', () => {
         .raw()
         .toBuffer({ resolveWithObject: true })
 
-      // Each frame's second half has a distinct colour: blue, yellow, magenta.
-      const frame0 = sampleRawPixel({ data, info, x: 25, y: 25 })
-      const frame1 = sampleRawPixel({ data, info, x: 25, y: 75 })
-      const frame2 = sampleRawPixel({ data, info, x: 25, y: 125 })
+      // Sample near the top-left of each 50x50 frame (5px in to avoid edge bleed): a centered crop
+      // at offset 25 would land in each frame's first half (red/green/cyan), whereas the focal crop
+      // lands in each frame's second half (blue, yellow, magenta).
+      const frame0 = sampleRawPixel({ data, info, x: 5, y: 5 })
+      const frame1 = sampleRawPixel({ data, info, x: 5, y: 55 })
+      const frame2 = sampleRawPixel({ data, info, x: 5, y: 105 })
 
       expect(frame0.b).toBeGreaterThan(240)
       expect(frame0.r).toBeLessThan(15)
