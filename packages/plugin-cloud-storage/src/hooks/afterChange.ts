@@ -9,7 +9,7 @@ import {
   buildStoragePathData,
   buildUploadStoragePathData,
 } from '../utilities/buildStoragePathData.js'
-import { getIncomingFiles } from '../utilities/getIncomingFiles.js'
+import { clearPreservedFile, getIncomingFiles } from '../utilities/getIncomingFiles.js'
 import { appendProxyPrefix } from './afterRead.js'
 
 interface Args {
@@ -68,10 +68,25 @@ export const getAfterChangeHook =
     const isDraftOverPublished =
       isDraftSave && (previousDoc as { _status?: string } | undefined)?._status === 'published'
 
+    // The context object as this hook found it. Nested Local API calls made
+    // below can replace `req.context` with a copy, so preserved-file cleanup
+    // checks this object as well as the current one.
+    const contextAtEntry = req.context
+
     if (req.context?._payloadManagedCloudStorage) {
       const metadata = req.context._payloadManagedCloudMetadata as
         | Partial<FileData & TypeWithID>
         | undefined
+
+      // Core has already stored this upload, so any file preserved for this
+      // document is done. Drop it here or it stays on the shared context and
+      // a later data-only write to another document re-uploads it under that
+      // document's filename.
+      clearPreservedFile({
+        collectionSlug: collection.slug,
+        contexts: [contextAtEntry, req.context],
+        data: doc,
+      })
 
       if (!metadata || Object.keys(metadata).length === 0) {
         return withProxyPrefix(doc)
@@ -104,7 +119,7 @@ export const getAfterChangeHook =
     }
 
     try {
-      const files = getIncomingFiles({ data: uploadData, req })
+      const files = getIncomingFiles({ collectionSlug: collection.slug, data: uploadData, req })
 
       if (files.length > 0) {
         // Fold `_objectKey` so generated sizes land in the same folder as the original.
@@ -128,6 +143,15 @@ export const getAfterChangeHook =
               }),
             ),
         )
+
+        // The upload succeeded, so the preserved copy of this document's
+        // file (when the fallback above used it) is done. Drop it, or every
+        // later data-only save on this request/context uploads it again.
+        clearPreservedFile({
+          collectionSlug: collection.slug,
+          contexts: [contextAtEntry, req.context],
+          data: uploadData,
+        })
 
         const uploadMetadata = uploadResults
           .filter(
