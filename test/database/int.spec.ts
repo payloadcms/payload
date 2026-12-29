@@ -3462,7 +3462,9 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
           expect(secondResult.id).toStrictEqual(second.id)
         })
 
-        test('should let the caller roll back after a nested create throws in afterChange', async ({ payload }) => {
+        test('should let the caller roll back after a nested create throws in afterChange', async ({
+          payload,
+        }) => {
           const req = {
             payload,
             user,
