@@ -408,7 +408,8 @@ test.suite(
       await payload.updateGlobal({
         branch,
         slug: nativeValidationGlobalSlug,
-        data: { title: 'Branch global' },
+        data: { protectedValue: 'Stored on branch', title: 'Branch global' },
+        overrideAccess: true,
         locale: 'en',
         user,
       })
@@ -423,6 +424,7 @@ test.suite(
       expect(preview.validationErrors).toEqual([])
       expect(result.merged).toHaveLength(1)
       expect(merged.title).toBe('Branch global')
+      expect(merged.protectedValue).toBe('Stored on branch')
     })
 
     test('should authorize create-only preflight using the create request operation', async ({
