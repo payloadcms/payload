@@ -9,6 +9,7 @@ import type { ExportConfig, ImportExportPluginConfig, Limit } from '../types.js'
 import type { Export } from './createExport.js'
 
 import { getSubmittedFormValues } from '../utilities/getSubmittedFormValues.js'
+import { getJobBranchID } from '../utilities/jobBranch.js'
 import { resolveLimit } from '../utilities/resolveLimit.js'
 import { createExport } from './createExport.js'
 import { getFields } from './getFields.js'
@@ -63,6 +64,7 @@ export const getExportCollection = ({
       group: false,
       useAsTitle: 'name',
     },
+    branching: false,
     disableDuplicate: true,
     endpoints: [
       {
@@ -178,6 +180,7 @@ export const getExportCollection = ({
       id: doc.id,
       name: doc.name,
       batchSize,
+      branchID: await getJobBranchID({ req }),
       collectionSlug: doc.collectionSlug,
       drafts: doc.drafts,
       exportCollection: collectionConfig.slug,

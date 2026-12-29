@@ -7,6 +7,7 @@ import type { ImportConfig, ImportExportPluginConfig } from '../types.js'
 import type { ImportTaskInput } from './getCreateImportCollectionTask.js'
 
 import { getFileFromDoc } from '../utilities/getFileFromDoc.js'
+import { getJobBranchID } from '../utilities/jobBranch.js'
 import { resolveLimit } from '../utilities/resolveLimit.js'
 import { createImport } from './createImport.js'
 import { getFields } from './getFields.js'
@@ -51,6 +52,7 @@ export const getImportCollection = ({
       group: false,
       useAsTitle: 'filename',
     },
+    branching: false,
     disableDuplicate: true,
     endpoints: [
       {
@@ -334,6 +336,7 @@ export const getImportCollection = ({
       return
     }
 
+    const branchID = await getJobBranchID({ req })
     try {
       // Resolve maxLimit ahead of time since it may involve async config resolution
       const maxLimit = await resolveLimit({
@@ -353,6 +356,7 @@ export const getImportCollection = ({
 
       const input: ImportTaskInput = {
         batchSize,
+        branchID,
         debug: pluginConfig.debug,
         defaultVersionStatus,
         importCollection: collectionConfig.slug,
