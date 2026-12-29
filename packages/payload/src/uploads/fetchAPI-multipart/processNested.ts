@@ -1,5 +1,8 @@
 import { isSafeFromPollution } from './utilities.js'
 
+const OPEN_BRACKET_RE = /\[/g
+const CLOSE_BRACKET_RE = /\]/g
+
 export const processNested = function (data: Record<string, any>) {
   if (!data || data.length < 1) {
     return Object.create(null)
@@ -10,7 +13,7 @@ export const processNested = function (data: Record<string, any>) {
 
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i]!,
-      keyParts = key?.replace(new RegExp(/\[/g), '.').replace(new RegExp(/\]/g), '').split('.'),
+      keyParts = key?.replace(OPEN_BRACKET_RE, '.').replace(CLOSE_BRACKET_RE, '').split('.'),
       value = data[key]
     let current = d
 
