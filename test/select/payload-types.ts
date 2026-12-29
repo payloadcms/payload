@@ -637,6 +637,7 @@ export interface ArraySideTable {
     | null;
   blockItems?:
     | {
+        label?: string | null;
         content?: Values[] | null;
         id?: string | null;
       }[]
@@ -1234,6 +1235,7 @@ export interface ArraySideTablesSelect<T extends boolean = true> {
   blockItems?:
     | T
     | {
+        label?: T;
         content?:
           | T
           | {
