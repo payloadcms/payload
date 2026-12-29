@@ -5,6 +5,8 @@
     overflow: hidden;
     position: fixed;
     inset: 0;
+    height: 100%;
+    max-height: 100%;
 
     --gutter-h: var(--spacer-3);
     --gutter-v: var(--spacer-4);
@@ -34,6 +36,8 @@
     z-index: 2;
     width: var(--drawer-width);
     max-width: var(--drawer-max-width);
+    height: 100%;
+    max-height: 100%;
     background-color: var(--color-bg);
     box-shadow: var(--elevation-400-menu-panel);
     container: drawer / inline-size;
