@@ -117,13 +117,12 @@ export const createPayloadRequest: CreatePayloadRequest = async ({
   context,
   depth,
   fallbackLocale,
-  locale: localeArg,
+  locale,
   payload,
   req = {},
   urlSuffix,
   user,
 }): Promise<PayloadRequest> => {
-  const localization = payload.config?.localization
   let shouldCreateIsolatedDataLoader = false
   let parentOperationReq: PayloadRequest | undefined
 
@@ -136,22 +135,7 @@ export const createPayloadRequest: CreatePayloadRequest = async ({
     req.context[deferredCleanupScopeContextKey] = parentCleanupScope
   }
 
-  if (localization) {
-    const locale = localeArg === '*' ? 'all' : localeArg
-    const defaultLocale = localization.defaultLocale
-    const localeCandidate = locale || req?.locale || req?.query?.locale
-
-    req.locale =
-      localeCandidate && typeof localeCandidate === 'string' ? localeCandidate : defaultLocale
-
-    const sanitizedFallback = sanitizeFallbackLocale({
-      fallbackLocale: fallbackLocale!,
-      locale: req.locale,
-      localization,
-    })
-
-    req.fallbackLocale = sanitizedFallback!
-  }
+  setRequestLocale({ fallbackLocale, locale, payload, req })
 
   const i18n =
     req?.i18n ||
@@ -166,7 +150,7 @@ export const createPayloadRequest: CreatePayloadRequest = async ({
   if (branch !== undefined) {
     const targetBranch = branch === false ? MAIN_BRANCH : branch
     const currentBranch =
-      peekResolvedBranch({ req: req }) ??
+      peekResolvedBranch({ req }) ??
       (typeof req.branch === 'string'
         ? req.branch
         : typeof req.query?.branch === 'string'
@@ -222,4 +206,32 @@ export const createPayloadRequest: CreatePayloadRequest = async ({
   attachFakeURLProperties(req, urlSuffix)
 
   return req as PayloadRequest
+}
+
+export function setRequestLocale({
+  fallbackLocale,
+  locale: localeArg,
+  payload,
+  req,
+}: {
+  req: Partial<PayloadRequest>
+} & Pick<CreatePayloadRequestArgs, 'fallbackLocale' | 'locale' | 'payload'>): void {
+  const localization = payload.config?.localization
+
+  if (localization) {
+    const locale = localeArg === '*' ? 'all' : localeArg
+    const defaultLocale = localization.defaultLocale
+    const localeCandidate = locale || req?.locale || req?.query?.locale
+
+    req.locale =
+      localeCandidate && typeof localeCandidate === 'string' ? localeCandidate : defaultLocale
+
+    const sanitizedFallback = sanitizeFallbackLocale({
+      fallbackLocale: fallbackLocale!,
+      locale: req.locale,
+      localization,
+    })
+
+    req.fallbackLocale = sanitizedFallback!
+  }
 }

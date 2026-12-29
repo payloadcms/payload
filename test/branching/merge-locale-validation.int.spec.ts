@@ -1,0 +1,376 @@
+import type { Payload, User } from 'payload'
+
+import { createPayloadRequest } from 'payload'
+import { expect } from 'vitest'
+
+import { test } from '../__helpers/int/vitest.js'
+import { createBranchEditor } from './createBranchEditor.js'
+import {
+  draftValidationGlobalSlug,
+  draftValidationSlug,
+  mergeLocaleValidationEvents,
+} from './draft-validation.config.js'
+import { branchesSlug } from './shared.js'
+
+const branch = 'Mixed locale validation'
+const content = {
+  root: {
+    children: [
+      {
+        children: [
+          {
+            detail: 0,
+            format: 0,
+            mode: 'normal',
+            style: '',
+            text: 'Published text',
+            type: 'text',
+            version: 1,
+          },
+        ],
+        direction: null,
+        format: '',
+        indent: 0,
+        type: 'paragraph',
+        version: 1,
+      },
+    ],
+    direction: null,
+    format: '',
+    indent: 0,
+    type: 'root',
+    version: 1,
+  },
+}
+
+const prepareMixedLocales = async ({
+  draftLocale = 'de',
+  draftLocaleKey,
+  entityType,
+  hasMain,
+  isFrenchValid,
+  publishedLocaleKeys,
+  user,
+  payload,
+}: {
+  draftLocale?: 'de' | 'en' | 'fr'
+  draftLocaleKey?: string
+  entityType: 'collection' | 'global'
+  hasMain: boolean
+  isFrenchValid: boolean
+  payload: Payload
+  publishedLocaleKeys?: Record<string, string>
+  user: User
+}) => {
+  let id: number | string | undefined
+  const write = async ({
+    data,
+    locale,
+    targetBranch,
+    draft = false,
+  }: {
+    data: Record<string, unknown>
+    draft?: boolean
+    locale: string
+    targetBranch?: string
+  }) => {
+    if (entityType === 'global') {
+      return payload.updateGlobal({
+        slug: draftValidationGlobalSlug,
+        branch: targetBranch,
+        data,
+        locale,
+        draft,
+        user,
+      })
+    }
+
+    if (id === undefined) {
+      const doc = await payload.create({
+        collection: draftValidationSlug,
+        branch: targetBranch,
+        data,
+        locale,
+        draft,
+        user,
+      })
+
+      id = doc.id
+      return doc
+    }
+
+    return payload.update({
+      id,
+      collection: draftValidationSlug,
+      branch: targetBranch,
+      data,
+      locale,
+      draft,
+      user,
+    })
+  }
+  const publishedData = ({ locale, prefix }: { locale: string; prefix: string }) => ({
+    _status: 'published',
+    content,
+    details: { label: 'Shared required value' },
+    title: `${prefix} ${locale}`,
+    mergeCheck: `valid-${locale}`,
+  })
+
+  const publishedLocales = ['en', 'fr', 'de'].filter((locale) => locale !== draftLocale)
+
+  if (hasMain) {
+    for (const locale of publishedLocales) {
+      await write({ data: publishedData({ locale, prefix: 'Main' }), locale })
+    }
+  }
+
+  await payload.create({ collection: branchesSlug, data: { name: branch }, user })
+
+  for (const locale of publishedLocales) {
+    await write({
+      data: {
+        ...publishedData({ locale, prefix: 'Branch' }),
+        localeKey: publishedLocaleKeys?.[locale],
+        mergeCheck: locale === 'fr' && !isFrenchValid ? 'invalid-at-merge' : `valid-${locale}`,
+      },
+      locale,
+      targetBranch: branch,
+    })
+  }
+
+  await write({
+    data: {
+      _status: 'draft',
+      title: null,
+      content: null,
+      metadata: { label: 42 },
+      localeKey: draftLocaleKey,
+      mergeCheck: 'invalid-at-merge',
+    },
+    draft: true,
+    locale: draftLocale,
+    targetBranch: branch,
+  })
+
+  return id
+}
+
+test.suite(
+  'Branching: published and draft locale preflight',
+  { config: './draft-validation.config.ts' },
+  () => {
+    test.afterEach(() => {
+      mergeLocaleValidationEvents.length = 0
+    })
+
+    test('should skip a unique value conflict confined to a draft locale', async ({ payload }) => {
+      const user = await createBranchEditor({ payload })
+
+      await payload.create({
+        collection: draftValidationSlug,
+        locale: 'de',
+        data: {
+          _status: 'published',
+          title: 'Other German',
+          content,
+          details: { label: 'Details' },
+          localeKey: 'reserved',
+        },
+        user,
+      })
+      await prepareMixedLocales({
+        user,
+        entityType: 'collection',
+        hasMain: false,
+        isFrenchValid: true,
+        draftLocaleKey: 'reserved',
+        payload,
+      })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+
+      expect(preview.canMerge).toBe(true)
+      expect(preview.validationErrors).toEqual([])
+    })
+
+    test('should attribute a localized unique conflict only to its published locale', async ({
+      payload,
+    }) => {
+      const user = await createBranchEditor({ payload })
+
+      await payload.create({
+        collection: draftValidationSlug,
+        locale: 'fr',
+        data: {
+          _status: 'published',
+          title: 'Other French',
+          content,
+          details: { label: 'Details' },
+          localeKey: 'reserved',
+        },
+        user,
+      })
+      await prepareMixedLocales({
+        user,
+        entityType: 'collection',
+        hasMain: false,
+        isFrenchValid: true,
+        publishedLocaleKeys: { fr: 'reserved' },
+        payload,
+      })
+      const preview = await payload.branches.merge({ branch, dryRun: true, user })
+
+      expect(preview.canMerge).toBe(false)
+      expect(
+        preview.validationErrors
+          .filter(({ path }) => path === 'data.localeKey')
+          .map(({ locale }) => locale),
+      ).toEqual(['fr'])
+    })
+
+    for (const entityType of ['collection', 'global'] as const) {
+      for (const draftLocale of ['en', 'fr'] as const) {
+        test(`should validate the other locales when ${draftLocale} is draft on a branch-created ${entityType}`, async ({
+          payload,
+        }) => {
+          const user = await createBranchEditor({ payload })
+          await prepareMixedLocales({
+            user,
+            draftLocale,
+            entityType,
+            hasMain: false,
+            isFrenchValid: true,
+            payload,
+          })
+          const req = await createPayloadRequest({
+            payload,
+            context: { recordMergeLocaleValidation: true },
+            user,
+          })
+          const preview = await payload.branches.merge({ branch, dryRun: true, req })
+
+          expect(preview.canMerge).toBe(true)
+          expect(preview.validationErrors).toEqual([])
+          expect(mergeLocaleValidationEvents).toEqual(
+            ['en', 'fr', 'de']
+              .filter((locale) => locale !== draftLocale)
+              .map((locale) => ({ locale, value: `valid-${locale}` })),
+          )
+        })
+      }
+    }
+
+    for (const entityType of ['collection', 'global'] as const) {
+      for (const hasMain of [false, true]) {
+        const scenario = `${hasMain ? 'existing' : 'branch-created'} ${entityType}`
+
+        test(`should validate both published locales and skip an invalid draft locale for ${scenario}`, async ({
+          payload,
+        }) => {
+          const user = await createBranchEditor({ payload })
+          const id = await prepareMixedLocales({
+            user,
+            entityType,
+            hasMain,
+            isFrenchValid: true,
+            payload,
+          })
+          const req = await createPayloadRequest({
+            payload,
+            context: { recordMergeLocaleValidation: true },
+            user,
+          })
+          const preview = await payload.branches.merge({ branch, dryRun: true, req })
+
+          expect(preview.canMerge).toBe(true)
+          expect(preview.validationErrors).toEqual([])
+          expect(mergeLocaleValidationEvents).toEqual([
+            { locale: 'en', value: 'valid-en' },
+            { locale: 'fr', value: 'valid-fr' },
+          ])
+
+          const result = await payload.branches.merge({ branch, req })
+
+          expect(result.merged).toHaveLength(1)
+
+          for (const locale of ['en', 'fr', 'de']) {
+            const merged =
+              entityType === 'global'
+                ? await payload.findGlobal({
+                    slug: draftValidationGlobalSlug,
+                    locale,
+                    draft: true,
+                    fallbackLocale: false,
+                    user,
+                  })
+                : await payload.findByID({
+                    id: id!,
+                    collection: draftValidationSlug,
+                    locale,
+                    draft: true,
+                    fallbackLocale: false,
+                    user,
+                  })
+
+            expect(merged._status).toBe(locale === 'de' ? 'draft' : 'published')
+            expect(merged.mergeCheck).toBe(locale === 'de' ? 'invalid-at-merge' : `valid-${locale}`)
+            expect(merged.title ?? null).toBe(locale === 'de' ? null : `Branch ${locale}`)
+          }
+        })
+
+        test(`should refuse an invalid second published locale for ${scenario}`, async ({
+          payload,
+        }) => {
+          const user = await createBranchEditor({ payload })
+          const id = await prepareMixedLocales({
+            user,
+            entityType,
+            hasMain,
+            isFrenchValid: false,
+            payload,
+          })
+          const req = await createPayloadRequest({
+            payload,
+            context: { recordMergeLocaleValidation: true },
+            user,
+          })
+          const preview = await payload.branches.merge({ branch, dryRun: true, req })
+
+          expect(preview.canMerge).toBe(false)
+          expect(preview.validationErrors).toContainEqual(
+            expect.objectContaining({
+              locale: 'fr',
+              path: 'data.mergeCheck',
+              message: 'Invalid locale content',
+            }),
+          )
+          expect(preview.validationErrors.some(({ locale }) => locale === 'de')).toBe(false)
+
+          const result = await payload.branches.merge({ branch, req })
+
+          expect(result.canMerge).toBe(false)
+          expect(result.merged).toEqual([])
+
+          const main =
+            entityType === 'global'
+              ? await payload.findGlobal({
+                  slug: draftValidationGlobalSlug,
+                  locale: 'en',
+                  draft: true,
+                  user,
+                })
+              : await payload.findByID({
+                  id: id!,
+                  collection: draftValidationSlug,
+                  locale: 'en',
+                  draft: true,
+                  disableErrors: true,
+                  user,
+                })
+
+          expect(main?.title ?? null).toBe(hasMain ? 'Main en' : null)
+        })
+      }
+    }
+  },
+)

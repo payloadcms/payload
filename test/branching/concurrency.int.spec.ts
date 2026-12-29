@@ -1,15 +1,13 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
-import { commitTransaction, createPayloadRequest, initTransaction, killTransaction } from 'payload'
+import { createPayloadRequest, initTransaction, killTransaction } from 'payload'
 import { expect, vi } from 'vitest'
-
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { databaseAdapterSupportsTransactions } from '../__helpers/shared/databaseAdapterCapabilities.js'
 import { mongooseList } from '../__helpers/shared/isMongoose.js'
-import { devUser } from '../credentials.js'
 import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -17,13 +15,9 @@ import {
   headerGlobalSlug,
   postsSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 const expectedConcurrentOperationAttemptCounts = databaseAdapterSupportsTransactions({
   adapter: process.env.PAYLOAD_DATABASE ?? 'mongodb',
@@ -39,17 +33,10 @@ const transactionCapableMongooseAdapters = new Set(
 )
 
 test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    user = await loginBranchUser({ payload })
   })
 
   /**
@@ -69,31 +56,38 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         req: await createPayloadRequest({ branch: false, payload }),
       })
 
-      const rows = await payload.find({ branch: false, collection: postsSlug, pagination: false })
+      const rows = await payload.find({
+        branch: false,
+        collection: postsSlug,
+        pagination: false,
+        user,
+      })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: postsSlug })
+        await payload.delete({ id: row.id, branch: false, collection: postsSlug, user })
       }
 
       const hookWriteRows = await payload.find({
         collection: excludedSlug,
         pagination: false,
+        user,
         where: { title: { contains: 'race hook ' } },
       })
 
       for (const row of hookWriteRows.docs) {
-        await payload.delete({ id: row.id, collection: excludedSlug })
+        await payload.delete({ id: row.id, collection: excludedSlug, user })
       }
 
       for (const collection of [branchChangesSlug, branchesSlug]) {
         const found = await payload.find({
           collection,
+          overrideAccess: true,
           pagination: false,
           where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: 'racebranch' } },
         })
 
         for (const row of found.docs) {
-          await payload.delete({ id: row.id, collection })
+          await payload.delete({ id: row.id, collection, overrideAccess: true })
         }
       }
     })
@@ -102,9 +96,10 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
       await payload.create({
         collection: branchesSlug,
         data: { name: 'racebranch' },
+        user,
       })
 
-      const doc = await payload.create({ collection: postsSlug, data: { title: 'racer' } })
+      const doc = await payload.create({ collection: postsSlug, data: { title: 'racer' }, user })
       const hookAttempts = new Map<string, number>()
       const requestStateAtAttemptStart: {
         context: unknown
@@ -173,12 +168,14 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
             branch: 'racebranch',
             collection: postsSlug,
             data: { title: 'edit A' },
+            user,
           }),
           payload.update({
             id: doc.id,
             branch: 'racebranch',
             collection: postsSlug,
             data: { title: 'edit B' },
+            user,
           }),
         ])
       } finally {
@@ -189,6 +186,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
       const shadows = await payload.find({
         branch: false,
         collection: postsSlug,
+        overrideAccess: true,
         pagination: false,
         showHiddenFields: true,
         where: {
@@ -212,6 +210,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'racebranch' } },
       })
@@ -221,6 +220,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
       const hookWrites = await payload.find({
         collection: excludedSlug,
         pagination: false,
+        user,
         where: { title: { contains: 'race hook ' } },
       })
 
@@ -237,9 +237,14 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         await payload.create({
           collection: branchesSlug,
           data: { name: 'racebranch' },
+          user,
         })
 
-        const doc = await payload.create({ collection: postsSlug, data: { title: 'commit racer' } })
+        const doc = await payload.create({
+          collection: postsSlug,
+          data: { title: 'commit racer' },
+          user,
+        })
         const commitTransaction = payload.db.commitTransaction.bind(payload.db)
         const commitError = Object.assign(new Error('Simulated first final commit conflict'), {
           errorLabels: ['TransientTransactionError'],
@@ -280,6 +285,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
             branch: 'racebranch',
             collection: postsSlug,
             data: { title: 'commit retry' },
+            user,
           })
 
           expect(result.title).toBe('commit retry!')
@@ -293,6 +299,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         const hookWrites = await payload.find({
           collection: excludedSlug,
           pagination: false,
+          user,
           where: { title: { equals: 'race hook final commit' } },
         })
 
@@ -304,10 +311,12 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
       await payload.create({
         collection: branchesSlug,
         data: { name: 'racebranch' },
+        user,
       })
       await payload.updateGlobal({
         slug: headerGlobalSlug,
         data: { navLabel: 'main before race' },
+        user,
       })
 
       await Promise.all(
@@ -316,6 +325,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
             slug: headerGlobalSlug,
             branch: 'racebranch',
             data: { navLabel: `race edit ${index}` },
+            user,
           }),
         ),
       )
@@ -334,6 +344,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'racebranch' } },
       })
@@ -348,6 +359,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         await payload.create({
           collection: branchesSlug,
           data: { name: 'racebranch' },
+          user,
         })
         await payload.updateGlobal({
           slug: headerGlobalSlug,
@@ -357,6 +369,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
             navLabel: 'main label',
             secondaryLabel: 'main secondary',
           },
+          user,
         })
 
         const updateGlobal = payload.db.updateGlobal.bind(payload.db)
@@ -384,11 +397,13 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
               slug: headerGlobalSlug,
               branch: 'racebranch',
               data: { navLabel: 'branch label' },
+              user,
             }),
             payload.updateGlobal({
               slug: headerGlobalSlug,
               branch: 'racebranch',
               data: { secondaryLabel: 'branch secondary' },
+              user,
             }),
           ])
         } finally {
@@ -398,6 +413,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         const onBranch = await payload.findGlobal({
           slug: headerGlobalSlug,
           branch: 'racebranch',
+          user,
         })
 
         expect(onBranch).toMatchObject({
@@ -416,9 +432,14 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         await payload.create({
           collection: branchesSlug,
           data: { name: 'racebranch' },
+          user,
         })
 
-        const doc = await payload.create({ collection: postsSlug, data: { title: 'hook failure' } })
+        const doc = await payload.create({
+          collection: postsSlug,
+          data: { title: 'hook failure' },
+          user,
+        })
         const hookError = new Error('Simulated afterDelete failure')
 
         hookSpy.postAfterDelete = () => {
@@ -427,7 +448,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
 
         try {
           await expect(
-            payload.delete({ id: doc.id, branch: 'racebranch', collection: postsSlug }),
+            payload.delete({ id: doc.id, branch: 'racebranch', collection: postsSlug, user }),
           ).rejects.toBe(hookError)
         } finally {
           hookSpy.postAfterDelete = undefined
@@ -436,6 +457,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         const shadows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: {
@@ -444,6 +466,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         })
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'racebranch' } },
         })
@@ -451,6 +474,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
           id: doc.id,
           branch: 'racebranch',
           collection: postsSlug,
+          user,
         })
 
         expect(shadows.docs).toHaveLength(0)
@@ -466,13 +490,15 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         await payload.create({
           collection: branchesSlug,
           data: { name: 'racebranch' },
+          user,
         })
 
         const doc = await payload.create({
           collection: postsSlug,
           data: { title: 'caller delete' },
+          user,
         })
-        const req = await createPayloadRequest({ branch: 'racebranch', payload })
+        const req = await createPayloadRequest({ branch: 'racebranch', payload, user })
         const didStartTransaction = await initTransaction(req)
         const callerTransactionID = await req.transactionID
 
@@ -496,6 +522,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
           const shadows = await payload.find({
             branch: false,
             collection: postsSlug,
+            overrideAccess: true,
             pagination: false,
             showHiddenFields: true,
             where: {
@@ -504,6 +531,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
           })
           const changes = await payload.find({
             collection: branchChangesSlug,
+            overrideAccess: true,
             pagination: false,
             where: { branch: { equals: 'racebranch' } },
           })
@@ -522,9 +550,10 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
       await payload.create({
         collection: branchesSlug,
         data: { name: 'racebranch' },
+        user,
       })
 
-      const doc = await payload.create({ collection: postsSlug, data: { title: 'doomed' } })
+      const doc = await payload.create({ collection: postsSlug, data: { title: 'doomed' }, user })
       const deleteHookAttempts = new Map<string, number>()
       const create = payload.db.create.bind(payload.db)
       let releaseShadowCreates!: () => void
@@ -570,11 +599,13 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         branch: 'racebranch',
         context: { raceOperation: 'A' },
         payload,
+        user,
       })
       const secondReq = await createPayloadRequest({
         branch: 'racebranch',
         context: { raceOperation: 'B' },
         payload,
+        user,
       })
 
       try {
@@ -605,6 +636,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
       const shadows = await payload.find({
         branch: false,
         collection: postsSlug,
+        overrideAccess: true,
         pagination: false,
         showHiddenFields: true,
         where: {
@@ -617,6 +649,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'racebranch' } },
       })
@@ -627,6 +660,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
       const hookWrites = await payload.find({
         collection: excludedSlug,
         pagination: false,
+        user,
         where: { title: { contains: 'race hook delete ' } },
       })
 
@@ -643,11 +677,13 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         await payload.create({
           collection: branchesSlug,
           data: { name: 'racebranch' },
+          user,
         })
 
         const doc = await payload.create({
           collection: postsSlug,
           data: { title: 'removed winner' },
+          user,
         })
         const deleteHookAttempts = new Map<string, number>()
         const create = payload.db.create.bind(payload.db)
@@ -728,11 +764,13 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
           branch: 'racebranch',
           context: { raceOperation: 'A' },
           payload,
+          user,
         })
         const secondReq = await createPayloadRequest({
           branch: 'racebranch',
           context: { raceOperation: 'B' },
           payload,
+          user,
         })
         const deletes = Promise.all([
           payload.delete({
@@ -751,7 +789,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
 
         try {
           const winner = await retryRevalidationReached
-          const rawReq = await createPayloadRequest({ branch: false, payload })
+          const rawReq = await createPayloadRequest({ branch: false, payload, user })
 
           await payload.db.deleteOne({
             branch: false,
@@ -782,6 +820,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         const shadows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: {
@@ -790,6 +829,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         })
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'racebranch' } },
         })
@@ -811,9 +851,14 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         await payload.create({
           collection: branchesSlug,
           data: { name: 'racebranch' },
+          user,
         })
 
-        const doc = await payload.create({ collection: postsSlug, data: { title: 'mixed race' } })
+        const doc = await payload.create({
+          collection: postsSlug,
+          data: { title: 'mixed race' },
+          user,
+        })
         const create = payload.db.create.bind(payload.db)
         let releaseDeleteShadow!: () => void
         let markDeleteShadowReady!: () => void
@@ -842,6 +887,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
           id: doc.id,
           branch: 'racebranch',
           collection: postsSlug,
+          user,
         })
 
         try {
@@ -852,6 +898,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
             branch: 'racebranch',
             collection: postsSlug,
             data: { title: 'edit committed while delete waits' },
+            user,
           })
 
           releaseDeleteShadow()
@@ -869,6 +916,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         const shadows = await payload.find({
           branch: false,
           collection: postsSlug,
+          overrideAccess: true,
           pagination: false,
           showHiddenFields: true,
           where: {
@@ -877,6 +925,7 @@ test.suite('Branching: concurrency', { config: './config.ts', resetBetweenTests:
         })
         const changes = await payload.find({
           collection: branchChangesSlug,
+          overrideAccess: true,
           pagination: false,
           where: { branch: { equals: 'racebranch' } },
         })

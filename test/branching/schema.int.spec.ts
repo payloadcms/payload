@@ -4,10 +4,7 @@ import type { Payload, SanitizedCollectionConfig } from 'payload'
 import path from 'path'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -17,13 +14,8 @@ import {
   postsSlug,
   uniqueSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
 
 const fieldNames = (collection: SanitizedCollectionConfig): string[] =>
   collection.flattenedFields.map((field) => field.name)
@@ -32,17 +24,8 @@ const collectionConfig = (slug: string): SanitizedCollectionConfig =>
   payload.collections[slug]!.config
 
 test.suite('Branching: schema', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
-
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+  test.beforeAll(({ payloadInstance }) => {
+    payload = payloadInstance
   })
 
   test.describe('Schema', () => {

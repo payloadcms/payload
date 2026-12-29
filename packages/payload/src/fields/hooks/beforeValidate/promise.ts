@@ -14,13 +14,13 @@ import type { Block, Field, TabAsField } from '../../config/types.js'
 
 import { Forbidden } from '../../../errors/Forbidden.js'
 import { MissingEditorProp, ValidationError } from '../../../errors/index.js'
+import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
 import { fieldAffectsData, tabHasName, valueIsValueWithRelation } from '../../config/types.js'
 import { getFieldPaths } from '../../getFieldPaths.js'
 import { getExistingBlockRowDoc } from '../beforeChange/getExistingBlockRowDoc.js'
 import { getExistingRowDoc } from '../beforeChange/getExistingRowDoc.js'
 import { getFallbackValue } from './getFallbackValue.js'
 import { stripNullRows } from './stripNullRows.js'
-import { throwOnFieldAccessDeniedContextKey } from './throwOnAccessDenied.js'
 import { traverseFields } from './traverseFields.js'
 
 type Args<T> = {
@@ -41,6 +41,7 @@ type Args<T> = {
   fieldIndex: number
   global: null | SanitizedGlobalConfig
   id?: number | string
+  merge?: boolean
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
   operation: BeforeValidateOperation
   overrideAccess: boolean
@@ -54,7 +55,9 @@ type Args<T> = {
    * The original siblingData (not modified by any hooks)
    */
   siblingDoc: JsonObject
+  siblingDocForFallback?: JsonObject
   siblingFields?: (Field | TabAsField)[]
+  skipAccessControl?: boolean
 }
 
 // This function is responsible for the following actions, in order:
@@ -76,6 +79,7 @@ export const promise = async <T>({
   field,
   fieldIndex,
   global,
+  merge,
   onFieldAccess,
   operation,
   overrideAccess,
@@ -86,7 +90,9 @@ export const promise = async <T>({
   req,
   siblingData,
   siblingDoc,
+  siblingDocForFallback,
   siblingFields,
+  skipAccessControl,
 }: Args<T>): Promise<void> => {
   const { indexPath, path, schemaPath } = getFieldPaths({
     field,
@@ -301,7 +307,11 @@ export const promise = async <T>({
       value: undefined,
     }
     if (typeof siblingData[field.name!] === 'undefined' && !req.context?.isRestoringVersion) {
-      fallbackResult.value = await getFallbackValue({ field, req, siblingDoc })
+      fallbackResult.value = await getFallbackValue({
+        field,
+        req,
+        siblingDoc: siblingDocForFallback ?? siblingDoc,
+      })
       fallbackResult.executed = true
     }
 
@@ -341,8 +351,14 @@ export const promise = async <T>({
 
     let accessResult = true
 
-    // Execute access control
-    if (field.access && field.access[operation]) {
+    // A merge promotes stored values, not new input from the merger. Keep
+    // publication access on the target and normal checks on nested API calls.
+    if (
+      !skipAccessControl &&
+      (!merge || (path === '_status' && hasDraftsEnabled(collection ?? global!))) &&
+      field.access &&
+      field.access[operation]
+    ) {
       accessResult = overrideAccess
         ? true
         : await field.access[operation](
@@ -373,11 +389,7 @@ export const promise = async <T>({
           policySiblingDoc[field.name!],
         )
 
-        if (
-          req.context?.[throwOnFieldAccessDeniedContextKey] === true &&
-          hasSubmittedValue &&
-          (operation === 'create' || isChangedValue)
-        ) {
+        if (merge && hasSubmittedValue && (operation === 'create' || isChangedValue)) {
           throw new Forbidden(req.t)
         }
 
@@ -393,7 +405,12 @@ export const promise = async <T>({
 
       siblingData[field.name!] =
         !fallbackResult.executed || !isDocumentValueAllowed
-          ? await getFallbackValue({ field, isDocumentValueAllowed, req, siblingDoc })
+          ? await getFallbackValue({
+              field,
+              isDocumentValueAllowed,
+              req,
+              siblingDoc: siblingDocForFallback ?? siblingDoc,
+            })
           : fallbackResult.value
     }
   }
@@ -425,6 +442,7 @@ export const promise = async <T>({
               draft,
               fields: field.fields,
               global,
+              merge,
               onFieldAccess,
               operation,
               overrideAccess,
@@ -435,6 +453,9 @@ export const promise = async <T>({
               req,
               siblingData: row,
               siblingDoc: getExistingRowDoc(row, siblingDoc[field.name]),
+              siblingDocForFallback:
+                siblingDocForFallback && getExistingRowDoc(row, siblingDocForFallback[field.name]),
+              skipAccessControl,
             }),
           )
         })
@@ -505,6 +526,7 @@ export const promise = async <T>({
                 draft,
                 fields: block.fields,
                 global,
+                merge,
                 onFieldAccess,
                 operation,
                 overrideAccess,
@@ -515,6 +537,10 @@ export const promise = async <T>({
                 req,
                 siblingData: row,
                 siblingDoc: rowSiblingDoc,
+                siblingDocForFallback:
+                  siblingDocForFallback &&
+                  getExistingRowDoc(row, siblingDocForFallback[field.name]),
+                skipAccessControl,
               }),
             )
           }
@@ -538,6 +564,7 @@ export const promise = async <T>({
         draft,
         fields: field.fields,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
@@ -548,6 +575,8 @@ export const promise = async <T>({
         req,
         siblingData,
         siblingDoc,
+        siblingDocForFallback,
+        skipAccessControl,
       })
 
       break
@@ -582,6 +611,7 @@ export const promise = async <T>({
         draft,
         fields: field.fields,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
@@ -592,6 +622,11 @@ export const promise = async <T>({
         req,
         siblingData: groupSiblingData,
         siblingDoc: groupSiblingDoc,
+        siblingDocForFallback:
+          isNamedGroup && siblingDocForFallback
+            ? (siblingDocForFallback[field.name] ?? {})
+            : siblingDocForFallback,
+        skipAccessControl,
       })
 
       break
@@ -671,6 +706,7 @@ export const promise = async <T>({
         draft,
         fields: field.fields,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
@@ -681,6 +717,11 @@ export const promise = async <T>({
         req,
         siblingData: tabSiblingData,
         siblingDoc: tabSiblingDoc,
+        siblingDocForFallback:
+          isNamedTab && siblingDocForFallback
+            ? (siblingDocForFallback[field.name] ?? {})
+            : siblingDocForFallback,
+        skipAccessControl,
       })
 
       break
@@ -697,6 +738,7 @@ export const promise = async <T>({
         draft,
         fields: field.tabs.map((tab) => ({ ...tab, type: 'tab' })),
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
@@ -707,6 +749,8 @@ export const promise = async <T>({
         req,
         siblingData,
         siblingDoc,
+        siblingDocForFallback,
+        skipAccessControl,
       })
 
       break

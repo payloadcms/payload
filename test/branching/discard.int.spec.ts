@@ -1,13 +1,10 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
 import { createPayloadRequest } from 'payload'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
-
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
-import { hookSpy } from './hookSpy.js'
+import { loginBranchUser } from './loginBranchUser.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -15,26 +12,15 @@ import {
   postsSlug,
   restrictedSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
-
-let restClient: NextRESTClient
-
-let token: string
+let user: User
 
 test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: false }, () => {
-  test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
-    restClient = restClientInstance
+  test.beforeAll(async ({ payloadInstance }) => {
+    payload = payloadInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    user = await loginBranchUser({ payload })
   })
 
   /**
@@ -48,28 +34,22 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     const pendingChanges = async () =>
       payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'discardwork' } },
       })
-
-    const asDevUser = async () =>
-      (
-        await payload.find({
-          collection: 'users',
-          pagination: false,
-          where: { email: { equals: devUser.email } },
-        })
-      ).docs[0]!
 
     test.beforeEach(async () => {
       await payload.create({
         collection: branchesSlug,
         data: { name: 'discardwork' },
+        user,
       })
 
       const doc = await payload.create({
         collection: postsSlug,
         data: { order: 1, title: 'original on main' },
+        user,
       })
 
       mainDocID = doc.id
@@ -79,57 +59,68 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
         branch: 'discardwork',
         collection: postsSlug,
         data: { order: 99, title: 'edited on branch' },
+        user,
       })
 
       const created = await payload.create({
         branch: 'discardwork',
         collection: postsSlug,
         data: { title: 'created on branch' },
+        user,
       })
 
       createdOnBranchID = created.id
     })
 
     test.afterEach(async () => {
-      hookSpy.discardBranchAccess = undefined
+      delete payload.config.branching.access!.discardBranch
 
-      const rows = await payload.find({ branch: false, collection: postsSlug, pagination: false })
+      const rows = await payload.find({
+        branch: false,
+        collection: postsSlug,
+        pagination: false,
+        user,
+      })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: postsSlug })
+        await payload.delete({ id: row.id, branch: false, collection: postsSlug, user })
       }
 
       for (const collection of [branchChangesSlug, branchMergesSlug, branchesSlug]) {
         const found = await payload.find({
           collection,
+          overrideAccess: true,
           pagination: false,
           where: { [collection === branchesSlug ? 'name' : 'branch']: { equals: 'discardwork' } },
         })
 
         for (const row of found.docs) {
-          await payload.delete({ id: row.id, collection })
+          await payload.delete({ id: row.id, collection, overrideAccess: true })
         }
       }
     })
 
     test('should discard every change and restore an open, clean branch', async () => {
-      await payload.branches.discard({ branch: 'discardwork' })
+      await payload.branches.discard({ branch: 'discardwork', user })
 
       const onBranch = await payload.findByID({
         id: mainDocID,
         branch: 'discardwork',
         collection: postsSlug,
+        user,
       })
-      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug })
+      const onMain = await payload.findByID({ id: mainDocID, collection: postsSlug, user })
       const branchCreatedRows = await payload.find({
         branch: false,
         collection: postsSlug,
         pagination: false,
+        user,
         where: { id: { equals: createdOnBranchID } },
       })
       const shadows = await payload.find({
         branch: false,
         collection: postsSlug,
+        overrideAccess: true,
         pagination: false,
         showHiddenFields: true,
         where: { _branch: { not_equals: 'main' } },
@@ -138,6 +129,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
         await payload.find({
           collection: branchesSlug,
           pagination: false,
+          user,
           where: { name: { equals: 'discardwork' } },
         })
       ).docs[0]
@@ -153,7 +145,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test('should refresh the caller request after discarding a change', async () => {
-      const req = await createPayloadRequest({ branch: 'discardwork', payload })
+      const req = await createPayloadRequest({ branch: 'discardwork', payload, user })
       const beforeDiscard = await payload.findByID({ id: mainDocID, collection: postsSlug, req })
       const changes = await pendingChanges()
       const updateChange = changes.docs.find((change) => change.operation === 'update')
@@ -161,7 +153,6 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
       await payload.branches.discard({
         branch: 'discardwork',
         changes: [updateChange!.id],
-        overrideAccess: true,
         req,
       })
 
@@ -175,14 +166,16 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
       const doomed = await payload.create({
         collection: postsSlug,
         data: { title: 'doomed on main' },
+        user,
       })
 
-      await payload.delete({ id: doomed.id, branch: 'discardwork', collection: postsSlug })
+      await payload.delete({ id: doomed.id, branch: 'discardwork', collection: postsSlug, user })
 
       const hidden = await payload.find({
         branch: 'discardwork',
         collection: postsSlug,
         pagination: false,
+        user,
         where: { id: { equals: doomed.id } },
       })
 
@@ -191,13 +184,14 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
       const changes = await pendingChanges()
       const deleteChange = changes.docs.find((change) => change.operation === 'delete')
 
-      await payload.branches.discard({ branch: 'discardwork', changes: [deleteChange!.id] })
+      await payload.branches.discard({ branch: 'discardwork', changes: [deleteChange!.id], user })
 
       // Dropping the tombstone un-hides main's document on the branch.
       const restored = await payload.find({
         branch: 'discardwork',
         collection: postsSlug,
         pagination: false,
+        user,
         where: { id: { equals: doomed.id } },
       })
 
@@ -212,6 +206,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
       const result = await payload.branches.discard({
         branch: 'discardwork',
         changes: [updateChange!.id],
+        user,
       })
 
       expect(result.discarded).toHaveLength(1)
@@ -221,11 +216,13 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
         id: mainDocID,
         branch: 'discardwork',
         collection: postsSlug,
+        user,
       })
       const stillThere = await payload.findByID({
         id: createdOnBranchID,
         branch: 'discardwork',
         collection: postsSlug,
+        user,
       })
 
       expect(reverted.title).toBe('original on main')
@@ -237,28 +234,25 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
       await expect(
         payload.branches.discard({
           branch: 'discardwork',
-          overrideAccess: false,
           user: {
             id: 'restricted-user',
             collection: 'users',
             email: 'restricted@example.com',
           } as never,
         }),
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({ status: 403 })
 
       expect((await pendingChanges()).docs).toHaveLength(2)
     })
 
     test('should deny a Local API discard when discardBranch returns false', async () => {
-      const user = await asDevUser()
-
-      hookSpy.discardBranchAccess = () => false
+      payload.config.branching.access!.discardBranch = () => false
 
       await expect(
         payload.branches.discard({
           branch: 'discardwork',
           overrideAccess: false,
-          user: { ...user, collection: 'users' },
+          user,
         }),
       ).rejects.toThrow()
 
@@ -266,15 +260,15 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test('should deny a discard when discardBranch returns a non-matching query', async () => {
-      const user = await asDevUser()
-
-      hookSpy.discardBranchAccess = () => ({ name: { equals: 'another-branch' } })
+      payload.config.branching.access!.discardBranch = () => ({
+        name: { equals: 'another-branch' },
+      })
 
       await expect(
         payload.branches.discard({
           branch: 'discardwork',
           overrideAccess: false,
-          user: { ...user, collection: 'users' },
+          user,
         }),
       ).rejects.toThrow()
 
@@ -282,7 +276,7 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
     })
 
     test('should allow a discard when discardBranch returns a matching query', async () => {
-      hookSpy.discardBranchAccess = () => ({ name: { equals: 'discardwork' } })
+      payload.config.branching.access!.discardBranch = () => ({ name: { equals: 'discardwork' } })
 
       const result = await payload.branches.discard({
         branch: 'discardwork',
@@ -302,18 +296,21 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
       const editor = await payload.create({
         collection: 'users',
         data: { email: 'editor@example.com', password: 'test' },
+        user,
       })
       const restricted = await payload.create({
         collection: restrictedSlug,
         data: { title: 'restricted on main' },
+        user,
       })
-      const user = { ...editor, collection: 'users' as const }
+      const editorUser = { ...editor, collection: 'users' as const }
 
       await payload.update({
         id: restricted.id,
         branch: 'discardwork',
         collection: restrictedSlug,
         data: { title: 'edited on branch' },
+        user,
       })
 
       await expect(
@@ -322,29 +319,29 @@ test.suite('Branching: discard', { config: './config.ts', resetBetweenTests: fal
           collection: restrictedSlug,
           data: { title: 'edited on branch' },
           overrideAccess: false,
-          user,
+          user: editorUser,
         }),
       ).rejects.toThrow()
 
-      hookSpy.discardBranchAccess = () => true
+      payload.config.branching.access!.discardBranch = () => true
 
       await payload.branches.discard({
         branch: 'discardwork',
         overrideAccess: false,
-        user,
+        user: editorUser,
       })
 
-      const onMain = await payload.findByID({ id: restricted.id, collection: restrictedSlug })
+      const onMain = await payload.findByID({ id: restricted.id, collection: restrictedSlug, user })
 
       expect(onMain.title).toBe('restricted on main')
       expect((await pendingChanges()).docs).toHaveLength(0)
 
-      await payload.delete({ id: restricted.id, collection: restrictedSlug })
-      await payload.delete({ id: editor.id, collection: 'users' })
+      await payload.delete({ id: restricted.id, collection: restrictedSlug, user })
+      await payload.delete({ id: editor.id, collection: 'users', user })
     })
 
     test('should bypass discardBranch when overrideAccess is true', async () => {
-      hookSpy.discardBranchAccess = () => false
+      payload.config.branching.access!.discardBranch = () => false
 
       const result = await payload.branches.discard({
         branch: 'discardwork',

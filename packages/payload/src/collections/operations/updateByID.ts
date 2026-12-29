@@ -1,7 +1,9 @@
 import type { DeepPartial } from 'ts-essentials'
 
+import type { BranchMergeOptions } from '../../branching/types.js'
 import type { FindOneArgs } from '../../database/types.js'
 import type {
+  JsonObject,
   PayloadRequest,
   PopulateType,
   SelectType,
@@ -27,7 +29,7 @@ import {
   resetBranchState,
   resolveBranch,
 } from '../../branching/resolveBranch.js'
-import { branchField, MAIN_BRANCH } from '../../branching/types.js'
+import { branchField, branchMergeInfoKey, MAIN_BRANCH } from '../../branching/types.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { APIError, Forbidden, NotFound } from '../../errors/index.js'
 import { type CollectionSlug, deepCopyObjectSimple, type FindOptions } from '../../index.js'
@@ -112,7 +114,8 @@ export type Arguments<TSlug extends CollectionSlug> = {
   showHiddenFields?: boolean
   trash?: boolean
   unpublishAllLocales?: boolean
-} & Pick<FindOptions<TSlug, SelectType>, 'select'>
+} & BranchMergeOptions &
+  Pick<FindOptions<TSlug, SelectType>, 'select'>
 
 export const updateByIDOperation = <
   TSlug extends CollectionSlug,
@@ -134,12 +137,16 @@ export const updateByIDOperation = <
 export const updateByIDOperationForBranchMerge = <
   TSlug extends CollectionSlug,
   TSelect extends SelectFromCollectionSlug<TSlug> = SelectType,
->(
-  incomingArgs: Arguments<TSlug>,
-): Promise<TransformCollectionWithSelect<TSlug, TSelect>> =>
+>({
+  promotedDraftWithLocales,
+  ...incomingArgs
+}: { promotedDraftWithLocales?: JsonObject } & Arguments<TSlug>): Promise<
+  TransformCollectionWithSelect<TSlug, TSelect>
+> =>
   updateByIDOperationWithLifecycle<TSlug, TSelect>({
     incomingArgs,
     lifecycleOperation: 'create',
+    promotedDraftWithLocales,
     trustedUploadData: incomingArgs.data,
   })
 
@@ -149,10 +156,12 @@ const updateByIDOperationWithLifecycle = async <
 >({
   incomingArgs,
   lifecycleOperation,
+  promotedDraftWithLocales,
   trustedUploadData,
 }: {
   incomingArgs: Arguments<TSlug>
   lifecycleOperation: 'create' | 'update'
+  promotedDraftWithLocales?: JsonObject
   trustedUploadData?: unknown
 }): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
   assertNoValidationWrite(incomingArgs.req)
@@ -223,6 +232,7 @@ const updateByIDOperationWithLifecycle = async <
           hasCallerTransaction,
           incomingArgs: attemptArgs,
           lifecycleOperation,
+          promotedDraftWithLocales,
           reportFinalCommit: () => {
             didReachFinalCommit = true
           },
@@ -270,6 +280,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
   hasCallerTransaction,
   incomingArgs,
   lifecycleOperation,
+  promotedDraftWithLocales,
   reportFinalCommit,
   reportTransactionOwnership,
 }: {
@@ -277,9 +288,11 @@ const updateByIDOperationWithLifecycleAttempt = async <
   hasCallerTransaction: boolean
   incomingArgs: Arguments<TSlug>
   lifecycleOperation: 'create' | 'update'
+  promotedDraftWithLocales?: JsonObject
   reportFinalCommit: () => void
   reportTransactionOwnership: (args: { isOperationTransaction: boolean }) => void
 }): Promise<TransformCollectionWithSelect<TSlug, TSelect>> => {
+  const merge = incomingArgs[branchMergeInfoKey]
   let args = incomingArgs
   let cleanupScope: DeferredCleanupScope | null = null
   let didResolveBranchFork = false
@@ -421,7 +434,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
       trash,
     })
     let { docWithLocales } = authorizedDocument
-    const branch = resolveBranch({ req: req })
+    const branch = resolveBranch({ req })
     const isBranchingDocument =
       branch !== MAIN_BRANCH &&
       req.payload.config.branching?.branchableCollections.has(collectionConfig.slug)
@@ -467,12 +480,14 @@ const updateByIDOperationWithLifecycleAttempt = async <
       })
     }
 
+    const isBranchMergeTarget =
+      branchMergeUploadDataToTrust?.collectionSlug === collectionConfig.slug &&
+      branchMergeUploadDataToTrust.id === id
+
     if (collectionConfig.upload && !overrideAccess) {
-      const trustedUploadDataForDocument =
-        branchMergeUploadDataToTrust?.collectionSlug === collectionConfig.slug &&
-        branchMergeUploadDataToTrust.id === id
-          ? branchMergeUploadDataToTrust.data
-          : docWithLocales
+      const trustedUploadDataForDocument = isBranchMergeTarget
+        ? branchMergeUploadDataToTrust.data
+        : docWithLocales
 
       data = mergeUploadDataWithDocument(data, trustedUploadDataForDocument, {
         locale:
@@ -527,15 +542,18 @@ const updateByIDOperationWithLifecycleAttempt = async <
       fallbackLocale: fallbackLocale!,
       filesToUpload,
       locale: locale!,
+      merge,
       operation: lifecycleOperation,
       overrideAccess: overrideAccess!,
       overrideLock: overrideLock!,
       payload,
       populate,
+      promotedDraftWithLocales,
       publishAllLocales,
       req,
       select: select!,
       shouldManageLocalFiles: true,
+      shouldPreserveOtherLocales: isBranchMergeTarget && lifecycleOperation === 'update',
       showHiddenFields: showHiddenFields!,
       unpublishAllLocales,
       uploadFileRollbacks:
@@ -605,7 +623,7 @@ const updateByIDOperationWithLifecycleAttempt = async <
     }
 
     if (isBranchingDocument) {
-      refreshRequestDataLoader({ req: req })
+      refreshRequestDataLoader({ req })
     }
 
     if (hasFileOperationScope) {

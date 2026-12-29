@@ -1,9 +1,12 @@
+import type { User } from 'payload'
+
 import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect } from 'vitest'
+import { assert, expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
+import { devUser } from '../credentials.js'
 import { branchesSlug, versionedMediaSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -13,6 +16,14 @@ const dirname = path.dirname(filename)
 const versionedMediaDirectory = path.resolve(dirname, 'versioned-media')
 
 test.suite('Branching versioned media files', { config: './config.ts' }, () => {
+  let user: User
+
+  test.beforeEach(async ({ restClient }) => {
+    const login = await restClient.login({ credentials: devUser, slug: 'users' })
+    assert(login.user?.id != null && login.token, 'Expected a signed-in user and a session token.')
+    user = { ...login.user, collection: 'users' }
+  })
+
   test.afterEach(async () => {
     await rm(versionedMediaDirectory, { force: true, recursive: true })
   })
@@ -28,6 +39,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
     await payload.create({
       collection: branchesSlug,
       data: { name: branchName },
+      user,
     })
 
     const original = await payload.create({
@@ -39,7 +51,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         mimetype: 'image/png',
         size: originalFileData.length,
       },
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
@@ -47,7 +59,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
       branch: branchName,
       collection: versionedMediaSlug,
       data: { alt: 'Branch metadata edit' },
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
@@ -61,7 +73,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         mimetype: 'image/jpeg',
         size: replacementFileData.length,
       },
-      overrideAccess: true,
+      user,
     })
 
     const allVersions = await payload.db.findVersions({
@@ -89,13 +101,13 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         id: original.id,
         branch: branchName,
         collection: versionedMediaSlug,
-        overrideAccess: true,
+        user,
       }),
       payload.findByID({
         id: original.id,
-        branch: false,
+        branch: 'main',
         collection: versionedMediaSlug,
-        overrideAccess: true,
+        user,
       }),
     ])
 
@@ -121,6 +133,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
     await payload.create({
       collection: branchesSlug,
       data: { name: branchName },
+      user,
     })
 
     const original = await payload.create({
@@ -132,7 +145,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         mimetype: 'image/png',
         size: originalFileData.length,
       },
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
@@ -140,7 +153,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
       branch: branchName,
       collection: versionedMediaSlug,
       data: { alt: 'First branch version' },
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
@@ -148,7 +161,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
       branch: branchName,
       collection: versionedMediaSlug,
       data: { alt: 'Current branch version' },
-      overrideAccess: true,
+      user,
     })
 
     const rawVersions = await payload.db.findVersions({
@@ -169,13 +182,13 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
       id: branchVersionToRestore!.id,
       branch: false,
       collection: versionedMediaSlug,
-      overrideAccess: true,
+      user,
     })
 
     const rawDocuments = await payload.find({
       branch: false,
       collection: versionedMediaSlug,
-      overrideAccess: true,
+      user,
       pagination: false,
       showHiddenFields: true,
     })
@@ -201,6 +214,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
     await payload.create({
       collection: branchesSlug,
       data: { name: branchName },
+      user,
     })
 
     const branchCreated = await payload.create({
@@ -213,7 +227,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
         mimetype: 'image/png',
         size: originalFileData.length,
       },
-      overrideAccess: true,
+      user,
     })
 
     await payload.update({
@@ -221,7 +235,7 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
       branch: branchName,
       collection: versionedMediaSlug,
       data: { alt: 'Updated on branch' },
-      overrideAccess: true,
+      user,
     })
 
     const rawVersions = await payload.db.findVersions({
@@ -239,20 +253,20 @@ test.suite('Branching versioned media files', { config: './config.ts' }, () => {
       id: branchVersionToRestore!.id,
       branch: false,
       collection: versionedMediaSlug,
-      overrideAccess: true,
+      user,
     })
 
     const [rawDocuments, documentsOnMain] = await Promise.all([
       payload.find({
         branch: false,
         collection: versionedMediaSlug,
-        overrideAccess: true,
+        user,
         pagination: false,
         showHiddenFields: true,
       }),
       payload.find({
         collection: versionedMediaSlug,
-        overrideAccess: true,
+        user,
         pagination: false,
         where: { id: { equals: branchCreated.id } },
       }),

@@ -75,10 +75,11 @@ export default buildConfigWithDefaults({
         fields: [{ name: 'alt', type: 'text' }],
         hooks: {
           beforeChange: [
-            async ({ data, req }) => {
+            async ({ data, operation, req }) => {
               const nestedUploadID = mergeSecuritySpy.nestedUploadID
 
               if (
+                operation === 'validate' ||
                 !nestedUploadID ||
                 mergeSecuritySpy.isUpdatingNestedUpload ||
                 data.alt !== mergeSecuritySpy.nestedUploadTriggerAlt

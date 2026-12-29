@@ -24,6 +24,7 @@ type Args<T> = {
   fields: (Field | TabAsField)[]
   global: null | SanitizedGlobalConfig
   id?: number | string
+  merge?: boolean
   onFieldAccess?: (args: { accessResult: boolean; path: string }) => void
   operation: BeforeValidateOperation
   overrideAccess: boolean
@@ -40,6 +41,8 @@ type Args<T> = {
    * The original siblingData (not modified by any hooks)
    */
   siblingDoc: JsonObject
+  siblingDocForFallback?: JsonObject
+  skipAccessControl?: boolean
 }
 
 export const traverseFields = async <T>({
@@ -53,6 +56,7 @@ export const traverseFields = async <T>({
   draft,
   fields,
   global,
+  merge,
   onFieldAccess,
   operation,
   overrideAccess,
@@ -63,6 +67,8 @@ export const traverseFields = async <T>({
   req,
   siblingData,
   siblingDoc,
+  siblingDocForFallback,
+  skipAccessControl,
 }: Args<T>): Promise<void> => {
   unflattenData(siblingData)
 
@@ -82,6 +88,7 @@ export const traverseFields = async <T>({
         field,
         fieldIndex,
         global,
+        merge,
         onFieldAccess,
         operation,
         overrideAccess,
@@ -92,7 +99,9 @@ export const traverseFields = async <T>({
         req,
         siblingData,
         siblingDoc,
+        siblingDocForFallback,
         siblingFields: fields,
+        skipAccessControl,
       }),
     )
   })

@@ -1,11 +1,10 @@
-import type { Payload } from 'payload'
+import type { Payload, User } from 'payload'
 
-import { expect } from 'vitest'
+import { assert, expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import {
   branchChangesSlug,
   branchesSlug,
@@ -16,26 +15,20 @@ import {
   postsSlug,
   publicSlug,
 } from './shared.js'
-import { createTrustedPayload } from './trustedPayload.js'
 
 let payload: Payload
+let user: User
 
-let restClient: NextRESTClient
-
-let token: string
+let restClient: RESTClient
 
 test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false }, () => {
   test.beforeAll(async ({ payloadInstance, restClientInstance }) => {
-    payload = createTrustedPayload(payloadInstance)
+    payload = payloadInstance
     restClient = restClientInstance
 
-    const login = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({ email: devUser.email, password: devUser.password }),
-      })
-      .then((res) => res.json())
-
-    token = login.token
+    const login = await restClient.login({ slug: 'users' })
+    assert(login.user?.id && login.token, 'Expected a signed-in user and token.')
+    user = login.user
   })
 
   test.describe('Read path — documents created on a branch', () => {
@@ -46,16 +39,19 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       await payload.create({
         collection: branchesSlug,
         data: { name: 'halloween' },
+        user,
       })
       await payload.create({
         collection: branchesSlug,
         data: { name: 'q4' },
+        user,
       })
 
       for (let i = 0; i < 25; i++) {
         const doc = await payload.create({
           collection: postsSlug,
           data: { order: i, title: `main post ${i}` },
+          user,
         })
         mainIDs.push(doc.id)
       }
@@ -65,6 +61,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
           branch: 'halloween',
           collection: postsSlug,
           data: { order: 100 + i, title: `halloween post ${i}` },
+          user,
         })
         branchIDs.push(doc.id)
       }
@@ -72,14 +69,14 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
 
     test.afterAll(async () => {
       for (const id of [...mainIDs, ...branchIDs]) {
-        await payload.delete({ id, branch: false, collection: postsSlug })
+        await payload.delete({ id, branch: false, collection: postsSlug, user })
       }
       mainIDs.length = 0
       branchIDs.length = 0
     })
 
     test('should hide a document created on a branch from main', async () => {
-      const result = await payload.find({ collection: postsSlug, pagination: false })
+      const result = await payload.find({ collection: postsSlug, pagination: false, user })
       const ids = result.docs.map((doc) => doc.id)
 
       expect(ids).toHaveLength(25)
@@ -93,6 +90,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         branch: 'halloween',
         collection: postsSlug,
         pagination: false,
+        user,
       })
       const ids = result.docs.map((doc) => doc.id)
 
@@ -107,6 +105,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         branch: 'q4',
         collection: postsSlug,
         pagination: false,
+        user,
       })
       const ids = result.docs.map((doc) => doc.id)
 
@@ -122,7 +121,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
      * boundaries would both be wrong and no post-processing could fix them.
      */
     test('should keep pagination and totalDocs correct on main', async () => {
-      const page1 = await payload.find({ collection: postsSlug, limit: 10, page: 1 })
+      const page1 = await payload.find({ collection: postsSlug, limit: 10, page: 1, user })
 
       expect(page1.totalDocs).toBe(25)
       expect(page1.totalPages).toBe(3)
@@ -135,6 +134,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         collection: postsSlug,
         limit: 10,
         page: 1,
+        user,
       })
 
       expect(page1.totalDocs).toBe(30)
@@ -152,6 +152,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
           limit: 10,
           page,
           sort: 'order',
+          user,
         })
 
         for (const doc of result.docs) {
@@ -164,11 +165,12 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
     })
 
     test('should agree between count and find on a branch', async () => {
-      const counted = await payload.count({ branch: 'halloween', collection: postsSlug })
+      const counted = await payload.count({ branch: 'halloween', collection: postsSlug, user })
       const found = await payload.find({
         branch: 'halloween',
         collection: postsSlug,
         pagination: false,
+        user,
       })
 
       expect(counted.totalDocs).toBe(found.docs.length)
@@ -178,6 +180,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
     test('should record branch-created documents in the changeset registry', async () => {
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: 'halloween' } },
       })
@@ -196,13 +199,14 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         branch: 'halloween',
         collection: excludedSlug,
         data: { title: 'excluded' },
+        user,
       })
 
-      const fromMain = await payload.find({ collection: excludedSlug, pagination: false })
+      const fromMain = await payload.find({ collection: excludedSlug, pagination: false, user })
 
       expect(fromMain.docs.map((each) => each.id)).toContain(doc.id)
 
-      await payload.delete({ id: doc.id, collection: excludedSlug })
+      await payload.delete({ id: doc.id, collection: excludedSlug, user })
     })
 
     test.todo('should leave query shapes unchanged when branching is disabled')
@@ -226,6 +230,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       const existing = await payload.find({
         collection: branchesSlug,
         pagination: false,
+        user,
         where: { name: { equals: branch } },
       })
 
@@ -233,27 +238,31 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         await payload.create({
           collection: branchesSlug,
           data: { name: branch },
+          user,
         })
       }
     })
 
     test.afterEach(async () => {
       for (const collection of [postsSlug, pagesSlug, categoriesSlug] as const) {
-        const rows = await payload.find({ branch: false, collection, pagination: false })
+        const rows = await payload.find({ branch: false, collection, pagination: false, user })
 
         for (const row of rows.docs) {
-          await payload.delete({ id: row.id, branch: false, collection }).catch(() => {})
+          await payload.delete({ id: row.id, branch: false, collection, user }).catch(() => {})
         }
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+        await payload
+          .delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
+          .catch(() => {})
       }
     })
 
@@ -267,6 +276,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       const doc = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'main title' },
+        user,
       })
 
       await payload.update({
@@ -275,6 +285,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         collection: pagesSlug,
         data: { title: 'branch title' },
         draft: true,
+        user,
       })
 
       const drafts = await payload.find({
@@ -283,6 +294,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         draft: true,
         pagination: false,
         select: { title: true },
+        user,
         where: { id: { equals: doc.id } },
       })
 
@@ -295,6 +307,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       const doc = await payload.create({
         collection: pagesSlug,
         data: { _status: 'published', title: 'main title' },
+        user,
       })
 
       await payload.update({
@@ -302,6 +315,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         branch,
         collection: pagesSlug,
         data: { _status: 'published', title: 'branch title' },
+        user,
       })
 
       const versions = await payload.findVersions({
@@ -309,6 +323,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         collection: pagesSlug,
         pagination: false,
         select: { parent: true, version: true },
+        user,
         where: { parent: { equals: doc.id } },
       })
 
@@ -322,35 +337,55 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
 
     // The bulk paths are what the admin list view's "edit many" and "delete many" use.
     test('should fork every matching document on a bulk update', async () => {
-      const first = await payload.create({ collection: postsSlug, data: { title: 'first' } })
-      const second = await payload.create({ collection: postsSlug, data: { title: 'second' } })
+      const first = await payload.create({ collection: postsSlug, data: { title: 'first' }, user })
+      const second = await payload.create({
+        collection: postsSlug,
+        data: { title: 'second' },
+        user,
+      })
 
       await payload.update({
         branch,
         collection: postsSlug,
         data: { title: 'bulk edited' },
+        user,
         where: { id: { in: [first.id, second.id] } },
       })
 
-      const onBranch = await payload.find({ branch, collection: postsSlug, pagination: false })
-      const onMain = await payload.find({ collection: postsSlug, pagination: false })
+      const onBranch = await payload.find({
+        branch,
+        collection: postsSlug,
+        pagination: false,
+        user,
+      })
+      const onMain = await payload.find({ collection: postsSlug, pagination: false, user })
 
       expect(onBranch.docs.map((doc) => doc.title).sort()).toEqual(['bulk edited', 'bulk edited'])
       expect(onMain.docs.map((doc) => doc.title).sort()).toEqual(['first', 'second'])
     })
 
     test('should tombstone every matching document on a bulk delete', async () => {
-      const first = await payload.create({ collection: postsSlug, data: { title: 'first' } })
-      const second = await payload.create({ collection: postsSlug, data: { title: 'second' } })
+      const first = await payload.create({ collection: postsSlug, data: { title: 'first' }, user })
+      const second = await payload.create({
+        collection: postsSlug,
+        data: { title: 'second' },
+        user,
+      })
 
       await payload.delete({
         branch,
         collection: postsSlug,
+        user,
         where: { id: { in: [first.id, second.id] } },
       })
 
-      const onBranch = await payload.find({ branch, collection: postsSlug, pagination: false })
-      const onMain = await payload.find({ collection: postsSlug, pagination: false })
+      const onBranch = await payload.find({
+        branch,
+        collection: postsSlug,
+        pagination: false,
+        user,
+      })
+      const onMain = await payload.find({ collection: postsSlug, pagination: false, user })
 
       expect(onBranch.docs).toHaveLength(0)
       expect(onMain.docs.map((doc) => doc.title).sort()).toEqual(['first', 'second'])
@@ -363,6 +398,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       const doc = await payload.create({
         collection: postsSlug,
         data: { title: 'on main' },
+        user,
       })
 
       await payload.update({
@@ -370,16 +406,17 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         branch,
         collection: postsSlug,
         data: { title: 'on branch' },
+        user,
       })
 
-      const viaArgument = await payload.findByID({ id: doc.id, branch, collection: postsSlug })
+      const viaArgument = await payload.findByID({
+        id: doc.id,
+        branch,
+        collection: postsSlug,
+        user,
+      })
 
-      const viaQueryParam = await restClient.GET(
-        `/${postsSlug}/${doc.id}?branch=${branch}&depth=0`,
-        {
-          headers: { Authorization: `JWT ${token}` },
-        },
-      )
+      const viaQueryParam = await restClient.GET(`/${postsSlug}/${doc.id}?branch=${branch}&depth=0`)
 
       expect(viaArgument.title).toBe('on branch')
       expect((await viaQueryParam.json()).title).toBe(viaArgument.title)
@@ -396,6 +433,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       const existing = await payload.find({
         collection: branchesSlug,
         pagination: false,
+        user,
         where: { name: { equals: branch } },
       })
 
@@ -403,25 +441,36 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         await payload.create({
           collection: branchesSlug,
           data: { name: branch },
+          user,
         })
       }
     })
 
     test.afterEach(async () => {
-      const rows = await payload.find({ branch: false, collection: postsSlug, pagination: false })
+      const rows = await payload.find({
+        branch: false,
+        collection: postsSlug,
+        pagination: false,
+        user,
+      })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: postsSlug }).catch(() => {})
+        await payload
+          .delete({ id: row.id, branch: false, collection: postsSlug, user })
+          .catch(() => {})
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { equals: branch } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+        await payload
+          .delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
+          .catch(() => {})
       }
 
       created.length = 0
@@ -431,6 +480,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       const doc = await payload.create({
         collection: postsSlug,
         data: { title: 'on main' },
+        user,
       })
 
       created.push(doc.id)
@@ -440,14 +490,16 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         branch,
         collection: postsSlug,
         data: { title: 'on branch' },
+        user,
       })
 
       const onBranch = await payload.findDistinct({
         branch,
         collection: postsSlug,
         field: 'title',
+        user,
       })
-      const onMain = await payload.findDistinct({ collection: postsSlug, field: 'title' })
+      const onMain = await payload.findDistinct({ collection: postsSlug, field: 'title', user })
 
       const values = (result: { values: { title?: unknown }[] }) =>
         result.values.map((value) => value.title)
@@ -467,13 +519,22 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
    */
   test.describe('Branch visibility', () => {
     let publicDocID: number | string
+    let restrictedUser: User
     const privateBranch = 'private-visibility'
 
     test.beforeAll(async () => {
+      const reader = await payload.create({
+        collection: 'users',
+        data: { email: 'restricted@example.com', password: 'test' },
+        user,
+      })
+      restrictedUser = { ...reader, collection: 'users' }
+
       for (const branch of ['visibility', privateBranch]) {
         const existing = await payload.find({
           collection: branchesSlug,
           pagination: false,
+          user,
           where: { name: { equals: branch } },
         })
 
@@ -481,6 +542,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
           await payload.create({
             collection: branchesSlug,
             data: { name: branch },
+            user,
           })
         }
       }
@@ -490,6 +552,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       const doc = await payload.create({
         collection: publicSlug,
         data: { _status: 'published', title: 'live on main' },
+        user,
       })
 
       publicDocID = doc.id
@@ -499,6 +562,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         branch: 'visibility',
         collection: publicSlug,
         data: { _status: 'published', title: 'unreleased on branch' },
+        user,
       })
 
       await payload.update({
@@ -506,29 +570,41 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         branch: privateBranch,
         collection: publicSlug,
         data: { _status: 'published', title: 'private unreleased content' },
+        user,
       })
 
       await payload.updateGlobal({
         slug: headerGlobalSlug,
         data: { navLabel: 'main navigation' },
+        user,
       })
     })
 
     test.afterEach(async () => {
-      const rows = await payload.find({ branch: false, collection: publicSlug, pagination: false })
+      const rows = await payload.find({
+        branch: false,
+        collection: publicSlug,
+        pagination: false,
+        user,
+      })
 
       for (const row of rows.docs) {
-        await payload.delete({ id: row.id, branch: false, collection: publicSlug }).catch(() => {})
+        await payload
+          .delete({ id: row.id, branch: false, collection: publicSlug, user })
+          .catch(() => {})
       }
 
       const changes = await payload.find({
         collection: branchChangesSlug,
+        overrideAccess: true,
         pagination: false,
         where: { branch: { in: ['visibility', privateBranch] } },
       })
 
       for (const change of changes.docs) {
-        await payload.delete({ id: change.id, collection: branchChangesSlug }).catch(() => {})
+        await payload
+          .delete({ id: change.id, collection: branchChangesSlug, overrideAccess: true })
+          .catch(() => {})
       }
     })
 
@@ -538,15 +614,20 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
       })
 
       expect(res.status).toBe(403)
+      await expect(
+        payload.findByID({ id: publicDocID, branch: 'visibility', collection: publicSlug }),
+      ).rejects.toMatchObject({ status: 403 })
     })
 
     test('should still serve main to an anonymous reader', async () => {
       // The gate must not cost anything to a request that never mentions a branch —
       // the public site is this request.
       const res = await restClient.GET(`/${publicSlug}/${publicDocID}`, { auth: false })
+      const onMain = await payload.findByID({ id: publicDocID, collection: publicSlug })
 
       expect(res.status).toBe(200)
       expect((await res.json()).title).toBe('live on main')
+      expect(onMain.title).toBe('live on main')
     })
 
     test('should refuse an anonymous list read that names a branch', async () => {
@@ -577,9 +658,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
     })
 
     test('should serve the branch copy to a reader who can see the branch', async () => {
-      const res = await restClient.GET(`/${publicSlug}/${publicDocID}?branch=visibility`, {
-        headers: { Authorization: `JWT ${token}` },
-      })
+      const res = await restClient.GET(`/${publicSlug}/${publicDocID}?branch=visibility`)
 
       expect(res.status).toBe(200)
       expect((await res.json()).title).toBe('unreleased on branch')
@@ -588,9 +667,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
     test('should refuse a branch that does not exist', async () => {
       // Same answer as an unreadable branch, deliberately: distinguishing them would
       // tell an anonymous caller which branch names exist.
-      const res = await restClient.GET(`/${publicSlug}/${publicDocID}?branch=no-such-branch`, {
-        headers: { Authorization: `JWT ${token}` },
-      })
+      const res = await restClient.GET(`/${publicSlug}/${publicDocID}?branch=no-such-branch`)
 
       expect(res.status).toBe(403)
     })
@@ -612,12 +689,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
           id: publicDocID,
           branch: privateBranch,
           collection: publicSlug,
-          overrideAccess: false,
-          user: {
-            id: 'restricted-user',
-            collection: 'users',
-            email: 'restricted@example.com',
-          } as never,
+          user: restrictedUser,
         }),
       ).rejects.toThrow()
     })
@@ -627,12 +699,7 @@ test.suite('Branching: reads', { config: './config.ts', resetBetweenTests: false
         payload.findGlobal({
           slug: headerGlobalSlug,
           branch: privateBranch,
-          overrideAccess: false,
-          user: {
-            id: 'restricted-user',
-            collection: 'users',
-            email: 'restricted@example.com',
-          } as never,
+          user: restrictedUser,
         }),
       ).rejects.toThrow()
     })

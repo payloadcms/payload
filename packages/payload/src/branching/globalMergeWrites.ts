@@ -1,12 +1,14 @@
 import type { Payload, PayloadRequest } from '../types/index.js'
 
 import { afterRead } from '../fields/hooks/afterRead/index.js'
-import { traverseForLocalizedFields } from '../utilities/traverseForLocalizedFields.js'
+import { hasDraftsEnabled } from '../utilities/getVersionsConfig.js'
+import { getLocalizedMergeLocales } from './getLocalizedMergeLocales.js'
 import { isolateBranchState } from './resolveBranch.js'
 import { branchField, MAIN_BRANCH } from './types.js'
 
 export type GlobalMergeWrite = {
   draft: boolean
+  locales: string[]
 }
 
 type BaseArgs = {
@@ -30,51 +32,46 @@ export const resolveGlobalMergeWrites = async ({
     req,
     where: { [branchField]: { equals: branch } },
   })
-  const hasPublishedWrite = Boolean(branchGlobal && Object.keys(branchGlobal).length)
   const globalConfig = payload.globals.config.find(({ slug }) => slug === globalSlug)
 
-  if (!globalConfig?.versions) {
-    return hasPublishedWrite ? [{ draft: false }] : []
+  if (!globalConfig) {
+    return []
   }
 
-  const { docs } = await payload.db.findGlobalVersions({
-    branch: false,
-    global: globalSlug,
-    limit: 1,
-    locale: 'all',
-    pagination: false,
+  let data = branchGlobal
+  let draft = false
+  if (hasDraftsEnabled(globalConfig)) {
+    const { docs } = await payload.db.findGlobalVersions({
+      branch: false,
+      global: globalSlug,
+      limit: 1,
+      locale: 'all',
+      pagination: false,
+      req,
+      sort: '-updatedAt',
+      where: {
+        and: [{ [branchField]: { equals: branch } }, { latest: { equals: true } }],
+      },
+    })
+    const version = docs[0]?.version
+    if (version && statusIncludesDraft(version._status)) {
+      data = version
+      draft = true
+    }
+  }
+  if (!data || !Object.keys(data).length) {
+    return []
+  }
+
+  const { localization } = payload.config
+  const defaultLocale = localization ? localization.defaultLocale : 'en'
+  const locales = getLocalizedMergeLocales({
+    data,
+    entity: globalConfig,
+    operation: 'update',
     req,
-    sort: '-updatedAt',
-    where: {
-      and: [{ [branchField]: { equals: branch } }, { latest: { equals: true } }],
-    },
-  })
-  const latestVersion = docs[0]?.version as Record<string, unknown> | undefined
-  const hasNewerDraft = latestVersion ? statusIncludesDraft(latestVersion._status) : false
-
-  if (hasNewerDraft) {
-    return [{ draft: true }]
-  }
-
-  return hasPublishedWrite ? [{ draft: false }] : []
-}
-
-/** Returns the locales that require distinct writes for one global. */
-export const getGlobalMergeLocales = ({
-  globalSlug,
-  payload,
-  req,
-}: Omit<BaseArgs, 'branch'>): string[] => {
-  const globalConfig = payload.globals.config.find(({ slug }) => slug === globalSlug)
-  const localization = payload.config.localization
-
-  if (globalConfig && localization && traverseForLocalizedFields(globalConfig.fields)) {
-    return localization.localeCodes
-  }
-
-  const defaultLocale = localization && localization.defaultLocale
-
-  return [req.locale && req.locale !== 'all' ? req.locale : defaultLocale || 'en']
+  }) ?? [req.locale && req.locale !== 'all' ? req.locale : defaultLocale]
+  return [{ draft, locales }]
 }
 
 /** Reads one exact stored branch-global state without hooks, defaults, access, or population. */
@@ -86,7 +83,7 @@ export const readBranchGlobalWrite = async ({
   payload,
   req,
 }: { draft: boolean; locale: string } & BaseArgs): Promise<null | Record<string, unknown>> => {
-  const branchReq = isolateBranchState({ req: req })
+  const branchReq = isolateBranchState({ req })
 
   branchReq.branch = MAIN_BRANCH
   branchReq.locale = locale
