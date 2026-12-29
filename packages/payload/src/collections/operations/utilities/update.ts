@@ -74,6 +74,7 @@ export type SharedUpdateDocumentArgs<TSlug extends CollectionSlug> = {
   filesToUpload: FileToSave[]
   id: number | string
   locale: string
+  merge?: boolean
   onBeforeDocumentWrite?: () => void
   /**
    * Hook `operation` label. Merge reports a branch-created document as a
@@ -128,6 +129,7 @@ export const updateDocument = async <
   fallbackLocale,
   filesToUpload,
   locale,
+  merge,
   onBeforeDocumentWrite,
   operation = 'update',
   overrideAccess,
@@ -255,6 +257,7 @@ export const updateDocument = async <
     docForHooks: publicationFieldPolicyDoc,
     draft: isSavingDraft,
     global: null,
+    merge,
     onFieldAccess: ({ accessResult, path }) => {
       if (path === '_status') {
         statusFieldAccess = accessResult
