@@ -334,7 +334,7 @@ test.describe('Import Export Plugin', () => {
       await expect(formatField.locator('.rs__single-value')).toHaveText('CSV')
 
       // Verify other fields are NOT disabled
-      const nameField = page.locator('input[name="name"]')
+      const nameField = page.locator('#field-name')
       await expect(nameField).toBeVisible()
       await expect(nameField).toBeEnabled()
 
