@@ -33,7 +33,19 @@ export const docWithFilenameExists = async ({
   const constraints: Where[] = [filenameCondition]
 
   if (!matchAnyPrefix && typeof prefix === 'string' && hasPrefixField) {
-    constraints.push({ prefix: { equals: prefix } })
+    // Root documents can store the prefix as an empty string, null, or not at all, depending on
+    // how they were created, so an empty prefix has to match all three.
+    constraints.push(
+      prefix === ''
+        ? {
+            or: [
+              { prefix: { equals: '' } },
+              { prefix: { equals: null } },
+              { prefix: { exists: false } },
+            ],
+          }
+        : { prefix: { equals: prefix } },
+    )
   }
 
   if (excludeDocumentID !== undefined) {

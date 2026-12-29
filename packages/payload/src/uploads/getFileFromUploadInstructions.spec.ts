@@ -544,6 +544,58 @@ describe('getFileFromUploadInstructions', () => {
   })
 
   it.for([
+    {
+      name: 'filenameCompoundIndex includes prefix and the reference has a verified receipt',
+      compound: ['filename', 'prefix'],
+      ok: true,
+      receipt: true,
+    },
+    {
+      name: 'filenameCompoundIndex is not set and the reference has a verified receipt',
+      compound: undefined,
+      ok: false,
+      receipt: true,
+    },
+    {
+      name: 'filenameCompoundIndex includes prefix but the reference has no verified receipt',
+      compound: ['filename', 'prefix'],
+      ok: false,
+      receipt: false,
+    },
+  ])(
+    'should handle a filename that exists under another prefix when $name',
+    async ({ compound, ok, receipt }) => {
+      const handler = vi.fn(
+        async () =>
+          new Response(Buffer.alloc(18), { headers: { 'Content-Length': '18' }, status: 200 }),
+      )
+      const req = createReq([handler], {
+        filenameCompoundIndex: compound,
+        ...(receipt ? {} : { uploadInstructions: undefined }),
+      })
+      // Only a doc under media/site-a holds logo.png. A lookup scoped to another prefix finds
+      // nothing, a global lookup or one scoped to media/site-a finds it.
+      vi.mocked(req.payload.db.findOne).mockImplementation((async ({ where }: any) => {
+        const prefixConstraint = where.and?.find((c: any) => c.prefix)
+        const prefixEquals = prefixConstraint?.prefix?.equals
+        return prefixEquals === undefined || prefixEquals === 'media/site-a' ? { id: 1 } : null
+      }) as any)
+      const file = createUploadReferenceFile({
+        filename: 'logo.png',
+        mimeType: 'image/png',
+        uploadReference: { prefix: 'media/site-b' },
+      })
+      const result = getFileFromUploadInstructions({ collectionSlug: 'media', file, req })
+
+      if (ok) {
+        await expect(result).resolves.toBeDefined()
+      } else {
+        await expect(result).rejects.toThrow('Invalid upload reference.')
+      }
+    },
+  )
+
+  it.for([
     { name: 'no configured adjustments', data: undefined },
     // Whether a stage applies a saved crop is known only after planning, so generateFileData
     // decides that download.
