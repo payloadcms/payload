@@ -9,6 +9,11 @@ export function flattenWhereToOperators(query: Where): WhereField[] {
   for (const [key, value] of Object.entries(query)) {
     if ((key === 'and' || key === 'or') && Array.isArray(value)) {
       for (const subQuery of value) {
+        // Skip empty slots (sparse arrays) and nullish entries - there is nothing to flatten
+        if (subQuery == null) {
+          continue
+        }
+
         const flattenedSub = flattenWhereToOperators(subQuery)
         result.push(...flattenedSub)
       }

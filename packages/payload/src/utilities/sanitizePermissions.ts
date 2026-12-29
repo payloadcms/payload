@@ -12,6 +12,8 @@ import type {
   SanitizedPermissions,
 } from '../auth/types.js'
 
+import { deepCopyObject } from './deepCopyObject.js'
+
 // Field names cannot contain a period. Keep this false value through sanitization,
 // then remove it after empty-object cleanup so a recursive boundary retains `fields: {}`.
 const recursiveBlockBoundaryKey = '\u0000payload.recursive-block-boundary'
@@ -257,6 +259,13 @@ function cleanEmptyObjects({
   }
 
   Object.keys(obj).forEach((key) => {
+    // A `where` clause is a query constraint, not permission flags: `null`,
+    // empty arrays and empty objects are meaningful (e.g. `equals: null`,
+    // `in: []`). Leave it untouched - cleaning it would widen the query.
+    if (key === 'where') {
+      return
+    }
+
     if (typeof obj[key] === 'object' && obj[key] !== null) {
       // Recursive call
       cleanEmptyObjects({ cleaned, obj: obj[key], recursiveBlockBoundaries })
@@ -304,8 +313,13 @@ export function recursivelySanitizeGlobals(obj: Permissions['globals']): void {
  * @internal
  */
 export function sanitizePermissions(
-  data: MarkOptional<Permissions, 'canAccessAdmin'>,
+  permissions: MarkOptional<Permissions, 'canAccessAdmin'>,
 ): SanitizedPermissions {
+  // Sanitization mutates. Work on a copy so objects owned by the caller - like a
+  // `where` returned from an access function and reused between requests - are
+  // never modified.
+  const data = deepCopyObject(permissions)
+
   if (data.canAccessAdmin === false) {
     delete data.canAccessAdmin
   }
