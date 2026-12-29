@@ -17,7 +17,7 @@ const MB = 1024 * 1024
 
 export const getBeforeChangeHook =
   ({ collection }: Args): CollectionBeforeChangeHook<FileData & TypeWithID> =>
-  async ({ data, req }) => {
+  async ({ data, operation, req }) => {
     try {
       const files = getIncomingFiles({ data, req })
 
@@ -30,9 +30,11 @@ export const getBeforeChangeHook =
       })
 
       const { identityID, storageClient } = await getStorageClient()
+      const bucket = process.env.PAYLOAD_CLOUD_BUCKET
 
       const promises = files.map(async (file) => {
         const fileKey = file.filename
+        const key = createKey({ collection: collection.slug, filename: fileKey, identityID })
 
         req.payload.logger.debug({
           fileKey,
@@ -50,9 +52,9 @@ export const getBeforeChangeHook =
           client: storageClient,
           params: {
             Body: fileBufferOrStream,
-            Bucket: process.env.PAYLOAD_CLOUD_BUCKET,
+            Bucket: bucket,
             ContentType: file.mimeType,
-            Key: createKey({ collection: collection.slug, filename: fileKey, identityID }),
+            Key: key,
           },
         })
 
@@ -67,10 +69,48 @@ export const getBeforeChangeHook =
           }
         })
 
-        await parallelUploadS3.done()
+        const { VersionId } = await parallelUploadS3.done()
+        return { key, VersionId }
       })
 
-      await Promise.all(promises)
+      try {
+        await Promise.all(promises)
+        return data
+      } catch (uploadError) {
+        const results = await Promise.allSettled(promises)
+
+        if (operation === 'create') {
+          await Promise.all(
+            results.map(async (result) => {
+              if (result.status !== 'fulfilled') {
+                return
+              }
+
+              const { key, VersionId } = result.value
+              // A suspended bucket can reuse the literal "null" version ID, and ETags
+              // can match across writes. Only delete the exact version this upload created.
+              if (!VersionId || VersionId === 'null') {
+                req.payload.logger.warn({
+                  key,
+                  msg: 'Upload may be orphaned: no unique S3 version ID for safe cleanup',
+                })
+                return
+              }
+
+              try {
+                await storageClient.deleteObject({
+                  Bucket: bucket,
+                  Key: key,
+                  VersionId,
+                })
+              } catch (err) {
+                req.payload.logger.error({ err, key, msg: 'Failed to clean up upload' })
+              }
+            }),
+          )
+        }
+        throw uploadError
+      }
     } catch (err: unknown) {
       req.payload.logger.error(
         `There was an error while uploading files corresponding to the collection ${collection.slug} with filename ${data.filename}:`,
@@ -78,5 +118,4 @@ export const getBeforeChangeHook =
       req.payload.logger.error(err)
       throw new FileUploadError(req.t)
     }
-    return data
   }
