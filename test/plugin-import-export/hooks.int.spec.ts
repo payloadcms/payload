@@ -13,6 +13,8 @@ import { readCSV, readJSON } from './helpers.js'
 import { hookCalls, resetHookSpies } from './hookSpies.js'
 import {
   batchRefFieldName,
+  pagesSlug,
+  postsSlug,
   postsWithColumnMapSlug,
   postsWithHooksExportSlug,
   postsWithHooksImportSlug,
@@ -40,6 +42,89 @@ test.suite('@payloadcms/plugin-import-export — hooks', { config: './config.ts'
 
   test.afterEach(() => {
     resetHookSpies()
+  })
+
+  for (const [collectionSlug, imports, exports] of [
+    [pagesSlug, 'imports', 'exports'],
+    [postsSlug, 'posts-import', 'posts-export'],
+  ] as const) {
+    test(`content branching stages imports and exports the staged data for ${collectionSlug}`, async ({
+      payload,
+      restClient,
+    }) => {
+      const branch = 'release'
+      await payload.create({ collection: 'payload-branches', data: { name: branch }, user })
+      const csv = Buffer.from('title\nStaged post')
+      const options = { branch, overrideAccess: false, user }
+      await payload.create({
+        ...options,
+        collection: imports,
+        data: { collectionSlug, importMode: 'create' },
+        file: { name: 'posts.csv', data: csv, mimetype: 'text/csv', size: csv.length },
+      })
+      if (collectionSlug === pagesSlug) {
+        await payload.jobs.run({ overrideAccess: true })
+      }
+      const target = {
+        collection: collectionSlug,
+        where: { title: { equals: 'Staged post' } },
+        user,
+        overrideAccess: false,
+      }
+      expect((await payload.count(target)).totalDocs).toBe(0)
+      expect((await payload.count({ ...target, branch })).totalDocs).toBe(1)
+      const data = { name: 'sample', collectionSlug, format: 'csv', where: target.where } as const
+      const doc = await payload.create({ ...options, collection: exports, data })
+      if (collectionSlug === pagesSlug) {
+        await payload.jobs.run({ overrideAccess: true })
+      }
+      const saved = await payload.findByID({ id: doc.id, collection: exports, user })
+      expect(await readCSV(path.join(dirname, 'uploads', saved.filename!))).toMatchObject([
+        { title: 'Staged post' },
+      ])
+      await restClient.login({ slug: 'users' })
+      const exportPreview = await restClient.POST(`/${exports}/export-preview`, {
+        body: JSON.stringify(data),
+        query: { branch },
+      })
+      expect(exportPreview.status).toBe(200)
+      expect(await exportPreview.text()).toContain('Staged post')
+      const response = await restClient.POST(`/${exports}/download`, {
+        body: JSON.stringify({ data }),
+        query: { branch },
+      })
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain('Staged post')
+      const preview = await payload.branches.merge({ ...options, dryRun: true })
+      expect(preview.canMerge).toBe(true)
+      expect((await payload.count(target)).totalDocs).toBe(0)
+      expect((await payload.branches.merge(options)).merged).toMatchObject([{ collectionSlug }])
+      expect((await payload.count(target)).totalDocs).toBe(1)
+    })
+  }
+
+  test('content branching never redirects a queued import to a replacement branch', async ({
+    payload,
+  }) => {
+    const branch = 'replacement'
+    const create = () =>
+      payload.create({ collection: 'payload-branches', data: { name: branch }, user })
+    const original = await create()
+    const csv = Buffer.from('title\nStale job')
+    await payload.create({
+      branch,
+      collection: 'imports',
+      data: { collectionSlug: pagesSlug, importMode: 'create' },
+      file: { name: 'stale.csv', data: csv, mimetype: 'text/csv', size: csv.length },
+      user,
+      overrideAccess: false,
+    })
+    await payload.delete({ id: original.id, collection: 'payload-branches', user })
+    await create()
+    await payload.jobs.run({ overrideAccess: true })
+    const target = { collection: pagesSlug, where: { title: { equals: 'Stale job' } }, user }
+    expect((await payload.count(target)).totalDocs).toBe(0)
+    expect((await payload.count({ ...target, branch })).totalDocs).toBe(0)
   })
 
   // ─────────────────────────────────────────────

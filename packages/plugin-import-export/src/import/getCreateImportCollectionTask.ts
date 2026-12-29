@@ -3,10 +3,12 @@ import type { Config, TaskConfig } from 'payload'
 import { FileRetrievalError } from 'payload'
 
 import { getFileFromDoc } from '../utilities/getFileFromDoc.js'
+import { getJobRequest } from '../utilities/jobBranch.js'
 import { createImport } from './createImport.js'
 
 export type ImportTaskInput = {
   batchSize?: number
+  branchID?: string
   debug?: boolean
   defaultVersionStatus?: 'draft' | 'published'
   importCollection: string
@@ -17,14 +19,15 @@ export type ImportTaskInput = {
 }
 
 export const getCreateCollectionImportTask = (
-  _config: Config,
+  config: Config,
 ): TaskConfig<{
   input: ImportTaskInput
   output: object
 }> => {
   return {
     slug: 'createCollectionImport',
-    handler: async ({ input, req }) => {
+    handler: async ({ input, req: workerReq }) => {
+      const req = await getJobRequest({ input, req: workerReq })
       const {
         batchSize,
         debug,
@@ -131,6 +134,7 @@ export const getCreateCollectionImportTask = (
       }
     },
     inputSchema: [
+      ...(config.branching ? [{ name: 'branchID', type: 'text' as const }] : []),
       {
         name: 'importId',
         type: 'text',

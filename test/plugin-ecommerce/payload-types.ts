@@ -172,6 +172,10 @@ export interface Config {
     orders: Order;
     transactions: Transaction;
     'payload-kv': PayloadKv;
+    'payload-jobs': PayloadJob;
+    'payload-branches': PayloadBranch;
+    'payload-branch-changes': PayloadBranchChange;
+    'payload-branch-merges': PayloadBranchMerge;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -197,6 +201,10 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     transactions: TransactionsSelect<false> | TransactionsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
+    'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
+    'payload-branches': PayloadBranchesSelect<false> | PayloadBranchesSelect<true>;
+    'payload-branch-changes': PayloadBranchChangesSelect<false> | PayloadBranchChangesSelect<true>;
+    'payload-branch-merges': PayloadBranchMergesSelect<false> | PayloadBranchMergesSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -206,8 +214,12 @@ export interface Config {
     defaultIDType: string;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'payload-jobs-stats': PayloadJobsStat;
+  };
+  globalsSelect: {
+    'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
+  };
   locale: null;
   widgets: {
     welcome: WelcomeWidget;
@@ -218,7 +230,13 @@ export interface Config {
   };
   user: User;
   jobs: {
-    tasks: unknown;
+    tasks: {
+      scheduleMerge: TaskScheduleMerge;
+      inline: {
+        input: unknown;
+        output: unknown;
+      };
+    };
     workflows: unknown;
   };
   /**
@@ -303,6 +321,8 @@ export interface User {
  */
 export interface Media {
   id: string;
+  _branch: string;
+  _branchDocID?: (string | null) | Media;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -416,6 +436,8 @@ export interface Variant {
   priceInEUR?: number | null;
   priceInJPYEnabled?: boolean | null;
   priceInJPY?: number | null;
+  _branch: string;
+  _branchDocID?: (string | null) | Variant;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -442,6 +464,8 @@ export interface Product {
   priceInEUR?: number | null;
   priceInJPYEnabled?: boolean | null;
   priceInJPY?: number | null;
+  _branch: string;
+  _branchDocID?: (string | null) | Product;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -460,6 +484,8 @@ export interface VariantType {
     hasNextPage?: boolean;
     totalDocs?: number;
   };
+  _branch: string;
+  _branchDocID?: (string | null) | VariantType;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -477,6 +503,8 @@ export interface VariantOption {
    * should be defaulted or dynamic based on label
    */
   value: string;
+  _branch: string;
+  _branchDocID?: (string | null) | VariantOption;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -598,6 +626,264 @@ export interface PayloadKv {
     | number
     | boolean
     | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs".
+ */
+export interface PayloadJob {
+  id: string;
+  /**
+   * Input data provided to the job
+   */
+  input?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  taskStatus?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  completedAt?: string | null;
+  totalTried?: number | null;
+  /**
+   * If hasError is true this job will not be retried
+   */
+  hasError?: boolean | null;
+  /**
+   * If hasError is true, this is the error that caused it
+   */
+  error?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Task execution log
+   */
+  log?:
+    | {
+        executedAt: string;
+        completedAt: string;
+        taskSlug: 'inline' | 'scheduleMerge';
+        taskID: string;
+        input:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        output?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        state: 'failed' | 'succeeded';
+        error?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        parent?: {
+          taskSlug?: ('inline' | 'scheduleMerge') | null;
+          taskID?: string | null;
+        };
+        id?: string | null;
+      }[]
+    | null;
+  taskSlug?: ('inline' | 'scheduleMerge') | null;
+  queue?: string | null;
+  waitUntil?: string | null;
+  processingUntil?: string | null;
+  processingToken?: string | null;
+  /**
+   * Used for concurrency control. Jobs with the same key are subject to exclusive/supersedes rules.
+   */
+  concurrencyKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branches".
+ */
+export interface PayloadBranch {
+  id: string;
+  name: string;
+  description?: string | null;
+  status?: ('open' | 'merging' | 'merged' | 'closed') | null;
+  mergedAt?: string | null;
+  mergeProgress?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branch-changes".
+ */
+export interface PayloadBranchChange {
+  id: string;
+  branch: string;
+  entityType?: ('collection' | 'global') | null;
+  collectionSlug?: string | null;
+  documentID?: string | null;
+  globalSlug?: string | null;
+  doc?:
+    | ({
+        relationTo: 'media';
+        value: string | Media;
+      } | null)
+    | ({
+        relationTo: 'variants';
+        value: string | Variant;
+      } | null)
+    | ({
+        relationTo: 'variantTypes';
+        value: string | VariantType;
+      } | null)
+    | ({
+        relationTo: 'variantOptions';
+        value: string | VariantOption;
+      } | null)
+    | ({
+        relationTo: 'products';
+        value: string | Product;
+      } | null);
+  operation: 'create' | 'update' | 'delete';
+  baseUpdatedAt?: string | null;
+  baseVersionID?: string | null;
+  baseVersionUpdatedAt?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branch-merges".
+ */
+export interface PayloadBranchMerge {
+  id: string;
+  branch: string;
+  mergedAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  targetBranch?: string | null;
+  status?: ('inProgress' | 'awaitingCommit' | 'succeeded' | 'failed' | 'cleanupFailed') | null;
+  error?: string | null;
+  mergedByCollection?: string | null;
+  mergedByID?: string | null;
+  mergedByLabel?: string | null;
+  changes?:
+    | {
+        changeID?: string | null;
+        collectionSlug?: string | null;
+        docID?: string | null;
+        docTitle?: string | null;
+        globalSlug?: string | null;
+        operation?: ('create' | 'update' | 'delete') | null;
+        applicationOutcome?:
+          ('unattempted' | 'attempted' | 'applied' | 'committed' | 'failed' | 'rolledBack' | 'unknown') | null;
+        recoveryOutcome?:
+          ('notNeeded' | 'pending' | 'restored' | 'deleted' | 'unavailable' | 'failed' | 'unknown') | null;
+        cleanupOutcome?: ('pending' | 'completed' | 'failed' | 'notNeeded' | 'superseded' | 'unknown') | null;
+        targetID?: string | null;
+        sourceID?: string | null;
+        sourceRevision?: string | null;
+        sourceUpdatedAt?: string | null;
+        sourceVersionIDs?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        beforeVersionID?: string | null;
+        afterVersionID?: string | null;
+        error?: string | null;
+        recoveryError?: string | null;
+        cleanupError?: string | null;
+        before?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        after?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -745,6 +1031,8 @@ export interface UsersSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  _branch?: T;
+  _branchDocID?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -809,6 +1097,8 @@ export interface VariantsSelect<T extends boolean = true> {
   priceInEUR?: T;
   priceInJPYEnabled?: T;
   priceInJPY?: T;
+  _branch?: T;
+  _branchDocID?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -822,6 +1112,8 @@ export interface VariantTypesSelect<T extends boolean = true> {
   label?: T;
   name?: T;
   options?: T;
+  _branch?: T;
+  _branchDocID?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -835,6 +1127,8 @@ export interface VariantOptionsSelect<T extends boolean = true> {
   variantType?: T;
   label?: T;
   value?: T;
+  _branch?: T;
+  _branchDocID?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -855,6 +1149,8 @@ export interface ProductsSelect<T extends boolean = true> {
   priceInEUR?: T;
   priceInJPYEnabled?: T;
   priceInJPY?: T;
+  _branch?: T;
+  _branchDocID?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -974,6 +1270,127 @@ export interface PayloadKvSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs_select".
+ */
+export interface PayloadJobsSelect<T extends boolean = true> {
+  input?: T;
+  taskStatus?: T;
+  meta?: T;
+  completedAt?: T;
+  totalTried?: T;
+  hasError?: T;
+  error?: T;
+  log?:
+    | T
+    | {
+        executedAt?: T;
+        completedAt?: T;
+        taskSlug?: T;
+        taskID?: T;
+        input?: T;
+        output?: T;
+        state?: T;
+        error?: T;
+        parent?:
+          | T
+          | {
+              taskSlug?: T;
+              taskID?: T;
+            };
+        id?: T;
+      };
+  taskSlug?: T;
+  queue?: T;
+  waitUntil?: T;
+  processingUntil?: T;
+  processingToken?: T;
+  concurrencyKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branches_select".
+ */
+export interface PayloadBranchesSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
+  status?: T;
+  mergedAt?: T;
+  mergeProgress?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branch-changes_select".
+ */
+export interface PayloadBranchChangesSelect<T extends boolean = true> {
+  branch?: T;
+  entityType?: T;
+  collectionSlug?: T;
+  documentID?: T;
+  globalSlug?: T;
+  doc?: T;
+  operation?: T;
+  baseUpdatedAt?: T;
+  baseVersionID?: T;
+  baseVersionUpdatedAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-branch-merges_select".
+ */
+export interface PayloadBranchMergesSelect<T extends boolean = true> {
+  branch?: T;
+  mergedAt?: T;
+  startedAt?: T;
+  completedAt?: T;
+  targetBranch?: T;
+  status?: T;
+  error?: T;
+  mergedByCollection?: T;
+  mergedByID?: T;
+  mergedByLabel?: T;
+  changes?:
+    | T
+    | {
+        changeID?: T;
+        collectionSlug?: T;
+        docID?: T;
+        docTitle?: T;
+        globalSlug?: T;
+        operation?: T;
+        applicationOutcome?: T;
+        recoveryOutcome?: T;
+        cleanupOutcome?: T;
+        targetID?: T;
+        sourceID?: T;
+        sourceRevision?: T;
+        sourceUpdatedAt?: T;
+        sourceVersionIDs?: T;
+        beforeVersionID?: T;
+        afterVersionID?: T;
+        error?: T;
+        recoveryError?: T;
+        cleanupError?: T;
+        before?: T;
+        after?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents_select".
  */
 export interface PayloadLockedDocumentsSelect<T extends boolean = true> {
@@ -1019,6 +1436,34 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats".
+ */
+export interface PayloadJobsStat {
+  id: string;
+  stats?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats_select".
+ */
+export interface PayloadJobsStatsSelect<T extends boolean = true> {
+  stats?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1103,6 +1548,22 @@ export interface UploadDropzoneWidget {
     excludedCollections?: 'media'[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskScheduleMerge".
+ */
+export interface TaskScheduleMerge {
+  input: {
+    branch: string;
+    changes?: string[] | null;
+    closeBranch?: boolean | null;
+    user?: {
+      relationTo: 'users';
+      value: string | User;
+    } | null;
+  };
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

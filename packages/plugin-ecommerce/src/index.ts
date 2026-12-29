@@ -1,5 +1,5 @@
 import type { AcceptedLanguages } from '@payloadcms/translations'
-import type { Endpoint } from 'payload'
+import type { CollectionConfig, Endpoint } from 'payload'
 
 import { definePlugin } from 'payload'
 
@@ -16,6 +16,7 @@ import { createVariantsCollection } from './collections/variants/createVariantsC
 import { createVariantTypesCollection } from './collections/variants/createVariantTypesCollection.js'
 import { confirmOrderHandler } from './endpoints/confirmOrder.js'
 import { initiatePaymentHandler } from './endpoints/initiatePayment.js'
+import { preserveInventory } from './fields/inventoryField.js'
 import { translations } from './translations/index.js'
 import { getCollectionSlugMap } from './utilities/getCollectionSlugMap.js'
 import { pushTypeScriptProperties } from './utilities/pushTypeScriptProperties.js'
@@ -80,10 +81,18 @@ export const ecommercePlugin = definePlugin<EcommercePluginConfig | undefined>({
             })
           : defaultAddressesCollection
 
-      incomingConfig.collections.push(addressesCollection)
+      incomingConfig.collections.push({ branching: false, ...addressesCollection })
     }
 
     if (productsConfig) {
+      const addInventoryHook = ({ collection }: { collection: CollectionConfig }) => {
+        if (incomingConfig.branching && sanitizedPluginConfig.inventory) {
+          collection.hooks ??= {}
+          collection.hooks.beforeChange ??= []
+          collection.hooks.beforeChange.push(preserveInventory)
+        }
+      }
+
       if (productsConfig.variants) {
         const variantsConfig =
           typeof productsConfig.variants === 'boolean' ? undefined : productsConfig.variants
@@ -96,6 +105,8 @@ export const ecommercePlugin = definePlugin<EcommercePluginConfig | undefined>({
           variantOptionsSlug: collectionSlugMap.variantOptions ?? 'variantOptions',
           variantTypesSlug: collectionSlugMap.variantTypes ?? 'variantTypes',
         })
+
+        addInventoryHook({ collection: defaultVariantsCollection })
 
         const variants =
           variantsConfig &&
@@ -149,6 +160,8 @@ export const ecommercePlugin = definePlugin<EcommercePluginConfig | undefined>({
         variantTypesSlug: collectionSlugMap.variantTypes ?? 'variantTypes',
       })
 
+      addInventoryHook({ collection: defaultProductsCollection })
+
       const productsCollection =
         productsConfig &&
         'productsCollectionOverride' in productsConfig &&
@@ -185,7 +198,7 @@ export const ecommercePlugin = definePlugin<EcommercePluginConfig | undefined>({
               })
             : defaultCartsCollection
 
-        incomingConfig.collections.push(cartsCollection)
+        incomingConfig.collections.push({ branching: false, ...cartsCollection })
       }
     }
 
@@ -211,7 +224,7 @@ export const ecommercePlugin = definePlugin<EcommercePluginConfig | undefined>({
             })
           : defaultOrdersCollection
 
-      incomingConfig.collections.push(ordersCollection)
+      incomingConfig.collections.push({ branching: false, ...ordersCollection })
     }
 
     const paymentMethods = sanitizedPluginConfig.payments.paymentMethods
@@ -305,7 +318,7 @@ export const ecommercePlugin = definePlugin<EcommercePluginConfig | undefined>({
             })
           : defaultTransactionsCollection
 
-      incomingConfig.collections.push(transactionsCollection)
+      incomingConfig.collections.push({ branching: false, ...transactionsCollection })
     }
 
     if (!incomingConfig.i18n) {

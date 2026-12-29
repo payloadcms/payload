@@ -24,6 +24,7 @@ export type Export = {
    * @default 100
    */
   batchSize?: number
+  branchID?: string
   collectionSlug: string
   /**
    * If true, enables debug logging
@@ -114,6 +115,7 @@ export const createExport = async (args: CreateExportArgs) => {
       collection: userCollection,
       overrideAccess: true,
     })) as User
+    user.collection = userCollection
   }
 
   if (!user && req.user) {
@@ -167,6 +169,7 @@ export const createExport = async (args: CreateExportArgs) => {
   let accessDenied = false
   try {
     const countResult = await payload.count({
+      req,
       collection: collectionSlug,
       user,
       locale,
@@ -190,6 +193,7 @@ export const createExport = async (args: CreateExportArgs) => {
   const adjustedPage = requestedPage > totalPages ? 1 : requestedPage
 
   const findArgs = {
+    req,
     collection: collectionSlug,
     depth: 1,
     draft,

@@ -5,8 +5,11 @@ import { createPayloadRequest, getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
+import type { Page } from './payload-types.js'
+
 import { test } from '../__helpers/int/vitest.js'
 import { removeFiles } from '../__helpers/shared/removeFiles.js'
+import { devUser } from '../credentials.js'
 import { mediaSlug, pagesSlug, pagesWithImportedFieldsSlug, siteSettingsSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
@@ -34,7 +37,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
   let page = null
   let mediaDoc = null
   let mediaDoc2 = null
-  let readablePage = null
+  let readablePage: Page
   let trashedPage = null
 
   test.beforeEach(async ({ payload }) => {
@@ -99,6 +102,48 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       file,
       overrideAccess: true,
     })
+  })
+
+  test('content branching generators reread staged pages and globals with read access', async ({
+    payload,
+    restClient,
+  }) => {
+    await restClient.login({ slug: 'users' })
+    const { user } = await payload.login({ collection: 'users', data: devUser })
+    const branch = 'SEO release'
+    await payload.create({ collection: 'payload-branches', data: { name: branch }, user })
+    await payload.update({
+      id: readablePage.id,
+      branch,
+      collection: pagesSlug,
+      data: { _status: 'published', title: 'Staged page' },
+      user,
+    })
+    await payload.updateGlobal({
+      slug: siteSettingsSlug,
+      branch,
+      data: { meta: { title: 'Settings' }, title: 'Staged settings' },
+      user,
+    })
+    const generate = (target: { collectionSlug?: string; globalSlug?: string; id?: string }) =>
+      restClient.POST('/plugin-seo/generate-title', {
+        body: JSON.stringify({ ...target, doc: { id: target.id, title: 'Unsaved' } }),
+        query: { branch },
+      })
+    const pageTarget = { id: readablePage.id, collectionSlug: pagesSlug }
+    const globalTarget = { globalSlug: siteSettingsSlug }
+    expect(await (await generate(pageTarget)).json()).toEqual({
+      result: 'Website.com — Staged page',
+    })
+    expect(await (await generate(globalTarget)).json()).toEqual({
+      result: 'Website.com — Staged settings',
+    })
+    await restClient.login({
+      slug: 'users',
+      credentials: { email: 'editor@example.com', password: 'test' },
+    })
+    expect((await generate(pageTarget)).status).toBe(403)
+    expect((await generate(globalTarget)).status).toBe(403)
   })
 
   test('should require authentication for generation endpoints', async ({ restClient }) => {

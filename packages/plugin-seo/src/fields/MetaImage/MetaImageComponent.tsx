@@ -8,6 +8,7 @@ import type { UploadFieldClientProps } from 'payload'
 import {
   FieldLabel,
   RenderCustomComponent,
+  toast,
   UploadInput,
   useConfig,
   useDocumentInfo,
@@ -18,13 +19,13 @@ import {
   useTranslation,
 } from '@payloadcms/ui'
 import { reduceToSerializableFields } from '@payloadcms/ui/shared'
-import { formatAdminURL } from 'payload/shared'
 import React, { useCallback } from 'react'
 
 import type { PluginSEOTranslationKeys, PluginSEOTranslations } from '../../translations/index.js'
 import type { GenerateImage } from '../../types.js'
 
 import { Pill } from '../../ui/Pill.js'
+import { useGenerationURL } from '../useGenerationURL.js'
 
 type MetaImageProps = {
   readonly hasGenerateImageFn: boolean
@@ -56,6 +57,7 @@ export const MetaImageComponent: React.FC<MetaImageProps> = (props) => {
 
   const { t } = useTranslation<PluginSEOTranslations, PluginSEOTranslationKeys>()
 
+  const endpoint = useGenerationURL({ field: 'image' })
   const locale = useLocale()
   const { getData } = useForm()
   const docInfo = useDocumentInfo()
@@ -66,11 +68,6 @@ export const MetaImageComponent: React.FC<MetaImageProps> = (props) => {
     if (!hasGenerateImageFn) {
       return
     }
-
-    const endpoint = formatAdminURL({
-      apiRoute: api,
-      path: '/plugin-seo/generate-image',
-    })
 
     const genImageResponse = await fetch(endpoint, {
       body: JSON.stringify({
@@ -96,6 +93,12 @@ export const MetaImageComponent: React.FC<MetaImageProps> = (props) => {
       method: 'POST',
     })
 
+    if (!genImageResponse.ok) {
+      const { errors } = await genImageResponse.json()
+      toast.error(errors?.[0]?.message || t('error:notAllowedToPerformAction'))
+      return
+    }
+
     const { result: generatedImage } = await genImageResponse.json()
 
     // string ids, number ids or nullish values
@@ -109,7 +112,7 @@ export const MetaImageComponent: React.FC<MetaImageProps> = (props) => {
     setValue(newValue || '')
   }, [
     hasGenerateImageFn,
-    api,
+    endpoint,
     docInfo.id,
     docInfo.collectionSlug,
     docInfo.docPermissions,
@@ -121,6 +124,7 @@ export const MetaImageComponent: React.FC<MetaImageProps> = (props) => {
     getData,
     locale,
     setValue,
+    t,
     title,
   ])
 

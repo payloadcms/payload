@@ -5,6 +5,7 @@ import {
   type Endpoint,
   initTransaction,
   killTransaction,
+  MAIN_BRANCH,
 } from 'payload'
 
 import type {
@@ -473,8 +474,10 @@ const decrementInventory = async ({
       throw new Error('Inventory item target is missing or invalid.')
     }
 
+    // A branch checkout settles against live inventory in the same transaction.
     const updatedInventory = await req.payload.db.updateOne({
       id,
+      branch: MAIN_BRANCH,
       collection: hasVariant ? variantsSlug : productsSlug,
       data: { inventory: { $inc: item.quantity * -1 } },
       req,

@@ -115,7 +115,9 @@ Branch access and content access are separate layers:
 | Schedule or cancel a merge in Admin Panel | Admin Panel access, `readBranch`, `updateBranch`, and `mergeBranch`                                          |
 | Run a scheduled merge                     | `readBranch`, `mergeBranch`, and content access are checked again as the user stored with the job            |
 
-Existing collection, global, and field access functions can read `req.branch` when they need branch-specific rules. Branch access can only restrict content access; it does not grant access to a document or global that its own access functions deny.
+Existing collection, global, and field access functions can read `req.branch` when they need branch-specific rules. A merger needs permission for every selected create, update or delete on `main`, including global updates and any change to draft publication status (`_status`). One denial blocks the selection.
+
+Payload checks ordinary field write access when someone edits the branch. Preview and merge trust those stored field values. For example, a publisher who cannot edit prices can release a price saved by an authorized editor if the publisher can update and publish that product on `main`. Granting field write access on a branch therefore allows those values to reach `main` through a merge. Treat imports and Local API writes that bypass access as trusted authors.
 
 ## Work with branches
 
@@ -228,7 +230,7 @@ The merge body supports `changes`, `closeBranch`, `dryRun`, and `stream`. A stre
 - `validationErrors`: best-effort content validation failures
 - `warnings`: changes on `main` that the branch will overwrite
 
-A branch merge uses source-wins behavior. Payload writes the latest branch state to `main`; it does not reconcile fields. Normal target access control, field access, validation, hooks, versions, and database constraints run again during the real write.
+A branch merge writes the latest branch state to `main` as a whole. Even an unchanged field can overwrite a newer value on `main`. Target document permissions, publication access, validation, hooks, versions and database constraints still apply. Use the `merge` argument in write hooks to protect live values such as stock or external IDs. Handle creates separately because a new document has no previous value on `main`.
 
 For collections and globals with drafts enabled, merging preserves whether the latest branch state is draft or published. Content with `_status: 'draft'` is saved as a draft on `main`; merging does not automatically publish it. For an existing published document, merging a draft leaves the published content unchanged and updates its draft.
 
@@ -338,7 +340,7 @@ export const config: Config = {
 }
 ```
 
-The callback runs against candidates prepared for `main` and replaces only the default precheck. It cannot bypass branch access, document access, field access, normal write validation, hooks, or database constraints.
+The callback runs against candidates prepared for `main` and replaces only the default precheck. It cannot bypass branch access, document access, publication access, normal write validation, hooks, or database constraints.
 
 ## Schedule a merge
 
@@ -530,6 +532,22 @@ For example, preview a tenant's proposed menu alongside the shared site header. 
 
 The Admin supplies the branch ID when scheduling a merge. If you queue `scheduleMerge` directly, include `branchID: String(release.id)` alongside the branch name and scheduling user. The worker checks the branch ID and the user's current access when the job runs.
 
+## First-party plugins
+
+| Plugin                                    | What you can stage                                                                                                                                | What happens immediately                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Form Builder](../plugins/form-builder)   | Form definitions, including fields and email templates                                                                                            | Submissions are shared. A submission uses the selected branch's form, including its email recipients and templates. It can send real email or process a payment. Merging a form does not replay submissions.                                                                                                                                          |
+| [eCommerce](../ecommerce/plugin)          | Products, variants and prices                                                                                                                     | Carts, orders, addresses and transactions are shared. Branch checkout uses the selected branch's product and variant prices without changing the shared cart subtotal. Payment can be real. Stock checks and deductions use live inventory on `main`. A price merge keeps live stock and new products and variants start with zero stock when merged. |
+| [Stripe](../plugins/stripe)               | Changes to synced content                                                                                                                         | Direct writes on `main` use the normal sync hooks. Merges defer Stripe requests until commit. Staging, preview, discard and rollback skip sync. Explicit REST proxy and webhook calls still use the plugin's normal authorization.                                                                                                                    |
+| [Import/Export](../plugins/import-export) | Import rows into a branchable collection, preview the changes, then merge or discard them. Export previews and downloads use the selected branch. | Import and export records and files are shared. Restrict access to these files if they contain unpublished data. Imports into excluded collections write to shared records under the application's access rules.                                                                                                                                      |
+| [SEO](../plugins/seo)                     | Generate a title, description or image for the current branch                                                                                     | Generators can run on either branch. Pass `req`, `user: req.user` and `overrideAccess: false` to Local API reads to use the displayed branch and the editor's permissions.                                                                                                                                                                            |
+
+Queued imports and exports store the branch ID and recheck access as the requesting user when they run. Deleting a branch and creating another with the same name does not redirect pending jobs.
+
+A request without a branch targets `main`, even if an editor has a branch open in the Admin. Forward the branch when calling a plugin from a custom interface. Excluding a collection alone still allows writes to the shared records.
+
+Stripe IDs and sync flags belong to the plugin. A staged copy cannot replace them during a merge. Stripe creates and updates use idempotency keys for network retries. A post-commit failure is logged and the merge stays committed. Check Stripe and reconcile any failed sync before replaying a write. The callback is in memory and does not guarantee delivery after a process crash.
+
 ## Search plugin limitation
 
 The [Search plugin](/docs/plugins/search) does not support branch-specific search results during the beta. It excludes its generated collection from Content Branching. All branches share one search index. Edits to a search entry, including its priority and custom fields, take effect immediately and do not appear in the merge preview.
@@ -545,7 +563,6 @@ The current implementation does not include:
 - atomic visibility across a transaction-free merge
 - guaranteed recovery for unversioned content
 - automatic repair of unknown, recovery-failed, or cleanup-failed outcomes
-- import/export migration to branch-aware batch processing
 - collections with custom IDs
 - releases spanning multiple tenants
 - branch-specific search results

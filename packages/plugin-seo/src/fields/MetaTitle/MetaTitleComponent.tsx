@@ -6,7 +6,7 @@ import type { TextFieldClientProps } from 'payload'
 import {
   FieldLabel,
   TextInput,
-  useConfig,
+  toast,
   useDocumentInfo,
   useDocumentTitle,
   useEditDepth,
@@ -16,7 +16,6 @@ import {
   useTranslation,
 } from '@payloadcms/ui'
 import { generateFieldID, reduceToSerializableFields } from '@payloadcms/ui/shared'
-import { formatAdminURL } from 'payload/shared'
 import React, { useCallback } from 'react'
 
 import type { PluginSEOTranslationKeys, PluginSEOTranslations } from '../../translations/index.js'
@@ -24,6 +23,7 @@ import type { GenerateTitle } from '../../types.js'
 
 import { defaults } from '../../defaults.js'
 import { LengthIndicator } from '../../ui/LengthIndicator.js'
+import { useGenerationURL } from '../useGenerationURL.js'
 import '../colors.css'
 import '../index.css'
 
@@ -49,12 +49,6 @@ export const MetaTitleComponent: React.FC<MetaTitleProps> = (props) => {
   const { t } = useTranslation<PluginSEOTranslations, PluginSEOTranslationKeys>()
 
   const {
-    config: {
-      routes: { api },
-    },
-  } = useConfig()
-
-  const {
     customComponents: { AfterInput, BeforeInput, Label } = {},
     errorMessage,
     path,
@@ -63,6 +57,7 @@ export const MetaTitleComponent: React.FC<MetaTitleProps> = (props) => {
     value,
   }: FieldType<string> = useField()
 
+  const endpoint = useGenerationURL({ field: 'title' })
   const locale = useLocale()
   const { getData, uuid } = useForm()
   const editDepth = useEditDepth()
@@ -77,11 +72,6 @@ export const MetaTitleComponent: React.FC<MetaTitleProps> = (props) => {
     if (!hasGenerateTitleFn) {
       return
     }
-
-    const endpoint = formatAdminURL({
-      apiRoute: api,
-      path: '/plugin-seo/generate-title',
-    })
 
     const genTitleResponse = await fetch(endpoint, {
       body: JSON.stringify({
@@ -107,12 +97,18 @@ export const MetaTitleComponent: React.FC<MetaTitleProps> = (props) => {
       method: 'POST',
     })
 
+    if (!genTitleResponse.ok) {
+      const { errors } = await genTitleResponse.json()
+      toast.error(errors?.[0]?.message || t('error:notAllowedToPerformAction'))
+      return
+    }
+
     const { result: generatedTitle } = await genTitleResponse.json()
 
     setValue(generatedTitle || '')
   }, [
     hasGenerateTitleFn,
-    api,
+    endpoint,
     docInfo.id,
     docInfo.collectionSlug,
     docInfo.docPermissions,
@@ -124,6 +120,7 @@ export const MetaTitleComponent: React.FC<MetaTitleProps> = (props) => {
     getData,
     locale,
     setValue,
+    t,
     title,
   ])
 
