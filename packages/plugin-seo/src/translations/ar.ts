@@ -7,7 +7,7 @@ export const ar: GenericTranslationsObject = {
     autoGenerate: 'توليد تلقائي',
     bestPractices: 'أفضل الممارسات',
     characterCount: '{{current}}/{{minLength}}-{{maxLength}} أحرف، ',
-    charactersLeftOver: '{{characters}} زائدة عن الحد',
+    charactersLeftOver: '{{characters}} حرفًا متبقيًا',
     charactersToGo: '{{characters}} متبقية',
     charactersTooMany: '{{characters}} أكثر من اللازم',
     checksPassing: '{{current}}/{{max}} فحص ناجح',
