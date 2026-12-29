@@ -34,7 +34,10 @@ const colorField: Block = {
   },
 }
 
-const beforeEmail: BeforeEmail<FormSubmission> = (emails, { originalDoc, req: { payload } }) => {
+const beforeEmail: BeforeEmail<FormSubmission> = (emails, { req }) => {
+  if (typeof req.context.onSubmissionEmail === 'function') {
+    req.context.onSubmissionEmail()
+  }
   return emails
 }
 
@@ -55,6 +58,7 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
+    branching: true,
     collections: [Pages, Users, Media, Documents],
     editor: lexicalEditor({}),
     localization: {
@@ -65,7 +69,10 @@ export default buildConfigWithDefaults({
     // email: nodemailerAdapter(),
     plugins: [
       formBuilderPlugin({
-        // handlePayment: handleFormPayments,
+        handlePayment: ({ data, req }) => {
+          req.context.onSubmissionPayment?.()
+          return data
+        },
         // defaultToEmail: 'devs@payloadcms.com',
         beforeEmail,
         fields: {
