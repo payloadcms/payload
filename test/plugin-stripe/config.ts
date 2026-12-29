@@ -25,7 +25,17 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
-    collections: [Users, Products, Customers],
+    branching: true,
+    collections: [
+      Users,
+      Products,
+      Customers,
+      {
+        slug: 'draft-products',
+        fields: [{ name: 'name', type: 'text' }],
+        versions: { drafts: true },
+      },
+    ],
     localization: {
       defaultLocale: 'en',
       fallback: true,
@@ -41,6 +51,12 @@ export default buildConfigWithDefaults({
         stripeSecretKey: process.env.STRIPE_SECRET_KEY,
         stripeWebhooksEndpointSecret: process.env.STRIPE_WEBHOOKS_ENDPOINT_SECRET,
         sync: [
+          {
+            collection: 'draft-products',
+            fields: [{ fieldPath: 'name', stripeProperty: 'name' }],
+            stripeResourceType: 'products',
+            stripeResourceTypeSingular: 'product',
+          },
           {
             collection: 'customers',
             fields: [
