@@ -11,7 +11,13 @@ import type {
 import crypto from 'crypto'
 import { jwtDecode } from 'jwt-decode'
 import path from 'path'
-import { createLocalReq, Forbidden, getFieldsToSign, traverseFields } from 'payload'
+import {
+  createLocalReq,
+  Forbidden,
+  getFieldsToSign,
+  refreshOperation,
+  traverseFields,
+} from 'payload'
 import { email as emailValidation } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { v4 as uuid } from 'uuid'
@@ -3080,6 +3086,34 @@ describe('Auth', () => {
       expect(new Date(matchedSession?.expiresAt as unknown as string).getTime()).toBeLessThan(
         new Date(matchedRefreshedSession?.expiresAt as unknown as string).getTime(),
       )
+    })
+
+    it('should throw Forbidden when refreshing a session that no longer exists', async () => {
+      const authenticated = await payload.login({
+        collection: slug,
+        data: {
+          email: devUser.email,
+          password: devUser.password,
+        },
+      })
+
+      const req = await createLocalReq(
+        {
+          user: {
+            ...authenticated.user,
+            _sid: 'revoked-session-id',
+            collection: slug,
+          },
+        },
+        payload,
+      )
+
+      await expect(
+        refreshOperation({
+          collection: payload.collections[slug],
+          req,
+        }),
+      ).rejects.toThrow(Forbidden)
     })
 
     it('should not authenticate a user who has a JWT but its session has been terminated', async () => {
