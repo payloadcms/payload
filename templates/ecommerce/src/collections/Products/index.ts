@@ -231,6 +231,8 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
           data.descriptionPlainText = convertLexicalToPlaintext({ data: data.description })
         } else if (operation === 'create' || 'description' in data) {
           data.descriptionPlainText = ''
+        } else {
+          delete data.descriptionPlainText
         }
         return data
       },
