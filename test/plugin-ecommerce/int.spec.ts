@@ -5,6 +5,7 @@ import { expect, vi } from 'vitest'
 import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
+import { devUser } from '../credentials.js'
 
 const stripeMock = vi.hoisted(() => {
   const customers = new Map<string, { email: string; id: string; object: 'customer' }>()
@@ -62,6 +63,7 @@ const stripeMock = vi.hoisted(() => {
 
       return paymentIntent
     },
+    paymentCount: () => paymentIntents.size,
     findCustomer: (email: string) => customers.get(email),
     findPaymentIntent: (id: string) => paymentIntents.get(id),
     reset: () => {
@@ -1389,6 +1391,187 @@ test.suite('ecommerce', { config: './config.ts', resetBetweenTests: false }, () 
       expect(userCartResponse.id).toBe(guestCartId)
       expect(userCartResponse.items).toHaveLength(1)
     })
+  })
+
+  for (const collection of ['products', 'variants'] as const) {
+    test(`content branching prices ${collection} on the selected branch and checks live stock`, async ({
+      payload,
+      restClient,
+    }) => {
+      const { user } = await payload.login({ collection: 'users', data: devUser })
+      const branch = 'checkout'
+      const release = await payload.create({
+        collection: 'payload-branches',
+        data: { name: branch },
+        user,
+      })
+      const item =
+        collection === 'products'
+          ? await payload.findOne({ collection, user, where: { name: { equals: 'Hat' } } })
+          : await payload.findOne({
+              collection,
+              depth: 0,
+              user,
+              where: { inventory: { equals: 10 } },
+            })
+      if (!item) {
+        throw new Error('Missing checkout fixture')
+      }
+      const target = { id: item.id, collection, user }
+      const parent = 'product' in item ? item.product : item.id
+      const productID = typeof parent === 'object' ? parent.id : parent
+      await payload.update({
+        ...target,
+        data: { _status: 'published', inventory: 10, priceInUSD: 10000 },
+      })
+      const { cartId, cartSecret } = await createGuestCartWithItems(
+        restClient,
+        productID,
+        collection === 'variants' ? item.id : undefined,
+      )
+      try {
+        await payload.update({
+          ...target,
+          branch,
+          data: { _status: 'published', priceInUSD: 5000 },
+        })
+        const body = JSON.stringify({
+          cartID: cartId,
+          customerEmail: 'checkout@example.com',
+          secret: cartSecret,
+        })
+        const denied = await restClient.POST('/payments/stripe/initiate', {
+          auth: false,
+          body,
+          query: { branch },
+        })
+        expect(denied.status).toBe(403)
+        expect(stripeMock.paymentCount()).toBe(0)
+        await restClient.login({ slug: 'users' })
+        const initiate = (selected?: string) =>
+          restClient.POST('/payments/stripe/initiate', { body, query: { branch: selected } })
+        let branchPaymentID: string | undefined
+        for (const [selected, amount] of [
+          [branch, 5000],
+          [undefined, 10000],
+        ] as const) {
+          const response = await initiate(selected)
+          expect(response.status).toBe(200)
+          const { paymentIntentID } = await response.json()
+          expect(stripeMock.findPaymentIntent(paymentIntentID)?.amount).toBe(amount)
+          if (selected) {
+            branchPaymentID = paymentIntentID
+          }
+        }
+        expect((await payload.findByID({ id: cartId, collection: 'carts', user })).subtotal).toBe(
+          10000,
+        )
+        // A sale after staging must block a new payment even though the branch still has stock.
+        await payload.db.updateOne({ id: target.id, collection, data: { inventory: 0 } })
+        expect((await initiate(branch)).status).toBe(400)
+        expect(stripeMock.paymentCount()).toBe(2)
+        await payload.db.updateOne({ id: target.id, collection, data: { inventory: 10 } })
+
+        const confirmation = await restClient.POST('/payments/stripe/confirm-order', {
+          body: JSON.stringify({
+            cartID: cartId,
+            paymentIntentID: branchPaymentID,
+            secret: cartSecret,
+          }),
+          query: { branch },
+        })
+        expect(confirmation.status).toBe(200)
+        expect((await payload.findByID(target)).inventory).toBe(9)
+        for (const slug of ['addresses', 'carts', 'orders', 'transactions'] as const) {
+          expect(payload.config.branching.branchableCollections.has(slug)).toBe(false)
+        }
+      } finally {
+        await payload.delete({ id: cartId, branch, collection: 'carts', user })
+        await payload.delete({ id: release.id, collection: 'payload-branches', user })
+        await payload.update({
+          ...target,
+          data: { inventory: item.inventory, priceInUSD: item.priceInUSD },
+        })
+      }
+      expect(
+        (await payload.count({ collection: 'carts', where: { id: { equals: cartId } }, user }))
+          .totalDocs,
+      ).toBe(0)
+    })
+  }
+
+  test('content branching preserves live product and variant inventory after a sale', async ({
+    payload,
+  }) => {
+    const { user } = await payload.login({ collection: 'users', data: devUser })
+    const branch = 'pricing'
+    const release = await payload.create({
+      collection: 'payload-branches',
+      data: { name: branch },
+      user,
+    })
+    for (const collection of ['products', 'variants'] as const) {
+      const {
+        docs: [item],
+      } = await payload.find({
+        collection,
+        depth: 0,
+        limit: 1,
+        user,
+        where:
+          collection === 'products' ? { name: { equals: 'Hat' } } : { inventory: { equals: 10 } },
+      })
+      const target = { id: item!.id, collection, user }
+      await payload.update({
+        ...target,
+        data: { _status: 'published', inventory: 10, priceInUSD: 1200 },
+      })
+      await payload.update({ ...target, branch, data: { _status: 'published', priceInUSD: 1500 } })
+      await payload.branches.merge({ branch, dryRun: true, user })
+      await payload.db.updateOne({ id: item!.id, collection, data: { inventory: { $inc: -1 } } })
+      expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
+      expect(await payload.findByID(target)).toMatchObject({ inventory: 9, priceInUSD: 1500 })
+      await payload.update({
+        ...target,
+        branch,
+        draft: true,
+        data: { _status: 'draft', priceInUSD: 1800 },
+      })
+      await payload.db.updateOne({ id: item!.id, collection, data: { inventory: { $inc: -1 } } })
+      expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
+      expect(await payload.findByID({ ...target, draft: true })).toMatchObject({
+        inventory: 8,
+        priceInUSD: 1800,
+      })
+      expect(await payload.findByID(target)).toMatchObject({ inventory: 8, priceInUSD: 1500 })
+      await payload.update({ ...target, data: { _status: 'published' } })
+      expect(await payload.findByID(target)).toMatchObject({ inventory: 8, priceInUSD: 1800 })
+      await payload.update({
+        ...target,
+        data: { inventory: item!.inventory, priceInUSD: item!.priceInUSD },
+      })
+    }
+    const product = await payload.create({
+      branch,
+      collection: 'products',
+      data: { name: 'New product', _status: 'published', inventory: 20 },
+      user,
+    })
+    expect(product.inventory).not.toBe(20)
+    // Even trusted writers that bypass field access cannot seed live stock.
+    await payload.update({
+      id: product.id,
+      branch,
+      collection: 'products',
+      data: { inventory: 20 },
+      overrideAccess: true,
+      user,
+    })
+    expect((await payload.branches.merge({ branch, user })).merged).toHaveLength(1)
+    const target = { id: product.id, collection: 'products', user } as const
+    expect((await payload.findByID(target)).inventory).toBe(0)
+    await payload.delete({ ...target, trash: false })
+    await payload.delete({ id: release.id, collection: 'payload-branches', user })
   })
 
   test.describe('Stripe payment settlement', () => {

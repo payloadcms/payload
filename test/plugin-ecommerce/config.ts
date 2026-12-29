@@ -36,6 +36,7 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
+    branching: true,
     collections: [Users, Media],
     jobs: {
       autoRun: undefined,
