@@ -17,7 +17,7 @@ const MB = 1024 * 1024
 
 export const getBeforeChangeHook =
   ({ collection }: Args): CollectionBeforeChangeHook<FileData & TypeWithID> =>
-  async ({ data, operation, req }) => {
+  async ({ data, req }) => {
     try {
       const files = getIncomingFiles({ data, req })
 
@@ -69,8 +69,8 @@ export const getBeforeChangeHook =
           }
         })
 
-        const { VersionId } = await parallelUploadS3.done()
-        return { key, VersionId }
+        const { $metadata, VersionId } = await parallelUploadS3.done()
+        return { attempts: $metadata?.attempts, key, VersionId }
       })
 
       try {
@@ -79,36 +79,41 @@ export const getBeforeChangeHook =
       } catch (uploadError) {
         const results = await Promise.allSettled(promises)
 
-        if (operation === 'create') {
-          await Promise.all(
-            results.map(async (result) => {
-              if (result.status !== 'fulfilled') {
-                return
-              }
+        // For creates and replacements, roll back only versions S3 acknowledged.
+        // A key, ETag or copied metadata can't identify a write whose response was lost.
+        await Promise.all(
+          results.map(async (result) => {
+            if (result.status !== 'fulfilled') {
+              return
+            }
 
-              const { key, VersionId } = result.value
-              // A suspended bucket can reuse the literal "null" version ID, and ETags
-              // can match across writes. Only delete the exact version this upload created.
-              if (!VersionId || VersionId === 'null') {
-                req.payload.logger.warn({
-                  key,
-                  msg: 'Upload may be orphaned: no unique S3 version ID for safe cleanup',
-                })
-                return
-              }
+            const { attempts, key, VersionId } = result.value
+            // A bucket with versioning suspended can reuse the literal "null" ID.
+            if (!VersionId || VersionId === 'null') {
+              req.payload.logger.warn({
+                key,
+                msg: 'Cannot roll back upload without a unique S3 version ID',
+              })
+              return
+            }
+            if (attempts && attempts > 1) {
+              req.payload.logger.warn({
+                key,
+                msg: 'An earlier upload attempt may have succeeded without returning a version ID',
+              })
+            }
 
-              try {
-                await storageClient.deleteObject({
-                  Bucket: bucket,
-                  Key: key,
-                  VersionId,
-                })
-              } catch (err) {
-                req.payload.logger.error({ err, key, msg: 'Failed to clean up upload' })
-              }
-            }),
-          )
-        }
+            try {
+              await storageClient.deleteObject({
+                Bucket: bucket,
+                Key: key,
+                VersionId,
+              })
+            } catch (err) {
+              req.payload.logger.error({ err, key, msg: 'Failed to clean up upload' })
+            }
+          }),
+        )
         throw uploadError
       }
     } catch (err: unknown) {
