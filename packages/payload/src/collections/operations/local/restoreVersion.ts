@@ -8,11 +8,11 @@ import type {
 } from '../../../index.js'
 import type { PayloadRequest, PopulateType, SelectType } from '../../../types/index.js'
 import type { SharedLocalAPIOptions } from '../../../types/operations.js'
-import type { CreateLocalReqOptions } from '../../../utilities/createLocalReq.js'
+import type { CreatePayloadRequestArgs } from '../../../utilities/createPayloadRequest.js'
 import type { DataFromCollectionSlug, DraftFlagFromCollectionSlug } from '../../config/types.js'
 
 import { APIError } from '../../../errors/index.js'
-import { createLocalReq } from '../../../utilities/createLocalReq.js'
+import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
 import { restoreVersionOperation } from '../restoreVersion.js'
 
 type BaseOptions<TSlug extends CollectionSlug> = {
@@ -75,6 +75,7 @@ export async function restoreVersionLocal<TSlug extends CollectionSlug>(
     id,
     collection: collectionSlug,
     depth,
+    draft,
     overrideAccess = false,
     populate,
     select,
@@ -95,10 +96,14 @@ export async function restoreVersionLocal<TSlug extends CollectionSlug>(
     id,
     collection,
     depth,
+    draft,
     overrideAccess,
     payload,
     populate,
-    req: await createLocalReq(options as CreateLocalReqOptions, payload),
+    req: await createPayloadRequest({
+      ...(options as Omit<CreatePayloadRequestArgs, 'payload'>),
+      payload,
+    }),
     select,
     showHiddenFields,
   }

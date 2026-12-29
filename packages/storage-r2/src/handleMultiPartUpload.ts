@@ -11,6 +11,8 @@ import {
 import type { R2StorageOptions } from './index.js'
 import type { R2Bucket, R2StorageMultipartUploadHandlerParams, R2UploadedPart } from './types.js'
 
+import { SEGMENT_TOKEN_PARAM, uploadSessionSegment } from './segmentedUpload.js'
+
 type Args = {
   access?: UploadInstructionsAccess
   bucket: R2Bucket
@@ -22,6 +24,13 @@ type Args = {
 export const getHandleMultiPartUpload =
   ({ access, bucket, collections, useCompositePrefixes = false }: Args): PayloadHandler =>
   async (req) => {
+    const signedSegmentToken = req.searchParams.get(SEGMENT_TOKEN_PARAM)
+
+    // A segment of a durable upload session, signed by core's session checks.
+    if (signedSegmentToken) {
+      return uploadSessionSegment({ bucket, req, signedToken: signedSegmentToken })
+    }
+
     const params = Object.fromEntries(req.searchParams) as R2StorageMultipartUploadHandlerParams
     const collectionSlug = params.collection
     const filetype = params.fileType
@@ -65,6 +74,9 @@ export const getHandleMultiPartUpload =
       if (isNaN(multipartNumber)) {
         // Upload complete
         const object = await multipartUpload.complete((await request.json()) as R2UploadedPart[])
+        if (object.key !== multipartKey) {
+          throw new APIError('Uploaded source was stored at an unexpected location.', 400)
+        }
         return new Response(object.key, { status: 200 })
       } else {
         // Upload part

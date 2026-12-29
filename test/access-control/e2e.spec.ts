@@ -20,7 +20,6 @@ import { getSelectMenu } from '../__helpers/e2e/selectInput.js'
 import { closeNav, openNav } from '../__helpers/e2e/toggleNav.js'
 import { AdminUrlUtil } from '../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../__helpers/shared/rest.js'
 import { initPage } from '../__setup/e2e/initPage.js'
 import { devUser } from '../credentials.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../playwright.config.js'
@@ -536,8 +535,8 @@ describe('Access Control', () => {
       await expect(documentDrawer).toBeVisible()
       await expect(documentDrawer.locator('#action-save')).toBeVisible()
 
-      await documentDrawer.locator('#field-name').fill('name')
-      await expect(documentDrawer.locator('#field-name')).toHaveValue('name')
+      await documentDrawer.locator('input[name="name"]').fill('name')
+      await expect(documentDrawer.locator('input[name="name"]')).toHaveValue('name')
 
       await saveDocAndAssert(
         page,
@@ -545,7 +544,7 @@ describe('Access Control', () => {
       )
 
       await expect(documentDrawer.locator('#action-save')).toBeHidden()
-      await expect(documentDrawer.locator('#field-name')).toBeDisabled()
+      await expect(documentDrawer.locator('input[name="name"]')).toBeDisabled()
     })
   })
 
@@ -594,20 +593,20 @@ describe('Access Control', () => {
         await addDocButton.click()
         const documentDrawer = page.locator('[id^=doc-drawer_user-restricted-collection_1_]')
         await expect(documentDrawer).toBeVisible()
-        await documentDrawer.locator('#field-name').fill('anonymous@email.com')
+        await documentDrawer.locator('input[name="name"]').fill('anonymous@email.com')
         await wait(500)
         await documentDrawer.locator('#action-save').click()
         await expect(page.locator('.payload-toast-container')).toContainText('successfully')
-        await expect(documentDrawer.locator('#field-name')).toBeDisabled()
+        await expect(documentDrawer.locator('input[name="name"]')).toBeDisabled()
         await documentDrawer.locator('button.doc-drawer__header-close').click()
         await expect(documentDrawer).toBeHidden()
         await addDocButton.click()
         const documentDrawer2 = page.locator('[id^=doc-drawer_user-restricted-collection_1_]')
         await expect(documentDrawer2).toBeVisible()
-        await documentDrawer2.locator('#field-name').fill('dev@payloadcms.com')
+        await documentDrawer2.locator('input[name="name"]').fill('dev@payloadcms.com')
         await documentDrawer2.locator('#action-save').click()
         await expect(page.locator('.payload-toast-container')).toContainText('successfully')
-        await expect(documentDrawer2.locator('#field-name')).toBeEnabled()
+        await expect(documentDrawer2.locator('input[name="name"]')).toBeEnabled()
       })
     })
 
@@ -686,7 +685,10 @@ describe('Access Control', () => {
 
     test('versions tab should not show', async () => {
       await page.goto(restrictedVersionsAdminPanelUrl.edit(existingDoc.id))
-      await page.locator('.doc-tabs__tabs').getByLabel('Versions').click()
+      await page
+        .locator('.doc-tabs__tabs')
+        .getByRole('link', { name: /^Versions\b/ })
+        .click()
       const rows = page.locator('.versions table tbody tr')
       await expect(rows).toHaveCount(1)
     })
@@ -729,8 +731,14 @@ describe('Access Control', () => {
     test('can only unlock self when admin', async () => {
       await page.goto(usersUrl.list)
 
-      const adminUserRow = page.locator('.table tr').filter({ hasText: devUser.email })
-      const nonAdminUserRow = page.locator('.table tr').filter({ hasText: nonAdminEmail })
+      // Scope the match to the email cell so authorship's createdBy/updatedBy
+      // columns can't interfere with locating the correct user row.
+      const adminUserRow = page
+        .locator('.table tr')
+        .filter({ has: page.locator('.cell-email', { hasText: devUser.email }) })
+      const nonAdminUserRow = page
+        .locator('.table tr')
+        .filter({ has: page.locator('.cell-email', { hasText: nonAdminEmail }) })
 
       // Wait for hydration
       await wait(1000)
@@ -821,9 +829,6 @@ describe('Access Control', () => {
 
     test('public users should not have access to access admin', async () => {
       await page.goto(url.logout)
-
-      const client = new RESTClient({ defaultSlug: 'users', serverURL })
-      await client.logout()
 
       const user = await payload.login({
         collection: publicUsersSlug,

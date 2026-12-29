@@ -1,13 +1,8 @@
-import ObjectIdImport from 'bson-objectid'
-
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
-
 import type { TFunction } from '@payloadcms/translations'
-import type { JSONSchema4 } from 'json-schema'
-import type { core } from 'zod'
+
+import { validateJSONSchema } from '#validateJSONSchema'
 
 import type { RichTextAdapter } from '../admin/types.js'
-import type { CollectionSlug } from '../index.js'
 import type { Where } from '../types/index.js'
 import type {
   ArrayField,
@@ -36,6 +31,7 @@ import type {
 
 import { isNumber } from '../utilities/isNumber.js'
 import { isValidID } from '../utilities/isValidID.js'
+import { getObjectIdHex } from '../utilities/objectIdHex.js'
 
 export type TextFieldValidation = Validate<string, unknown, unknown, TextField>
 
@@ -213,7 +209,11 @@ export const email: EmailFieldValidation = (
   const emailRegex =
     /^(?!.*\.\.)[\w!#$%&'*+/=?^`{|}~-](?:[\w!#$%&'*+/=?^`{|}~.-]*[\w!#$%&'*+/=?^`{|}~-])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i
 
-  if ((value && !emailRegex.test(value)) || (!value && required)) {
+  if (!value && required) {
+    return t('validation:required')
+  }
+
+  if (value && !emailRegex.test(value)) {
     return t('validation:emailAddress')
   }
 
@@ -341,31 +341,6 @@ export const json: JSONFieldValidation = async (
     return true
   }
 
-  const fetchSchema = ({ schema, uri }: { schema: JSONSchema4; uri: string }) => {
-    if (uri && schema) {
-      return schema
-    }
-    return fetch(uri)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Network response was not ok')
-        }
-        return response.json()
-      })
-      .then((_json) => {
-        const json = _json as {
-          id: string
-        }
-        const jsonSchemaSanitizations = {
-          id: undefined,
-          $id: json.id,
-          $schema: 'http://json-schema.org/draft-07/schema#',
-        }
-
-        return Object.assign(json, jsonSchemaSanitizations)
-      })
-  }
-
   if (required && !value) {
     return t('validation:required')
   }
@@ -375,26 +350,7 @@ export const json: JSONFieldValidation = async (
   }
 
   if (jsonSchema && isNotEmpty(value)) {
-    try {
-      jsonSchema.schema = fetchSchema(jsonSchema)
-      const { schema } = jsonSchema
-      const { fromJSONSchema } = await import('zod')
-      // `JSONSchema4` allows any string for `$schema`, while zod narrows it to the three drafts it
-      // supports. zod ignores `$schema` at runtime, so the wider type is safe to pass through.
-      const zodSchema = fromJSONSchema(schema as core.JSONSchema.JSONSchema)
-
-      const result = zodSchema.safeParse(value)
-
-      if (!result.success) {
-        return result.error.issues
-          .map((issue) =>
-            issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message,
-          )
-          .join(', ')
-      }
-    } catch (error) {
-      return error instanceof Error ? error.message : 'Unknown error'
-    }
+    return validateJSONSchema({ jsonSchema, value })
   }
   return true
 }
@@ -433,7 +389,7 @@ export const date: DateFieldValidation = (
   }
 
   if (value) {
-    return t('validation:notValidDate', { value })
+    return t('validation:notValidDate', { value: String(value) })
   }
 
   if (required) {
@@ -527,11 +483,11 @@ export const number: NumberFieldValidation = (
     const numberValue = parseFloat(number as unknown as string)
 
     if (typeof max === 'number' && numberValue > max) {
-      return t('validation:greaterThanMax', { label: t('general:value'), max, value })
+      return t('validation:greaterThanMax', { label: t('general:value'), max, value: numberValue })
     }
 
     if (typeof min === 'number' && numberValue < min) {
-      return t('validation:lessThanMin', { label: t('general:value'), min, value })
+      return t('validation:lessThanMin', { label: t('general:value'), min, value: numberValue })
     }
   }
 
@@ -666,13 +622,12 @@ const validateFilterOptions: Validate<
       [collection: string]: (number | string)[]
     } = {}
 
-    const falseCollections: CollectionSlug[] = []
     const collections = !Array.isArray(relationTo) ? [relationTo] : relationTo
     const values = Array.isArray(value) ? value : [value]
 
     for (const collection of collections) {
       try {
-        let optionFilter =
+        const optionFilter =
           typeof filterOptions === 'function'
             ? await filterOptions({
                 id: id!,
@@ -685,18 +640,26 @@ const validateFilterOptions: Validate<
               })
             : filterOptions
 
-        if (optionFilter === true) {
-          optionFilter = null
+        if (optionFilter === false) {
+          options[collection] = []
+          continue
         }
 
         const valueIDs: (number | string)[] = []
 
         values.forEach((val) => {
+          if (Array.isArray(relationTo) && val?.relationTo !== collection) {
+            return
+          }
+
           if (typeof val === 'object') {
             if (val?.value) {
               valueIDs.push(val.value)
-            } else if (ObjectId.isValid(val)) {
-              valueIDs.push(new ObjectId(val).toHexString())
+            } else {
+              const objectIdHex = getObjectIdHex(val)
+              if (objectIdHex) {
+                valueIDs.push(objectIdHex)
+              }
             }
           }
 
@@ -710,13 +673,8 @@ const validateFilterOptions: Validate<
             and: [{ id: { in: valueIDs } }],
           }
 
-          // @ts-expect-error - I don't understand why optionFilter is inferred as `false | Where | null` instead of `boolean | Where | null`
-          if (optionFilter && optionFilter !== true) {
+          if (typeof optionFilter === 'object' && optionFilter) {
             findWhere.and?.push(optionFilter)
-          }
-
-          if (optionFilter === false) {
-            falseCollections.push(collection)
           }
 
           const result = await req.payloadDataLoader.find({
@@ -754,18 +712,15 @@ const validateFilterOptions: Validate<
           requestedID = val
         }
 
-        if (typeof val === 'object' && ObjectId.isValid(val)) {
-          requestedID = new ObjectId(val).toHexString()
+        const objectIdHex = getObjectIdHex(val)
+        if (objectIdHex) {
+          requestedID = objectIdHex
         }
       }
 
       if (Array.isArray(relationTo) && typeof val === 'object' && val?.relationTo) {
         collection = val.relationTo
         requestedID = val.value
-      }
-
-      if (falseCollections.find((slug) => relationTo === slug)) {
-        return true
       }
 
       if (!options[collection!]) {

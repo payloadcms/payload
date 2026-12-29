@@ -13,8 +13,18 @@ import { ArrayCollection } from './collections/Array/index.js'
 import { ArrayWithFallbackCollection } from './collections/ArrayWithFallback/index.js'
 import { BlocksCollection } from './collections/Blocks/index.js'
 import { Group } from './collections/Group/index.js'
+import {
+  getLocaleValidationFields,
+  LocaleValidation,
+  LocaleValidationBlock,
+} from './collections/LocaleValidation/index.js'
 import { LocalizedDateFields } from './collections/LocalizedDateFields/index.js'
 import { LocalizedDrafts } from './collections/LocalizedDrafts/index.js'
+import { LocalizedFieldAccess } from './collections/LocalizedFieldAccess/index.js'
+import {
+  LocalizedQueryReferences,
+  LocalizedQueryTargets,
+} from './collections/LocalizedQueryAccess/index.js'
 import { LocalizedWithinLocalized } from './collections/LocalizedWithinLocalized/index.js'
 import { NestedArray } from './collections/NestedArray/index.js'
 import { NestedFields } from './collections/NestedFields/index.js'
@@ -30,9 +40,11 @@ import {
   globalWithDraftsSlug,
   hungarianLocale,
   localeRestrictedSlug,
+  localeValidationGlobalSlug,
   localizedDateFieldsSlug,
   localizedPostsSlug,
   localizedSortSlug,
+  localizedStatusSharedGlobalSlug,
   portugueseLocale,
   publicationAccessGlobalSlug,
   publicationAccessSlug,
@@ -88,14 +100,19 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
+    blocks: [LocaleValidationBlock],
     collections: [
       RichTextCollection,
       BlocksCollection,
       NestedArray,
       NestedFields,
       LocalizedDrafts,
+      LocalizedFieldAccess,
+      LocalizedQueryTargets,
+      LocalizedQueryReferences,
       LocalizedDateFields,
       AllFieldsLocalized,
+      LocaleValidation,
       {
         slug: 'users',
         admin: {
@@ -119,6 +136,7 @@ export default buildConfigWithDefaults({
       {
         slug: localizedPostsSlug,
         access: openAccess,
+        generateFrontendURL: ({ doc }) => (doc.title ? `/posts/${doc.title}` : null),
         admin: {
           useAsTitle: 'title',
         },
@@ -477,6 +495,7 @@ export default buildConfigWithDefaults({
         access: openAccess,
         fields: [
           ...localizedPublicationFields,
+          { name: 'sharedText', type: 'text' },
           {
             name: '_status',
             access: {
@@ -585,6 +604,56 @@ export default buildConfigWithDefaults({
     ],
     globals: [
       {
+        slug: localizedStatusSharedGlobalSlug,
+        fields: [
+          {
+            name: 'localizedText',
+            type: 'text',
+            localized: true,
+          },
+          {
+            name: 'sharedText',
+            type: 'text',
+          },
+          {
+            name: 'hiddenSharedText',
+            type: 'text',
+            hidden: true,
+          },
+          {
+            name: 'sharedRows',
+            type: 'array',
+            fields: [
+              { name: 'localizedText', type: 'text', localized: true },
+              { name: 'sharedText', type: 'text' },
+            ],
+          },
+          {
+            name: 'sharedBlocks',
+            type: 'blocks',
+            blocks: [
+              {
+                slug: 'sharedTextBlock',
+                fields: [
+                  { name: 'localizedText', type: 'text', localized: true },
+                  { name: 'sharedText', type: 'text' },
+                ],
+              },
+            ],
+          },
+        ],
+        versions: {
+          drafts: {
+            localizeStatus: true,
+          },
+        },
+      },
+      {
+        slug: localeValidationGlobalSlug,
+        fields: getLocaleValidationFields(),
+        versions: false,
+      },
+      {
         slug: 'global-array',
         fields: [
           {
@@ -608,6 +677,13 @@ export default buildConfigWithDefaults({
             name: 'text',
             type: 'text',
             localized: true,
+          },
+          {
+            name: 'localizedTextWithLength',
+            type: 'text',
+            localized: true,
+            maxLength: 20,
+            minLength: 5,
           },
         ],
         versions: false,
@@ -685,6 +761,7 @@ export default buildConfigWithDefaults({
         },
         fields: [
           ...localizedPublicationFields,
+          { name: 'sharedText', type: 'text' },
           {
             name: '_status',
             access: {

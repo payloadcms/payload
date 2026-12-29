@@ -49,6 +49,7 @@ export const filterFieldsByAccess = ({
         create: isOperationAllowed('create'),
         read: isOperationAllowed('read'),
         update: isOperationAllowed('update'),
+        validate: isOperationAllowed('validate'),
       }
 
       if (shouldExcludeField(allowedOperations)) {
@@ -111,9 +112,12 @@ export const filterFieldsByAccess = ({
     return accessibleFields
   }
 
+  // Sanitized permissions remove denied operations. An operation whose access returned a query
+  // stays as `{ permission: true, where }`, which means it is allowed on some documents.
   return filterFields(fields, permissions.fields, {
-    create: 'create' in permissions && permissions.create === true,
-    read: permissions.read === true,
-    update: permissions.update === true,
+    create: 'create' in permissions && Boolean(permissions.create),
+    read: Boolean(permissions.read),
+    update: Boolean(permissions.update),
+    validate: Boolean(permissions.validate),
   })
 }

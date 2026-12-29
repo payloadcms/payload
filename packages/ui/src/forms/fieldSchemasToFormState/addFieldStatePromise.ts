@@ -4,6 +4,7 @@ import type {
   Data,
   DocumentPreferences,
   Field,
+  FieldOperation,
   FieldSchemaMap,
   FieldState,
   FlattenedBlock,
@@ -19,7 +20,6 @@ import type {
   Validate,
 } from 'payload'
 
-import ObjectIdImport from 'bson-objectid'
 import { getBlockSelect, stripUnselectedFields, validateBlocksFilterOptions } from 'payload'
 import {
   deepCopyObjectSimple,
@@ -28,6 +28,7 @@ import {
   fieldIsHiddenOrDisabled,
   fieldIsID,
   fieldIsLocalized,
+  generateObjectIdHex,
   tabHasName,
 } from 'payload/shared'
 
@@ -36,8 +37,6 @@ import type { RenderFieldMethod } from './types.js'
 import { resolveFilterOptions } from '../../utilities/resolveFilterOptions.js'
 import { isRowCollapsed } from './isRowCollapsed.js'
 import { iterateFields } from './iterateFields.js'
-
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
 
 export type AddFieldStatePromiseArgs = {
   addErrorPathToParent: (fieldPath: string) => void
@@ -76,7 +75,7 @@ export type AddFieldStatePromiseArgs = {
    * Whether to omit parent fields in the state. @default false
    */
   omitParents?: boolean
-  operation: 'create' | 'update'
+  operation: FieldOperation
   parentIndexPath: string
   parentPath: string
   parentPermissions: SanitizedFieldsPermissions
@@ -316,7 +315,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           (acc, row, rowIndex: number) => {
             const rowPath = path + '.' + rowIndex
 
-            row.id = row?.id || new ObjectId().toHexString()
+            row.id = row?.id || generateObjectIdHex()
 
             if (!omitParents && (!filter || filter(args))) {
               const idKey = rowPath + '.id'
@@ -421,11 +420,14 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
         }
 
         // Add values to field state
-        if (data[field.name] !== null) {
+        if (data[field.name] === null) {
+          fieldState.value = null
+          fieldState.initialValue = null
+        } else {
           fieldState.value = forceFullValue ? arrayValue : arrayValue.length
           fieldState.initialValue = forceFullValue ? arrayValue : arrayValue.length
 
-          if (arrayValue.length > 0) {
+          if (forceFullValue && arrayValue.length > 0) {
             fieldState.disableFormData = true
           }
         }
@@ -439,7 +441,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
       }
 
       case 'blocks': {
-        const blocksValue = Array.isArray(data[field.name]) ? data[field.name] : []
+        const blocksValue: Data[] = Array.isArray(data[field.name]) ? data[field.name] : []
 
         // Handle blocks filterOptions
         let filterOptionsValidationResult: Awaited<
@@ -458,7 +460,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           fieldState.blocksFilterOptions = filterOptionsValidationResult.allowedBlockSlugs
         }
 
-        const { promises, rowMetadata } = blocksValue.reduce(
+        const { promises, rowMetadata, validRows } = Array.from(blocksValue).reduce(
           (acc, row, i: number) => {
             const blockTypeToMatch: string | undefined = row?.blockType
 
@@ -472,12 +474,10 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                   ) as FlattenedBlock | undefined))
 
             if (!block) {
-              if (blockTypeToMatch == null) {
-                // A block row with no `blockType` - e.g. an `undefined` entry rehydrated
-                // from a gap in the persisted `_order` sequence. Throwing here fails
-                // form-state for the entire document and locks editors out of it, so skip
-                // the malformed row with a warning and keep the rest of the form usable
-                // (see #17508). A genuine unknown-but-named block type still throws below.
+              if (blockTypeToMatch == null && row == null) {
+                // Empty slots can be rehydrated from gaps in persisted `_order` values.
+                // Skip them without leaving holes in the form state. Rows containing data
+                // but no block type must still throw, since skipping them would lose data.
                 req.payload.logger.warn({
                   msg: `Skipping malformed block row at "${schemaPath}.${i}": it has no "blockType". This usually indicates corrupt block data such as a gap in the persisted "_order" sequence.`,
                 })
@@ -495,10 +495,15 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
               selectMode,
             })
 
-            const rowPath = path + '.' + i
+            const rowPath = path + '.' + acc.rowMetadata.length
+            acc.validRows.push(row)
 
             if (block) {
-              row.id = row?.id || new ObjectId().toHexString()
+              row.id = row?.id || generateObjectIdHex()
+
+              const previousRow: Row = (previousFormState?.[path]?.rows || []).find(
+                (prevRow) => prevRow.id === row.id,
+              )
 
               if (!omitParents && (!filter || filter(args))) {
                 // Handle block `id` field
@@ -507,6 +512,10 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                 state[idKey] = {
                   initialValue: row.id,
                   value: row.id,
+                }
+
+                if (!previousRow) {
+                  state[idKey].addedByServer = true
                 }
 
                 // If the blocks field fails filterOptions validation, add error paths to the individual blocks that are no longer allowed
@@ -543,8 +552,8 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                   value: row.blockType,
                 }
 
-                if (addedByServer) {
-                  state[fieldKey].addedByServer = addedByServer
+                if (!previousRow) {
+                  state[fieldKey].addedByServer = true
                 }
 
                 if (includeSchema) {
@@ -557,6 +566,10 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                 const blockNameKey = rowPath + '.blockName'
 
                 state[blockNameKey] = {}
+
+                if (!previousRow) {
+                  state[blockNameKey].addedByServer = true
+                }
 
                 if (row.blockName) {
                   state[blockNameKey].initialValue = row.blockName
@@ -612,11 +625,6 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                 }),
               )
 
-              // First, check if `previousFormState` has a matching row
-              const previousRow: Row = (previousFormState?.[path]?.rows || []).find(
-                (prevRow) => prevRow.id === row.id,
-              )
-
               const newRow: Row = {
                 id: row.id,
                 blockType: row.blockType,
@@ -627,13 +635,17 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                 newRow.lastRenderedPath = previousRow.lastRenderedPath
               }
 
+              if (!previousRow) {
+                newRow.addedByServer = true
+              }
+
               acc.rowMetadata.push(newRow)
 
               const isCollapsed = isRowCollapsed({
                 collapsedPrefs: preferences?.fields?.[path]?.collapsed,
                 field,
                 previousRow,
-                row,
+                row: row as Row,
               })
 
               if (isCollapsed) {
@@ -646,6 +658,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           {
             promises: [],
             rowMetadata: [],
+            validRows: [],
           },
         )
 
@@ -656,10 +669,10 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           fieldState.value = null
           fieldState.initialValue = null
         } else {
-          fieldState.value = forceFullValue ? blocksValue : blocksValue.length
-          fieldState.initialValue = forceFullValue ? blocksValue : blocksValue.length
+          fieldState.value = forceFullValue ? validRows : validRows.length
+          fieldState.initialValue = forceFullValue ? validRows : validRows.length
 
-          if (blocksValue.length > 0) {
+          if (forceFullValue && validRows.length > 0) {
             fieldState.disableFormData = true
           }
         }
@@ -984,7 +997,14 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
     })
   } else if (field.type === 'tabs') {
     if (!filter || filter(args)) {
+      const tabPreferences = preferences?.fields?.[path]
+      const activeTab =
+        previousFormState?.[path]?.activeTab ??
+        tabPreferences?.activeTab ??
+        tabPreferences?.tabIndex
+
       state[path] = {
+        ...(activeTab !== undefined && { activeTab }),
         disableFormData: true,
       }
     }

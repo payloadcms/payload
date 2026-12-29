@@ -38,6 +38,12 @@ export type CustomPayloadRequestProperties = {
   context: RequestContext
   /** The locale that should be used for a field when it is not translated to the requested locale */
   fallbackLocale?: TypedFallbackLocale
+  /**
+   * Set by Payload only while running a collection's `read` access function for a
+   * dynamic file transformation request. Restored to its prior value immediately
+   * after that access check completes; never set for ordinary reads.
+   */
+  fileTransform?: true
   i18n: I18n
   /**
    * The requested locale if specified
@@ -126,10 +132,10 @@ type PayloadRequestData = {
   files?: Record<string, File | File[]>
 }
 export interface PayloadRequest
-  extends CustomPayloadRequestProperties,
-    Partial<Request>,
-    PayloadRequestData {
+  extends CustomPayloadRequestProperties, Partial<Request>, PayloadRequestData {
   headers: Request['headers']
+  /** The active Payload operation. */
+  operation?: Operation
 }
 
 export type { HasManyRelationshipOperator, Operator }
@@ -190,7 +196,15 @@ export type JoinQuery<TSlug extends CollectionSlug = string> =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Document = any
 
-export type Operation = 'create' | 'delete' | 'read' | 'update'
+/**
+ * Operations exposed to access control and request lifecycle functions.
+ *
+ * On-demand validation uses the first-class `validate` value rather than substituting `create`
+ * or `update`.
+ */
+export type Operation = 'create' | 'delete' | 'read' | 'update' | 'validate'
+export type FieldOperation = Exclude<Operation, 'delete'>
+export type BeforeValidateOperation = Extract<FieldOperation, 'create' | 'update' | 'validate'>
 export type VersionOperations = 'readVersions'
 export type AuthOperations = 'unlock'
 export type AllOperations = AuthOperations | Operation | VersionOperations
@@ -264,6 +278,30 @@ export type WithSelectFn<TSelect extends SelectType = SelectType> = {
   select?: SelectFn<TSelect>
 }
 
+export type WithGenerateFrontendURL<TGenerateFrontendURL> = {
+  /**
+   * Returns the frontend URL of a document or global. Payload uses it for rich text links, previews
+   * and plugins, and you can call it yourself with the `generateFrontendURL` utility.
+   *
+   * Return a path such as `/posts/hello` when the frontend shares a domain with Payload, or a full URL
+   * such as `https://my-website.com/posts/hello` when it doesn't. Where Payload needs a full URL, it
+   * resolves paths against `serverURL`, or the origin of the request when `serverURL` isn't set and the
+   * origin is listed in `cors` or `csrf`.
+   *
+   * Return `null` or `undefined` when there is no frontend page.
+   * @see https://payloadcms.com/docs/configuration/collections#frontend-url
+   */
+  generateFrontendURL?: TGenerateFrontendURL
+}
+
+export type WithFrontendURL = {
+  /**
+   * The URL returned by the `generateFrontendURL` of the collection or global, or `null` if there is none.
+   * @see https://payloadcms.com/docs/configuration/collections#frontend-url
+   */
+  frontendURL: null | string
+}
+
 export type ApplyDisableErrors<T, DisableErrors = false> = false extends DisableErrors
   ? T
   : null | T
@@ -290,22 +328,26 @@ export type TransformDataWithSelect<
         // Handle include mode
         Select extends SelectIncludeType
         ? {
-            [K in keyof Data as K extends keyof Select
-              ? Select[K] extends object | true
-                ? K
-                : never
-              : // select 'id' always
-                K extends 'id'
-                ? K
-                : never]: Data[K]
+            [
+              K in keyof Data as K extends keyof Select
+                ? Select[K] extends object | true
+                  ? K
+                  : never
+                : // select 'id' always
+                  K extends 'id'
+                  ? K
+                  : never
+            ]: Data[K]
           }
         : // Handle exclude mode
           {
-            [K in keyof Data as K extends keyof Select
-              ? Select[K] extends object | undefined
-                ? K
-                : never
-              : K]: Data[K]
+            [
+              K in keyof Data as K extends keyof Select
+                ? Select[K] extends object | undefined
+                  ? K
+                  : never
+                : K
+            ]: Data[K]
           }
 
 export type TransformCollectionWithSelect<

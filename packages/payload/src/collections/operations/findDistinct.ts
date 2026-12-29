@@ -1,5 +1,3 @@
-import httpStatus from 'http-status'
-
 import type { AccessResult } from '../../config/types.js'
 import type { PaginatedDistinctDocs } from '../../database/types.js'
 import type { FlattenedField } from '../../fields/config/types.js'
@@ -7,6 +5,7 @@ import type { PayloadRequest, PopulateType, Sort, Where } from '../../types/inde
 import type { Collection } from '../config/types.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
+import { cloneWhere } from '../../database/cloneWhere.js'
 import { combineQueries } from '../../database/combineQueries.js'
 import { getLocalizedPaths } from '../../database/getLocalizedPaths.js'
 import { prefixWherePaths } from '../../database/prefixWherePaths.js'
@@ -19,6 +18,7 @@ import { QueryError } from '../../errors/QueryError.js'
 import { relationshipPopulationPromise } from '../../fields/hooks/afterRead/relationshipPopulationPromise.js'
 import { appendNonTrashedFilter } from '../../utilities/appendNonTrashedFilter.js'
 import { getFieldByPath } from '../../utilities/getFieldByPath.js'
+import { httpStatus } from '../../utilities/httpStatus.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
 
@@ -79,8 +79,10 @@ export const findDistinctOperation = async (
     populate,
     showHiddenFields = false,
     trash = false,
-    where,
+    where: incomingWhere,
   } = args
+
+  const where = cloneWhere(incomingWhere)
 
   const req = args.req!
   const { locale, payload } = req

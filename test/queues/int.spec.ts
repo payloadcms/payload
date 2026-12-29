@@ -1,9 +1,11 @@
+import type { Where } from 'payload'
+
 import { spawn } from 'node:child_process'
 import path from 'path'
 import {
   _internal_jobSystemGlobals,
   _internal_resetJobSystemGlobals,
-  createLocalReq,
+  createPayloadRequest,
   Forbidden,
   type JobTaskStatus,
   type Payload,
@@ -32,7 +34,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
   let token: string
   let user: User
 
-  test.beforeEach(async ({ payload }) => {
+  test.beforeEach(({ payload }) => {
     processingLeaseDefaults = { ...payload.config.jobs.processingLease }
   })
 
@@ -84,11 +86,48 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
       expect(jobsStatsGlobal).toBeDefined()
       expect(metaField).toBeDefined()
     })
+
+    test('should not inject authorship fields into the internal jobs global or collection', ({
+      payload,
+    }) => {
+      const jobsCollection = payload.config.collections.find(({ slug }) => slug === 'payload-jobs')
+      const jobsStatsGlobal = payload.config.globals.find(
+        ({ slug }) => slug === 'payload-jobs-stats',
+      )
+
+      expect(jobsCollection).toBeDefined()
+      expect(jobsStatsGlobal).toBeDefined()
+
+      for (const fields of [jobsCollection!.fields, jobsStatsGlobal!.fields]) {
+        const names = fields.filter((f) => 'name' in f).map((f) => (f as { name: string }).name)
+        expect(names).not.toContain('createdBy')
+        expect(names).not.toContain('updatedBy')
+      }
+    })
   })
 
   test.describe('access control', () => {
+    test('should restrict job statistics reads for admin users', async ({ payload }) => {
+      expect(user.collection).toBe(payload.config.admin.user)
+      await expect(
+        payload.findGlobal({ slug: 'payload-jobs-stats', overrideAccess: false, user }),
+      ).rejects.toThrow(Forbidden)
+    })
+
+    test('should restrict job statistics updates for admin users', async ({ payload }) => {
+      expect(user.collection).toBe(payload.config.admin.user)
+      await expect(
+        payload.updateGlobal({
+          slug: 'payload-jobs-stats',
+          data: { stats: {} },
+          overrideAccess: false,
+          user,
+        }),
+      ).rejects.toThrow(Forbidden)
+    })
+
     test('should deny raw job creation when access control is enabled', async ({ payload }) => {
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
 
       await expect(
         payload.create({
@@ -106,7 +145,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     })
 
     test('should deny raw job reads when access control is enabled', async ({ payload }) => {
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
       const job = await payload.jobs.queue({
         task: 'CreateSimple',
         input: {
@@ -126,7 +165,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     })
 
     test('should deny raw job updates when access control is enabled', async ({ payload }) => {
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
       const job = await payload.jobs.queue({
         task: 'CreateSimple',
         input: {
@@ -159,7 +198,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     })
 
     test('should deny raw job deletion when access control is enabled', async ({ payload }) => {
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
       const job = await payload.jobs.queue({
         task: 'CreateSimple',
         input: {
@@ -204,6 +243,36 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
       expect(response.status).toBe(200)
     })
 
+    test('will accept cookie auth on jobs runner from a same-origin request', async ({
+      restClient,
+    }) => {
+      const response = await restClient.GET('/payload-jobs/run?silent=true', {
+        headers: {
+          Cookie: `payload-token=${token}`,
+          'Sec-Fetch-Site': 'same-origin',
+        },
+      })
+
+      expect(response.status).toBe(200)
+    })
+
+    for (const path of ['/payload-jobs/run?silent=true', '/payload-jobs/handle-schedules']) {
+      test(`will reject cookie auth on ${path} from a cross-site navigation`, async ({
+        restClient,
+      }) => {
+        const response = await restClient.GET(path, {
+          headers: {
+            Cookie: `payload-token=${token}`,
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'cross-site',
+          },
+        })
+
+        expect(response.status).toBe(401)
+      })
+    }
+
     test('should fail access control on local api .queue by default', async ({ payload }) => {
       await expect(
         payload.jobs.queue({
@@ -218,7 +287,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     test('will pass access control on local api .queue when passing overrideAccess: false', async ({
       payload,
     }) => {
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
       const result = await payload.jobs.queue({
         task: 'CreateSimple',
         input: {
@@ -239,7 +308,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     test('will pass access control on local api .run when passing overrideAccess: false', async ({
       payload,
     }) => {
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
       const result = await payload.jobs.run({
         overrideAccess: false,
         req,
@@ -259,7 +328,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     test('will pass access control on local api .runByID when passing overrideAccess: false', async ({
       payload,
     }) => {
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
 
       // Queue a job first so we have a valid ID
       const job = await payload.jobs.queue({
@@ -319,7 +388,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     }) => {
       payload.config.jobs.deleteJobOnComplete = false
 
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
 
       // Queue a job without running it
       const job = await payload.jobs.queue({
@@ -387,7 +456,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     }) => {
       payload.config.jobs.deleteJobOnComplete = false
 
-      const req = await createLocalReq({ user }, payload)
+      const req = await createPayloadRequest({ payload, user })
 
       // Queue a job without running it
       const job = await payload.jobs.queue({
@@ -1758,7 +1827,7 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
         overrideAccess: true,
       })
 
-      const _req = await createLocalReq({}, payload)
+      const _req = await createPayloadRequest({ payload })
       const t1Req = isolateObjectProperty(_req, 'transactionID')
       delete t1Req.transactionID
 
@@ -2353,6 +2422,49 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     const runResponse = await payload.jobs.run({ silent: true, overrideAccess: true })
     expect(runResponse.noJobsRemaining).toBe(true)
     expect(runResponse.jobStatus).toBeUndefined()
+  })
+
+  test('should cancel only the scheduled job with the exact input message', async ({ payload }) => {
+    const message = "Editor's Café/UK"
+    const waitUntil = new Date(Date.now() + 60_000)
+    const job = await payload.jobs.queue({
+      input: { message },
+      overrideAccess: true,
+      task: 'CreateSimple',
+      waitUntil,
+    })
+    const otherJob = await payload.jobs.queue({
+      input: { message: `${message} 2` },
+      overrideAccess: true,
+      task: 'CreateSimple',
+      waitUntil,
+    })
+
+    const where: Where = {
+      and: [{ taskSlug: { equals: 'CreateSimple' } }, { 'input.message': { equals: message } }],
+    }
+    const { totalDocs } = await payload.count({
+      collection: 'payload-jobs',
+      overrideAccess: true,
+      where,
+    })
+    expect(totalDocs).toBe(1)
+
+    await payload.jobs.cancel({ overrideAccess: true, where })
+
+    const canceled = await payload.findByID({
+      id: job.id,
+      collection: 'payload-jobs',
+      overrideAccess: true,
+    })
+    const pending = await payload.findByID({
+      id: otherJob.id,
+      collection: 'payload-jobs',
+      overrideAccess: true,
+    })
+    expect(canceled.error).toMatchObject({ cancelled: true })
+    expect(pending.hasError).toBe(false)
+    expect(pending.waitUntil).toBe(waitUntil.toISOString())
   })
 
   test('ensure jobs can be cancelled using payload.jobs.cancel', async ({ payload }) => {

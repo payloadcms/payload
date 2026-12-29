@@ -27,7 +27,6 @@ import { IndentIncreaseIcon } from '../../../../../packages/richtext-lexical/src
 import { InlineBlocksIcon } from '../../../../../packages/richtext-lexical/src/lexical/ui/icons/InlineBlocks/index.js'
 import { ItalicIcon } from '../../../../../packages/richtext-lexical/src/lexical/ui/icons/Italic/index.js'
 import { LinkIcon } from '../../../../../packages/richtext-lexical/src/lexical/ui/icons/Link/index.js'
-import { MeatballsIcon } from '../../../../../packages/richtext-lexical/src/lexical/ui/icons/Meatballs/index.js'
 import { OrderedListIcon } from '../../../../../packages/richtext-lexical/src/lexical/ui/icons/OrderedList/index.js'
 import { RelationshipIcon } from '../../../../../packages/richtext-lexical/src/lexical/ui/icons/Relationship/index.js'
 import { StrikethroughIcon } from '../../../../../packages/richtext-lexical/src/lexical/ui/icons/Strikethrough/index.js'
@@ -155,25 +154,6 @@ export const LexicalIconsSection: React.FC<{ selectedComponent: string }> = ({
             <span>size: 16</span>
             <div className="components-view__icon-variants">
               <LinkIcon size={16} />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Meatballs - size */}
-      <div className="components-view__icon-item components-view__icon-item--variants">
-        <span>Meatballs</span>
-        <div className="components-view__icon-content">
-          <div className="components-view__icon-size-row">
-            <span>size: 24 (default)</span>
-            <div className="components-view__icon-variants">
-              <MeatballsIcon size={24} />
-            </div>
-          </div>
-          <div className="components-view__icon-size-row">
-            <span>size: 16</span>
-            <div className="components-view__icon-variants">
-              <MeatballsIcon size={16} />
             </div>
           </div>
         </div>

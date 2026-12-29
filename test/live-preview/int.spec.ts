@@ -3,14 +3,15 @@ import {
   type LivePreviewMessageEvent,
   mergeData as mergeDataImport,
 } from '@payloadcms/live-preview'
+import { handleLivePreview, handlePreview } from '@payloadcms/ui/rsc'
 import path from 'path'
-import { getFileByPath } from 'payload'
+import { createPayloadRequest, getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import type { Media, Page, Post, Tenant } from './payload-types.js'
 
-import { pagesSlug, postsSlug, tenantsSlug } from './shared.js'
+import { conditionalURLSlug, pagesSlug, postsSlug, tenantsSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -971,5 +972,51 @@ test.suite('Collections - Live Preview', suiteOptions, () => {
 
     // Check that the block has been removed
     expect(merge3.layout).toHaveLength(0)
+  })
+
+  test('should pass the frontendURL of the document to the preview functions', async ({
+    payload,
+  }) => {
+    const doc = await payload.create({
+      collection: conditionalURLSlug,
+      data: { enabled: true },
+      overrideAccess: true,
+    })
+
+    const req = await createPayloadRequest({ payload })
+    const args = {
+      collectionSlug: conditionalURLSlug,
+      config: payload.config,
+      data: doc,
+      operation: 'update' as const,
+      req,
+    }
+
+    const { previewURL } = await handlePreview(args)
+    const { livePreviewURL } = await handleLivePreview(args)
+
+    await payload.delete({ id: doc.id, collection: conditionalURLSlug, overrideAccess: true })
+
+    expect(doc).not.toHaveProperty('frontendURL')
+    expect(previewURL).toBe('/live-preview/static')
+    expect(livePreviewURL).toBe('/live-preview/static')
+  })
+
+  test('should reuse the frontendURL passed to the preview functions', async ({ payload }) => {
+    const req = await createPayloadRequest({ payload })
+    const args = {
+      collectionSlug: conditionalURLSlug,
+      config: payload.config,
+      data: { id: 'unsaved', enabled: true },
+      frontendURL: '/from-form-state',
+      operation: 'update' as const,
+      req,
+    }
+
+    const { previewURL } = await handlePreview(args)
+    const { livePreviewURL } = await handleLivePreview(args)
+
+    expect(previewURL).toBe('/from-form-state')
+    expect(livePreviewURL).toBe('/from-form-state')
   })
 })

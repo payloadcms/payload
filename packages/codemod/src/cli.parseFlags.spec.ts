@@ -9,12 +9,14 @@ describe('parseFlags', () => {
       command: undefined,
       dry: false,
       force: false,
+      help: false,
       list: false,
       path: process.cwd(),
       print: false,
       tag: undefined,
       transform: undefined,
       upgrade: undefined,
+      yes: false,
     })
   })
 
@@ -40,6 +42,19 @@ describe('parseFlags', () => {
     expect(parseFlags(['--list']).list).toBe(true)
   })
 
+  it('parses --help and its -h short form', () => {
+    expect(parseFlags(['--help']).help).toBe(true)
+    expect(parseFlags(['-h']).help).toBe(true)
+  })
+
+  it('parses --help on an upgrade verb', () => {
+    expect(parseFlags(['upgrade', 'run', '--help'])).toMatchObject({
+      command: 'upgrade',
+      help: true,
+      upgrade: 'run',
+    })
+  })
+
   it('treats --dry-run as an alias for --dry', () => {
     expect(parseFlags(['--dry-run']).dry).toBe(true)
   })
@@ -60,14 +75,17 @@ describe('parseFlags', () => {
     })
   })
 
-  it('parses `upgrade run` with tag, force, and dry, always operating on cwd', () => {
-    expect(parseFlags(['upgrade', 'run', '--tag', 'latest', '--force', '--dry'])).toMatchObject({
+  it('parses an explicit upgrade target and confirmation choice, always operating on cwd', () => {
+    expect(
+      parseFlags(['upgrade', 'run', '--tag', 'latest', '--force', '--dry', '--yes']),
+    ).toMatchObject({
       command: 'upgrade',
       dry: true,
       force: true,
       path: process.cwd(),
       tag: 'latest',
       upgrade: 'run',
+      yes: true,
     })
   })
 

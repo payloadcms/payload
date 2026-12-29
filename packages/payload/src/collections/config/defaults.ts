@@ -28,6 +28,7 @@ export const defaults: Partial<CollectionConfig> = {
     read: defaultAccess,
     unlock: defaultUnlockAccess,
     update: defaultAccess,
+    validate: defaultAccess,
   },
   admin: {
     components: {},
@@ -82,6 +83,7 @@ export const addDefaultsToCollectionConfig = (collection: CollectionConfig): Col
     readVersions: access?.readVersions ?? createInheritedReadVersionsAccess(read),
     unlock: access?.unlock ?? defaultUnlockAccess,
     update: access?.update ?? defaultAccess,
+    validate: access?.validate ?? access?.update ?? defaultAccess,
   } satisfies SanitizedCollectionConfig['access']
 
   collection.admin = {
@@ -137,6 +139,9 @@ export const addDefaultsToCollectionConfig = (collection: CollectionConfig): Col
   return collection
 }
 
+/** How many seconds a session with a refresh token lasts without a refresh, by default: 30 days. */
+export const defaultRefreshTokenExpiration = 30 * 24 * 60 * 60
+
 export const addDefaultsToAuthConfig = (auth: IncomingAuthType): Auth => {
   auth.cookies = {
     ...(auth.cookies || {}),
@@ -154,6 +159,13 @@ export const addDefaultsToAuthConfig = (auth: IncomingAuthType): Auth => {
       )
     : false
   auth.maxLoginAttempts = auth.maxLoginAttempts ?? 5
+  auth.refreshTokens = auth.refreshTokens
+    ? {
+        expiration:
+          (auth.refreshTokens === true ? undefined : auth.refreshTokens.expiration) ??
+          defaultRefreshTokenExpiration,
+      }
+    : false
   auth.tokenExpiration = auth.tokenExpiration ?? 7200
   auth.useSessions = auth.useSessions ?? true
   auth.verify = auth.verify ?? false

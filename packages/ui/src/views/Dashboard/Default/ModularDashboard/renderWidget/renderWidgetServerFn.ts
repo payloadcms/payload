@@ -28,10 +28,6 @@ export const renderWidgetHandler: ServerFunction<
   RenderWidgetServerFnArgs,
   RenderWidgetServerFnReturnType
 > = ({ cookies, locale, permissions, req, user, widgetData, widgetSlug }) => {
-  if (!req.user) {
-    throw new Error('Unauthorized')
-  }
-
   const { widgets } = req.payload.config.admin.dashboard
   const { importMap } = req.payload
 

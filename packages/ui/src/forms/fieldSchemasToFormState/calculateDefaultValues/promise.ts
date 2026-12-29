@@ -108,6 +108,11 @@ export const defaultValuePromise = async <T>({
         const promises = []
 
         rows.forEach((row) => {
+          // Leave empty slots for the form-state builder to report and skip.
+          if (row == null) {
+            return
+          }
+
           const blockTypeToMatch: string = row.blockType
 
           const block =

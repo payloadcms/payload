@@ -14,6 +14,7 @@ import { BlocksFieldAccess } from './collections/BlocksFieldAccess/index.js'
 import { DifferentiatedTrash } from './collections/DifferentiatedTrash/index.js'
 import { Disabled } from './collections/Disabled/index.js'
 import { Hooks } from './collections/hooks/index.js'
+import { OwnedDocuments } from './collections/OwnedDocuments/index.js'
 import { ReadRestricted } from './collections/ReadRestricted/index.js'
 import { seedReadRestricted } from './collections/ReadRestricted/seed.js'
 import { Regression1 } from './collections/Regression-1/index.js'
@@ -133,12 +134,16 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'title',
           type: 'text',
         },
+        { name: 'privateTitle', type: 'text', access: { read: () => false } },
       ],
     },
   ],
   collections: [
     {
       slug: 'users',
+      admin: {
+        defaultColumns: ['id', 'email'],
+      },
       access: {
         // admin:  () => true,
         admin: async ({ req }) => {
@@ -304,6 +309,11 @@ export const getConfig: () => Partial<Config> = () => ({
           relationTo: slug,
         },
         {
+          name: 'singlePostTitle',
+          type: 'text',
+          virtual: 'singlePost.title',
+        },
+        {
           name: 'joinedPosts',
           type: 'join',
           collection: slug,
@@ -328,6 +338,7 @@ export const getConfig: () => Partial<Config> = () => ({
           on: 'polymorphicReference',
         },
       ],
+      versions: { drafts: true },
     },
     {
       slug: unrestrictedSlug,
@@ -438,6 +449,11 @@ export const getConfig: () => Partial<Config> = () => ({
           name: 'postLabel',
           type: 'text',
           virtual: 'post.restrictedField',
+        },
+        {
+          name: 'unrestrictedDoc',
+          type: 'relationship',
+          relationTo: unrestrictedSlug,
         },
       ],
       versions: false,
@@ -919,6 +935,7 @@ export const getConfig: () => Partial<Config> = () => ({
     Regression2,
     Hooks,
     Auth,
+    OwnedDocuments,
     ReadRestricted,
     DifferentiatedTrash,
     RestrictedTrash,
@@ -1211,6 +1228,7 @@ export const getConfig: () => Partial<Config> = () => ({
     {
       slug: 'settings',
       access: {
+        read: () => true,
         readVersions: () => true,
       },
       admin: {
@@ -1221,6 +1239,16 @@ export const getConfig: () => Partial<Config> = () => ({
         },
       },
       fields: [
+        {
+          name: 'post',
+          type: 'relationship',
+          relationTo: slug,
+        },
+        {
+          name: 'postTitle',
+          type: 'text',
+          virtual: 'post.title',
+        },
         {
           name: 'test',
           type: 'checkbox',

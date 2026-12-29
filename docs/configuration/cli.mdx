@@ -315,6 +315,8 @@ Payload includes local commands for inspecting the config and working with colle
   logged-in user.
 </Banner>
 
+`getCollectionSchema` and `getGlobalSchema` also return their [LLM instructions](./llm-instructions) alongside `schema`. With `--json`, these are available as `result.instructions`. Read them before creating or updating content.
+
 Start by discovering the available slugs and inspecting the input schema for a collection:
 
 ```sh
@@ -346,6 +348,8 @@ The same option is named `overrideAccess` in JSON input:
 ```sh
 pnpm payload findDocuments --input '{"slug":"posts","overrideAccess":false}'
 ```
+
+Data commands respect [document locks](../admin/locked-documents), so they don't change a document someone has open in the Admin Panel. Pass `--override-lock` (`overrideLock: true` in JSON input) to take over a lock.
 
 `createDocuments` accepts a JSON array, keeping each document's data and optional upload file together:
 

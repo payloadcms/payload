@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 import path from 'path'
 import { ValidationError } from 'payload'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import type { Form } from './payload-types.js'
 
@@ -72,11 +72,11 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
       title: 'Test Form',
     }
 
-    form = (await payload.create({
+    form = await payload.create({
       collection: formsSlug,
       data: formConfig,
       overrideAccess: true,
-    })) as unknown as Form
+    })
   })
 
   test.describe('plugin collections', () => {
@@ -86,11 +86,13 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
     })
 
     test('adds form submissions collection', async ({ payload }) => {
-      const { docs: formSubmissions } = await payload.find({ collection: formSubmissionsSlug, overrideAccess: true })
+      const { docs: formSubmissions } = await payload.find({
+        collection: formSubmissionsSlug,
+        overrideAccess: true,
+      })
       expect(formSubmissions).toHaveLength(1)
     })
 
-    /* eslint-disable vitest/no-standalone-expect -- test is a custom Vitest test registrar. */
     test('should restrict form data reads to admin collection users', async ({ payload }) => {
       const formsCollection = payload.config.collections.find(({ slug }) => slug === formsSlug)!
       const submissionsCollection = payload.config.collections.find(
@@ -113,7 +115,6 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
       expect(await emailsField.access?.read?.({ req: adminRequest })).toBe(true)
       expect(await emailsField.access?.read?.({ req: unrelatedRequest })).toBe(false)
     })
-    /* eslint-enable vitest/no-standalone-expect */
   })
 
   test.describe('form building', () => {
@@ -479,6 +480,127 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
             `<p>This person used <a href="${url}">${url}</a> to sign in</p>`,
           )
           expect(serializedEmail).not.toContain('unknown node')
+        })
+
+        test('should link internal links to their frontend URL', async () => {
+          const internalLink = (doc: Record<string, unknown>) => ({
+            root: {
+              type: 'root',
+              children: [
+                {
+                  type: 'link',
+                  children: [{ type: 'text', text: 'Read more', version: 1 }],
+                  fields: { doc, linkType: 'internal', newTab: false },
+                  version: 2,
+                },
+              ],
+            },
+          })
+
+          expect(
+            await serializeLexical(
+              internalLink({ frontendURL: '/posts/hello', relationTo: 'posts', value: { id: 1 } }),
+              [],
+              'https://example.com',
+            ),
+          ).toBe('<a href="https://example.com/posts/hello">Read more</a>')
+          expect(
+            await serializeLexical(
+              internalLink({
+                frontendURL: 'https://my-website.com/posts/hello',
+                relationTo: 'posts',
+                value: { id: 1 },
+              }),
+              [],
+              'https://example.com',
+            ),
+          ).toBe('<a href="https://my-website.com/posts/hello">Read more</a>')
+          expect(
+            await serializeLexical(internalLink({ relationTo: 'posts', value: { id: 1 } }), []),
+          ).toBe('<a href="">Read more</a>')
+        })
+
+        test('should link internal links in sent emails when defaultDepth is 0', async ({
+          payload,
+        }) => {
+          const page = await payload.create({
+            collection: 'pages',
+            data: { slug: 'email-link-target', title: 'Email link target' },
+            overrideAccess: true,
+          })
+          const emailForm = await payload.create({
+            collection: formsSlug,
+            data: {
+              confirmationType: 'message',
+              confirmationMessage: form.confirmationMessage,
+              emails: [
+                {
+                  emailFrom: 'dev@payloadcms.com',
+                  emailTo: 'dev@payloadcms.com',
+                  message: {
+                    root: {
+                      type: 'root',
+                      children: [
+                        {
+                          type: 'link',
+                          children: [{ type: 'text', text: 'Read more', version: 1 }],
+                          fields: {
+                            doc: { relationTo: 'pages', value: page.id },
+                            linkType: 'internal',
+                            newTab: false,
+                          },
+                          version: 2,
+                        },
+                      ],
+                      direction: null,
+                      format: '',
+                      indent: 0,
+                      version: 1,
+                    },
+                  },
+                  subject: 'New submission',
+                },
+              ],
+              fields: [{ name: 'name', blockType: 'text' }],
+              title: 'Email link form',
+            },
+            overrideAccess: true,
+          })
+
+          const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined)
+          const { defaultDepth } = payload.config
+          payload.config.defaultDepth = 0
+
+          try {
+            await payload.create({
+              collection: formSubmissionsSlug,
+              data: {
+                form: emailForm.id,
+                submissionData: [{ field: 'name', value: 'Test Submission' }],
+              },
+              overrideAccess: true,
+              req: {
+                headers: new Headers({ host: 'attacker.example' }),
+                url: 'https://attacker.example/api/form-submissions',
+              },
+            })
+
+            expect(sendEmail).toHaveBeenCalledWith(
+              expect.objectContaining({
+                html: expect.stringContaining('<a href="/email-link-target">Read more</a>'),
+              }),
+            )
+          } finally {
+            payload.config.defaultDepth = defaultDepth
+            sendEmail.mockRestore()
+            await payload.delete({
+              collection: formSubmissionsSlug,
+              overrideAccess: true,
+              where: { form: { equals: emailForm.id } },
+            })
+            await payload.delete({ id: emailForm.id, collection: formsSlug, overrideAccess: true })
+            await payload.delete({ id: page.id, collection: 'pages', overrideAccess: true })
+          }
         })
       })
     })
@@ -2075,7 +2197,11 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
         createdFormIds.push(testForm.id)
 
         // Capture media count before the submission attempt
-        const mediaBefore = await payload.find({ collection: mediaSlug, limit: 0, overrideAccess: true })
+        const mediaBefore = await payload.find({
+          collection: mediaSlug,
+          limit: 0,
+          overrideAccess: true,
+        })
         const countBefore = mediaBefore.totalDocs
 
         const formData = new FormData()
@@ -2106,7 +2232,11 @@ test.suite('@payloadcms/plugin-form-builder', suiteOptions, () => {
         expect(response.status).toBe(400)
 
         // The image doc created before the PDF validation failure should have been cleaned up
-        const mediaAfter = await payload.find({ collection: mediaSlug, limit: 0, overrideAccess: true })
+        const mediaAfter = await payload.find({
+          collection: mediaSlug,
+          limit: 0,
+          overrideAccess: true,
+        })
 
         expect(mediaAfter.totalDocs).toBe(countBefore)
       })

@@ -31,12 +31,20 @@ export const SingleValue: React.FC<
   const { t } = useTranslation()
   const { permissions } = useAuth()
   const hasReadPermission = Boolean(permissions?.collections?.[relationTo]?.read)
+  const { id, title, ...innerProps } = props.innerProps ?? {}
 
   return (
-    <SelectComponents.SingleValue {...props} className={baseClass}>
-      <div className={`${baseClass}__label`} title={label || ''}>
+    <SelectComponents.SingleValue {...props} className={baseClass} innerProps={innerProps}>
+      <div className={`${baseClass}__label`}>
         <div className={`${baseClass}__label-text`}>
-          <div className={`${baseClass}__text`}>{children}</div>
+          <div
+            aria-hidden={id ? true : undefined}
+            className={`${baseClass}__text`}
+            id={id}
+            title={title || label || ''}
+          >
+            {children}
+          </div>
           {relationTo && hasReadPermission && allowEdit !== false && (
             <Fragment>
               <button

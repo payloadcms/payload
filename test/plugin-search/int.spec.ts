@@ -4,7 +4,7 @@ import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
-import { pagesSlug, postsSlug } from './shared.js'
+import { pagesSlug, postsSlug, secondarySearchSlug } from './shared.js'
 
 let token: string
 
@@ -57,6 +57,111 @@ test.suite('@payloadcms/plugin-search', { config: './config.ts' }, () => {
     ])
   })
 
+  test.describe('multiple search indexes', () => {
+    test.for(['en', 'es'] as const)(
+      'should sync a published document to both indexes in %s',
+      async (locale, { payload }) => {
+        const post = await payload.create({
+          overrideAccess: true,
+          collection: postsSlug,
+          data: {
+            slug: `shared-${locale}`,
+            _status: 'published',
+            title: 'Shared post',
+          },
+          locale,
+        })
+
+        for (const collection of ['search', secondarySearchSlug] as const) {
+          const { docs } = await payload.find({
+            overrideAccess: true,
+            collection,
+            depth: 0,
+            fallbackLocale: false,
+            locale,
+            where: {
+              'doc.relationTo': { equals: postsSlug },
+              'doc.value': { equals: post.id },
+            },
+          })
+
+          expect(docs).toHaveLength(1)
+          expect(docs[0].doc).toEqual({
+            relationTo: postsSlug,
+            value: post.id,
+          })
+          expect(docs[0].slug).toBe(`shared-${locale}`)
+        }
+      },
+    )
+
+    test('should update the existing document in both indexes', async ({ payload }) => {
+      const post = await payload.create({
+        overrideAccess: true,
+        collection: postsSlug,
+        data: {
+          slug: 'original-en',
+          _status: 'published',
+          title: 'Original post',
+        },
+        locale: 'en',
+      })
+
+      const searchDocIDs = new Map<string, number | string>()
+
+      for (const collection of ['search', secondarySearchSlug] as const) {
+        const { docs } = await payload.find({
+          overrideAccess: true,
+          collection,
+          depth: 0,
+          where: {
+            'doc.relationTo': { equals: postsSlug },
+            'doc.value': { equals: post.id },
+          },
+        })
+
+        expect(docs).toHaveLength(1)
+        searchDocIDs.set(collection, docs[0].id)
+      }
+
+      for (const locale of ['en', 'es'] as const) {
+        await payload.update({
+          overrideAccess: true,
+          id: post.id,
+          collection: postsSlug,
+          data: { slug: `updated-${locale}`, _status: 'published', title: 'Updated post' },
+          locale,
+        })
+      }
+
+      for (const [collection, title] of [
+        ['search', 'Updated post'],
+        [secondarySearchSlug, 'Secondary: Updated post'],
+      ] as const) {
+        const { docs } = await payload.find({
+          overrideAccess: true,
+          collection,
+          depth: 0,
+          fallbackLocale: false,
+          locale: 'all',
+          where: {
+            'doc.relationTo': { equals: postsSlug },
+            'doc.value': { equals: post.id },
+          },
+        })
+
+        expect(docs).toHaveLength(1)
+        expect(docs[0].doc).toEqual({ relationTo: postsSlug, value: post.id })
+        expect(docs[0].id).toBe(searchDocIDs.get(collection))
+        expect(docs[0].title).toMatchObject({ en: title, es: title })
+        expect(docs[0].slug).toMatchObject({
+          en: 'updated-en',
+          es: 'updated-es',
+        })
+      }
+    })
+  })
+
   test('should add a search collection', async ({ payload }) => {
     const search = await payload.find({
       collection: 'search',
@@ -66,6 +171,14 @@ test.suite('@payloadcms/plugin-search', { config: './config.ts' }, () => {
     })
 
     expect(search).toBeTruthy()
+  })
+
+  test('should not inject authorship fields into the internal search collection', ({ payload }) => {
+    const fields = payload.collections['search'].config.fields
+    const names = fields.filter((f) => 'name' in f).map((f) => (f as { name: string }).name)
+
+    expect(names).not.toContain('createdBy')
+    expect(names).not.toContain('updatedBy')
   })
 
   test('should sync published pages to the search collection', async ({ payload }) => {

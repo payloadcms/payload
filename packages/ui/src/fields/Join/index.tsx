@@ -4,13 +4,12 @@ import type {
   ClientConfig,
   ClientField,
   JoinFieldClient,
-  JoinFieldClientComponent,
+  JoinFieldClientProps,
   PaginatedDocs,
   Where,
 } from 'payload'
 
-import ObjectIdImport from 'bson-objectid'
-import { fieldAffectsData, flattenTopLevelFields } from 'payload/shared'
+import { fieldAffectsData, flattenTopLevelFields, generateObjectIdHex } from 'payload/shared'
 import React, { useMemo } from 'react'
 
 import { ErrorPill } from '../../elements/ErrorPill/index.js'
@@ -18,6 +17,7 @@ import { RelationshipTable } from '../../elements/RelationshipTable/index.js'
 import { RenderCustomComponent } from '../../elements/RenderCustomComponent/index.js'
 import { useField } from '../../forms/useField/index.js'
 import { withCondition } from '../../forms/withCondition/index.js'
+import { useAuth } from '../../providers/Auth/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useDocumentInfo } from '../../providers/DocumentInfo/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
@@ -25,8 +25,6 @@ import { FieldDescription } from '../FieldDescription/index.js'
 import { FieldLabel } from '../FieldLabel/index.js'
 import { fieldBaseClass } from '../index.js'
 import './index.css'
-
-const ObjectId = 'default' in ObjectIdImport ? ObjectIdImport.default : ObjectIdImport
 
 /**
  * Recursively builds the default data for joined collection
@@ -92,7 +90,7 @@ const getInitialDrawerData = ({
       segments: nextSegments,
     })
 
-    initialData.id = ObjectId().toHexString()
+    initialData.id = generateObjectIdHex()
 
     return {
       [field.name]: [initialData],
@@ -112,7 +110,7 @@ const getInitialDrawerData = ({
       })
 
       if (blockInitialData) {
-        blockInitialData.id = ObjectId().toHexString()
+        blockInitialData.id = generateObjectIdHex()
         blockInitialData.blockType = block.slug
 
         return {
@@ -123,7 +121,7 @@ const getInitialDrawerData = ({
   }
 }
 
-const JoinFieldComponent: JoinFieldClientComponent = (props) => {
+const JoinFieldComponent: React.FC<JoinFieldClientProps> = (props) => {
   const {
     field,
     field: { admin: { allowCreate, description } = {}, collection, label, localized, on, required },
@@ -131,6 +129,7 @@ const JoinFieldComponent: JoinFieldClientComponent = (props) => {
   } = props
 
   const { id: docID, docConfig } = useDocumentInfo()
+  const { user } = useAuth()
 
   const { config, getEntityConfig } = useConfig()
 
@@ -194,7 +193,7 @@ const JoinFieldComponent: JoinFieldClientComponent = (props) => {
     })
   }, [getEntityConfig, field.collection, field.on, docConfig?.slug, docID, config])
 
-  if (!docConfig) {
+  if (!docConfig || !user) {
     return null
   }
 

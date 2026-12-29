@@ -1,12 +1,13 @@
+import { buildFormState } from '@payloadcms/ui/utilities/buildFormState'
 import { randomBytes, randomUUID } from 'crypto'
 import path from 'path'
-import { getFileByPath } from 'payload'
+import { createPayloadRequest, getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { removeFiles } from '../__helpers/shared/removeFiles.js'
-import { mediaSlug, pagesSlug, siteSettingsSlug } from './shared.js'
+import { mediaSlug, pagesSlug, pagesWithImportedFieldsSlug, siteSettingsSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -21,11 +22,6 @@ const generationEndpoints = [
     body: { excerpt: 'Example summary' },
     endpoint: '/plugin-seo/generate-description',
     expectedResult: 'Example summary',
-  },
-  {
-    body: { slug: 'example-page' },
-    endpoint: '/plugin-seo/generate-url',
-    expectedResult: 'https://yoursite.com/example-page',
   },
   {
     body: { title: 'Example page' },
@@ -120,7 +116,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([401, 401, 401, 401])
+    expect(statuses).toEqual([401, 401, 401])
   })
 
   test('should require admin access for generation endpoints', async ({ restClient }) => {
@@ -145,7 +141,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([401, 401, 401, 401])
+    expect(statuses).toEqual([401, 401, 401])
   })
 
   test('should generate metadata for an authenticated admin user', async ({ restClient }) => {
@@ -168,6 +164,45 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
     expect(results).toEqual(
       generationEndpoints.map(({ expectedResult }) => ({ result: expectedResult })),
     )
+  })
+
+  test('should generate metadata for collections with manually configured SEO fields', async ({
+    restClient,
+  }) => {
+    await restClient.login({ slug: 'users' })
+
+    const results: unknown[] = []
+
+    for (const { body, endpoint } of generationEndpoints) {
+      const response = await restClient.POST(endpoint, {
+        body: JSON.stringify({
+          collectionSlug: pagesWithImportedFieldsSlug,
+          doc: body,
+        }),
+      })
+
+      expect(response.status).toBe(200)
+      results.push(await response.json())
+    }
+
+    expect(results).toEqual(
+      generationEndpoints.map(({ expectedResult }) => ({ result: expectedResult })),
+    )
+  })
+
+  test('should reject collections without SEO generation fields', async ({ restClient }) => {
+    await restClient.login({ slug: 'users' })
+
+    const response = await restClient.POST('/plugin-seo/generate-title', {
+      body: JSON.stringify({
+        collectionSlug: mediaSlug,
+        doc: {
+          title: 'Media title',
+        },
+      }),
+    })
+
+    expect(response.status).toBe(403)
   })
 
   test('should respect collection read access for generation endpoints', async ({ restClient }) => {
@@ -196,7 +231,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([403, 403, 403, 403])
+    expect(statuses).toEqual([403, 403, 403])
   })
 
   test('should not generate stored metadata from unreadable collection documents', async ({
@@ -296,7 +331,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([200, 200, 200, 200])
+    expect(statuses).toEqual([200, 200, 200])
   })
 
   test('should generate stored metadata from readable collection documents', async ({
@@ -349,7 +384,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([200, 200, 200, 200])
+    expect(statuses).toEqual([200, 200, 200])
   })
 
   test('should generate metadata for unsaved collection documents with assigned IDs', async ({
@@ -408,7 +443,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([403, 403, 403, 403])
+    expect(statuses).toEqual([403, 403, 403])
   })
 
   test('should generate metadata for readable globals', async ({ restClient }) => {
@@ -429,7 +464,7 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
       statuses.push(response.status)
     }
 
-    expect(statuses).toEqual([200, 200, 200, 200])
+    expect(statuses).toEqual([200, 200, 200])
   })
 
   test('should return different previousValue and value in afterChange hooks when relationship changes', async ({
@@ -576,5 +611,52 @@ test.suite('@payloadcms/plugin-seo', { config: './config.ts' }, () => {
     expect(pageInDefaultLocale.meta.title).toBe('Hello, world!')
     expect(pageInDefaultLocale.meta).toHaveProperty('description')
     expect(pageInDefaultLocale.meta.description).toBe('This is a test page')
+  })
+
+  test('should return the frontend URL from the form state when it is requested', async ({
+    payload,
+  }) => {
+    const req = await createPayloadRequest({ payload })
+
+    const formStateArgs = {
+      id: page.id,
+      collectionSlug: pagesSlug,
+      docPermissions: {
+        create: true,
+        delete: true,
+        fields: true,
+        read: true,
+        readVersions: true,
+        update: true,
+      },
+      docPreferences: { fields: {} },
+      mockRSCs: true,
+      operation: 'update',
+      req,
+      schemaPath: pagesSlug,
+      skipClientConfigAuth: true,
+      skipValidation: true,
+    } as const
+
+    // The SEO fields use custom components, which need an import map to build the client config.
+    const previousImportMap = payload.importMap
+    payload.importMap = {}
+
+    try {
+      const { frontendURL } = await buildFormState({
+        ...formStateArgs,
+        data: { ...page, slug: 'saved-slug' },
+        returnFrontendURL: true,
+      })
+      const { frontendURL: frontendURLWhenNotRequested } = await buildFormState({
+        ...formStateArgs,
+        data: page,
+      })
+
+      expect(frontendURL).toBe('/en/saved-slug')
+      expect(frontendURLWhenNotRequested).toBeUndefined()
+    } finally {
+      payload.importMap = previousImportMap
+    }
   })
 })

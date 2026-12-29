@@ -12,6 +12,8 @@ import type {
 import type { PayloadSDK } from '../index.js'
 import type { DataFromGlobalSlug, PopulateType } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type FindGlobalVersionsOptions<T extends PayloadTypesShape, TSlug extends GlobalSlug<T>> = {
   /**
    * [Control auto-population](https://payloadcms.com/docs/queries/depth) of nested relationship and upload fields.
@@ -75,7 +77,7 @@ export async function findGlobalVersions<T extends PayloadTypesShape, TSlug exte
     args: options,
     init,
     method: 'GET',
-    path: `/globals/${options.slug}/versions`,
+    path: `/globals/${encodePathSegment({ segment: options.slug })}/versions`,
   })
 
   return response.json()

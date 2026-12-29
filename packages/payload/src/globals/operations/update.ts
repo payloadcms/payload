@@ -1,9 +1,9 @@
 import type { DeepPartial } from 'ts-essentials'
 
 import type { FindOptions } from '../../collections/operations/local/find.js'
+import type { Args as BeforeChangeArgs } from '../../fields/hooks/beforeChange/index.js'
 import type { GlobalSlug, JsonObject } from '../../index.js'
 import type {
-  Operation,
   PayloadRequest,
   PopulateType,
   SelectType,
@@ -18,12 +18,13 @@ import type {
 
 import { executeAccess } from '../../auth/executeAccess.js'
 import { hasWhereAccessResult } from '../../auth/types.js'
-import { Forbidden } from '../../errors/index.js'
+import { Forbidden, ValidationError } from '../../errors/index.js'
 import { afterChange } from '../../fields/hooks/afterChange/index.js'
 import { afterRead } from '../../fields/hooks/afterRead/index.js'
 import { beforeChange } from '../../fields/hooks/beforeChange/index.js'
 import { beforeValidate } from '../../fields/hooks/beforeValidate/index.js'
 import { deepCopyObjectSimple } from '../../index.js'
+import { assertNoValidationWrite } from '../../utilities/assertNoValidationWrite.js'
 import { checkDocumentLockStatus } from '../../utilities/checkDocumentLockStatus.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
 import { getSelectMode } from '../../utilities/getSelectMode.js'
@@ -35,19 +36,22 @@ import {
 } from '../../utilities/getVersionsConfig.js'
 import { initTransaction } from '../../utilities/initTransaction.js'
 import { killTransaction } from '../../utilities/killTransaction.js'
+import { resolvePublishAllLocales } from '../../utilities/resolvePublishAllLocales.js'
 import { resolveSelect } from '../../utilities/resolveSelect.js'
 import { sanitizeSelect } from '../../utilities/sanitizeSelect.js'
 import {
   buildAllLocalesPublicationHookDoc,
+  canApplyAllLocalesStatusChange,
   getAllLocalesPublicationStatus,
-  hasAuthorizedAllLocalesPublicationStatus,
   normalizeAllLocalesPublicationStatus,
   reconcileAllLocalesPublicationStatus,
   validateAllLocalesPublicationFlags,
 } from '../../versions/allLocalesPublicationStatus.js'
 import { buildLocalizedPublishData } from '../../versions/buildSingleLocalePublishData.js'
 import { getLatestGlobalVersion } from '../../versions/getLatestGlobalVersion.js'
+import { resolveLocalizedStatus } from '../../versions/resolveLocalizedStatus.js'
 import { saveVersion } from '../../versions/saveVersion.js'
+import { validateGlobalLocalWithLocaleKeyedData } from './local/validate.js'
 type Args<TSlug extends GlobalSlug> = {
   autosave?: boolean
   data: DeepPartial<Omit<DataFromGlobalSlug<TSlug>, 'id'>>
@@ -71,22 +75,29 @@ export const updateOperation = async <
 >(
   args: Args<TSlug>,
 ): Promise<TransformGlobalWithSelect<TSlug, TSelect>> => {
+  assertNoValidationWrite(args.req)
+
   const req = args.req
   const initialGlobalConfig = args.globalConfig
+
+  assertNoValidationWrite(req)
 
   validateAllLocalesPublicationFlags({
     publishAllLocales: args.publishAllLocales,
     unpublishAllLocales: args.unpublishAllLocales,
   })
 
+  const initialPublishAllLocales = resolvePublishAllLocales({
+    draft: args.draft,
+    hasLocalizeStatusEnabled: hasLocalizeStatusEnabled(initialGlobalConfig),
+    locale: req.locale,
+    publishAllLocalesArg: args.publishAllLocales,
+  })
   const initialAllLocalesPublicationStatus = getAllLocalesPublicationStatus({
     hasLocalizedStatus: Boolean(
       req.payload.config.localization && hasLocalizeStatusEnabled(initialGlobalConfig),
     ),
-    publishAllLocales:
-      !args.draft &&
-      (args.publishAllLocales ??
-        !(hasLocalizeStatusEnabled(initialGlobalConfig) && req.locale !== 'all')),
+    publishAllLocales: initialPublishAllLocales,
     unpublishAllLocales: Boolean(args.unpublishAllLocales),
   })
 
@@ -139,9 +150,12 @@ export const updateOperation = async <
       unpublishAllLocales: unpublishAllLocalesArg,
     })
 
-    let publishAllLocales =
-      !draftArg &&
-      (publishAllLocalesArg ?? !(hasLocalizeStatusEnabled(globalConfig) && locale !== 'all'))
+    let publishAllLocales = resolvePublishAllLocales({
+      draft: draftArg,
+      hasLocalizeStatusEnabled: hasLocalizeStatusEnabled(globalConfig),
+      locale,
+      publishAllLocalesArg,
+    })
     let unpublishAllLocales =
       typeof unpublishAllLocalesArg === 'string'
         ? unpublishAllLocalesArg === 'true'
@@ -207,14 +221,18 @@ export const updateOperation = async <
       req,
       where: query,
     })
-    const { global, globalExists } = globalVersionResult || {}
+    const { global, globalExists, hasGlobalAccess, hasLatestVersionAccess, latestVersionExists } =
+      globalVersionResult
 
-    if (
-      hasWhereAccessResult(accessResults) &&
-      globalExists &&
-      (!global || Object.keys(global).length === 0)
-    ) {
-      throw new Forbidden(req.t)
+    if (hasWhereAccessResult(accessResults)) {
+      if (latestVersionExists && !hasLatestVersionAccess) {
+        throw new Forbidden(req.t)
+      }
+
+      // Require main-global access when overwriting it or creating a draft without a prior version.
+      if (globalExists && !hasGlobalAccess && (!isSavingDraft || !latestVersionExists)) {
+        throw new Forbidden(req.t)
+      }
     }
 
     let globalJSON: JsonObject = {}
@@ -270,6 +288,7 @@ export const updateOperation = async <
       data,
       doc: originalDoc,
       docForHooks: publicationFieldPolicyDoc,
+      draft: isSavingDraft,
       global: globalConfig,
       onFieldAccess: ({ accessResult, path }) => {
         if (path === '_status') {
@@ -300,7 +319,9 @@ export const updateOperation = async <
           (await hook({
             context: req.context,
             data,
+            draft: isSavingDraft,
             global: globalConfig,
+            operation: 'update',
             originalDoc: publicationHookDoc,
             overrideAccess,
             req,
@@ -318,9 +339,12 @@ export const updateOperation = async <
           (await hook({
             context: req.context,
             data,
+            draft: isSavingDraft,
             global: globalConfig,
+            operation: 'update',
             originalDoc: publicationHookDoc,
             overrideAccess,
+            overrideLock,
             req,
           })) || data
       }
@@ -338,12 +362,13 @@ export const updateOperation = async <
       data,
       doc: publicationHookDoc,
       docWithLocales: globalJSON,
+      draft: isSavingDraft,
       fieldsToValidate: submittedTopLevelFieldNames,
       global: globalConfig,
-      operation: 'update' as Operation,
+      operation: 'update',
       req,
       skipValidation: isSavingDraft && !hasDraftValidationEnabled(globalConfig),
-    }
+    } satisfies BeforeChangeArgs<JsonObject>
 
     let statusFieldValue: unknown
 
@@ -354,45 +379,46 @@ export const updateOperation = async <
       },
     })
 
-    const hasAuthorizedPublicationStatus = hasAuthorizedAllLocalesPublicationStatus({
-      data: publicationData,
-      fieldAccessDenied: !statusFieldAccess,
-      fieldValue: statusFieldValue,
-      status: allLocalesPublicationStatus,
+    const shouldApplyAllLocalesStatusChange = canApplyAllLocalesStatusChange({
+      canUpdateStatus: statusFieldAccess,
+      requestedStatus: allLocalesPublicationStatus,
+      statusAfterDocumentHooks: publicationData._status,
+      statusAfterFieldHooks: statusFieldValue,
     })
+    const shouldUnpublishAllLocales =
+      unpublishAllLocales &&
+      (!hasLocalizeStatusEnabled(globalConfig) || shouldApplyAllLocalesStatusChange)
 
     if (
       allLocalesPublicationStatus &&
-      !hasAuthorizedPublicationStatus &&
+      !shouldApplyAllLocalesStatusChange &&
       typeof statusFieldValue === 'undefined' &&
       typeof globalJSON._status === 'object' &&
       globalJSON._status !== null
     ) {
+      // Keep the current locale statuses when the all-locale change cannot be applied.
       result._status = { ...globalJSON._status }
     }
 
-    if (
-      config?.localization &&
-      hasLocalizeStatusEnabled(globalConfig) &&
-      typeof result._status === 'string'
-    ) {
-      const statusStr = result._status
+    const localization =
+      config?.localization && hasLocalizeStatusEnabled(globalConfig)
+        ? config.localization
+        : undefined
 
-      if (
-        hasAuthorizedPublicationStatus &&
-        typeof globalJSON._status === 'object' &&
-        globalJSON._status !== null
-      ) {
-        result._status = { ...globalJSON._status }
-      } else {
-        result._status = {}
-      }
-
-      if (!hasAuthorizedPublicationStatus) {
-        for (const localeCode of config.localization.localeCodes) {
-          ;(result._status as Record<string, unknown>)[localeCode] = statusStr
-        }
-      }
+    if (localization && config) {
+      result._status = await resolveLocalizedStatus({
+        configBlockReferences: config.blocks,
+        existingDoc: globalJSON,
+        fields: globalConfig.fields,
+        isSavingDraft,
+        locale: locale!,
+        localization,
+        req,
+        result,
+        shouldApplyAllLocalesStatusChange,
+        statusFieldAccess,
+        unpublishAllLocales,
+      })
     }
 
     // /////////////////////////////////////
@@ -403,33 +429,8 @@ export const updateOperation = async <
 
     if (config && config.localization && globalConfig.versions) {
       if (hasLocalizeStatusEnabled(globalConfig)) {
-        if (hasAuthorizedPublicationStatus) {
-          let accessibleLocaleCodes = config.localization.localeCodes
-
-          if (config.localization.filterAvailableLocales) {
-            const filteredLocales = await config.localization.filterAvailableLocales({
-              locales: config.localization.locales,
-              req,
-            })
-            accessibleLocaleCodes = filteredLocales.map((locale) =>
-              typeof locale === 'string' ? locale : locale.code,
-            )
-          }
-
-          if (typeof result._status !== 'object' || result._status === null) {
-            result._status = {}
-          }
-
-          for (const localeCode of accessibleLocaleCodes) {
-            result._status[localeCode] = unpublishAllLocales ? 'draft' : 'published'
-          }
-        } else if (
-          !isSavingDraft &&
-          result._status &&
-          typeof result._status === 'object' &&
-          !Array.isArray(result._status) &&
-          (result._status as Record<string, unknown>)[locale!] === 'published'
-        ) {
+        if (!shouldApplyAllLocalesStatusChange && !isSavingDraft && locale !== 'all') {
+          // Fetch every locale so publishing one does not overwrite the others.
           const currentGlobal = await payload.db.findGlobal({
             slug: globalConfig.slug,
             locale: 'all',
@@ -445,6 +446,43 @@ export const updateOperation = async <
             result,
           })
         }
+      }
+    }
+
+    if (
+      config?.localization &&
+      hasDraftsEnabled(globalConfig) &&
+      publishAllLocales &&
+      !unpublishAllLocales &&
+      (!hasLocalizeStatusEnabled(globalConfig) || shouldApplyAllLocalesStatusChange)
+    ) {
+      const validationResult = await validateGlobalLocalWithLocaleKeyedData({
+        operation: 'update',
+        options: {
+          slug: globalConfig.slug,
+          data: result,
+          draft: true,
+          locale: 'all',
+          overrideAccess,
+          req,
+        },
+        payload,
+        sourceData: {
+          docWithLocales: globalJSON,
+          originalDoc: publicationHookDoc,
+          originalLocale: locale!,
+        },
+      })
+
+      if (!validationResult.valid) {
+        throw new ValidationError(
+          {
+            errors: validationResult.errors,
+            global: globalConfig.slug,
+            req,
+          },
+          req.t,
+        )
       }
     }
 
@@ -517,7 +555,7 @@ export const updateOperation = async <
         payload,
         req,
         select,
-        unpublish: unpublishAllLocales,
+        unpublish: shouldUnpublishAllLocales,
       })
 
       resultWithLocales = {
@@ -585,6 +623,7 @@ export const updateOperation = async <
       context: req.context,
       data,
       doc: result,
+      draft: isSavingDraft,
       global: globalConfig,
       operation: 'update',
       previousDoc: originalDoc,
@@ -602,7 +641,9 @@ export const updateOperation = async <
             context: req.context,
             data,
             doc: result,
+            draft: isSavingDraft,
             global: globalConfig,
+            operation: 'update',
             overrideAccess,
             previousDoc: originalDoc,
             req,

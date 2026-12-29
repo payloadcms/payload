@@ -163,7 +163,7 @@ test.suite(
       payload.db.limitedBoundParameters = true
 
       const values = Array.from({ length: 30 }, (_, i) => ({
-        id: `row-${i}`,
+        _uuid: `row-${i}`,
         _order: i + 1,
         _parentID: parent.id,
       }))
