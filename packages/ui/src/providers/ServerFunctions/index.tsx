@@ -40,6 +40,7 @@ type GetFormStateClient = (
 
 type SchedulePublishClient = (
   args: {
+    cancellationErrorMessage?: string
     signal?: AbortSignal
   } & Omit<SchedulePublishHandlerArgs, 'clientConfig' | 'req'>,
 ) => ReturnType<typeof schedulePublishHandler>
@@ -161,7 +162,7 @@ export const ServerFunctionsProvider: React.FC<{
 
   const schedulePublish = useCallback<SchedulePublishClient>(
     async (args) => {
-      const { signal: remoteSignal, ...rest } = args
+      const { cancellationErrorMessage, signal: remoteSignal, ...rest } = args
 
       try {
         if (!remoteSignal?.aborted) {
@@ -179,6 +180,10 @@ export const ServerFunctionsProvider: React.FC<{
         }
       } catch (_err) {
         console.error(_err) // eslint-disable-line no-console
+      }
+
+      if (rest.deleteID) {
+        return { error: cancellationErrorMessage ?? 'Could not cancel the scheduled event.' }
       }
 
       let error = `Error scheduling ${rest.type}`
