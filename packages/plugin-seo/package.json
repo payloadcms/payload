@@ -93,7 +93,8 @@
   },
   "dependencies": {
     "@payloadcms/translations": "workspace:*",
-    "@payloadcms/ui": "workspace:*"
+    "@payloadcms/ui": "workspace:*",
+    "qs-esm": "8.0.1"
   },
   "devDependencies": {
     "@payloadcms/next": "workspace:*",

@@ -26,14 +26,28 @@ import { SiteSettings } from './globals/SiteSettings.js'
 import { seed } from './seed/index.js'
 import { pagesSlug, siteSettingsSlug } from './shared.js'
 
-const generateTitle: GenerateTitle<Page> = async ({ doc, req }) => {
-  if (doc?.id) {
+const generateTitle: GenerateTitle<Page> = async ({ id, doc, globalSlug, req }) => {
+  if (globalSlug === siteSettingsSlug) {
+    const settings = await req.payload.findGlobal({
+      slug: siteSettingsSlug,
+      overrideAccess: false,
+      req,
+      user: req.user,
+    })
+    return `Website.com — ${settings.title || doc?.title}`
+  }
+
+  const pageID = id ?? doc?.id
+  if (pageID) {
     const storedPage = await req.payload.findByID({
-      id: doc.id,
+      id: pageID,
       collection: pagesSlug,
       disableErrors: true,
-      overrideAccess: true,
+      draft: true,
+      overrideAccess: false,
+      req,
       trash: true,
+      user: req.user,
     })
 
     return `Website.com — ${storedPage?.title || doc.title}`
@@ -46,8 +60,8 @@ const generateDescription: GenerateDescription<Page> = ({ doc }) => {
   return doc?.excerpt || 'generated description'
 }
 
-const generateImage: GenerateImage<Page> = () => {
-  return 'generated-image'
+const generateImage: GenerateImage<Page> = ({ doc }) => {
+  return doc?.meta?.image ?? 'generated-image'
 }
 
 const generateURL: GenerateURL<Page> = ({ doc, locale }) => {
@@ -61,6 +75,7 @@ export default buildConfigWithDefaults({
         baseDir: path.resolve(dirname),
       },
     },
+    branching: true,
     collections: [Users, Pages, Media, PagesWithImportedFields],
     globals: [SiteSettings],
     i18n: {

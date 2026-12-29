@@ -6,7 +6,6 @@ import type { UIField } from 'payload'
 
 import {
   useAllFormFields,
-  useConfig,
   useDocumentInfo,
   useDocumentTitle,
   useForm,
@@ -14,11 +13,12 @@ import {
   useTranslation,
 } from '@payloadcms/ui'
 import { reduceToSerializableFields } from '@payloadcms/ui/shared'
-import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
 import type { PluginSEOTranslationKeys, PluginSEOTranslations } from '../../translations/index.js'
 import type { GenerateURL } from '../../types.js'
+
+import { useGenerationURL } from '../useGenerationURL.js'
 
 type PreviewProps = {
   readonly descriptionPath?: string
@@ -35,12 +35,7 @@ export const PreviewComponent: React.FC<PreviewProps> = (props) => {
 
   const { t } = useTranslation<PluginSEOTranslations, PluginSEOTranslationKeys>()
 
-  const {
-    config: {
-      routes: { api },
-    },
-  } = useConfig()
-
+  const endpoint = useGenerationURL({ field: 'url' })
   const locale = useLocale()
   const [fields] = useAllFormFields()
   const { getData } = useForm()
@@ -53,14 +48,11 @@ export const PreviewComponent: React.FC<PreviewProps> = (props) => {
   const metaDescription = fields[descriptionPath]?.value
   const metaTitle = fields[titlePath]?.value
 
-  const [href, setHref] = useState<string>()
+  const [preview, setPreview] = useState<{ endpoint: string; href: string }>()
+  const href = preview?.endpoint === endpoint ? preview.href : undefined
 
   useEffect(() => {
-    const endpoint = formatAdminURL({
-      apiRoute: api,
-      path: '/plugin-seo/generate-url',
-    })
-
+    let cancelled = false
     const getHref = async () => {
       const genURLResponse = await fetch(endpoint, {
         body: JSON.stringify({
@@ -88,13 +80,18 @@ export const PreviewComponent: React.FC<PreviewProps> = (props) => {
 
       const { result: newHref } = await genURLResponse.json()
 
-      setHref(newHref)
+      if (!cancelled && genURLResponse.ok) {
+        setPreview({ endpoint, href: newHref })
+      }
     }
 
     if (hasGenerateURLFn && !href) {
       void getHref()
     }
-  }, [fields, href, locale, docInfo, hasGenerateURLFn, getData, api, title])
+    return () => {
+      cancelled = true
+    }
+  }, [fields, href, locale, docInfo, hasGenerateURLFn, getData, endpoint, title])
 
   return (
     <div
