@@ -2,9 +2,9 @@ import type { Document, ImageSize, PayloadRequest, TransformVariantResult } from
 
 import { createFileSource } from 'payload/internal'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import type { SharpCollectionConfig } from './types.js'
+import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { createTransformVariant } from './transformVariant.js'
 
@@ -13,11 +13,15 @@ import { createTransformVariant } from './transformVariant.js'
  * cut lands where the math says, not just that the output size is right.
  */
 const makeTwoColorImage = async ({
+  format = 'png',
   height,
+  orientation,
   splitAxis,
   width,
 }: {
+  format?: 'jpeg' | 'png'
   height: number
+  orientation?: number
   splitAxis: 'x' | 'y'
   width: number
 }): Promise<Buffer> => {
@@ -36,9 +40,14 @@ const makeTwoColorImage = async ({
     }
   }
 
-  return sharp(raw, { raw: { channels: 3, height, width } })
-    .png()
-    .toBuffer()
+  let pipeline = sharp(raw, { raw: { channels: 3, height, width } })
+  pipeline = format === 'jpeg' ? pipeline.jpeg({ quality: 100 }) : pipeline.png()
+
+  if (orientation !== undefined) {
+    pipeline = pipeline.withMetadata({ orientation })
+  }
+
+  return pipeline.toBuffer()
 }
 
 const sampleRawPixel = ({
@@ -63,18 +72,23 @@ const makeVariant = ({
   collectionFocalPoint,
   doc = {},
   image,
+  mimeType = 'image/png',
   sharpConfig,
+  sharpDependency = sharp,
 }: {
   collectionFocalPoint?: boolean
   doc?: Document
   image: Buffer
+  mimeType?: string
   sharpConfig: SharpCollectionConfig
+  sharpDependency?: SharpDependency
 }): Promise<TransformVariantResult> => {
   const transformVariant = createTransformVariant({
     collections: { media: sharpConfig },
-    sharpDependency: sharp,
+    sharpDependency,
   })
-  const source = createFileSource({ file: new File([image], 'photo.png', { type: 'image/png' }) })
+  const filename = mimeType === 'image/jpeg' ? 'photo.jpg' : 'photo.png'
+  const source = createFileSource({ file: new File([image], filename, { type: mimeType }) })
 
   return transformVariant({
     collectionSlug: 'media',
@@ -220,4 +234,167 @@ describe('createTransformVariant', () => {
 
     expect(result).toEqual({ status: 'skip' })
   })
+
+  it('should encode a focal-point variant once without an intermediate uncropped toBuffer call', async () => {
+    let toBufferCalls = 0
+    const wrapInstance = (instance: ReturnType<SharpDependency>): ReturnType<SharpDependency> => {
+      const origClone = instance.clone.bind(instance)
+      const origToBuffer = instance.toBuffer.bind(instance)
+
+      instance.clone = () => wrapInstance(origClone())
+      instance.toBuffer = ((...args: Parameters<typeof origToBuffer>) => {
+        toBufferCalls += 1
+        return origToBuffer(...args)
+      }) as typeof instance.toBuffer
+
+      return instance
+    }
+    const countingSharp: SharpDependency = (input, options) => wrapInstance(sharp(input, options))
+    const withMetadata = vi.fn().mockResolvedValue(true)
+
+    const result = await makeVariant({
+      doc: { _transforms: { focalPoint: { x: 80, y: 50 } } },
+      image: await makeTwoColorImage({ height: 100, splitAxis: 'x', width: 200 }),
+      sharpConfig: {
+        variants: [{ name: 'thumb', height: 50, width: 50 }],
+        withMetadata,
+      },
+      sharpDependency: countingSharp,
+    })
+
+    const { data, info } = await readRaw({ result })
+    expect(info).toMatchObject({ height: 50, width: 50 })
+    expect(sampleRawPixel({ data, info, x: 25, y: 25 })).toEqual(blue)
+    expect(toBufferCalls).toBe(1)
+    expect(withMetadata).toHaveBeenCalledTimes(1)
+  })
+
+  // Uncropped intermediate height is 1700 * (4000 / 100) = 68000 (> 65535 JPEG limit). Encoding
+  // the uncropped intermediate fails; a single resize+extract pipeline only encodes 4000x200.
+  it('should crop tall JPEGs whose uncropped scaled height exceeds JPEG limits', async () => {
+    const result = await makeVariant({
+      doc: { _transforms: { focalPoint: { x: 50, y: 80 } } },
+      image: await makeTwoColorImage({
+        format: 'jpeg',
+        height: 1700,
+        splitAxis: 'y',
+        width: 100,
+      }),
+      mimeType: 'image/jpeg',
+      sharpConfig: { variants: [{ name: 'thumb', height: 200, width: 4000 }] },
+    })
+
+    expect(result).toMatchObject({ height: 200, status: 'complete', width: 4000 })
+    const { data, info } = await readRaw({ result })
+    const center = sampleRawPixel({ data, info, x: 2000, y: 100 })
+    expect(center.b).toBeGreaterThan(200)
+    expect(center.r).toBeLessThan(50)
+  })
+
+  // Regression for 600x1503 JPEG resized to width 100 with fastShrinkOnLoad: false where Sharp's
+  // implicit height is 250 while naive aspect rounding yields 251 (causing extract_area overflow).
+  it('should not overflow extract_area on a 600x1503 JPEG bottom-aligned 100x100 crop', async () => {
+    const image = await makeTwoColorImage({
+      format: 'jpeg',
+      height: 1503,
+      splitAxis: 'y',
+      width: 600,
+    })
+
+    const cropped = await makeVariant({
+      doc: { _transforms: { focalPoint: { x: 50, y: 100 } } },
+      image,
+      mimeType: 'image/jpeg',
+      sharpConfig: { variants: [{ name: 'thumb', height: 100, width: 100 }] },
+    })
+
+    expect(cropped).toMatchObject({ height: 100, status: 'complete', width: 100 })
+    const { data, info } = await readRaw({ result: cropped })
+    const bottom = sampleRawPixel({ data, info, x: 50, y: 90 })
+    expect(bottom.b).toBeGreaterThan(200)
+    expect(bottom.r).toBeLessThan(50)
+
+    const widthOnly = await makeVariant({
+      doc: { _transforms: { focalPoint: { x: 50, y: 100 } } },
+      image,
+      mimeType: 'image/jpeg',
+      sharpConfig: { variants: [{ name: 'thumb', width: 100 }] },
+    })
+
+    expect(widthOnly).toMatchObject({ status: 'complete', width: 100 })
+  })
+
+  // Stored 200x100 (left red, right blue): orientation 6 displays 100x200 (top red, bottom blue);
+  // orientation 8 displays 100x200 (top blue, bottom red). Focal y=80 selects the displayed bottom.
+  it.each<{ dominant: 'b' | 'r'; orientation: number }>([
+    { dominant: 'b', orientation: 6 },
+    { dominant: 'r', orientation: 8 },
+  ])(
+    'should preserve EXIF orientation $orientation when cropping around a focal point',
+    async ({ dominant, orientation }) => {
+      const result = await makeVariant({
+        doc: { _transforms: { focalPoint: { x: 50, y: 80 } } },
+        image: await makeTwoColorImage({
+          format: 'jpeg',
+          height: 100,
+          orientation,
+          splitAxis: 'x',
+          width: 200,
+        }),
+        mimeType: 'image/jpeg',
+        sharpConfig: { variants: [{ name: 'thumb', height: 50, width: 50 }] },
+      })
+
+      expect(result).toMatchObject({ height: 50, status: 'complete', width: 50 })
+      const pixel = sampleRawPixel({ ...(await readRaw({ result })), x: 25, y: 25 })
+      expect(pixel[dominant]).toBeGreaterThan(200)
+      expect(pixel[dominant === 'b' ? 'r' : 'b']).toBeLessThan(50)
+    },
+  )
+
+  it('should respect withoutEnlargement when a focal point is saved', async () => {
+    const smaller = await makeVariant({
+      doc: { _transforms: { focalPoint: { x: 50, y: 80 } } },
+      image: await makeTwoColorImage({ height: 200, splitAxis: 'y', width: 100 }),
+      sharpConfig: {
+        variants: [{ name: 'thumb', height: 150, width: 150, withoutEnlargement: true }],
+      },
+    })
+
+    if (smaller.status !== 'complete') {
+      throw new Error('Expected a variant file.')
+    }
+
+    expect(smaller.width).toBeLessThanOrEqual(100)
+
+    const larger = await makeVariant({
+      doc: { _transforms: { focalPoint: { x: 50, y: 80 } } },
+      image: await makeTwoColorImage({ height: 400, splitAxis: 'y', width: 200 }),
+      sharpConfig: {
+        variants: [{ name: 'thumb', height: 100, width: 100, withoutEnlargement: true }],
+      },
+    })
+
+    expect(larger).toMatchObject({ height: 100, status: 'complete', width: 100 })
+    expect(sampleRawPixel({ ...(await readRaw({ result: larger })), x: 50, y: 50 })).toEqual(blue)
+  })
+
+  it.each<{ expected: typeof blue | typeof red; focalPoint: { x: number; y: number } }>([
+    { expected: red, focalPoint: { x: 0, y: 0 } },
+    { expected: blue, focalPoint: { x: 100, y: 100 } },
+    { expected: red, focalPoint: { x: -25, y: 150 } },
+    { expected: blue, focalPoint: { x: 150, y: -25 } },
+  ])(
+    'should clamp focal point ($focalPoint.x, $focalPoint.y) safely within extract bounds',
+    async ({ expected, focalPoint }) => {
+      const result = await makeVariant({
+        doc: { _transforms: { focalPoint } },
+        image: await makeTwoColorImage({ height: 100, splitAxis: 'x', width: 200 }),
+        sharpConfig: { variants: [{ name: 'thumb', height: 50, width: 50 }] },
+      })
+
+      expect(result).toMatchObject({ height: 50, status: 'complete', width: 50 })
+      expect(sampleRawPixel({ ...(await readRaw({ result })), x: 25, y: 25 })).toEqual(expected)
+    },
+  )
 })

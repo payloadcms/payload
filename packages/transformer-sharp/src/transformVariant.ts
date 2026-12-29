@@ -15,6 +15,7 @@ import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { createSharpFromSource, probeSource } from './createSharpFromSource.js'
 import { getImageResizeAction } from './getImageResizeAction.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
+import { planFocalResize } from './planFocalResize.js'
 import { probeImageFile } from './probeImage.js'
 import { getSavedFocalPoint } from './readSavedTransforms.js'
 import { sanitizeResizeConfig } from './sanitizeResizeConfig.js'
@@ -147,71 +148,21 @@ async function resizeFromSource({
   let resized = sharpBase.clone()
 
   if (focalPoint) {
-    let { height: resizeHeight, width: resizeWidth } = imageResizeConfig
-
-    const originalAspectRatio = adjustedDimensions.width / adjustedDimensions.height
-
-    if (resizeHeight && !resizeWidth) {
-      resizeWidth = Math.round(resizeHeight * originalAspectRatio)
-    }
-    if (resizeWidth && !resizeHeight) {
-      resizeHeight = Math.round(resizeWidth / originalAspectRatio)
-    }
-    if (!resizeHeight) {
-      resizeHeight = originalImageMeta.height
-    }
-    if (!resizeWidth) {
-      resizeWidth = originalImageMeta.width
-    }
-
-    const resizeAspectRatio = resizeWidth / resizeHeight
-    const prioritizeHeight = resizeAspectRatio < originalAspectRatio
-
-    resized = resized.resize({
-      fastShrinkOnLoad: false,
-      height: prioritizeHeight ? resizeHeight : undefined,
-      width: prioritizeHeight ? undefined : resizeWidth,
+    const plan = planFocalResize({
+      focalPoint,
+      sourceDimensions: adjustedDimensions,
+      targetHeight: imageResizeConfig.height,
+      targetWidth: imageResizeConfig.width,
     })
 
-    const metadataAppended = await optionallyAppendMetadata({
-      req,
-      sharpFile: resized,
-      withMetadata,
-    })
-    signal.throwIfAborted()
-    const { info } = await metadataAppended.toBuffer({ resolveWithObject: true })
-
-    const resizedHeight = originalImageMeta.pages
-      ? info.height / originalImageMeta.pages
-      : info.height
-    const resizedWidth = info.width
-
-    const halfResizeX = resizeWidth / 2
-    const xFocalCenter = resizedWidth * (focalPoint.x / 100)
-    let leftBound = xFocalCenter - halfResizeX
-    if (xFocalCenter + halfResizeX > resizedWidth) {
-      leftBound = resizedWidth - resizeWidth
-    }
-    if (leftBound < 0) {
-      leftBound = 0
-    }
-
-    const halfResizeY = resizeHeight / 2
-    const yFocalCenter = resizedHeight * (focalPoint.y / 100)
-    let topBound = yFocalCenter - halfResizeY
-    if (yFocalCenter + halfResizeY > resizedHeight) {
-      topBound = resizedHeight - resizeHeight
-    }
-    if (topBound < 0) {
-      topBound = 0
-    }
-
-    resized = resized.extract({
-      height: resizeHeight,
-      left: Math.floor(leftBound),
-      top: Math.floor(topBound),
-      width: resizeWidth,
-    })
+    resized = resized
+      .resize({
+        fastShrinkOnLoad: false,
+        fit: 'fill',
+        height: plan.resize.height,
+        width: plan.resize.width,
+      })
+      .extract(plan.extract)
   } else {
     resized = resized.resize(imageResizeConfig)
   }
