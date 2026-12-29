@@ -3,9 +3,10 @@ import type { LexicalEditor } from '@payloadcms/richtext-lexical/lexical'
 
 import { expect, test } from '@playwright/test'
 import path from 'path'
+import { formatAdminURL } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
-import { waitForFormReady } from '../../../__helpers/e2e/helpers.js'
+import { saveDocAndAssert, waitForFormReady } from '../../../__helpers/e2e/helpers.js'
 import { AdminUrlUtil } from '../../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { ensureCompilationIsDone } from '../../../__setup/e2e/ensureCompilationIsDone.js'
@@ -30,6 +31,30 @@ const { serverURL } = await initPayloadE2ENoConfig({
 })
 
 describe('Lexical Link Feature', () => {
+  const createdDocIDs: string[] = []
+
+  test.afterEach(async ({ page }) => {
+    const idsToDelete = createdDocIDs.splice(0, createdDocIDs.length)
+
+    for (const id of idsToDelete) {
+      const response = await page.request.delete(
+        formatAdminURL({
+          apiRoute: '/api',
+          path: `/${lexicalLinkFeatureSlug}/${id}`,
+          serverURL,
+        }),
+        { timeout: 15_000 },
+      )
+
+      if (!response.ok()) {
+        const body = await response.text()
+        throw new Error(
+          `Failed to clean up ${lexicalLinkFeatureSlug} doc ${id}: ${response.status()} ${body}`,
+        )
+      }
+    }
+  })
+
   beforeAll(async ({ browser }, testInfo) => {
     testInfo.setTimeout(TEST_TIMEOUT_LONG)
 
@@ -493,5 +518,50 @@ describe('Lexical Link Feature', () => {
     await expect(linkDrawer.getByRole('textbox', { name: 'Enter a URL', exact: true })).toHaveValue(
       finalizedURL,
     )
+  })
+
+  test('should not mark the form dirty when opening the link drawer on a saved link (#20114)', async ({
+    page,
+  }) => {
+    const lexical = new LexicalHelpers(page)
+    const drawer = page.locator('.lexical-link-edit-drawer')
+
+    await lexical.editor.fill('Saved link')
+    await lexical.editor.selectText()
+    await lexical.inlineToolbar.getByRole('button', { name: 'Link', exact: true }).click()
+    await drawer
+      .getByRole('textbox', { name: 'Enter a URL', exact: true })
+      .fill('https://example.com')
+    await lexical.save('drawer')
+
+    await saveDocAndAssert(page)
+    await waitForFormReady(page)
+    await expect(page).not.toHaveURL(/\/create$/)
+    const createdDocID = page.url().split('/').pop()!
+    createdDocIDs.push(createdDocID)
+
+    const saveButton = page.locator('#action-save')
+    await expect(saveButton).toBeDisabled()
+
+    const savedLink = lexical.editor.getByRole('link', { name: 'Saved link' })
+    await expect(savedLink).toBeVisible()
+    await savedLink.locator('..').click({ position: { x: 10, y: 10 } })
+    await page.getByRole('button', { name: 'Edit link', exact: true }).click()
+    await expect(drawer.getByRole('textbox', { name: 'Enter a URL', exact: true })).toHaveValue(
+      'https://example.com',
+    )
+
+    // Allow Field.tsx's deprioritized onChange (500ms requestIdleCallback) and React re-render to flush.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestIdleCallback(() => requestAnimationFrame(() => resolve()), { timeout: 700 })
+        }),
+    )
+    await expect(saveButton).toBeDisabled()
+
+    await drawer.getByRole('button', { name: 'Close' }).first().click()
+    await expect(drawer).toBeHidden()
+    await expect(saveButton).toBeDisabled()
   })
 })
