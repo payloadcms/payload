@@ -20,7 +20,14 @@ const getTSConfigPaths = (): {
   srcPath?: string
   tsConfigPath?: string
 } => {
-  const tsConfigResult = getTsconfig()!
+  const tsConfigResult = getTsconfig()
+
+  if (!tsConfigResult) {
+    return {
+      rootPath: process.cwd(),
+    }
+  }
+
   const tsConfig = tsConfigResult.config
   const tsConfigDir = path.dirname(tsConfigResult.path)
 
