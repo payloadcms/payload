@@ -5,24 +5,30 @@ import type { Field, Option } from '../fields/config/types.js'
 import type { QueryPresetConstraint } from './types.js'
 
 import { fieldAffectsData } from '../fields/config/types.js'
-import { toWords } from '../utilities/formatLabels.js'
 import { preventLockout } from './preventLockout.js'
 import { operations } from './types.js'
 
 const defaultConstraintOptions: Option[] = [
   {
-    label: 'Everyone',
+    label: ({ t }) => t('general:everyone'),
     value: 'everyone',
   },
   {
-    label: 'Only Me',
+    label: ({ t }) => t('general:onlyMe'),
     value: 'onlyMe',
   },
   {
-    label: 'Specific Users',
+    label: ({ t }) => t('general:specificUsers'),
     value: 'specificUsers',
   },
 ]
+
+/** The label of each operation's section and of its "who can" select. */
+const operationLabels = {
+  delete: { section: 'general:delete', select: 'general:specifyWhoCanDelete' },
+  read: { section: 'general:read', select: 'general:specifyWhoCanRead' },
+  update: { section: 'general:update', select: 'general:specifyWhoCanUpdate' },
+} as const
 
 export const getConstraints = (config: Config): Field => ({
   name: 'access',
@@ -52,8 +58,10 @@ export const getConstraints = (config: Config): Field => ({
               typeof config?.queryPresets?.filterConstraints === 'function'
                 ? await config.queryPresets.filterConstraints(args)
                 : args.options,
-            label: ({ i18n }) =>
-              `Specify who can ${constraintOperation} this ${getTranslation(config.queryPresets?.labels?.singular || 'Preset', i18n)}`,
+            label: ({ i18n, t }) =>
+              t(operationLabels[constraintOperation].select, {
+                label: getTranslation(config.queryPresets?.labels?.singular || 'Preset', i18n),
+              }),
             options: [
               ...defaultConstraintOptions,
               ...(config?.queryPresets?.constraints?.[constraintOperation]?.map(
@@ -88,6 +96,7 @@ export const getConstraints = (config: Config): Field => ({
                 },
               ],
             },
+            label: ({ t }) => t('general:users'),
             relationTo: config.admin?.user ?? 'users', // TODO: remove this fallback when the args are properly typed as `SanitizedConfig`
           },
           ...(config?.queryPresets?.constraints?.[constraintOperation]?.reduce(
@@ -112,7 +121,7 @@ export const getConstraints = (config: Config): Field => ({
         label: false,
       },
     ],
-    label: () => toWords(constraintOperation),
+    label: ({ t }) => t(operationLabels[constraintOperation].section),
   })),
   label: false,
   validate: preventLockout,
