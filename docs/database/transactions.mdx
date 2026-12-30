@@ -15,7 +15,7 @@ When transactions are disabled or unavailable, Payload continues to operate, but
 <Banner type="info">
   **Note:**
 
-MongoDB requires a connection to a replicaset in order to make use of transactions.
+MongoDB requires a connection to a replica set in order to make use of transactions. Without one, the MongoDB adapter logs a warning when it connects and runs without transactions. Set `transactionOptions: false` to run without them on purpose and hide the warning.
 
 </Banner>
 
