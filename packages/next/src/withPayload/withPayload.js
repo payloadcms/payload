@@ -5,6 +5,7 @@
  * user projects regardless of their TypeScript setup.
  */
 
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import {
   devServerExternalPackages as devServerExternalPayloadPackages,
@@ -12,6 +13,16 @@ import {
 } from 'payload/build-config'
 
 import { getUploadTracingInclude } from './getUploadTracingInclude.js'
+
+// Source workspaces and debug builds must keep using their live modules.
+const hasDevBundles = () => {
+  try {
+    createRequire(import.meta.url ?? __filename).resolve('@payloadcms/ui/internal/dev/client')
+    return true
+  } catch {
+    return false
+  }
+}
 
 // Node can load these packages directly. Keep @lexical/react in the Next
 // module graph so it shares React with the rest of the admin.
@@ -47,6 +58,8 @@ export const withPayload = (nextConfig = {}, options = {}) => {
   const externalizeDevPackages =
     process.env.NODE_ENV === 'development' && options.devBundleServerPackages !== true
   const useTurbopackDev = externalizeDevPackages && Boolean(process.env.TURBOPACK)
+
+  const useDevBundles = useTurbopackDev && hasDevBundles()
 
   // Adds `export const instant = false` to the admin layout and page. See `instantLoader.js` for
   // why this cannot live in the generated admin files.
@@ -121,27 +134,39 @@ export const withPayload = (nextConfig = {}, options = {}) => {
     },
     turbopack: {
       ...(nextConfig.turbopack || {}),
-      ...(instantLoader
-        ? {
-            rules: {
-              ...nextConfig.turbopack?.rules,
-              [instantLoaderRule]: [
-                ...[].concat(nextConfig.turbopack?.rules?.[instantLoaderRule] ?? []),
-                {
-                  // Only send files that import the admin root components to the loader, so
-                  // Turbopack does not run a JavaScript loader for every other layout and page.
-                  condition: {
-                    all: [
-                      { not: 'foreign' },
-                      { content: /['"]@payloadcms\/next\/(?:layouts|views)['"]/ },
-                    ],
-                  },
-                  loaders: [instantLoader],
+      ...(useDevBundles && {
+        resolveAlias: {
+          '@payloadcms/ui': '@payloadcms/ui/internal/dev/client',
+          '@payloadcms/richtext-lexical/client': '@payloadcms/richtext-lexical/internal/dev/client',
+          ...nextConfig.turbopack?.resolveAlias,
+        },
+      }),
+      ...((useDevBundles || instantLoader) && {
+        rules: {
+          // Next 16.5 can ignore the inline text import attribute on a .cjs
+          // file. Compiling the runtime as JS instead breaks admin hydration.
+          ...(useDevBundles && {
+            '**/@payloadcms/{ui,richtext-lexical}/dist/dev/runtime.cjs': { type: 'text' },
+          }),
+          ...nextConfig.turbopack?.rules,
+          ...(instantLoader && {
+            [instantLoaderRule]: [
+              ...[].concat(nextConfig.turbopack?.rules?.[instantLoaderRule] ?? []),
+              {
+                // Only send files that import the admin root components to the loader, so
+                // Turbopack does not run a JavaScript loader for every other layout and page.
+                condition: {
+                  all: [
+                    { not: 'foreign' },
+                    { content: /['"]@payloadcms\/next\/(?:layouts|views)['"]/ },
+                  ],
                 },
-              ],
-            },
-          }
-        : {}),
+                loaders: [instantLoader],
+              },
+            ],
+          }),
+        },
+      }),
     },
     // We disable the poweredByHeader here because we add it manually in the headers function below
     ...(nextConfig.poweredByHeader !== false ? { poweredByHeader: false } : {}),
