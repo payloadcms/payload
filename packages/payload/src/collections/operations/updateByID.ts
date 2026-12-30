@@ -128,6 +128,9 @@ export const updateByIDOperation = async <
       unpublishAllLocales: Boolean(args.unpublishAllLocales),
     })
 
+    // Read before `publishAllLocales` sets `_status`: the guard below must tell what the caller sent.
+    const statusSubmitted = args.data?._status !== undefined
+
     const initialAllLocalesPublicationIntent = normalizeAllLocalesPublicationStatus({
       data: args.data,
       status: initialAllLocalesPublicationStatus,
@@ -343,6 +346,7 @@ export const updateByIDOperation = async <
       select: select!,
       shouldManageLocalFiles: true,
       showHiddenFields: showHiddenFields!,
+      statusSubmitted,
       unpublishAllLocales,
     } as const
 
