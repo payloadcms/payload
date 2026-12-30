@@ -684,6 +684,9 @@ describe('@payloadcms/plugin-mcp', () => {
       expect(updateGlobalTool.inputSchema.properties.select.description).toContain(
         "Optional: define exactly which fields you'd like to return in the response",
       )
+      expect(
+        updateGlobalTool.inputSchema.properties.navigation?.items?.properties?.id?.description,
+      ).toContain('Row IDs belong to one locale.')
     })
 
     it('should list updatePosts when API key permits update and include select schema', async () => {
@@ -2667,6 +2670,38 @@ describe('@payloadcms/plugin-mcp', () => {
         expect(inputProps.arrayField.items.properties).toBeDefined()
         expect(inputProps.arrayField.items.properties.item).toBeDefined()
         expect(inputProps.arrayField.items.properties.itemNumber).toBeDefined()
+      })
+
+      it('should describe per-locale row ids for localized arrays and blocks in update tool schema', async () => {
+        const apiKey = await getFieldTypesApiKey(true)
+        const response = await restClient.POST('/mcp', {
+          body: JSON.stringify({
+            id: 1,
+            jsonrpc: '2.0',
+            method: 'tools/list',
+            params: {},
+          }),
+          headers: {
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+        })
+
+        const json = await parseStreamResponse(response)
+        const updateTool = json.result.tools.find((t: any) => t.name === 'updateFieldTypes')
+        const inputProps = updateTool.inputSchema.properties
+
+        expect(inputProps.arrayField?.items?.properties?.id?.description).toBeUndefined()
+        expect(inputProps.localizedArrayField?.items?.properties?.id?.description).toContain(
+          'Row IDs belong to one locale.',
+        )
+        const localizedBlock =
+          inputProps.localizedBlocksField?.items?.anyOf?.[0] ??
+          inputProps.localizedBlocksField?.items
+        expect(localizedBlock?.properties?.id?.description).toContain(
+          'Row IDs belong to one locale.',
+        )
       })
     })
 

@@ -206,5 +206,32 @@ export const FieldTypes: CollectionConfig = {
         },
       ],
     },
+    {
+      name: 'localizedArrayField',
+      type: 'array',
+      fields: [
+        {
+          name: 'label',
+          type: 'text',
+        },
+      ],
+      localized: true,
+    },
+    {
+      name: 'localizedBlocksField',
+      type: 'blocks',
+      blocks: [
+        {
+          slug: 'localizedCallout',
+          fields: [
+            {
+              name: 'heading',
+              type: 'text',
+            },
+          ],
+        },
+      ],
+      localized: true,
+    },
   ],
 }

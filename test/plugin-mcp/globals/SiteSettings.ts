@@ -33,5 +33,16 @@ export const SiteSettings: GlobalConfig = {
         description: 'Contact email address for the site',
       },
     },
+    {
+      name: 'navigation',
+      type: 'array',
+      fields: [
+        {
+          name: 'label',
+          type: 'text',
+        },
+      ],
+      localized: true,
+    },
   ],
 }

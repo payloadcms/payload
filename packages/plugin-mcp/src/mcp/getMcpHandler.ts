@@ -50,6 +50,7 @@ export const getMcpHandler = (
 ) => {
   const { payload } = req
   const configSchema = configToJSONSchema(payload.config, payload.db.defaultIDType, req.i18n, {
+    describeLocalizedRowIDs: true,
     forceInlineBlocks: true,
   })
 

@@ -101,7 +101,7 @@ export interface Config {
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
   };
   db: {
-    defaultIDType: string;
+    defaultIDType: number;
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es' | 'fr') | ('en' | 'es' | 'fr')[];
   globals: {
@@ -161,7 +161,7 @@ export interface PayloadMcpApiKeyAuthOperations {
  * via the `definition` "users".
  */
 export interface User {
-  id: string;
+  id: number;
   updatedAt: string;
   createdAt: string;
   enableAPIKey?: boolean | null;
@@ -191,7 +191,7 @@ export interface User {
  * via the `definition` "media".
  */
 export interface Media {
-  id: string;
+  id: number;
   alt?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -210,7 +210,7 @@ export interface Media {
  * via the `definition` "posts".
  */
 export interface Post {
-  id: string;
+  id: number;
   /**
    * The title of the post
    */
@@ -222,7 +222,7 @@ export interface Post {
   /**
    * The author of the post
    */
-  author?: (string | null) | User;
+  author?: (number | null) | User;
   /**
    * Geographic location coordinates
    *
@@ -243,7 +243,7 @@ export interface Post {
  * via the `definition` "products".
  */
 export interface Product {
-  id: string;
+  id: number;
   title?: string | null;
   description?: string | null;
   price?: number | null;
@@ -255,7 +255,7 @@ export interface Product {
  * via the `definition` "rolls".
  */
 export interface Roll {
-  id: string;
+  id: number;
   /**
    * The number of sides on the die that was rolled
    */
@@ -267,7 +267,7 @@ export interface Roll {
   /**
    * The user who rolled the die
    */
-  user: string | User;
+  user: number | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -276,7 +276,7 @@ export interface Roll {
  * via the `definition` "modified-prompts".
  */
 export interface ModifiedPrompt {
-  id: string;
+  id: number;
   /**
    * The original prompt
    */
@@ -288,7 +288,7 @@ export interface ModifiedPrompt {
   /**
    * The user sent the prompt to modify
    */
-  user: string | User;
+  user: number | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -297,7 +297,7 @@ export interface ModifiedPrompt {
  * via the `definition` "returned-resources".
  */
 export interface ReturnedResource {
-  id: string;
+  id: number;
   /**
    * The URI of the resource
    */
@@ -309,7 +309,7 @@ export interface ReturnedResource {
   /**
    * The user sent the prompt to modify
    */
-  user: string | User;
+  user: number | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -318,7 +318,7 @@ export interface ReturnedResource {
  * via the `definition` "pages".
  */
 export interface Page {
-  id: string;
+  id: number;
   title: string;
   layout?:
     | (
@@ -350,7 +350,7 @@ export interface HeroBlock {
  * via the `definition` "field-types".
  */
 export interface FieldType {
-  id: string;
+  id: number;
   /**
    * A simple text field
    */
@@ -419,7 +419,7 @@ export interface FieldType {
   /**
    * An upload field
    */
-  uploadField?: (string | null) | Media;
+  uploadField?: (number | null) | Media;
   /**
    * Text field inside a collapsible container
    */
@@ -438,6 +438,20 @@ export interface FieldType {
    * Text field inside an unnamed tab
    */
   unnamedTabText?: string | null;
+  localizedArrayField?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  localizedBlocksField?:
+    | {
+        heading?: string | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'localizedCallout';
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -448,11 +462,11 @@ export interface FieldType {
  * via the `definition` "payload-mcp-api-keys".
  */
 export interface PayloadMcpApiKey {
-  id: string;
+  id: number;
   /**
    * The user that the API key is associated with.
    */
-  user: string | User;
+  user: number | User;
   /**
    * A useful label for the API key.
    */
@@ -600,7 +614,7 @@ export interface PayloadMcpApiKey {
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
-  id: string;
+  id: number;
   key: string;
   data:
     | {
@@ -617,57 +631,57 @@ export interface PayloadKv {
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
-  id: string;
+  id: number;
   document?:
     | ({
         relationTo: 'users';
-        value: string | User;
+        value: number | User;
       } | null)
     | ({
         relationTo: 'media';
-        value: string | Media;
+        value: number | Media;
       } | null)
     | ({
         relationTo: 'posts';
-        value: string | Post;
+        value: number | Post;
       } | null)
     | ({
         relationTo: 'products';
-        value: string | Product;
+        value: number | Product;
       } | null)
     | ({
         relationTo: 'rolls';
-        value: string | Roll;
+        value: number | Roll;
       } | null)
     | ({
         relationTo: 'modified-prompts';
-        value: string | ModifiedPrompt;
+        value: number | ModifiedPrompt;
       } | null)
     | ({
         relationTo: 'returned-resources';
-        value: string | ReturnedResource;
+        value: number | ReturnedResource;
       } | null)
     | ({
         relationTo: 'pages';
-        value: string | Page;
+        value: number | Page;
       } | null)
     | ({
         relationTo: 'field-types';
-        value: string | FieldType;
+        value: number | FieldType;
       } | null)
     | ({
         relationTo: 'payload-mcp-api-keys';
-        value: string | PayloadMcpApiKey;
+        value: number | PayloadMcpApiKey;
       } | null);
   globalSlug?: string | null;
   user:
     | {
         relationTo: 'users';
-        value: string | User;
+        value: number | User;
       }
     | {
         relationTo: 'payload-mcp-api-keys';
-        value: string | PayloadMcpApiKey;
+        value: number | PayloadMcpApiKey;
       };
   updatedAt: string;
   createdAt: string;
@@ -677,15 +691,15 @@ export interface PayloadLockedDocument {
  * via the `definition` "payload-preferences".
  */
 export interface PayloadPreference {
-  id: string;
+  id: number;
   user:
     | {
         relationTo: 'users';
-        value: string | User;
+        value: number | User;
       }
     | {
         relationTo: 'payload-mcp-api-keys';
-        value: string | PayloadMcpApiKey;
+        value: number | PayloadMcpApiKey;
       };
   key?: string | null;
   value?:
@@ -705,7 +719,7 @@ export interface PayloadPreference {
  * via the `definition` "payload-migrations".
  */
 export interface PayloadMigration {
-  id: string;
+  id: number;
   name?: string | null;
   batch?: number | null;
   updatedAt: string;
@@ -882,6 +896,23 @@ export interface FieldTypesSelect<T extends boolean = true> {
         namedTabText?: T;
       };
   unnamedTabText?: T;
+  localizedArrayField?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  localizedBlocksField?:
+    | T
+    | {
+        localizedCallout?:
+          | T
+          | {
+              heading?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1008,7 +1039,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  * via the `definition` "site-settings".
  */
 export interface SiteSetting {
-  id: string;
+  id: number;
   /**
    * The name of the site
    */
@@ -1025,6 +1056,12 @@ export interface SiteSetting {
    * Contact email address for the site
    */
   contactEmail?: string | null;
+  navigation?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1037,6 +1074,12 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   siteDescription?: T;
   maintenanceMode?: T;
   contactEmail?: T;
+  navigation?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
