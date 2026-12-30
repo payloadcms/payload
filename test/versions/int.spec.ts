@@ -4414,6 +4414,42 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(version.id).toStrictEqual(globalVersionID)
       })
 
+      test('should apply beforeRead hooks to the version of a global version', async ({
+        payload,
+      }) => {
+        await payload.updateGlobal({
+          slug: simpleDraftGlobalSlug,
+          data: { title: 'Stored title' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const { docs } = await payload.findGlobalVersions({
+          slug: simpleDraftGlobalSlug,
+          limit: 1,
+          overrideAccess: true,
+        })
+
+        const version = await payload.findGlobalVersionByID({
+          id: docs[0]!.id,
+          slug: simpleDraftGlobalSlug,
+          overrideAccess: true,
+        })
+
+        expect(version.id).toStrictEqual(docs[0]!.id)
+        expect(version.version.title).toBe('Stored title')
+
+        const versionWithHookResult = await payload.findGlobalVersionByID({
+          id: docs[0]!.id,
+          slug: simpleDraftGlobalSlug,
+          context: { beforeReadTitle: 'Title from beforeRead' },
+          overrideAccess: true,
+        })
+
+        expect(versionWithHookResult.id).toStrictEqual(docs[0]!.id)
+        expect(versionWithHookResult.version.title).toBe('Title from beforeRead')
+      })
+
       test('should findGlobalVersions with limit: 0', async ({ payload }) => {
         await payload.db.deleteVersions({ globalSlug: draftUnlimitedGlobalSlug, where: {} })
         for (let i = 0; i < 100; i++) {
