@@ -1,3 +1,4 @@
+import type { Block } from '../fields/config/types.js'
 import type { Config } from './types.js'
 
 import { describe, expect, it } from 'vitest'
@@ -47,6 +48,27 @@ describe('sanitizeConfig', () => {
     expect(
       folders.polymorphicJoins.filter(({ field }) => field.name === HIERARCHY_CONTENTS_FIELD),
     ).toHaveLength(1)
+  })
+
+  it('should register a global block that was already sanitized as a nested block', () => {
+    const childBlock: Block = {
+      slug: 'child',
+      fields: [{ name: 'value', type: 'text' }],
+    }
+    const parentBlock: Block = {
+      slug: 'parent',
+      fields: [{ name: 'children', type: 'blocks', blocks: [childBlock] }],
+    }
+
+    const config = sanitizeConfig({
+      ...configDefaults,
+      blocks: [parentBlock, childBlock, childBlock],
+    })
+
+    expect(config.blocks.map(({ slug }) => slug)).toStrictEqual(['parent', 'child'])
+    expect(
+      config.blocks.find(({ slug }) => slug === 'child')!.flattenedFields.map(({ name }) => name),
+    ).toStrictEqual(['value', 'id', 'blockName'])
   })
 
   it.each([
