@@ -19,6 +19,7 @@ const runHook = ({
 }) =>
   getNormalizeUploadPrefixHook({ collectionPrefix: 'media' })({
     data,
+    operation: originalDoc ? 'update' : 'create',
     originalDoc,
     req,
   } as never)
@@ -43,6 +44,24 @@ describe('new upload prefixes', () => {
     }
 
     expect(value).toBe('media/custom')
+  })
+
+  it('should use the defaulted document prefix for new files before generating their URLs', async () => {
+    const result = await runHook({
+      data: {
+        filename: 'photo.webp',
+        original: { filename: 'photo.png' },
+        prefix: 'media',
+        variants: {
+          preview: { filename: 'preview.webp', prefix: 'media/previews' },
+          small: { filename: 'photo-small.webp' },
+        },
+      },
+    })
+
+    expect(result.original.prefix).toBe('media')
+    expect(result.variants.small.prefix).toBe('media')
+    expect(result.variants.preview.prefix).toBe('media/previews')
   })
 
   it('should contain a prefix supplied with a file upload', async () => {
