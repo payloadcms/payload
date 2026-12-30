@@ -345,6 +345,136 @@ describe('mergeLocalizedData', () => {
         },
       ])
     })
+
+    it('should match non-localized array rows by id when reordered, inserted, or deleted', () => {
+      const fields: Field[] = [
+        {
+          name: 'items',
+          type: 'array',
+          localized: false,
+          fields: [
+            {
+              name: 'name',
+              type: 'text',
+              localized: true,
+            },
+          ],
+        },
+      ]
+
+      const docWithLocales = {
+        items: [
+          {
+            id: 'row-1',
+            name: {
+              en: 'EN Item 1',
+              es: 'ES Item 1',
+            },
+          },
+          {
+            id: 'row-2',
+            name: {
+              en: 'EN Item 2',
+              es: 'ES Item 2',
+            },
+          },
+        ],
+      }
+
+      const reorderedResult = mergeLocalizedData({
+        configBlockReferences: [],
+        dataWithLocales: {
+          items: [
+            {
+              id: 'row-2',
+              name: {
+                en: 'Updated EN Item 2',
+                es: 'Draft ES Item 2',
+              },
+            },
+            {
+              id: 'row-1',
+              name: {
+                en: 'Updated EN Item 1',
+                es: 'Draft ES Item 1',
+              },
+            },
+          ],
+        },
+        docWithLocales,
+        fields,
+        localesToUpdate,
+      })
+
+      expect(reorderedResult.items).toEqual([
+        {
+          id: 'row-2',
+          name: {
+            en: 'Updated EN Item 2',
+            es: 'ES Item 2',
+          },
+        },
+        {
+          id: 'row-1',
+          name: {
+            en: 'Updated EN Item 1',
+            es: 'ES Item 1',
+          },
+        },
+      ])
+
+      const insertedAndDeletedResult = mergeLocalizedData({
+        configBlockReferences: [],
+        dataWithLocales: {
+          items: [
+            {
+              id: 'row-3',
+              name: {
+                en: 'New EN Item 3',
+                es: 'Draft ES Item 3',
+              },
+            },
+            {
+              name: {
+                en: 'New EN Without ID',
+                es: 'Draft ES Without ID',
+              },
+            },
+            {
+              id: 'row-2',
+              name: {
+                en: 'Updated EN Item 2',
+                es: 'Draft ES Item 2',
+              },
+            },
+          ],
+        },
+        docWithLocales,
+        fields,
+        localesToUpdate,
+      })
+
+      expect(insertedAndDeletedResult.items).toEqual([
+        {
+          id: 'row-3',
+          name: {
+            en: 'New EN Item 3',
+          },
+        },
+        {
+          name: {
+            en: 'New EN Without ID',
+          },
+        },
+        {
+          id: 'row-2',
+          name: {
+            en: 'Updated EN Item 2',
+            es: 'ES Item 2',
+          },
+        },
+      ])
+    })
   })
 
   describe('blocks', () => {
@@ -1091,6 +1221,120 @@ describe('mergeLocalizedData', () => {
       expect(result.layout[0].blockType).toBe('content')
       expect(result.layout[0].id).toBe('existing-id')
       expect(result.layout[0].body).toEqual({ en: 'New English', es: 'Old Spanish' })
+    })
+
+    it('should match non-localized blocks by id when reordered, inserted, or deleted', () => {
+      const fields: Field[] = [
+        {
+          name: 'layout',
+          type: 'blocks',
+          blocks: [
+            {
+              slug: 'content',
+              fields: [
+                {
+                  name: 'body',
+                  type: 'text',
+                  localized: true,
+                },
+              ],
+            },
+          ],
+        },
+      ]
+
+      const docWithLocales = {
+        layout: [
+          {
+            id: 'block-1',
+            blockName: 'First',
+            blockType: 'content',
+            body: { en: 'Live EN 1', es: 'Live ES 1' },
+          },
+          {
+            id: 'block-2',
+            blockName: 'Second',
+            blockType: 'content',
+            body: { en: 'Live EN 2', es: 'Live ES 2' },
+          },
+        ],
+      }
+
+      const reordered = mergeLocalizedData({
+        configBlockReferences: [],
+        dataWithLocales: {
+          layout: [
+            {
+              id: 'block-2',
+              blockName: 'Second',
+              blockType: 'content',
+              body: { en: 'Updated EN 2', es: 'Draft ES 2' },
+            },
+            {
+              id: 'block-1',
+              blockName: 'First',
+              blockType: 'content',
+              body: { en: 'Updated EN 1', es: 'Draft ES 1' },
+            },
+          ],
+        },
+        docWithLocales,
+        fields,
+        localesToUpdate: ['en'],
+      })
+
+      expect(reordered.layout).toEqual([
+        {
+          id: 'block-2',
+          blockName: 'Second',
+          blockType: 'content',
+          body: { en: 'Updated EN 2', es: 'Live ES 2' },
+        },
+        {
+          id: 'block-1',
+          blockName: 'First',
+          blockType: 'content',
+          body: { en: 'Updated EN 1', es: 'Live ES 1' },
+        },
+      ])
+
+      const inserted = mergeLocalizedData({
+        configBlockReferences: [],
+        dataWithLocales: {
+          layout: [
+            {
+              id: 'block-3',
+              blockName: 'Third',
+              blockType: 'content',
+              body: { en: 'New EN 3', es: 'Draft ES 3' },
+            },
+            {
+              id: 'block-2',
+              blockName: 'Second',
+              blockType: 'content',
+              body: { en: 'Updated EN 2', es: 'Draft ES 2' },
+            },
+          ],
+        },
+        docWithLocales,
+        fields,
+        localesToUpdate: ['en'],
+      })
+
+      expect(inserted.layout).toEqual([
+        {
+          id: 'block-3',
+          blockName: 'Third',
+          blockType: 'content',
+          body: { en: 'New EN 3' },
+        },
+        {
+          id: 'block-2',
+          blockName: 'Second',
+          blockType: 'content',
+          body: { en: 'Updated EN 2', es: 'Live ES 2' },
+        },
+      ])
     })
   })
 })
