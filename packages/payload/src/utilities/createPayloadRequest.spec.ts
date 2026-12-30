@@ -131,3 +131,83 @@ describe('createPayloadRequest - URL construction', () => {
     expect(mockPayload.logger.error).not.toHaveBeenCalled()
   })
 })
+
+describe('createPayloadRequest - fallbackLocale inheritance', () => {
+  const mockLocalizedPayload = {
+    config: {
+      serverURL: undefined,
+      i18n: {
+        fallbackLanguage: 'en',
+        supportedLanguages: { en: {} },
+        translations: {},
+      },
+      localization: {
+        defaultLocale: 'en',
+        fallback: true,
+        localeCodes: ['en', 'de', 'nl'],
+        locales: [{ code: 'en' }, { code: 'de' }, { code: 'nl' }],
+      },
+    },
+    logger: {
+      error: vi.fn(),
+    },
+  } as unknown as Payload
+
+  it('keeps req.fallbackLocale when no fallbackLocale is passed', async () => {
+    const req = { fallbackLocale: 'de', locale: 'en' }
+
+    const result = await createPayloadRequest({ payload: mockLocalizedPayload, req })
+
+    expect(result.locale).toBe('en')
+    expect(result.fallbackLocale).toBe('de')
+    expect(req.fallbackLocale).toBe('de')
+  })
+
+  it('keeps an array req.fallbackLocale, filtered to valid locales', async () => {
+    const req = { fallbackLocale: ['de', 'xx'], locale: 'en' }
+
+    const result = await createPayloadRequest({ payload: mockLocalizedPayload, req })
+
+    expect(result.fallbackLocale).toEqual(['de'])
+  })
+
+  it('keeps req.fallbackLocale false when no fallbackLocale is passed', async () => {
+    const req = { fallbackLocale: false, locale: 'en' }
+
+    const result = await createPayloadRequest({ payload: mockLocalizedPayload, req })
+
+    expect(result.fallbackLocale).toBe(false)
+  })
+
+  it('uses an explicitly passed fallbackLocale over req.fallbackLocale', async () => {
+    const req = { fallbackLocale: 'de', locale: 'en' }
+
+    const result = await createPayloadRequest({
+      fallbackLocale: 'nl',
+      payload: mockLocalizedPayload,
+      req,
+    })
+
+    expect(result.fallbackLocale).toBe('nl')
+  })
+
+  it('uses an explicitly passed fallbackLocale false over req.fallbackLocale', async () => {
+    const req = { fallbackLocale: 'de', locale: 'en' }
+
+    const result = await createPayloadRequest({
+      fallbackLocale: false,
+      payload: mockLocalizedPayload,
+      req,
+    })
+
+    expect(result.fallbackLocale).toBe(false)
+  })
+
+  it('falls back to the default locale when neither side names a fallback', async () => {
+    const req = { locale: 'en' }
+
+    const result = await createPayloadRequest({ payload: mockLocalizedPayload, req })
+
+    expect(result.fallbackLocale).toBe('en')
+  })
+})

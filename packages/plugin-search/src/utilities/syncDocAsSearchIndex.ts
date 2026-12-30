@@ -1,3 +1,5 @@
+import { sanitizeFallbackLocale } from 'payload'
+
 import type { DocToSync, SyncDocArgs } from '../types.js'
 
 export const syncDocAsSearchIndex = async ({
@@ -68,10 +70,16 @@ export const syncDocAsSearchIndex = async ({
     if (payload.config?.localization) {
       // Check if document is trashed (has deletedAt field)
       const isTrashDocument = doc && 'deletedAt' in doc && doc.deletedAt
+      const localization = payload.config.localization
 
       docToSyncWith = await payload.findByID({
         id,
         collection,
+        fallbackLocale: sanitizeFallbackLocale({
+          fallbackLocale: null,
+          locale: syncLocale ?? localization.defaultLocale,
+          localization,
+        }),
         locale: syncLocale,
         overrideAccess: true,
         req,

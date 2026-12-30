@@ -7,6 +7,7 @@ import {
   headersWithCors,
   initTransaction,
   killTransaction,
+  sanitizeFallbackLocale,
 } from 'payload'
 
 import type { SanitizedSearchPluginConfig } from '../types.js'
@@ -79,9 +80,8 @@ export const generateReindexHandler =
     const payload = req.payload
     const { reindexBatchSize: batchSize, syncDrafts } = pluginConfig
 
-    const defaultLocale = payload.config.localization
-      ? payload.config.localization.defaultLocale
-      : req.locale
+    const localization = payload.config.localization
+    const defaultLocale = localization ? localization.defaultLocale : req.locale
 
     const defaultLocalApiProps = {
       overrideAccess: false,
@@ -133,6 +133,13 @@ export const generateReindexHandler =
         const { docs } = await payload.find({
           collection,
           depth: 0,
+          fallbackLocale: localization
+            ? sanitizeFallbackLocale({
+                fallbackLocale: null,
+                locale: localization.defaultLocale,
+                localization,
+              })
+            : null,
           limit: batchSize,
           locale: defaultLocale,
           page: i + 1,
