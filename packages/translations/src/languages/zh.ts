@@ -393,6 +393,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     hideSidebar: '隐藏侧边栏',
     import: '导入',
     increment: '递增',
+    insert: '插入',
     isEditing: '正在编辑',
     item: '条目',
     items: '条目',

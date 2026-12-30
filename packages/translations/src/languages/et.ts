@@ -411,6 +411,7 @@ export const etTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Peida külgriba',
     import: 'Importimine',
     increment: 'Suurenda',
+    insert: 'Lisa',
     isEditing: 'muudab',
     item: 'Üksus',
     items: 'esemed',

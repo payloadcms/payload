@@ -397,6 +397,7 @@ export const thTranslations: DefaultTranslationsObject = {
     hideSidebar: 'ซ่อนแถบด้านข้าง',
     import: 'นำเข้า',
     increment: 'เพิ่มขึ้น',
+    insert: 'แทรก',
     isEditing: 'กำลังแก้ไข',
     item: 'รายการ',
     items: 'รายการ',

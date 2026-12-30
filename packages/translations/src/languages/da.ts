@@ -412,6 +412,7 @@ export const daTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Skjul sidepanel',
     import: 'Import',
     increment: 'Forøg',
+    insert: 'Indsæt',
     isEditing: 'redigerer',
     item: 'Vare',
     items: 'elementer',

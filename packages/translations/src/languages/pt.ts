@@ -416,6 +416,7 @@ export const ptTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Ocultar barra lateral',
     import: 'Importar',
     increment: 'Incrementar',
+    insert: 'Inserir',
     isEditing: 'está editando',
     item: 'Item',
     items: 'itens',

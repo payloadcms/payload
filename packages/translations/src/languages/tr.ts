@@ -418,6 +418,7 @@ export const trTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Kenar çubuğunu gizle',
     import: 'İthalat',
     increment: 'Arttırmak',
+    insert: 'Ekle',
     isEditing: 'düzenliyor',
     item: 'Öğe',
     items: 'öğeler',

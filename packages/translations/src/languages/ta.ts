@@ -408,6 +408,7 @@ export const taTranslations: DefaultTranslationsObject = {
     hideSidebar: 'பக்கப்பட்டியை மறைக்கவும்',
     import: 'இறக்குமதி',
     increment: 'விரைவான உயர்வு',
+    insert: 'செருகு',
     isEditing: 'தொகுக்கிறது',
     item: 'உருப்படி',
     items: 'உருப்படிகள்',

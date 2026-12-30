@@ -412,6 +412,7 @@ export const slTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Skrij stransko vrstico',
     import: 'Uvoz',
     increment: 'Povečanje',
+    insert: 'Vstavi',
     isEditing: 'ureja',
     item: 'Predmet',
     items: 'predmeti',

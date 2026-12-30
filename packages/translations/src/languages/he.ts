@@ -401,6 +401,7 @@ export const heTranslations: DefaultTranslationsObject = {
     hideSidebar: 'הסתר סרגל צד',
     import: 'יבוא',
     increment: 'הגדלה',
+    insert: 'הוסף',
     isEditing: 'עורך',
     item: 'פריט',
     items: 'פריטים',

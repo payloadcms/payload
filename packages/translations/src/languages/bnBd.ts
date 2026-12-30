@@ -414,6 +414,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     hideSidebar: 'সাইডবার লুকান',
     import: 'ইম্পোর্ট করুন',
     increment: 'বৃদ্ধি',
+    insert: 'সন্নিবেশ করুন',
     isEditing: 'সম্পাদনা করছেন',
     item: 'আইটেম',
     items: 'আইটেমগুলি',

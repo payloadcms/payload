@@ -418,6 +418,7 @@ export const ltTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Slėpti šoninę juostą',
     import: 'Importas',
     increment: 'Padidinti',
+    insert: 'Įterpti',
     isEditing: 'redaguoja',
     item: 'Daiktas',
     items: 'elementai',

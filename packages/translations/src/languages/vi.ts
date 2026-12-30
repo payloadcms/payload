@@ -415,6 +415,7 @@ export const viTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Ẩn thanh bên',
     import: 'Nhập',
     increment: 'Tăng dần',
+    insert: 'Chèn',
     isEditing: 'đang chỉnh sửa',
     item: 'mục',
     items: 'mục',

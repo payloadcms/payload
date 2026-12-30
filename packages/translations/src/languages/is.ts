@@ -411,6 +411,7 @@ export const isTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Felaðu hliðarstiku',
     import: 'Flytja inn',
     increment: 'Auka',
+    insert: 'Setja inn',
     isEditing: 'er að breyta',
     item: 'hlutur',
     items: 'hlutir',

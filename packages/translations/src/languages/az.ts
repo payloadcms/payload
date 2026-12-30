@@ -417,6 +417,7 @@ export const azTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Yan paneli gizlət',
     import: 'İdxal',
     increment: 'Artırmaq',
+    insert: 'Daxil et',
     isEditing: 'redaktə edir',
     item: 'Əşya',
     items: 'maddələr',

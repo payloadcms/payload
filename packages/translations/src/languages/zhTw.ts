@@ -391,6 +391,7 @@ export const zhTwTranslations: DefaultTranslationsObject = {
     hideSidebar: '隱藏側邊欄',
     import: '匯入',
     increment: '遞增',
+    insert: '插入',
     isEditing: '正在編輯中',
     item: '項目',
     items: '項目',

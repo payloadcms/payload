@@ -414,6 +414,7 @@ export const svTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Dölj sidofält',
     import: 'Importera',
     increment: 'Öka',
+    insert: 'Infoga',
     isEditing: 'redigerar',
     item: 'Artikel',
     items: 'artiklar',

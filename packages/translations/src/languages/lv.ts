@@ -413,6 +413,7 @@ export const lvTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Paslēpt sānjoslu',
     import: 'Imports',
     increment: 'Palielināt',
+    insert: 'Ievietot',
     isEditing: 'redzē',
     item: 'Vienība',
     items: 'vienības',

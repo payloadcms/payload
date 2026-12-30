@@ -342,6 +342,7 @@ export const clientTranslationKeys = createClientTranslationKeys([
   'general:showHelpTooltips',
   'general:hideSidebar',
   'general:increment',
+  'general:insert',
   'general:isEditing',
   'general:item',
   'general:items',

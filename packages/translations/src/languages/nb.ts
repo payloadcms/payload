@@ -415,6 +415,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     hideSidebar: 'Skjul sidepanel',
     import: 'Import',
     increment: 'Øk',
+    insert: 'Sett inn',
     isEditing: 'redigerer',
     item: 'Vare',
     items: 'elementer',
