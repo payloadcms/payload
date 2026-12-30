@@ -440,7 +440,29 @@ function buildFieldsToJSONSchema({
   const localizationEnabled = config ? Boolean(config.localization) : true
   const shouldAnnotateLocalizedRowID = Boolean(opts.describeLocalizedRowIDs)
 
+  const hasLocalizedRowIDDescription = (node: unknown): boolean => {
+    if (Array.isArray(node)) {
+      return node.some(hasLocalizedRowIDDescription)
+    }
+    if (!node || typeof node !== 'object') {
+      return false
+    }
+    const obj = node as JSONSchema4
+    if (
+      typeof obj.description === 'string' &&
+      obj.description.includes(localizedRowIDDescription)
+    ) {
+      return true
+    }
+    return Object.values(obj).some(hasLocalizedRowIDDescription)
+  }
+
   const registerInterface = (name: string, schema: JSONSchema4): JSONSchema4 => {
+    // Keep annotated schemas inline so consumers like plugin-mcp that read only the entity
+    // definition still see the localized row id description regardless of registration order.
+    if (shouldAnnotateLocalizedRowID && hasLocalizedRowIDDescription(schema)) {
+      return schema
+    }
     const existing = interfaceNameDefinitions.get(name)
     if (
       shouldAnnotateLocalizedRowID &&

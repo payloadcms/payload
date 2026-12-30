@@ -763,6 +763,60 @@ describe('configToJSONSchema', () => {
       )
     })
 
+    it('keeps a localized array with a unique interfaceName inline so MCP sees the id description', async () => {
+      // @ts-expect-error partial config
+      const config: Config = {
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'localizedNav',
+                type: 'array',
+                interfaceName: 'UniqueLocalizedNav',
+                localized: true,
+                fields: [{ name: 'label', type: 'text' }],
+              },
+              {
+                name: 'localizedGroup',
+                type: 'group',
+                interfaceName: 'UniqueLocalizedGroup',
+                localized: true,
+                fields: [
+                  {
+                    name: 'items',
+                    type: 'array',
+                    interfaceName: 'UniqueNestedNav',
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      }
+
+      const sanitizedConfig = await sanitizeConfig(config)
+      const mcpSchema = configToJSONSchema(sanitizedConfig, 'text', undefined, {
+        describeLocalizedRowIDs: true,
+        forceInlineBlocks: true,
+      })
+      const mcpPage = mcpSchema.definitions!.pages
+
+      expect(mcpPage.properties?.localizedNav?.$ref).toBeUndefined()
+      expect(
+        (mcpPage.properties?.localizedNav?.items as JSONSchema4)?.properties?.id?.description,
+      ).toContain('Row IDs belong to one locale.')
+
+      expect(mcpPage.properties?.localizedGroup?.$ref).toBeUndefined()
+      const nestedItems = mcpPage.properties?.localizedGroup?.properties?.items
+      expect(nestedItems?.$ref).toBeUndefined()
+      expect((nestedItems?.items as JSONSchema4)?.properties?.id?.description).toContain(
+        'Row IDs belong to one locale.',
+      )
+    })
+
     it('does not add row id descriptions when localization is disabled', async () => {
       // @ts-expect-error partial config
       const config: Config = {
