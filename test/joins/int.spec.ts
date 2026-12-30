@@ -508,6 +508,83 @@ test.suite('Joins Field', { config: './config.ts', resetBetweenTests: false }, (
     expect(findFolder?.docs[0]?._h_contents?.docs).toHaveLength(1)
   })
 
+  test.options(
+    'should keep related-document read constraints on executed polymorphic join filters',
+    { db: (adapter) => ['mongodb', 'mongodb-atlas'].includes(adapter) },
+    async ({ payload }) => {
+      const parent = await payload.create({
+        overrideAccess: true,
+        collection: categoriesSlug,
+        data: { name: 'Related read scope' },
+      })
+      const hiddenAuthor = await payload.create({
+        overrideAccess: true,
+        collection: 'users',
+        data: { email: 'hidden-author@example.com', password: 'test' },
+      })
+      const publicAuthor = await payload.create({
+        overrideAccess: true,
+        collection: 'users',
+        data: { email: 'public-author@example.com', password: 'test' },
+      })
+      const hiddenPost = await payload.create({
+        overrideAccess: true,
+        collection: postsSlug,
+        data: { category: parent.id, author: hiddenAuthor.id, title: 'Hidden author' },
+      })
+      const publicPost = await payload.create({
+        overrideAccess: true,
+        collection: postsSlug,
+        data: { category: parent.id, author: publicAuthor.id, title: 'Public author' },
+      })
+      const config = payload.collections.users.config
+      const originalRead = config.access.read
+      if (!('useJoinAggregations' in payload.db)) {
+        throw new Error('Expected MongoDB join options')
+      }
+      const originalAggregation = payload.db.useJoinAggregations
+      payload.db.useJoinAggregations = true
+      config.access.read = () => ({ email: { equals: publicAuthor.email } })
+      try {
+        for (const [email, count] of [
+          [hiddenAuthor.email, 0],
+          ['other-hidden@example.com', 0],
+          [publicAuthor.email, 1],
+        ] as const) {
+          const result = await payload.findByID({
+            collection: categoriesSlug,
+            id: parent.id,
+            depth: 0,
+            overrideAccess: false,
+            user,
+            joins: {
+              polymorphicJoin: {
+                count: true,
+                where: {
+                  and: [
+                    { relationTo: { equals: postsSlug } },
+                    { 'author.email': { equals: email } },
+                  ],
+                },
+              },
+            },
+          })
+          expect(result.polymorphicJoin?.totalDocs).toBe(count)
+        }
+      } finally {
+        config.access.read = originalRead
+        payload.db.useJoinAggregations = originalAggregation
+        for (const id of [hiddenPost.id, publicPost.id]) {
+          await payload.delete({ overrideAccess: true, collection: postsSlug, id })
+        }
+        for (const id of [hiddenAuthor.id, publicAuthor.id]) {
+          await payload.delete({ overrideAccess: true, collection: 'users', id })
+        }
+        await payload.delete({ overrideAccess: true, collection: categoriesSlug, id: parent.id })
+      }
+    },
+  )
+
   test('should apply relationTo conditions in polymorphic join queries per collection', async ({
     payload,
   }) => {

@@ -14,6 +14,7 @@ import { switchLanguageHandler } from '../utilities/switchLanguageHandler.js'
 import { getDefaultLayoutHandler, renderWidgetHandler } from '../views/Dashboard/serverFunctions.js'
 import { renderDocumentHandler } from '../views/Document/handleServerFunction.js'
 import { renderDocumentSlotsHandler } from '../views/Document/renderDocumentSlots.js'
+import { getJoinedHierarchyDocumentsHandler } from '../views/Hierarchy/getJoinedHierarchyDocuments.js'
 import { renderListHandler } from '../views/List/handleServerFunction.js'
 import { getActivityWidgetDocsHandler } from '../widgets/Activity/utils/getActivityWidgetDocs.js'
 
@@ -32,6 +33,7 @@ export const sharedServerFunctions: Record<string, ServerFunction<any, any>> = {
   'form-state': buildFormStateHandler,
   'get-activity-widget-docs': getActivityWidgetDocsHandler,
   'get-default-layout': getDefaultLayoutHandler,
+  'get-joined-hierarchy-documents': getJoinedHierarchyDocumentsHandler,
   'get-upcoming-scheduled-publish': getUpcomingScheduledPublishHandler,
   'render-document': renderDocumentHandler,
   'render-document-slots': renderDocumentSlotsHandler,
