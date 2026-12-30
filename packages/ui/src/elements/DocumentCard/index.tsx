@@ -38,6 +38,15 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
   const router = useRouter()
   const { t } = useTranslation()
   const selectionStatusID = React.useId()
+  const [failedThumbnailSrc, setFailedThumbnailSrc] = React.useState<null | string>(null)
+  const thumbnailSrc = thumbnail?.src
+  const [previousThumbnailSrc, setPreviousThumbnailSrc] = React.useState(thumbnailSrc)
+
+  // Reset during render so a failure detected by the image ref during hydration is not cleared by an effect.
+  if (previousThumbnailSrc !== thumbnailSrc) {
+    setPreviousThumbnailSrc(thumbnailSrc)
+    setFailedThumbnailSrc(null)
+  }
 
   const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!onSelect || event.detail === 0) {
@@ -111,12 +120,18 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
         .filter(Boolean)
         .join(' ')}
     >
-      {thumbnail ? (
+      {thumbnail && failedThumbnailSrc !== thumbnail.src ? (
         <img
           alt={thumbnail.alt || ''}
           className={`${baseClass}__thumbnail`}
           decoding="async"
           loading={thumbnail.loading}
+          onError={() => setFailedThumbnailSrc(thumbnail.src)}
+          ref={(node) => {
+            if (node && node.complete && node.naturalWidth === 0) {
+              setFailedThumbnailSrc(thumbnail.src)
+            }
+          }}
           src={thumbnail.src}
         />
       ) : (
