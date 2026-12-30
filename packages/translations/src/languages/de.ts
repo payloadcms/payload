@@ -339,6 +339,7 @@ export const deTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Dies entfernt bestehende Indizes und indiziert die Dokumente in allen Sammlungen neu.',
     confirmRestoration: 'Wiederherstellung bestätigen',
+    continueAnyway: 'Trotzdem fortfahren',
     copied: 'Kopiert',
     copy: 'Kopieren',
     copyField: 'Feld kopieren',
@@ -475,6 +476,7 @@ export const deTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nicht in der Tabelle angezeigt',
     noUpcomingEventsScheduled: 'Keine bevorstehenden Ereignisse geplant.',
     noValue: 'Kein Wert',
+    noVisibleReferences: 'Für Sie sind keine Verwendungsstellen sichtbar.',
     of: 'von',
     only: 'Nur',
     open: 'Öffnen',
@@ -497,6 +499,14 @@ export const deTranslations: DefaultTranslationsObject = {
     presets: 'Voreinstellungen',
     previous: 'Vorherige',
     previousPage: 'Vorherige Tabellenseite',
+    referenceIndexIncomplete:
+      'Bis die Indizierung der Verweise abgeschlossen ist, können einige Verwendungsstellen fehlen.',
+    referenceLocations_one: '{{count}} Stelle',
+    referenceLocations_other: '{{count}} Stellen',
+    references: 'Verweise',
+    referenceSafeSubset: 'Mit Dokumenten fortfahren, die keine Bestätigung erfordern',
+    referenceWarning:
+      'Diese Aktion kann sich auf Inhalte auswirken, die dieses Dokument verwenden. Prüfen Sie die Verwendungsstellen, bevor Sie fortfahren.',
     reindex: 'Neuindizieren',
     reindexingAll: 'Alle {{collections}} werden neu indiziert.',
     reloadDocument: 'Dokument neu laden',
@@ -593,6 +603,7 @@ export const deTranslations: DefaultTranslationsObject = {
     value: 'Wert',
     viewing: 'Ansehen',
     viewReadOnly: 'Nur-Lese-Ansicht',
+    viewUses: 'Verwendungsstellen anzeigen',
     welcome: 'Willkommen',
     where: 'Wo',
     yes: 'Ja',

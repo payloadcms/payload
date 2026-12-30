@@ -134,6 +134,8 @@ export type ByIDOptions<
   TSlug extends CollectionSlug,
   TSelect extends SelectFromCollectionSlug<TSlug>,
 > = {
+  /** Dismiss the reference warning for this document. */
+  confirmReferences?: boolean
   /**
    * The ID of the document to update.
    */
@@ -159,6 +161,8 @@ export type ManyOptions<
   TSlug extends CollectionSlug,
   TSelect extends SelectFromCollectionSlug<TSlug>,
 > = {
+  /** IDs whose reference warnings the caller reviewed. */
+  confirmReferenceIDs?: (number | string)[]
   /**
    * The ID of the document to update.
    */
@@ -255,6 +259,8 @@ async function updateLocal<
     id,
     autosave,
     collection,
+    confirmReferenceIDs: 'confirmReferenceIDs' in options ? options.confirmReferenceIDs : undefined,
+    confirmReferences: 'confirmReferences' in options ? options.confirmReferences : undefined,
     data,
     depth,
     disableTransaction,

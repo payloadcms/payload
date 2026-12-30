@@ -8,6 +8,7 @@ export type Resolver<TSlug extends CollectionSlug> = (
   _: unknown,
   args: {
     autosave: boolean
+    confirmReferences?: boolean
     data: DataFromCollectionSlug<TSlug>
     draft: boolean
     fallbackLocale?: string
@@ -51,6 +52,7 @@ export function updateResolver<TSlug extends CollectionSlug>(
       id: args.id,
       autosave: args.autosave,
       collection,
+      confirmReferences: args.confirmReferences,
       data: (args.data ?? {}) as any,
       depth: 0,
       draft: args.draft,

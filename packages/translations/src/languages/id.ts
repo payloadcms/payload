@@ -330,6 +330,7 @@ export const idTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Ini akan menghapus indeks yang ada dan mengindeks ulang dokumen di semua koleksi.',
     confirmRestoration: 'Konfirmasi pemulihan',
+    continueAnyway: 'Tetap lanjutkan',
     copied: 'Disalin',
     copy: 'Salin',
     copyField: 'Salin Isian',
@@ -465,6 +466,7 @@ export const idTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Tidak ditampilkan dalam tabel',
     noUpcomingEventsScheduled: 'Tidak ada acara mendatang yang dijadwalkan.',
     noValue: 'Tidak ada nilai',
+    noVisibleReferences: 'Tidak ada penggunaan yang dapat Anda lihat.',
     of: 'dari',
     only: 'Hanya',
     open: 'Buka',
@@ -487,6 +489,14 @@ export const idTranslations: DefaultTranslationsObject = {
     presets: 'Prasetel',
     previous: 'Sebelumnya',
     previousPage: 'Halaman tabel sebelumnya',
+    referenceIndexIncomplete:
+      'Beberapa penggunaan mungkin belum ditampilkan hingga pengindeksan referensi selesai.',
+    referenceLocations_one: '{{count}} lokasi',
+    referenceLocations_other: '{{count}} lokasi',
+    references: 'Referensi',
+    referenceSafeSubset: 'Lanjutkan dengan dokumen yang tidak memerlukan konfirmasi',
+    referenceWarning:
+      'Tindakan ini dapat memengaruhi konten yang menggunakan dokumen ini. Periksa penggunaannya sebelum melanjutkan.',
     reindex: 'Indeks Ulang',
     reindexingAll: 'Mengindeks ulang semua {{collections}}.',
     reloadDocument: 'Muat ulang dokumen',
@@ -582,6 +592,7 @@ export const idTranslations: DefaultTranslationsObject = {
     value: 'Nilai',
     viewing: 'Melihat',
     viewReadOnly: 'Lihat hanya-baca',
+    viewUses: 'Lihat penggunaan',
     welcome: 'Selamat Datang',
     where: 'Di mana',
     yes: 'Ya',

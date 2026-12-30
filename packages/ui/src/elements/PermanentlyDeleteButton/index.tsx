@@ -19,6 +19,7 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { requests } from '../../utilities/api.js'
 import { Button } from '../Button/index.js'
 import { ConfirmationModal } from '../ConfirmationModal/index.js'
+import { ReferenceWarning, useReferenceWarning } from '../ReferenceWarning/index.js'
 import { Translation } from '../Translation/index.js'
 
 export type Props = {
@@ -59,6 +60,19 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
 
   const modalSlug = `perma-delete-${id}`
 
+  const warning = useReferenceWarning({
+    id,
+    collectionSlug,
+    enabled: collectionConfig.references,
+    isTrashed: true,
+    modalSlug,
+    permanentlyDelete: true,
+  })
+  const focusTrapOptions = React.useMemo(
+    () => ({ initialFocus: () => document.getElementById(`${modalSlug}-cancel`) ?? false }),
+    [modalSlug],
+  )
+
   const addDefaultError = useCallback(() => {
     toast.error(t('error:deletingTitle', { title }))
   }, [t, title])
@@ -69,6 +83,7 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
         apiRoute: api,
         path: `/${collectionSlug}${qs.stringify(
           {
+            confirmReferenceIDs: warning.status === 'warning' ? [id] : undefined,
             trash: true,
             where: {
               and: [{ id: { equals: id } }, { deletedAt: { exists: true } }],
@@ -88,6 +103,16 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
       })
 
       const json = await res.json()
+
+      if (
+        res.status === 409 &&
+        json.errors?.some(
+          (error: { code?: string }) => error.code === 'REFERENCE_CONFIRMATION_REQUIRED',
+        )
+      ) {
+        warning.showWarning()
+        return false
+      }
 
       if (res.status < 400) {
         toast.success(
@@ -125,6 +150,7 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
       addDefaultError()
     }
   }, [
+    warning,
     serverURL,
     api,
     collectionSlug,
@@ -156,22 +182,36 @@ export const PermanentlyDeleteButton: React.FC<Props> = (props) => {
         </Button>
         <ConfirmationModal
           body={
-            <Translation
-              elements={{
-                '1': ({ children }) => <strong>{children}</strong>,
-              }}
-              i18nKey="general:aboutToPermanentlyDelete"
-              t={t}
-              variables={{
-                label: getTranslation(singularLabel, i18n),
-                title: titleFromProps || title || id,
-              }}
-            />
+            <>
+              <Translation
+                elements={{
+                  '1': ({ children }) => <strong>{children}</strong>,
+                }}
+                i18nKey="general:aboutToPermanentlyDelete"
+                t={t}
+                variables={{
+                  label: getTranslation(singularLabel, i18n),
+                  title: titleFromProps || title || id,
+                }}
+              />
+              <ReferenceWarning
+                collectionSlug={collectionSlug}
+                id={id}
+                isTrashed
+                modalSlug={modalSlug}
+                status={warning.status}
+              />
+            </>
           }
+          confirmButtonStyle={warning.status === 'warning' ? 'secondary' : undefined}
+          confirmDisabled={warning.status === 'loading' || warning.status === 'error'}
           confirmingLabel={t('general:deleting')}
+          confirmLabel={warning.status === 'warning' ? t('general:continueAnyway') : undefined}
+          focusTrapOptions={focusTrapOptions}
           heading={t('general:confirmDeletion')}
           modalSlug={modalSlug}
           onConfirm={handleDelete}
+          role="alertdialog"
         />
       </Fragment>
     )

@@ -327,6 +327,7 @@ export const daTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Dette vil fjerne eksisterende indekser og genindeksere dokumenter i alle samlinger.',
     confirmRestoration: 'Bekræft gendannelse',
+    continueAnyway: 'Fortsæt alligevel',
     copied: 'Kopieret',
     copy: 'Kopier',
     copyField: 'Kopiér felt',
@@ -461,6 +462,7 @@ export const daTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Ikke vist i tabellen',
     noUpcomingEventsScheduled: 'Ingen kommende begivenheder planlagt.',
     noValue: 'Ingen værdi',
+    noVisibleReferences: 'Du kan ikke se nogen anvendelser.',
     of: 'Af',
     only: 'kun',
     open: 'Åben',
@@ -483,6 +485,14 @@ export const daTranslations: DefaultTranslationsObject = {
     presets: 'Forudindstillinger',
     previous: 'Tidligere',
     previousPage: 'Forrige side i tabellen',
+    referenceIndexIncomplete:
+      'Nogle anvendelser kan mangle, indtil referencerne er færdigindekseret.',
+    referenceLocations_one: '{{count}} placering',
+    referenceLocations_other: '{{count}} placeringer',
+    references: 'Referencer',
+    referenceSafeSubset: 'Fortsæt med dokumenter, der ikke kræver bekræftelse',
+    referenceWarning:
+      'Denne handling kan påvirke indhold, der bruger dette dokument. Gennemgå anvendelserne, før du fortsætter.',
     reindex: 'Genindekser',
     reindexingAll: 'Genindekserer alle {{collections}}.',
     reloadDocument: 'Genindlæs dokument',
@@ -577,6 +587,7 @@ export const daTranslations: DefaultTranslationsObject = {
     value: 'Værdi',
     viewing: 'Visning',
     viewReadOnly: 'Vis kun-læsning',
+    viewUses: 'Vis anvendelser',
     welcome: 'Velkommen',
     where: 'Hvor',
     yes: 'Ja',

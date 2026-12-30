@@ -1,5 +1,6 @@
 import type { TypeWithID } from '../collections/config/types.js'
 import type { CollectionSlug, GlobalSlug, Job } from '../index.js'
+import type { ReferenceRow, ReferenceSource } from '../references/types.js'
 import type {
   Document,
   JoinQuery,
@@ -20,6 +21,8 @@ export interface BaseDatabaseAdapter {
    * Process ordered create, update, and delete operations in bounded batches.
    */
   batchProcessing: BatchProcessing
+  /** Start an explicit transaction for reference operations when ordinary writes default to none. */
+  beginReferenceTransaction?: BeginTransaction
   /**
    * Start a transaction, requiring commitTransaction() to be called for any changes to be made.
    * @returns an identifier for the transaction or null if one cannot be established
@@ -33,7 +36,6 @@ export interface BaseDatabaseAdapter {
    * @default false
    */
   bulkOperationsSingleTransaction?: boolean
-
   /**
    * Persist the changes made since the start of the transaction.
    */
@@ -43,6 +45,7 @@ export interface BaseDatabaseAdapter {
    * Open the connection to the database
    */
   connect?: Connect
+
   /**
    * Copy one stored collection document without running Local API operations.
    */
@@ -50,17 +53,16 @@ export interface BaseDatabaseAdapter {
   count: Count
   countGlobalVersions: CountGlobalVersions
   countVersions: CountVersions
-
   create: Create
 
   createGlobal: CreateGlobal
 
   createGlobalVersion: CreateGlobalVersion
+
   /**
    * Output a migration file
    */
   createMigration: CreateMigration
-
   createVersion: CreateVersion
 
   /**
@@ -71,8 +73,8 @@ export interface BaseDatabaseAdapter {
   deleteMany: DeleteMany
 
   deleteOne: DeleteOne
-  deleteVersions: DeleteVersions
 
+  deleteVersions: DeleteVersions
   /**
    * Terminate the connection with the database
    */
@@ -108,11 +110,11 @@ export interface BaseDatabaseAdapter {
     migrations?: Migration[]
     shouldPrompt?: boolean
   }) => Promise<MigrationResult | void>
+
   /**
    * Run any migration down functions that have been performed
    */
   migrateDown: () => Promise<MigrationResult | void>
-
   /**
    * Drop the current database and run all migrate up functions
    */
@@ -120,6 +122,7 @@ export interface BaseDatabaseAdapter {
     forceAcceptWarning?: boolean
     shouldPrompt?: boolean
   }) => Promise<MigrationResult | void>
+
   /**
    * Run all migration down functions before running up
    */
@@ -132,7 +135,6 @@ export interface BaseDatabaseAdapter {
    * Read the current state of migrations and output the result to show which have been run
    */
   migrateStatus: () => Promise<MigrationStatus[] | void>
-
   /**
    * Path to read and write migration files from
    */
@@ -142,6 +144,7 @@ export interface BaseDatabaseAdapter {
    * The name of the database adapter
    */
   name: string
+
   /**
    * Full package name of the database adapter
    *
@@ -152,7 +155,6 @@ export interface BaseDatabaseAdapter {
    * reference to the instance of payload
    */
   payload: Payload
-
   queryDrafts: QueryDrafts
 
   /**
@@ -179,8 +181,19 @@ export interface BaseDatabaseAdapter {
   updateMany: UpdateMany
 
   updateOne: UpdateOne
+
   updateVersion: UpdateVersion
   upsert: Upsert
+  /** Apply one source's changed occurrence rows using the generated registry table or model. */
+  writeReferenceRows?: (args: {
+    collection: CollectionSlug
+    deleteKeys: string[]
+    req: PayloadRequest
+    rows: (
+      | { edgeKey: string; revision?: string; sourceAddress?: ReferenceSource }
+      | Omit<ReferenceRow, 'id'>
+    )[]
+  }) => Promise<void>
 }
 
 export type Init = () => Promise<void> | void

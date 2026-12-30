@@ -6,7 +6,7 @@
   }
 
   .simple-pagination__info {
-    color: var(--color-text-secondary);
+    color: var(--color-text);
     font-size: var(--text-body-medium-font-size);
     font-weight: var(--text-body-medium-font-weight);
     line-height: var(--text-body-medium-line-height);

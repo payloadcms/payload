@@ -328,6 +328,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Това ще премахне съществуващите индекси и ще преиндексира документите във всички колекции.',
     confirmRestoration: 'Потвърдете възстановяването',
+    continueAnyway: 'Продължаване въпреки това',
     copied: 'Копирано',
     copy: 'Копирай',
     copyField: 'Копирай поле',
@@ -463,6 +464,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Не е показано в таблицата',
     noUpcomingEventsScheduled: 'Няма предстоящи събития.',
     noValue: 'Няма стойност',
+    noVisibleReferences: 'Няма видими за вас употреби.',
     of: 'от',
     only: 'Само',
     open: 'Отвори',
@@ -485,6 +487,14 @@ export const bgTranslations: DefaultTranslationsObject = {
     presets: 'Предварително зададени настройки',
     previous: 'Предишен',
     previousPage: 'Предишна страница на таблицата',
+    referenceIndexIncomplete:
+      'Някои употреби може да липсват, докато завърши индексирането на препратките.',
+    referenceLocations_one: '{{count}} място',
+    referenceLocations_other: '{{count}} места',
+    references: 'Препратки',
+    referenceSafeSubset: 'Продължаване с документите, които не изискват потвърждение',
+    referenceWarning:
+      'Това действие може да засегне съдържание, което използва този документ. Прегледайте местата на употреба, преди да продължите.',
     reindex: 'Преиндексиране',
     reindexingAll: 'Преиндексиране на всички {{collections}}.',
     reloadDocument: 'Презареди документ',
@@ -578,6 +588,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     value: 'Стойност',
     viewing: 'Преглеждане',
     viewReadOnly: 'Преглед само за четене',
+    viewUses: 'Преглед на употребите',
     welcome: 'Добре дошъл',
     where: 'Къде',
     yes: 'Да',

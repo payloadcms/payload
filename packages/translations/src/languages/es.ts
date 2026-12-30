@@ -334,6 +334,7 @@ export const esTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Esto eliminará los índices existentes y volverá a indexar los documentos en todas las colecciones.',
     confirmRestoration: 'Confirme la restauración',
+    continueAnyway: 'Continuar de todos modos',
     copied: 'Copiado',
     copy: 'Copiar',
     copyField: 'Copiar campo',
@@ -470,6 +471,7 @@ export const esTranslations: DefaultTranslationsObject = {
     notShownInTable: 'No se muestra en la tabla',
     noUpcomingEventsScheduled: 'No hay eventos próximos programados.',
     noValue: 'Sin valor',
+    noVisibleReferences: 'No hay usos visibles para usted.',
     of: 'de',
     only: 'Solo',
     open: 'Abrir',
@@ -493,6 +495,14 @@ export const esTranslations: DefaultTranslationsObject = {
     presets: 'Preajustes',
     previous: 'Anterior',
     previousPage: 'Página anterior de la tabla',
+    referenceIndexIncomplete:
+      'Es posible que falten algunos usos hasta que se complete la indexación de las referencias.',
+    referenceLocations_one: '{{count}} ubicación',
+    referenceLocations_other: '{{count}} ubicaciones',
+    references: 'Referencias',
+    referenceSafeSubset: 'Continuar con los documentos que no necesitan confirmación',
+    referenceWarning:
+      'Esta acción puede afectar al contenido que utiliza este documento. Revise dónde se utiliza antes de continuar.',
     reindex: 'Reindexar',
     reindexingAll: 'Reindexando todas las {{collections}}.',
     reloadDocument: 'Recargar documento',
@@ -586,6 +596,7 @@ export const esTranslations: DefaultTranslationsObject = {
     value: 'Valor',
     viewing: 'Visualización',
     viewReadOnly: 'Ver solo lectura',
+    viewUses: 'Ver usos',
     welcome: 'Te damos la bienvenida',
     where: 'Dónde',
     yes: 'Sí',

@@ -4,6 +4,8 @@ import { stringify } from 'qs-esm'
 
 export type OperationArgs = {
   allSessions?: boolean
+  confirmReferenceIDs?: (number | string)[]
+  confirmReferences?: boolean
   depth?: number
   draft?: boolean
   fallbackLocale?: unknown
@@ -21,6 +23,14 @@ export type OperationArgs = {
 
 export const buildSearchParams = (args: OperationArgs): string => {
   const search: Record<string, unknown> = {}
+
+  if (args.confirmReferenceIDs?.length) {
+    search.confirmReferenceIDs = args.confirmReferenceIDs
+  }
+
+  if (typeof args.confirmReferences === 'boolean') {
+    search.confirmReferences = args.confirmReferences
+  }
 
   if (typeof args.depth === 'number') {
     search.depth = String(args.depth)

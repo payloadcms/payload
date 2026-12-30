@@ -334,6 +334,7 @@ export const roTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Aceasta va elimina indexurile existente și va reindexa documentele din toate colecțiile.',
     confirmRestoration: 'Confirmă restaurarea',
+    continueAnyway: 'Continuați oricum',
     copied: 'Copiat',
     copy: 'Copiați',
     copyField: 'Copiază câmpul',
@@ -469,6 +470,7 @@ export const roTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nu este afișat în tabel',
     noUpcomingEventsScheduled: 'Nu sunt evenimente programate în viitor.',
     noValue: 'Nici o valoare',
+    noVisibleReferences: 'Nu există utilizări vizibile pentru dumneavoastră.',
     of: 'de',
     only: 'Doar',
     open: 'Deschide',
@@ -491,6 +493,14 @@ export const roTranslations: DefaultTranslationsObject = {
     presets: 'Presetări',
     previous: 'Anterior',
     previousPage: 'Pagina anterioară a tabelului',
+    referenceIndexIncomplete:
+      'Unele utilizări pot lipsi până la finalizarea indexării referințelor.',
+    referenceLocations_one: '{{count}} locație',
+    referenceLocations_other: 'Număr de locații: {{count}}',
+    references: 'Referințe',
+    referenceSafeSubset: 'Continuați cu documentele care nu necesită confirmare',
+    referenceWarning:
+      'Această acțiune poate afecta conținutul care folosește acest document. Verificați unde este folosit înainte de a continua.',
     reindex: 'Reindexare',
     reindexingAll: 'Reindexarea tuturor {{collections}}.',
     reloadDocument: 'Reîncarcă documentul',
@@ -584,6 +594,7 @@ export const roTranslations: DefaultTranslationsObject = {
     value: 'Valoare',
     viewing: 'Vizualizare',
     viewReadOnly: 'Vizualizare doar pentru citire',
+    viewUses: 'Vedeți utilizările',
     welcome: 'Bine ați venit',
     where: 'Unde',
     yes: 'Da',

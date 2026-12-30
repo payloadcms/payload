@@ -21,13 +21,15 @@ export type ConfirmationModalProps = {
   cancelLabel?: string
   className?: string
   closeOnEsc?: boolean
+  confirmButtonStyle?: ComponentProps<typeof DialogConfirm>['buttonStyle']
+  confirmDisabled?: boolean
   confirmingLabel?: string
   confirmLabel?: string
   focusTrapOptions?: ComponentProps<typeof DialogModal>['focusTrapOptions']
   heading: React.ReactNode
   modalSlug: string
   onCancel?: OnCancel
-  onConfirm: () => Promise<void> | void
+  onConfirm: () => boolean | Promise<boolean | void> | void
   role?: 'alertdialog' | 'dialog'
 }
 
@@ -38,6 +40,8 @@ export function ConfirmationModal(props: ConfirmationModalProps) {
     cancelLabel,
     className,
     closeOnEsc,
+    confirmButtonStyle,
+    confirmDisabled,
     confirmingLabel,
     confirmLabel,
     focusTrapOptions,
@@ -65,7 +69,13 @@ export function ConfirmationModal(props: ConfirmationModalProps) {
       </DialogBody>
       <DialogFooter>
         <DialogCancel label={cancelLabel} onClick={onCancel} />
-        <DialogConfirm label={confirmLabel} loadingLabel={confirmingLabel} onClick={onConfirm} />
+        <DialogConfirm
+          buttonStyle={confirmButtonStyle}
+          disabled={confirmDisabled}
+          label={confirmLabel}
+          loadingLabel={confirmingLabel}
+          onClick={onConfirm}
+        />
       </DialogFooter>
     </DialogModal>
   )

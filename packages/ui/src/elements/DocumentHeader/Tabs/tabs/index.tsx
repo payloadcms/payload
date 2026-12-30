@@ -45,6 +45,19 @@ export const getTabs = ({
       },
       viewPath: '/versions',
     },
+    ...(collectionConfig?.references
+      ? [
+          {
+            tab: {
+              href: '/references',
+              label: ({ t }) => t('general:references'),
+              order: 350,
+              ...customViews?.['references']?.tab,
+            },
+            viewPath: '/references',
+          },
+        ]
+      : []),
     {
       tab: {
         href: '/api',
@@ -57,7 +70,10 @@ export const getTabs = ({
   ]
     .concat(
       Object.entries(customViews).reduce((acc, [key, value]) => {
-        if (documentViewKeys.includes(key)) {
+        if (
+          documentViewKeys.includes(key) ||
+          (key === 'references' && collectionConfig?.references)
+        ) {
           return acc
         }
 

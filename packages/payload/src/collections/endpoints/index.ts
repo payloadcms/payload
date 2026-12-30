@@ -18,6 +18,8 @@ import { updateHandler } from './update.js'
 import { updateByIDHandler } from './updateByID.js'
 import { validateByIDHandler, validateHandler } from './validate.js'
 
+export { referenceEndpoints } from '../../references/endpoints.js'
+
 export const duplicateEndpoint: Endpoint = {
   handler: duplicateHandler,
   method: 'post',

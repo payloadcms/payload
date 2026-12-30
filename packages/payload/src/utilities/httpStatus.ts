@@ -1,6 +1,7 @@
 /** HTTP status codes used by Payload. */
 export const httpStatus = {
   BAD_REQUEST: 400,
+  CONFLICT: 409,
   CREATED: 201,
   FORBIDDEN: 403,
   INTERNAL_SERVER_ERROR: 500,

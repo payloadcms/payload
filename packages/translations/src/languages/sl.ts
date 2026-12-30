@@ -327,6 +327,7 @@ export const slTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'To bo odstranilo obstoječe indekse in ponovno indeksiralo dokumente v vseh zbirkah.',
     confirmRestoration: 'Potrdite obnovitev',
+    continueAnyway: 'Vseeno nadaljuj',
     copied: 'Kopirano',
     copy: 'Kopiraj',
     copyField: 'Kopiraj polje',
@@ -461,6 +462,7 @@ export const slTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Ni prikazano v tabeli',
     noUpcomingEventsScheduled: 'Ni načrtovanih prihajajočih dogodkov.',
     noValue: 'Ni vrednosti',
+    noVisibleReferences: 'Nobeno mesto uporabe vam ni vidno.',
     of: 'od',
     only: 'Samo',
     open: 'Odpri',
@@ -483,6 +485,14 @@ export const slTranslations: DefaultTranslationsObject = {
     presets: 'Prednastavitve',
     previous: 'Prejšnji',
     previousPage: 'Prejšnja stran tabele',
+    referenceIndexIncomplete:
+      'Nekatera mesta uporabe morda ne bodo prikazana, dokler indeksiranje sklicev ne bo končano.',
+    referenceLocations_one: '{{count}} mesto',
+    referenceLocations_other: 'Število mest: {{count}}',
+    references: 'Sklici',
+    referenceSafeSubset: 'Nadaljuj z dokumenti, ki ne zahtevajo potrditve',
+    referenceWarning:
+      'To dejanje lahko vpliva na vsebino, ki uporablja ta dokument. Pred nadaljevanjem preglejte mesta uporabe.',
     reindex: 'Reindeksiraj',
     reindexingAll: 'Ponovno indeksiranje vseh {{collections}}.',
     reloadDocument: 'Osveži dokument',
@@ -576,6 +586,7 @@ export const slTranslations: DefaultTranslationsObject = {
     value: 'Vrednost',
     viewing: 'Ogled',
     viewReadOnly: 'Ogled samo za branje',
+    viewUses: 'Prikaži mesta uporabe',
     welcome: 'Dobrodošli',
     where: 'Kjer',
     yes: 'Da',

@@ -76,6 +76,8 @@ export type UpdateByIDOptions<
   TSlug extends CollectionSlug<T>,
   TSelect extends SelectFromCollectionSlug<T, TSlug>,
 > = {
+  /** Dismiss the reference warning for this document. */
+  confirmReferences?: boolean
   id: number | string
   limit?: never
   where?: never
@@ -86,6 +88,8 @@ export type UpdateManyOptions<
   TSlug extends CollectionSlug<T>,
   TSelect extends SelectFromCollectionSlug<T, TSlug>,
 > = {
+  /** IDs whose reference warnings the caller reviewed. */
+  confirmReferenceIDs?: (number | string)[]
   id?: never
   limit?: number
   where: Where

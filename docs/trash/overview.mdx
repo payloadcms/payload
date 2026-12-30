@@ -260,6 +260,14 @@ In the Admin Panel, when a user has permission to trash but not permanently dele
 - The "Delete permanently" checkbox in the confirmation modal will be hidden
 - The user can only move documents to trash
 
+## Trashing a document with references
+
+For a collection with `references: true`, the Admin Panel checks whether other active documents use the target before trashing or permanently deleting it. **View uses** shows the sources you have permission to read. **Cancel** keeps the document. **Continue anyway** runs the selected operation with your existing permissions. If you want to replace uses, do that before permanently deleting the target.
+
+For a single target, an API request that requires confirmation returns a conflict. After the caller confirms, repeat the request with `confirmReferences: true`. For bulk operations, `confirmReferenceIDs` identifies the specific targets the caller has reviewed. A target that was not approved can still require confirmation.
+
+Written with AI
+
 ## Versions and Trash
 
 When a document is soft-deleted:

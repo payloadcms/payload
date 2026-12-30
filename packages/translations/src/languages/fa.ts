@@ -322,6 +322,7 @@ export const faTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'این کار ایندکس‌های موجود را حذف کرده و اسناد را در همه مجموعه‌ها دوباره ایندکس می‌کند.',
     confirmRestoration: 'تأیید بازیابی',
+    continueAnyway: 'در هر صورت ادامه دهید',
     copied: 'کپی شد',
     copy: 'کپی',
     copyField: 'کپی کردن فیلد',
@@ -455,6 +456,7 @@ export const faTranslations: DefaultTranslationsObject = {
     notShownInTable: 'در جدول نمایش داده نشده است',
     noUpcomingEventsScheduled: 'رویداد آینده‌ای برنامه‌ریزی نشده است.',
     noValue: 'بدون مقدار',
+    noVisibleReferences: 'هیچ مورد استفاده‌ای برای شما قابل مشاهده نیست.',
     of: 'از',
     only: 'فقط',
     open: 'باز کردن',
@@ -477,6 +479,14 @@ export const faTranslations: DefaultTranslationsObject = {
     presets: 'پیش‌تنظیم‌ها',
     previous: 'قبلی',
     previousPage: 'صفحهٔ قبلی جدول',
+    referenceIndexIncomplete:
+      'تا زمانی که نمایه‌سازی ارجاع‌ها کامل نشده است، ممکن است برخی موارد استفاده نمایش داده نشوند.',
+    referenceLocations_one: '{{count}} محل',
+    referenceLocations_other: '{{count}} محل',
+    references: 'ارجاع‌ها',
+    referenceSafeSubset: 'ادامه با سندهایی که به تأیید نیاز ندارند',
+    referenceWarning:
+      'این اقدام ممکن است بر محتوایی که از این سند استفاده می‌کند تأثیر بگذارد. پیش از ادامه، موارد استفاده را بررسی کنید.',
     reindex: 'ایندکس مجدد',
     reindexingAll: 'در حال ایندکس مجدد همه {{collections}}...',
     reloadDocument: 'بارگذاری مجدد سند',
@@ -570,6 +580,7 @@ export const faTranslations: DefaultTranslationsObject = {
     value: 'مقدار',
     viewing: 'در حال مشاهده',
     viewReadOnly: 'مشاهده (فقط خواندنی)',
+    viewUses: 'مشاهده موارد استفاده',
     welcome: 'خوش آمدید',
     where: 'کجا',
     yes: 'بله',

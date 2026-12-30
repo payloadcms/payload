@@ -11,6 +11,8 @@ import { sanitizeSortParams } from '../sanitizeSortParams.js'
 export type RawParams = {
   [key: string]: unknown
   autosave?: string
+  confirmReferenceIDs?: string[]
+  confirmReferences?: string
   data?: string
   depth?: string
   draft?: string
@@ -33,6 +35,8 @@ export type RawParams = {
 
 export type ParsedParams = {
   autosave?: boolean
+  confirmReferenceIDs?: string[]
+  confirmReferences?: boolean
   data?: Record<string, unknown>
   depth?: number
   draft?: boolean
@@ -55,6 +59,7 @@ export type ParsedParams = {
 
 export const booleanParams = [
   'autosave',
+  'confirmReferences',
   'draft',
   'trash',
   'overrideLock',
@@ -89,6 +94,12 @@ export const parseParams = (params: RawParams): ParsedParams => {
         parsedParams[key] = Number(params[key])
       }
     }
+  }
+
+  if ('confirmReferenceIDs' in params) {
+    parsedParams.confirmReferenceIDs = Array.isArray(params.confirmReferenceIDs)
+      ? params.confirmReferenceIDs.filter((id) => typeof id === 'string')
+      : undefined
   }
 
   if ('populate' in params) {

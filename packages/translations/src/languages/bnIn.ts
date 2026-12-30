@@ -328,6 +328,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'এটি বিদ্যমান সূচিগুলি সরিয়ে দেবে এবং সমস্ত সংগ্রহগুলির ডকুমেন্টগুলি পুনরায় সূচিবদ্ধ করবে।',
     confirmRestoration: 'পুনর্বাসন নিশ্চিত করুন',
+    continueAnyway: 'তবুও এগিয়ে যান',
     copied: 'কপি করা হয়েছে',
     copy: 'কপি করুন',
     copyField: 'ফিল্ড কপি করুন',
@@ -463,6 +464,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     notShownInTable: 'টেবিলে প্রদর্শিত নয়',
     noUpcomingEventsScheduled: 'কোনো আসন্ন ইভেন্ট নির্ধারিত নেই।',
     noValue: 'কোনো মান নেই',
+    noVisibleReferences: 'আপনার জন্য কোনো ব্যবহারের স্থান দৃশ্যমান নেই।',
     of: 'এর',
     only: 'শুধুমাত্র',
     open: 'খুলুন',
@@ -485,6 +487,14 @@ export const bnInTranslations: DefaultTranslationsObject = {
     presets: 'প্রিসেটসমূহ',
     previous: 'পূর্ববর্তী',
     previousPage: 'সারণির পূর্ববর্তী পৃষ্ঠা',
+    referenceIndexIncomplete:
+      'তথ্যসূত্রের সূচি তৈরি সম্পূর্ণ না হওয়া পর্যন্ত কিছু ব্যবহারের স্থান নাও দেখা যেতে পারে।',
+    referenceLocations_one: '{{count}}টি স্থান',
+    referenceLocations_other: '{{count}}টি স্থান',
+    references: 'তথ্যসূত্র',
+    referenceSafeSubset: 'যেসব নথির জন্য নিশ্চিতকরণ প্রয়োজন নেই সেগুলি নিয়ে এগিয়ে যান',
+    referenceWarning:
+      'এই কাজটি এই নথি ব্যবহার করে এমন বিষয়বস্তুকে প্রভাবিত করতে পারে। এগিয়ে যাওয়ার আগে ব্যবহারের স্থানগুলি দেখুন।',
     reindex: 'পুনরায় সূচিবদ্ধ করুন',
     reindexingAll: 'সমস্ত {{collections}} পুনরায় সূচিবদ্ধ করা হচ্ছে।',
     reloadDocument: 'নথি পুনরায় লোড করুন',
@@ -578,6 +588,7 @@ export const bnInTranslations: DefaultTranslationsObject = {
     value: 'মান',
     viewing: 'দর্শন',
     viewReadOnly: 'শুধুমাত্র পড়ার জন্য দেখুন',
+    viewUses: 'ব্যবহারের স্থান দেখুন',
     welcome: 'স্বাগতম',
     where: 'কোথায়',
     yes: 'হ্যাঁ',

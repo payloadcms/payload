@@ -99,5 +99,5 @@ export type BulkOperationResult<
   TSelect,
 > = {
   docs: TransformCollectionWithSelect<T, TSlug, TSelect>[]
-  errors: { id: IDType<T, TSlug>; message: string }[]
+  errors: { code?: 'REFERENCE_CONFIRMATION_REQUIRED'; id: IDType<T, TSlug>; message: string }[]
 }

@@ -335,6 +335,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Dit verwijdert bestaande indexen en indexeert de documenten in alle collecties opnieuw.',
     confirmRestoration: 'Bevestig herstel',
+    continueAnyway: 'Toch doorgaan',
     copied: 'Gekopieerd',
     copy: 'Kopiëren',
     copyField: 'Veld kopiëren',
@@ -470,6 +471,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Niet weergegeven in tabel',
     noUpcomingEventsScheduled: 'Geen aankomende evenementen gepland.',
     noValue: 'Geen waarde',
+    noVisibleReferences: 'Er zijn geen gebruikslocaties voor u zichtbaar.',
     of: 'van',
     only: 'Alleen',
     open: 'Open',
@@ -492,6 +494,14 @@ export const nlTranslations: DefaultTranslationsObject = {
     presets: 'Voorinstellingen',
     previous: 'Vorige',
     previousPage: 'Vorige tabelpagina',
+    referenceIndexIncomplete:
+      'Totdat de verwijzingen zijn geïndexeerd, kunnen sommige gebruikslocaties ontbreken.',
+    referenceLocations_one: '{{count}} locatie',
+    referenceLocations_other: '{{count}} locaties',
+    references: 'Verwijzingen',
+    referenceSafeSubset: 'Doorgaan met documenten die geen bevestiging vereisen',
+    referenceWarning:
+      'Deze actie kan gevolgen hebben voor inhoud die dit document gebruikt. Controleer waar het wordt gebruikt voordat u doorgaat.',
     reindex: 'Herindexeren',
     reindexingAll: 'Bezig met het opnieuw indexeren van alle {{collections}}.',
     reloadDocument: 'Document opnieuw laden',
@@ -586,6 +596,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     value: 'Waarde',
     viewing: 'Bekijken',
     viewReadOnly: 'Alleen-lezen weergave',
+    viewUses: 'Gebruik bekijken',
     welcome: 'Welkom',
     where: 'Waar',
     yes: 'Ja',

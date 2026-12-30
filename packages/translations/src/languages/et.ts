@@ -326,6 +326,7 @@ export const etTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'See eemaldab olemasolevad indeksid ja indekseerib uuesti dokumendid kõigis kollektsioonides.',
     confirmRestoration: 'Kinnita taastamine',
+    continueAnyway: 'Jätka siiski',
     copied: 'Kopeeritud',
     copy: 'Kopeeri',
     copyField: 'Kopeeri väli',
@@ -459,6 +460,7 @@ export const etTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Tabelis ei ole kuvatud',
     noUpcomingEventsScheduled: 'Eelseisvaid sündmusi ei ole plaanitud.',
     noValue: 'Väärtus puudub',
+    noVisibleReferences: 'Teile nähtavaid kasutuskohti pole.',
     of: '/',
     only: 'Ainult',
     open: 'Ava',
@@ -481,6 +483,14 @@ export const etTranslations: DefaultTranslationsObject = {
     presets: 'Eelseaded',
     previous: 'Eelmine',
     previousPage: 'Tabeli eelmine lehekülg',
+    referenceIndexIncomplete:
+      'Kuni viidete indekseerimine lõpeb, võivad mõned kasutuskohad puududa.',
+    referenceLocations_one: '{{count}} asukoht',
+    referenceLocations_other: '{{count}} asukohta',
+    references: 'Viited',
+    referenceSafeSubset: 'Jätka dokumentidega, mis ei vaja kinnitust',
+    referenceWarning:
+      'See toiming võib mõjutada seda dokumenti kasutavat sisu. Enne jätkamist vaadake kasutuskohad üle.',
     reindex: 'Indekseeri uuesti',
     reindexingAll: 'Indekseerin uuesti kõik {{collections}}.',
     reloadDocument: 'Laadige dokument uuesti',
@@ -573,6 +583,7 @@ export const etTranslations: DefaultTranslationsObject = {
     value: 'Väärtus',
     viewing: 'Vaade',
     viewReadOnly: 'Vaata ainult lugemiseks',
+    viewUses: 'Vaata kasutuskohti',
     welcome: 'Tere tulemast',
     where: 'Kus',
     yes: 'Jah',

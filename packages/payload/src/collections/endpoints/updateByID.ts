@@ -11,6 +11,7 @@ export const updateByIDHandler: PayloadHandler = async (req) => {
 
   const {
     autosave,
+    confirmReferences,
     depth,
     draft,
     overrideLock,
@@ -25,6 +26,7 @@ export const updateByIDHandler: PayloadHandler = async (req) => {
     id,
     autosave,
     collection,
+    confirmReferences,
     data: req.data!,
     depth,
     draft,

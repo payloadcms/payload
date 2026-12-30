@@ -22,6 +22,7 @@ import { featuresInputToEditorConfig } from './utilities/editorConfigFactory.js'
 import { getGenerateImportMap } from './utilities/generateImportMap.js'
 import { getGenerateSchemaMap } from './utilities/generateSchemaMap.js'
 import { getDefaultSanitizedEditorConfig } from './utilities/getDefaultSanitizedEditorConfig.js'
+import { getReferenceNodes } from './utilities/getReferenceNodes.js'
 import { richTextValidateHOC } from './validate/index.js'
 
 let checkedDependencies = false
@@ -129,6 +130,18 @@ export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterP
       generateSchemaMap: getGenerateSchemaMap({
         resolvedFeatureMap,
       }),
+      getReferenceNodes: (args) =>
+        getReferenceNodes({ ...args, editorConfig: finalSanitizedEditorConfig }),
+      getReferenceSchema: () =>
+        finalSanitizedEditorConfig.features.nodes.map((node) => {
+          const type = 'with' in node.node ? node.node.replace.getType() : node.node.getType()
+          return {
+            fields: node.getSubFields?.({}) ?? undefined,
+            key: 'lexical-v1:' + type,
+            relationTo:
+              resolvedFeatureMap.get(type)?.sanitizedServerFeatureProps?.enabledCollectionSlugs,
+          }
+        }),
       graphQLPopulationPromises({
         context,
         currentDepth,

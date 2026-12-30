@@ -6,6 +6,7 @@ import React, { useCallback, useId, useMemo, useRef } from 'react'
 import type {
   DocumentDrawerProps,
   DocumentTogglerProps,
+  EntityDocumentDrawerProps,
   UseDocumentDrawer,
   UseDocumentDrawerContext,
 } from './types.js'
@@ -61,7 +62,7 @@ export const DocumentDrawerToggler: React.FC<DocumentTogglerProps> = ({
   )
 }
 
-export const DocumentDrawer: React.FC<DocumentDrawerProps> = (props) => {
+export const DocumentDrawer: React.FC<EntityDocumentDrawerProps> = (props) => {
   const { drawerSlug } = props
 
   return (

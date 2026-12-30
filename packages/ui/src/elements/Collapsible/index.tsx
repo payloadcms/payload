@@ -39,6 +39,8 @@ export type CollapsibleProps = {
   initCollapsed?: boolean
   isCollapsed?: boolean
   onToggle?: (collapsed: boolean) => Promise<void> | void
+  /** Accessible action label for headers that represent something other than a block. */
+  toggleLabel?: string
 }
 
 export const Collapsible: React.FC<CollapsibleProps> = ({
@@ -55,6 +57,7 @@ export const Collapsible: React.FC<CollapsibleProps> = ({
   initCollapsed,
   isCollapsed: collapsedFromProps,
   onToggle,
+  toggleLabel,
 }) => {
   const id = useId()
   const dragLabelID = `${id}-drag-label`
@@ -109,7 +112,7 @@ export const Collapsible: React.FC<CollapsibleProps> = ({
               onClick={toggleCollapsible}
               type="button"
             >
-              <span id={toggleLabelID}>{t('fields:toggleBlock')}</span>
+              <span id={toggleLabelID}>{toggleLabel ?? t('fields:toggleBlock')}</span>
             </button>
           )}
 

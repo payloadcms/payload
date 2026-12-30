@@ -196,6 +196,43 @@ unless you call the default relationship field validation function imported from
 
 </Banner>
 
+## Find where a document is used
+
+Enable `references: true` on a **target collection**, such as `media`. Payload records uses of documents in that collection when a source collection or global is saved. This includes upload and relationship fields inside arrays, blocks, and supported rich text. In the Admin Panel, open a target document and select **References**. Expand a source to see its uses in the same field order as the editor. Uses within an array or rich text follow their order in the document. Nested fields appear under their shared parent. Select **Load more** to extend the same list. Select the source title or a field label to open the source in a document drawer. Nested fields show their parent labels, for example **Gallery › Image**. Close the drawer to return to the same list.
+
+Each source shows its total number of distinct uses and the locales where the document references the target. Expand a source to switch between locales that contain localized uses. Fields shared across locales appear alongside those uses and count once in the total. If a source has only shared fields, its locale choices are the ones in which those fields are visible. Selecting a locale for one source also opens its drawer in that locale. When the Multi-Tenant Plugin is enabled, each source shows the names of the tenants you can read. A source shared by multiple tenants appears once.
+
+```ts
+const groups = await payload.findReferences({
+  collection: 'media',
+  id: imageID,
+  req,
+  overrideAccess: false,
+})
+```
+
+To preview a replacement, select a source from the result and call `replaceReferences` while both target documents still exist. Pass a source status and, for localized fields, a locale. To replace individual uses, supply the `occurrenceKeys` returned by `findReferenceOccurrences`. A selection without keys includes all matching uses in that source state. Set `dryRun: false` to apply the change and inspect each source result.
+
+```ts
+const firstSource = groups.docs[0]?.source
+if (firstSource) {
+  const preview = await payload.replaceReferences({
+    from: { collection: 'media', id: imageID },
+    to: { collection: 'media', id: replacementID },
+    selections: [{ source: firstSource, status: 'published' }],
+    dryRun: true,
+    req,
+    overrideAccess: false,
+  })
+}
+```
+
+Replacement uses the normal source update, including field permissions, document locks, and hooks. Applying a replacement requires a database transaction. An adapter without transaction support can preview the change and returns a conflict for an apply request.
+
+For existing content, run the [reference backfill](/docs/database/migrations#enabling-reference-tracking).
+
+Written with AI
+
 ## Bi-directional relationships
 
 The `relationship` field on its own is used to define relationships for the document that contains the relationship field, and this can be considered as a "one-way" relationship. For example, if you have a Post that has a `category` relationship field on it, the related `category` itself will not surface any information about the posts that have the category set.

@@ -4,7 +4,7 @@ import { useModal } from '@faceless-ui/modal'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { DocumentDrawerProps } from './types.js'
+import type { DocumentDrawerProps, EntityDocumentDrawerProps } from './types.js'
 
 import { LoadingOverlay } from '../../elements/Loading/index.js'
 import { useConfig } from '../../providers/Config/index.js'
@@ -13,12 +13,14 @@ import { useTranslation } from '../../providers/Translation/index.js'
 import { abortAndIgnore, handleAbortRef } from '../../utilities/abortAndIgnore.js'
 import { DocumentDrawerContextProvider } from './Provider.js'
 
-export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
+export const DocumentDrawerContent: React.FC<EntityDocumentDrawerProps> = ({
   id: docID,
   collectionSlug,
   disableActions,
   drawerSlug,
+  globalSlug,
   initialData,
+  initialField,
   onDelete: onDeleteFromProps,
   onDuplicate: onDuplicateFromProps,
   onSave: onSaveFromProps,
@@ -55,12 +57,13 @@ export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
 
         try {
           const result = await renderDocument({
-            collectionSlug,
+            collectionSlug: collectionSlug ?? globalSlug,
             disableActions,
             docID,
             drawerSlug,
             initialData,
             overrideEntityVisibility,
+            paramsOverride: globalSlug ? { segments: ['globals', globalSlug] } : undefined,
             redirectAfterCreate,
             redirectAfterDelete: redirectAfterDelete !== undefined ? redirectAfterDelete : false,
             redirectAfterDuplicate:
@@ -69,10 +72,11 @@ export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
             signal: controller.signal,
           })
 
-          if (result?.Document) {
-            setDocumentView(result.Document)
-            setIsLoading(false)
+          if (!result?.Document) {
+            throw new Error(t('error:unspecific'))
           }
+          setDocumentView(result.Document)
+          setIsLoading(false)
         } catch (error) {
           toast.error(error?.message || t('error:unspecific'))
           closeModal(drawerSlug)
@@ -87,6 +91,7 @@ export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
       collectionSlug,
       disableActions,
       drawerSlug,
+      globalSlug,
       initialData,
       redirectAfterDelete,
       redirectAfterDuplicate,
@@ -101,7 +106,7 @@ export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
 
   const onSave = useCallback<DocumentDrawerProps['onSave']>(
     (args) => {
-      if (args.operation === 'create') {
+      if (!globalSlug && args.operation === 'create') {
         getDocumentView(args.doc.id)
       }
 
@@ -112,7 +117,7 @@ export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
         })
       }
     },
-    [onSaveFromProps, collectionConfig, getDocumentView],
+    [onSaveFromProps, collectionConfig, getDocumentView, globalSlug],
   )
 
   const onDuplicate = useCallback<DocumentDrawerProps['onDuplicate']>(
@@ -147,6 +152,40 @@ export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
     getDocumentView(undefined, true)
   }, [getDocumentView])
 
+  const focusInitialField = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element || !initialField) {
+        return
+      }
+      const field = CSS.escape(initialField)
+      const focusField = () => {
+        const target = element.querySelector<HTMLElement>(
+          `#field-${field}, [data-field-path="${field}"]`,
+        )
+        if (target) {
+          if (target.tabIndex < 0) {
+            target.tabIndex = -1
+          }
+          target.focus({ preventScroll: true })
+          target.scrollIntoView({ block: 'nearest' })
+        }
+        return Boolean(target)
+      }
+      if (focusField()) {
+        return
+      }
+      // Custom fields and rich-text editors can mount after the rest of the form.
+      const observer = new MutationObserver(() => {
+        if (focusField()) {
+          observer.disconnect()
+        }
+      })
+      observer.observe(element, { childList: true, subtree: true })
+      return () => observer.disconnect()
+    },
+    [initialField],
+  )
+
   useEffect(() => {
     if (!DocumentView && !hasInitialized.current) {
       getDocumentView(docID, true)
@@ -172,7 +211,11 @@ export const DocumentDrawerContent: React.FC<DocumentDrawerProps> = ({
       onSave={onSave}
     >
       <React.Suspense fallback={<LoadingOverlay animationDuration="200ms" overlayType="drawer" />}>
-        {!isLoading && <div className="drawer__fade-in">{DocumentView}</div>}
+        {!isLoading && (
+          <div className="drawer__fade-in" ref={focusInitialField}>
+            {DocumentView}
+          </div>
+        )}
         <LoadingOverlay animationDuration="200ms" overlayType="drawer" show={isLoading} />
       </React.Suspense>
     </DocumentDrawerContextProvider>

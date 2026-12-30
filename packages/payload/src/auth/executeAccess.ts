@@ -6,13 +6,14 @@ import { Forbidden } from '../errors/index.js'
 type OperationArgs = {
   data?: any
   disableErrors?: boolean
+  hasReferences?: boolean
   id?: number | string
   isReadingStaticFile?: boolean
   req: PayloadRequest
   slug: string
 }
 export const executeAccess = async (
-  { id, slug, data, disableErrors, isReadingStaticFile = false, req }: OperationArgs,
+  { id, slug, data, disableErrors, hasReferences, isReadingStaticFile = false, req }: OperationArgs,
   access?: Access,
 ): Promise<AccessResult> => {
   if (access) {
@@ -20,6 +21,7 @@ export const executeAccess = async (
       id,
       slug,
       data,
+      ...(hasReferences === undefined ? {} : { hasReferences }),
       isReadingStaticFile,
       req,
     })

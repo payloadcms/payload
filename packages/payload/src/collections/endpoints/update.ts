@@ -12,6 +12,7 @@ export const updateHandler: PayloadHandler = async (req) => {
   const collection = getRequestCollection(req)
 
   const {
+    confirmReferenceIDs,
     depth,
     draft,
     limit,
@@ -27,6 +28,7 @@ export const updateHandler: PayloadHandler = async (req) => {
 
   const result = await updateOperation({
     collection,
+    confirmReferenceIDs,
     data: req.data!,
     depth,
     draft,
@@ -91,7 +93,9 @@ export const updateHandler: PayloadHandler = async (req) => {
     },
     {
       headers,
-      status: httpStatus.BAD_REQUEST,
+      status: result.errors.some((error) => error.code === 'REFERENCE_CONFIRMATION_REQUIRED')
+        ? httpStatus.CONFLICT
+        : httpStatus.BAD_REQUEST,
     },
   )
 }

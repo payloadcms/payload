@@ -328,6 +328,7 @@ export const skTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Týmto sa odstránia existujúce indexy a znova sa zaindexujú dokumenty vo všetkých kolekciách.',
     confirmRestoration: 'Potvrďte obnovenie',
+    continueAnyway: 'Napriek tomu pokračovať',
     copied: 'Skopírované',
     copy: 'Kopírovať',
     copyField: 'Kopírovať pole',
@@ -460,6 +461,7 @@ export const skTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nie je zobrazené v tabuľke',
     noUpcomingEventsScheduled: 'Nie sú naplánované žiadne nadchádzajúce udalosti.',
     noValue: 'Žiadna hodnota',
+    noVisibleReferences: 'Nevidíte žiadne miesta použitia.',
     of: 'z',
     only: 'Iba',
     open: 'Otvoriť',
@@ -482,6 +484,14 @@ export const skTranslations: DefaultTranslationsObject = {
     presets: 'Prednastavenia',
     previous: 'Predchádzajúci',
     previousPage: 'Predchádzajúca stránka tabuľky',
+    referenceIndexIncomplete:
+      'Kým sa nedokončí indexovanie odkazov, niektoré miesta použitia nemusia byť viditeľné.',
+    referenceLocations_one: '{{count}} miesto',
+    referenceLocations_other: 'Počet miest: {{count}}',
+    references: 'Odkazy',
+    referenceSafeSubset: 'Pokračovať s dokumentmi, ktoré nevyžadujú potvrdenie',
+    referenceWarning:
+      'Táto akcia môže ovplyvniť obsah, v ktorom sa používa tento dokument. Pred pokračovaním skontrolujte miesta použitia.',
     reindex: 'Reindexovať',
     reindexingAll: 'Znova sa indexujú všetky {{collections}}.',
     reloadDocument: 'Obnoviť dokument',
@@ -574,6 +584,7 @@ export const skTranslations: DefaultTranslationsObject = {
     value: 'Hodnota',
     viewing: 'Prezeranie',
     viewReadOnly: 'Zobraziť iba na čítanie',
+    viewUses: 'Zobraziť miesta použitia',
     welcome: 'Vitajte',
     where: 'Kde',
     yes: 'Áno',

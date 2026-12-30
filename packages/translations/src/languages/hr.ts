@@ -328,6 +328,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     confirmReindexDescriptionAll:
       'Ovo će ukloniti postojeće indekse i ponovno indeksirati dokumente u svim kolekcijama.',
     confirmRestoration: 'Potvrdite obnovu',
+    continueAnyway: 'Ipak nastavi',
     copied: 'Kopirano',
     copy: 'Kopiraj',
     copyField: 'Kopiraj polje',
@@ -462,6 +463,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     notShownInTable: 'Nije prikazano u tablici',
     noUpcomingEventsScheduled: 'Nema zakazanih nadolazećih događanja.',
     noValue: 'Bez vrijednosti',
+    noVisibleReferences: 'Nijedna vam upotreba nije vidljiva.',
     of: 'od',
     only: 'Samo',
     open: 'Otvori',
@@ -484,6 +486,14 @@ export const hrTranslations: DefaultTranslationsObject = {
     presets: 'Predlošci',
     previous: 'Prethodni',
     previousPage: 'Prethodna stranica tablice',
+    referenceIndexIncomplete:
+      'Neka mjesta upotrebe možda neće biti prikazana dok indeksiranje referenci ne završi.',
+    referenceLocations_one: '{{count}} lokacija',
+    referenceLocations_other: 'Broj lokacija: {{count}}',
+    references: 'Reference',
+    referenceSafeSubset: 'Nastavi s dokumentima za koje nije potrebna potvrda',
+    referenceWarning:
+      'Ova radnja može utjecati na sadržaj koji koristi ovaj dokument. Prije nastavka pregledajte gdje se koristi.',
     reindex: 'Ponovno indeksiraj',
     reindexingAll: 'Ponovno indeksiranje svih {{collections}}.',
     reloadDocument: 'Ponovno učitaj dokument',
@@ -577,6 +587,7 @@ export const hrTranslations: DefaultTranslationsObject = {
     value: 'Vrijednost',
     viewing: 'Pregledavanje',
     viewReadOnly: 'Pogledaj samo za čitanje',
+    viewUses: 'Prikaži upotrebu',
     welcome: 'Dobrodošli',
     where: 'Gdje',
     yes: 'Da',
