@@ -99,7 +99,7 @@ export const DocumentListSelection: React.FC<DocumentListSelectionProps> = ({
   const { t } = useTranslation()
 
   const count = getTotalCount()
-  const groupedSelections = getSelectionsForActions()
+  const groupedSelections = useMemo(() => getSelectionsForActions(), [getSelectionsForActions])
 
   const collectionSlugs = Object.keys(groupedSelections)
   const singleCollectionSelected = collectionSlugs.length === 1
@@ -112,6 +112,13 @@ export const DocumentListSelection: React.FC<DocumentListSelectionProps> = ({
   const hierarchyCollectionConfig = hierarchySlug
     ? config.collections.find((collection) => collection.slug === hierarchySlug)
     : null
+  const hierarchyConfig =
+    hierarchyCollectionConfig?.hierarchy && typeof hierarchyCollectionConfig.hierarchy === 'object'
+      ? hierarchyCollectionConfig.hierarchy
+      : undefined
+  const hasManyRelatedSelection = Object.keys(groupedSelections).some(
+    (slug) => slug !== hierarchySlug && hierarchyConfig?.relatedCollections?.[slug]?.hasMany,
+  )
 
   const { relatedCollectionSlugs } = useMemo(
     () =>
@@ -221,7 +228,7 @@ export const DocumentListSelection: React.FC<DocumentListSelectionProps> = ({
             viewType={viewType}
           />
         ),
-        hierarchySlug && (
+        hierarchySlug && !hasManyRelatedSelection && (
           <MoveMany
             currentParentID={parent?.id || null}
             hierarchySlug={hierarchySlug}

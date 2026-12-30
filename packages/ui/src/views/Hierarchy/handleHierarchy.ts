@@ -10,11 +10,10 @@ import type {
 
 import { getTranslation } from '@payloadcms/translations'
 import { getAncestors } from 'payload'
-import {
-  combineWhereConstraints,
-  DEFAULT_HIERARCHY_LIST_LIMIT,
-  HIERARCHY_CONTENTS_FIELD,
-} from 'payload/shared'
+import { combineWhereConstraints } from 'payload/shared'
+
+import { getJoinedHierarchyDocuments } from './getJoinedHierarchyDocuments.js'
+import { getRelatedHierarchyDocuments } from './getRelatedHierarchyDocuments.js'
 
 /**
  * Fetches hierarchy data for a collection with a selected parent.
@@ -28,6 +27,7 @@ export const handleHierarchy = async ({
   permissions,
   req,
   search,
+  shouldLoadJoinedDocuments = true,
   typeFilter,
   user,
 }: {
@@ -38,6 +38,7 @@ export const handleHierarchy = async ({
   permissions?: SanitizedPermissions
   req: PayloadRequest
   search?: string
+  shouldLoadJoinedDocuments?: boolean
   /** Filter hierarchy items by their collectionSpecific type field */
   typeFilter?: string[]
   user: PayloadRequest['user']
@@ -66,7 +67,7 @@ export const handleHierarchy = async ({
           id: parentId,
           collection: collectionSlug,
           depth: 0,
-          joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+          joins: false,
           overrideAccess: false,
           req,
           user,
@@ -115,7 +116,8 @@ export const handleHierarchy = async ({
       typeCondition = {
         or: [
           { [typeFieldName]: { in: filteredTypes } },
-          { [typeFieldName]: { exists: false } }, // Include unrestricted folders
+          { [typeFieldName]: { exists: false } },
+          ...(req.payload.db.name === 'mongoose' ? [{ [typeFieldName]: { equals: [] } }] : []),
         ],
       }
     }
@@ -134,6 +136,8 @@ export const handleHierarchy = async ({
 
   const childrenWhere = conditions.length > 1 ? { and: conditions } : parentCondition
 
+  const childWhere = combineWhereConstraints([childrenWhere, baseFilter])
+
   // Fetch children (hierarchy items with this parent, or root items if parentId is null)
   const childrenData = await req.payload.find({
     collection: collectionSlug,
@@ -141,14 +145,13 @@ export const handleHierarchy = async ({
     draft: true,
     fallbackLocale: false,
     includeLockStatus: true,
-    joins: { [HIERARCHY_CONTENTS_FIELD]: false },
-    limit: DEFAULT_HIERARCHY_LIST_LIMIT,
+    joins: false,
+    limit: 0,
     locale: req.locale,
     overrideAccess: false,
-    page: 1,
     req,
     user,
-    where: combineWhereConstraints([childrenWhere, baseFilter]),
+    where: childWhere,
   })
 
   // Fetch related documents from other collections
@@ -157,8 +160,22 @@ export const handleHierarchy = async ({
   const relatedDocumentsByCollection: RelatedDocumentsGrouped = {}
   const relatedBaseFilters: Record<string, Where> = {}
 
-  // Use pre-computed relatedCollections from sanitized hierarchy config
-  const relatedCollectionsConfig = hierarchyConfig.relatedCollections || {}
+  let joinedDocuments: HierarchyViewData['joinedDocuments']
+  if (parent && parentId !== null && shouldLoadJoinedDocuments) {
+    try {
+      joinedDocuments = await getJoinedHierarchyDocuments({
+        collectionSlug,
+        parentID: parentId,
+        req,
+        search,
+        typeFilter,
+      })
+    } catch (error) {
+      req.payload.logger.debug({ err: error, msg: 'Joined hierarchy documents unavailable' })
+    }
+  }
+
+  const relatedCollectionsConfig = joinedDocuments ? {} : hierarchyConfig.relatedCollections
 
   for (const [relatedSlug, fieldInfo] of Object.entries(relatedCollectionsConfig)) {
     if (relatedSlug === collectionSlug) {
@@ -177,68 +194,19 @@ export const handleHierarchy = async ({
 
     const { fieldName, hasMany } = fieldInfo
 
-    // Get baseFilter for this related collection
-    const relatedBaseFilter = await (
-      relatedCollectionConfig.admin?.baseFilter ?? relatedCollectionConfig.admin?.baseListFilter
-    )?.({
-      limit: DEFAULT_HIERARCHY_LIST_LIMIT,
-      page: 1,
-      req,
-      sort: undefined,
-    })
-
-    if (relatedBaseFilter) {
-      relatedBaseFilters[relatedSlug] = relatedBaseFilter
-    }
-
-    // Build where clause based on whether we're at root or nested level
-    let relationshipWhere: Record<string, unknown>
-
-    if (parentId === null) {
-      // Root level: find documents where hierarchy field doesn't exist, is null, or is empty array
-      const conditions: Record<string, unknown>[] = [
-        { [fieldName]: { exists: false } },
-        { [fieldName]: { equals: null } },
-      ]
-      if (hasMany) {
-        // hasMany fields store cleared values as empty arrays
-        conditions.push({ [fieldName]: { equals: [] } })
-      }
-      relationshipWhere = { or: conditions }
-    } else {
-      // Nested level: find documents assigned to this hierarchy item
-      // "in" operator works for both hasMany and single relationship fields
-      relationshipWhere = {
-        [fieldName]: { in: [parentId] },
-      }
-    }
-
-    // Add search filter if provided
-    const relatedUseAsTitle = relatedCollectionConfig.admin?.useAsTitle || 'id'
-    const whereWithSearch = search
-      ? { and: [relationshipWhere, { [relatedUseAsTitle]: { like: search } }] }
-      : relationshipWhere
-
-    // Combine relationship where with related collection's baseFilter
-    const where = combineWhereConstraints([whereWithSearch, relatedBaseFilter])
-
     try {
-      const data = await req.payload.find({
-        collection: relatedSlug,
-        depth: 0,
-        draft: true,
-        fallbackLocale: false,
-        includeLockStatus: true,
-        joins: { [HIERARCHY_CONTENTS_FIELD]: false },
-        limit: DEFAULT_HIERARCHY_LIST_LIMIT,
-        locale: req.locale,
-        overrideAccess: false,
+      const { data, relatedBaseFilter } = await getRelatedHierarchyDocuments({
+        collectionSlug,
         page: 1,
+        parentId,
+        relatedSlug,
         req,
+        search,
         user,
-        where,
       })
-
+      if (relatedBaseFilter) {
+        relatedBaseFilters[relatedSlug] = relatedBaseFilter
+      }
       if (data.totalDocs > 0) {
         relatedDocumentsByCollection[relatedSlug] = {
           fieldName,
@@ -281,6 +249,8 @@ export const handleHierarchy = async ({
     allowedCollections,
     breadcrumbs,
     childrenData,
+    childrenWhere: childWhere,
+    joinedDocuments,
     parent,
     parentFieldName,
     parentId,

@@ -41,6 +41,10 @@ function documents(slug: string): CollectionConfig {
     access: { read: () => ({ visible: { equals: true } }) },
     admin: {
       baseFilter: () => ({ scope: { equals: 'public' } }),
+      components:
+        slug === joinedPages
+          ? { Icon: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon' }
+          : undefined,
       useAsTitle: 'title',
     },
     fields: [

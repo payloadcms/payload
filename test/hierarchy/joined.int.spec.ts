@@ -9,6 +9,7 @@ import {
   getJoinedHierarchyDocuments,
   getJoinedHierarchyDocumentsHandler,
 } from '../../packages/ui/src/views/Hierarchy/getJoinedHierarchyDocuments.js'
+import { handleHierarchy } from '../../packages/ui/src/views/Hierarchy/handleHierarchy.js'
 /* eslint-enable payload/no-relative-monorepo-imports */
 import { test } from '../__helpers/int/vitest.js'
 import {
@@ -775,6 +776,47 @@ test.suite('Joined hierarchy documents', { config: './joined.config.ts' }, () =>
       ).resolves.toBeUndefined()
     },
   )
+
+  test('should keep unrestricted child folders visible when filtering by type', async ({
+    payload,
+  }) => {
+    const req = await createRequest(payload)
+    const { config } = payload.collections[folders]
+    const parent = await payload.create({
+      overrideAccess: true,
+      collection: folders,
+      data: { name: 'Editorial' },
+    })
+    await payload.create({
+      overrideAccess: true,
+      collection: folders,
+      data: { '_h_joined-folders': parent.id, name: 'Unrestricted' },
+    })
+    await payload.create({
+      overrideAccess: true,
+      collection: folders,
+      data: { '_h_joined-folders': parent.id, hierarchyType: [media], name: 'Media only' },
+    })
+    await payload.create({
+      overrideAccess: true,
+      collection: folders,
+      data: { '_h_joined-folders': parent.id, hierarchyType: [pages], name: 'Pages only' },
+    })
+
+    const result = await handleHierarchy({
+      collectionConfig: config,
+      collectionSlug: folders,
+      parentId: parent.id,
+      req,
+      typeFilter: [media],
+      user: req.user,
+    })
+
+    expect(result.childrenData.docs.map((doc) => doc.name).sort()).toEqual([
+      'Media only',
+      'Unrestricted',
+    ])
+  })
 })
 
 async function createRequest(payload: Payload) {

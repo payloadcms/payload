@@ -81,6 +81,8 @@ export type SlotTableProps<TRow = Record<string, unknown>> = {
    * When a user is returned, a lock icon replaces the checkbox for that row.
    */
   getRowLockedUser?: (row: TRow, index: number) => undefined | User
+  /** Accessible name for the selection checkbox in a row */
+  getRowSelectionLabel?: (row: TRow, index: number) => string
   /**
    * Merge checkbox header with first column header using colspan (default: false)
    * The first column header will span both checkbox and content cells
@@ -97,7 +99,7 @@ export type SlotTableProps<TRow = Record<string, unknown>> = {
   /**
    * Callback when "select all" checkbox is toggled
    */
-  onSelectAllChange?: (checked: boolean) => void
+  onSelectAllChange?: (args: { checked: boolean; rows: TRow[] }) => void
   /**
    * Parent ID for the table
    */
@@ -120,6 +122,7 @@ export function SlotTable<TRow extends Record<string, unknown> = Record<string, 
   enableSelectAll = true,
   getRowId = (row, index) => (row.id as number | string) ?? index,
   getRowLockedUser,
+  getRowSelectionLabel,
   mergeCheckboxHeader = false,
   onCheckboxChange,
   onRowClick,
@@ -128,11 +131,21 @@ export function SlotTable<TRow extends Record<string, unknown> = Record<string, 
   selectedIds = new Set(),
 }: SlotTableProps<TRow>) {
   const { t } = useTranslation()
-  const allSelected = data.length > 0 && data.every((row, i) => selectedIds.has(getRowId(row, i)))
-  const someSelected = data.some((row, i) => selectedIds.has(getRowId(row, i)))
+  const selectableRows: TRow[] = []
+  let selectedCount = 0
+  data.forEach((row, index) => {
+    if (!getRowLockedUser?.(row, index)) {
+      selectableRows.push(row)
+      if (selectedIds.has(getRowId(row, index))) {
+        selectedCount++
+      }
+    }
+  })
+  const allSelected = selectableRows.length > 0 && selectedCount === selectableRows.length
+  const someSelected = selectedCount > 0
 
   const handleSelectAll = () => {
-    onSelectAllChange?.(!allSelected)
+    onSelectAllChange?.({ checked: !allSelected, rows: selectableRows })
   }
 
   const handleRowCheckbox = (row: TRow, index: number, isSelected: boolean) => {
@@ -170,6 +183,7 @@ export function SlotTable<TRow extends Record<string, unknown> = Record<string, 
                       className={selectRowClass}
                       onToggle={handleSelectAll}
                       partialChecked={someSelected && !allSelected}
+                      readOnly={selectableRows.length === 0}
                       variant="muted"
                     />
                   )}
@@ -198,6 +212,7 @@ export function SlotTable<TRow extends Record<string, unknown> = Record<string, 
                           className={selectRowClass}
                           onToggle={handleSelectAll}
                           partialChecked={someSelected && !allSelected}
+                          readOnly={selectableRows.length === 0}
                           variant="muted"
                         />
                         {col.heading}
@@ -237,7 +252,10 @@ export function SlotTable<TRow extends Record<string, unknown> = Record<string, 
 
                       return (
                         <CheckboxInput
-                          aria-label={t('general:selectLabel', { label: t('general:document') })}
+                          aria-label={
+                            getRowSelectionLabel?.(row, rowIndex) ??
+                            t('general:selectLabel', { label: t('general:document') })
+                          }
                           checked={isSelected}
                           className={selectRowClass}
                           onToggle={() => handleRowCheckbox(row, rowIndex, isSelected)}
