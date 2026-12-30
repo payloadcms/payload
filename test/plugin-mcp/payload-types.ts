@@ -646,6 +646,13 @@ export interface FieldType {
    */
   unnamedTabText?: string | null;
   requireGroupField?: boolean | null;
+  localizedArrayField?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  localizedBlocksField?: LocalizedCallout[] | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -656,6 +663,16 @@ export interface FieldType {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LocalizedCallout".
+ */
+export interface LocalizedCallout {
+  heading?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'localizedCallout';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1027,6 +1044,23 @@ export interface FieldTypesSelect<T extends boolean = true> {
       };
   unnamedTabText?: T;
   requireGroupField?: T;
+  localizedArrayField?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  localizedBlocksField?:
+    | T
+    | {
+        localizedCallout?:
+          | T
+          | {
+              heading?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1110,6 +1144,12 @@ export interface SiteSetting {
    * Contact email address for the site
    */
   contactEmail?: string | null;
+  navigation?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1130,6 +1170,12 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   siteDescription?: T;
   maintenanceMode?: T;
   contactEmail?: T;
+  navigation?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

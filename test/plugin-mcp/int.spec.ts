@@ -1450,6 +1450,53 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         expect(schema.properties?._status?.enum).toEqual(['draft', 'published'])
         expect(schema.properties?.badProperty).toBeUndefined()
       })
+      it('getCollectionSchema describes per-locale row ids for localized arrays and blocks', async ({
+        mcp,
+        getApiKey,
+      }) => {
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+        const schemaResponse = await client.callTool({
+          arguments: {
+            slug: 'field-types',
+          },
+          name: 'getCollectionSchema',
+        })
+        const schema = getToolDoc<Record<string, unknown>>(schemaResponse)
+        const defs = (schema.$defs ?? {}) as Record<string, Record<string, unknown>>
+        const resolveNode = (node: unknown): Record<string, unknown> | undefined => {
+          if (!node || typeof node !== 'object') {
+            return undefined
+          }
+          const obj = node as Record<string, unknown>
+          if (typeof obj.$ref === 'string' && obj.$ref.startsWith('#/$defs/')) {
+            return defs[obj.$ref.slice('#/$defs/'.length)]
+          }
+          return obj
+        }
+
+        const props = schema.properties as Record<string, Record<string, unknown>>
+        const getNestedIdNode = (field: Record<string, unknown> | undefined) => {
+          const items = field?.items as Record<string, unknown> | undefined
+          const itemProps = items?.properties as Record<string, unknown> | undefined
+          return resolveNode(itemProps?.id)
+        }
+        const getFirstBlockIdNode = (field: Record<string, unknown> | undefined) => {
+          const items = field?.items as Record<string, unknown> | undefined
+          const oneOf = items?.oneOf as undefined | unknown[]
+          const firstBlock = resolveNode(oneOf?.[0])
+          const blockProps = firstBlock?.properties as Record<string, unknown> | undefined
+          return resolveNode(blockProps?.id)
+        }
+
+        const nonLocalizedArrayId = getNestedIdNode(props.arrayField)
+        const localizedArrayId = getNestedIdNode(props.localizedArrayField)
+        const localizedBlockId = getFirstBlockIdNode(props.localizedBlocksField)
+
+        expect(nonLocalizedArrayId?.description).toBeUndefined()
+        expect(localizedArrayId?.description).toContain('Row IDs belong to one locale.')
+        expect(localizedBlockId?.description).toContain('Row IDs belong to one locale.')
+      })
       it('getCollectionSchema: should hide inaccessible collection fields unless access is overridden', async ({
         mcp,
         getApiKey,
@@ -3252,6 +3299,31 @@ test.suite('@payloadcms/plugin-mcp', { config: './config.ts', resetBetweenTests:
         })
         const overrideSchema = getToolDoc<JsonSchemaType>(overrideResponse)
         expect(overrideSchema.properties?.contactEmail).toBeDefined()
+      })
+      it('getGlobalSchema describes per-locale row ids for localized arrays', async ({
+        mcp,
+        getApiKey,
+      }) => {
+        const apiKey = await getApiKey()
+        const client = await mcp.connect(apiKey)
+        const schemaResponse = await client.callTool({
+          arguments: { slug: 'site-settings' },
+          name: 'getGlobalSchema',
+        })
+        const schema = getToolDoc<Record<string, unknown>>(schemaResponse)
+        const defs = (schema.$defs ?? {}) as Record<string, Record<string, unknown>>
+        const props = schema.properties as Record<string, Record<string, unknown>>
+        const rawId = (
+          (props.navigation?.items as Record<string, unknown> | undefined)?.properties as
+            | Record<string, unknown>
+            | undefined
+        )?.id as Record<string, unknown> | undefined
+        const resolvedId =
+          typeof rawId?.$ref === 'string' && rawId.$ref.startsWith('#/$defs/')
+            ? defs[rawId.$ref.slice('#/$defs/'.length)]
+            : rawId
+
+        expect(resolvedId?.description).toContain('Row IDs belong to one locale.')
       })
       it('should find site-settings global with select', async ({ mcp, getApiKey, payload }) => {
         await payload.updateGlobal({

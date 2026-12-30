@@ -213,6 +213,33 @@ export const FieldTypes: CollectionConfig = {
       name: 'requireGroupField',
       type: 'checkbox',
     },
+    {
+      name: 'localizedArrayField',
+      type: 'array',
+      localized: true,
+      fields: [
+        {
+          name: 'label',
+          type: 'text',
+        },
+      ],
+    },
+    {
+      name: 'localizedBlocksField',
+      type: 'blocks',
+      localized: true,
+      blocks: [
+        {
+          slug: 'localizedCallout',
+          fields: [
+            {
+              name: 'heading',
+              type: 'text',
+            },
+          ],
+        },
+      ],
+    },
   ],
   versions: false,
 }
