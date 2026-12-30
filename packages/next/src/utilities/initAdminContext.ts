@@ -9,12 +9,15 @@ import { selectiveCache } from './selectiveCache.js'
 
 const partialContextCache = selectiveCache<PartialAdminContext>('partialContext')
 const localeCache = selectiveCache<Pick<AdminContext, 'locale'>>('locale')
+const permissionsCache = selectiveCache<AdminContext['permissions']>('permissions')
 const adminContextCache = selectiveCache<AdminContext>('adminContext')
 
 const cache: AdminContextCache = {
   getLocale: (resolveLocale, ...key) => localeCache.get({ create: resolveLocale, key }),
   getPartial: (createPartialContext) =>
     partialContextCache.get({ create: createPartialContext, key: ['global'] }),
+  getPermissions: (resolvePermissions, ...key) =>
+    permissionsCache.get({ create: resolvePermissions, key }),
   getRequest: (createContext, key, ...cacheArgs) =>
     adminContextCache.get({
       create: createContext,
