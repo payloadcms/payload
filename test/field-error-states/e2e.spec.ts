@@ -67,6 +67,15 @@ describe('Field Error States', () => {
     await ensureCompilationIsDone({ page, serverURL })
   })
 
+  test('should show the error message of a field on small screens', async ({ page }) => {
+    await page.setViewportSize({ height: 800, width: 390 })
+    await page.goto(validateDraftsOff.create)
+    await waitForFormReady(page)
+    await saveDocAndAssert(page, '#action-save', 'error')
+
+    await expect(page.locator('.field-type.text .field-error')).toBeVisible()
+  })
+
   test('Remove row should remove error states from parent fields', async ({ page }) => {
     await page.goto(
       formatAdminURL({ adminRoute, path: '/collections/error-fields/create', serverURL }),

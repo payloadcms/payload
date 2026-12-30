@@ -14,5 +14,10 @@
       border-top-color: var(--theme-error-300);
       border-bottom-color: var(--theme-error-300);
     }
+
+    // Tooltips are hidden here, but without its message a field would only turn red
+    @include mid-break {
+      display: block;
+    }
   }
 }
