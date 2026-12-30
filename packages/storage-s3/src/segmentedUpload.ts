@@ -19,6 +19,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { resolveReservedObject } from '@payloadcms/plugin-cloud-storage/utilities'
 import { assertUploadInstructionsAccess, withPermanentStorageErrors } from 'payload/internal'
 
+import { isNotFound } from './isNotFound.js'
+
 const MiB = 1024 * 1024
 const GiB = 1024 * MiB
 
@@ -246,7 +248,11 @@ const getHTTPStatus = ({ err }: { err: unknown }): number | undefined =>
     ? (err.$metadata as { httpStatusCode?: number }).httpStatusCode
     : undefined
 
-const isNotFound = ({ err }: { err: unknown }): boolean =>
+/**
+ * Matches by error name only, not by HTTP 404: cleanup must still record a failed attempt when the
+ * provider answers 404 with another name, so the session moves to the back of the next batch.
+ */
+const isMissingByName = ({ err }: { err: unknown }): boolean =>
   typeof err === 'object' &&
   err !== null &&
   'name' in err &&
@@ -256,7 +262,7 @@ const ignoreNotFound = async ({ promise }: { promise: Promise<unknown> }): Promi
   try {
     await promise
   } catch (err) {
-    if (!isNotFound({ err })) {
+    if (!isMissingByName({ err })) {
       throw err
     }
   }

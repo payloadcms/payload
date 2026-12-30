@@ -37,6 +37,12 @@ export const createFileOperations = ({
     )
   }
 
+  if (Boolean(adapter.getObject) !== Boolean(adapter.headObject)) {
+    throw new Error(
+      `Storage adapter "${adapter.name}" must implement both headObject and getObject, or neither, for collection "${collection.slug}".`,
+    )
+  }
+
   return {
     copy: async ({ from, req, to, trackStagedObject }) => {
       await adapter.copyFile({
@@ -130,6 +136,20 @@ export const createFileOperations = ({
         filename,
         useCompositePrefixes,
       }).storageFilePath,
+    ...(adapter.getObject &&
+      adapter.headObject && {
+        getObject: ({ key, objectVersion, range, req, signal }) =>
+          adapter.getObject!({
+            collection,
+            objectVersion,
+            range,
+            req,
+            signal,
+            storageFilePath: key,
+          }),
+        headObject: ({ key, req }) =>
+          adapter.headObject!({ collection, req, storageFilePath: key }),
+      }),
     ...(adapter.moveFile && {
       move: async ({ from, req, to, trackStagedObject }) => {
         await adapter.moveFile!({

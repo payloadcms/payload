@@ -10,6 +10,8 @@ import {
 } from '@payloadcms/plugin-cloud-storage/utilities'
 import { getRangeRequestInfo, isXmlMimeType, uploadContentSecurityPolicy } from 'payload/internal'
 
+import { isNotFound } from './isNotFound.js'
+
 export type SignedDownloadsConfig =
   | {
       /** @default 7200 */
@@ -225,12 +227,7 @@ export async function getFile({
     streamed = true
     return new Response(stream, { headers, status: rangeResult.status })
   } catch (err) {
-    if (
-      err &&
-      typeof err === 'object' &&
-      (('name' in err && (err.name === 'NoSuchKey' || err.name === 'NotFound')) ||
-        ('httpStatusCode' in err && err.httpStatusCode === 404))
-    ) {
+    if (isNotFound({ err })) {
       return new Response(null, { status: 404, statusText: 'Not Found' })
     }
     req.payload.logger.error(err)

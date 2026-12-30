@@ -191,3 +191,65 @@ describe('cloudStoragePlugin', () => {
     expect(data.prefix).toBe('tenant/acme')
   })
 })
+
+describe('cloudStoragePlugin stored object reads', () => {
+  const baseAdapter = {
+    copyFile: async () => undefined,
+    deleteFile: async () => undefined,
+    handleDelete: async () => undefined,
+    handleUpload: async () => undefined,
+    name: 'test-adapter',
+    staticHandler: async () => new Response(null, { status: 404 }),
+  }
+  const getUploadConfig = (adapter: ReturnType<Adapter>): UploadConfig => {
+    const config = cloudStoragePlugin({
+      collections: { [collectionSlug]: { adapter: () => adapter } },
+    })({ collections: [{ fields: [], slug: collectionSlug, upload: true }] } as Config)
+    const upload = config.collections?.[0]?.upload
+
+    if (!upload || typeof upload !== 'object') {
+      throw new Error('Expected an upload configuration')
+    }
+
+    return upload
+  }
+
+  it('should pass the storage path and range to the adapter', async () => {
+    const getObject = vi.fn(async () => ({ stream: new Blob(['ab']).stream() }))
+    const headObject = vi.fn(async () => ({ sizeInBytes: 2 }))
+    const { fileOperations } = getUploadConfig({ ...baseAdapter, getObject, headObject })
+    const req = {} as PayloadRequest
+
+    await fileOperations!.headObject!({ key: 'media/a.png', req })
+    await fileOperations!.getObject!({
+      key: 'media/a.png',
+      objectVersion: 'v1',
+      range: { endByte: 2, startByte: 0 },
+      req,
+    })
+
+    expect(headObject).toHaveBeenCalledWith(
+      expect.objectContaining({ req, storageFilePath: 'media/a.png' }),
+    )
+    expect(getObject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        objectVersion: 'v1',
+        range: { endByte: 2, startByte: 0 },
+        storageFilePath: 'media/a.png',
+      }),
+    )
+  })
+
+  it('should leave both reads out when the adapter has neither', () => {
+    const { fileOperations } = getUploadConfig(baseAdapter)
+
+    expect(fileOperations?.getObject).toBeUndefined()
+    expect(fileOperations?.headObject).toBeUndefined()
+  })
+
+  it('should fail when the adapter has only one of the two reads', () => {
+    expect(() =>
+      getUploadConfig({ ...baseAdapter, headObject: async () => ({ sizeInBytes: 1 }) }),
+    ).toThrow('Storage adapter "test-adapter" must implement both headObject and getObject')
+  })
+})

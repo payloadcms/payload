@@ -24,6 +24,7 @@ import { deleteFile } from './deleteFile.js'
 import { generateURL } from './generateURL.js'
 import { getFile } from './getFile.js'
 import { createSegmentedUpload } from './segmentedUpload.js'
+import { getBlobObject, headBlobObject } from './storedObject.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateVercelBlobAdapterArgs {
@@ -167,7 +168,10 @@ export function createVercelBlobAdapter({
         useCompositePrefixes,
       }),
 
+    getObject: ({ objectVersion, range, signal, storageFilePath }) =>
+      getBlobObject({ baseUrl, objectVersion, range, signal, storageFilePath }),
     handleDelete: deleteStoredFile,
+    headObject: ({ storageFilePath }) => headBlobObject({ baseUrl, storageFilePath, token }),
 
     handleUpload: async ({ data, file: { buffer, mimeType }, storageFilePath }) => {
       const result = await uploadFile({

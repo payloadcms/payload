@@ -5,6 +5,7 @@ import { expect } from 'vitest'
 
 import { copyS3File } from '../../packages/storage-s3/src/copyFile.js'
 import { test } from '../__helpers/int/vitest.js'
+import { runStoredFileSourceTests } from '../__helpers/shared/storedFileSourceTests.js'
 import { runTransformReadsRealSourceTest } from '../__helpers/shared/transformSourceTests.js'
 import {
   mediaSlug,
@@ -34,6 +35,8 @@ test.suite('@payloadcms/storage-s3', { config: './config.ts' }, () => {
   test.afterEach(async () => {
     await clearTestBucket()
   })
+
+  runStoredFileSourceTests({ collection: mediaWithPrefixSlug })
 
   test('should copy an S3 object without removing its source or overwriting a destination', async () => {
     const client = getAWSClient()
