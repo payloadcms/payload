@@ -3,7 +3,7 @@
 import type { OptionObject, UIField } from 'payload'
 
 import { SelectInput, useField } from '@payloadcms/ui'
-import { useEffect, useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 interface Props {
   field: UIField
@@ -24,6 +24,8 @@ const selectOptions = [
 export function CustomInput({ field, path, required = false }: Props) {
   const { setValue, value } = useField<string>({ path })
 
+  const [changeCount, setChangeCount] = useState(0)
+
   const options = useMemo(() => {
     const internal: OptionObject[] = []
 
@@ -39,6 +41,7 @@ export function CustomInput({ field, path, required = false }: Props) {
         name={field.name}
         onChange={(option) => {
           const selectedValue = (Array.isArray(option) ? option[0]?.value : option?.value) || ''
+          setChangeCount((count) => count + 1)
           setValue(selectedValue)
         }}
         options={options}
@@ -46,6 +49,7 @@ export function CustomInput({ field, path, required = false }: Props) {
         required={required}
         value={value}
       />
+      <output>Change events: {changeCount}</output>
       <button
         className="clear-value"
         onClick={(e) => {

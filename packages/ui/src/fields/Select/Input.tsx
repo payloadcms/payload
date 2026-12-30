@@ -155,7 +155,12 @@ export const SelectInput: React.FC<SelectInputProps> = (props) => {
           isClearable={isClearable}
           isMulti={hasMany}
           isSortable={isSortable}
-          onChange={onChange}
+          onChange={(option) => {
+            if (!hasMany && option && !Array.isArray(option) && option.value === value) {
+              return
+            }
+            onChange?.(option)
+          }}
           onInputChange={onInputChange}
           options={options.map((option) => ({
             ...option,
