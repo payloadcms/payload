@@ -230,6 +230,75 @@ const setPermission = (
 }
 
 /**
+ * Whether a field contains, at any depth (fields, tabs and blocks), a field with an access function
+ * of its own, or a block that can contain itself. Without either, every field inside only inherits,
+ * so its permissions are exactly the field's own. Cached per config object.
+ */
+const IN_PROGRESS = Symbol('in progress')
+const subtreeHasAccess = new WeakMap<object, boolean | typeof IN_PROGRESS>()
+
+const fieldHasOwnAccess = (field: Field): boolean =>
+  'access' in field &&
+  Boolean(field.access) &&
+  Object.values(field.access!).some((access) => typeof access === 'function')
+
+const fieldsHaveAccess = (fields: Field[], req: PayloadRequest): boolean =>
+  fields.some((child) => fieldHasOwnAccess(child) || hasAccessInside(child, req))
+
+const hasAccessInside = (config: BlockConfig | Field, req: PayloadRequest): boolean => {
+  const cached = subtreeHasAccess.get(config)
+
+  if (cached !== undefined) {
+    // A config object reached again while it is being checked can contain itself
+    return cached === IN_PROGRESS ? true : cached
+  }
+
+  subtreeHasAccess.set(config, IN_PROGRESS)
+
+  let result = 'fields' in config && Boolean(config.fields) && fieldsHaveAccess(config.fields, req)
+
+  if (!result && 'type' in config && config.type === 'tabs') {
+    result = config.tabs.some((tab) => fieldsHaveAccess(tab.fields, req))
+  }
+
+  if (!result && 'type' in config && config.type === 'blocks') {
+    result = config.blocks.some((_block) => {
+      const block = typeof _block === 'string' ? req.payload.blocks[_block] : _block
+      return block ? hasAccessInside(block, req) : false
+    })
+  }
+
+  subtreeHasAccess.set(config, result)
+  return result
+}
+
+/**
+ * A named field whose every operation is granted and which has no access function inside needs no
+ * `fields` or `blocks`: every field inside would get the same granted permissions, and
+ * `sanitizePermissions` collapses such a subtree to `true` anyway. Readers of the unsanitized tree
+ * treat a missing subtree as "same as the field" (`hasReadAccessToQueryPath`).
+ */
+const canSkipSubtree = ({
+  field,
+  fieldPermissions,
+  operations,
+  req,
+}: {
+  field: Field
+  fieldPermissions: FieldPermissions
+  operations: AllOperations[]
+  req: PayloadRequest
+}): boolean =>
+  operations.every(
+    (operation) =>
+      operation === 'delete' ||
+      operation === 'readVersions' ||
+      operation === 'unlock' ||
+      (fieldPermissions[operation as keyof FieldPermissions] as Permission | undefined)
+        ?.permission === true,
+  ) && !hasAccessInside(field, req)
+
+/**
  * Build up permissions object and run access functions for each field of an entity
  * This function is synchronous and collects all async work into the promises array
  */
@@ -331,6 +400,10 @@ export const populateFieldPermissions = ({
     // Handle named fields with nested content
     if ('name' in field && field.name) {
       const fieldPermissions: FieldPermissions = permissionsObject[field.name]!
+
+      if (canSkipSubtree({ field, fieldPermissions, operations, req })) {
+        continue
+      }
 
       if ('fields' in field && field.fields) {
         if (!fieldPermissions.fields) {
