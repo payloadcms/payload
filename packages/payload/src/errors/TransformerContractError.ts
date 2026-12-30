@@ -1,5 +1,5 @@
 import { httpStatus } from '../utilities/httpStatus.js'
-import { APIError } from './APIError.js'
+import { APIError, errorClassId } from './APIError.js'
 
 /**
  * Thrown when a file transformer violates the `handleRequest`/`getSourceFile`
@@ -8,6 +8,8 @@ import { APIError } from './APIError.js'
  * and returns `500`, the same as any other uncaught transformer error.
  */
 export class TransformerContractError extends APIError {
+  static override readonly [errorClassId] = 'TransformerContractError'
+
   constructor(message: string) {
     super(message, httpStatus.INTERNAL_SERVER_ERROR)
     this.name = 'TransformerContractError'
