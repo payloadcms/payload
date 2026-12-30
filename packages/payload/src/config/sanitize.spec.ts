@@ -144,6 +144,72 @@ describe('sanitizeConfig', () => {
     })
   })
 
+  it('should not register a duplicate default widget when the config defines one with the same slug', () => {
+    const sanitizedConfig = sanitizeConfig({
+      ...configDefaults,
+      admin: {
+        dashboard: {
+          widgets: [
+            {
+              Component: '/CustomCollectionsWidget#CustomCollectionsWidget',
+              imageAltText: 'Collections overview',
+              imageURL: '/images/collections.png',
+              label: 'My Collections',
+              minWidth: 'large',
+              slug: 'collections',
+            },
+            {
+              Component: '/CustomActivityWidget#CustomActivityWidget',
+              slug: 'activity',
+            },
+          ],
+        },
+      },
+    })
+
+    const widgets = sanitizedConfig.admin.dashboard.widgets
+
+    expect(widgets.filter(({ slug }) => slug === 'collections')).toHaveLength(1)
+    expect(widgets.find(({ slug }) => slug === 'collections')).toMatchObject({
+      Component: '/CustomCollectionsWidget#CustomCollectionsWidget',
+      imageAltText: 'Collections overview',
+      imageURL: '/images/collections.png',
+      label: 'My Collections',
+      minWidth: 'large',
+    })
+    expect(widgets.filter(({ slug }) => slug === 'activity')).toHaveLength(1)
+    expect(widgets.find(({ slug }) => slug === 'activity')?.Component).toBe(
+      '/CustomActivityWidget#CustomActivityWidget',
+    )
+    // built-in widgets without an override are still registered
+    expect(widgets.filter(({ slug }) => slug === 'welcome')).toHaveLength(1)
+    expect(widgets.filter(({ slug }) => slug === 'collection-query')).toHaveLength(1)
+  })
+
+  it('should not register a duplicate default upload-dropzone widget when the config defines one', () => {
+    const sanitizedConfig = sanitizeConfig({
+      ...configDefaults,
+      admin: {
+        dashboard: {
+          widgets: [
+            {
+              Component: '/CustomUploadWidget#CustomUploadWidget',
+              slug: 'upload-dropzone',
+            },
+          ],
+        },
+      },
+      collections: [{ fields: [], slug: 'media', upload: {} }],
+    })
+
+    const widgets = sanitizedConfig.admin.dashboard.widgets
+
+    expect(widgets.filter(({ slug }) => slug === 'upload-dropzone')).toHaveLength(1)
+    expect(widgets.find(({ slug }) => slug === 'upload-dropzone')?.Component).toBe(
+      '/CustomUploadWidget#CustomUploadWidget',
+    )
+  })
+
   it('should throw for unsupported password hash iterations', () => {
     expect(() =>
       sanitizeConfig({

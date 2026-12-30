@@ -216,19 +216,25 @@ const addDefaultDashboardWidgets = ({
   const adminConfig: NonNullable<Config['admin']> = config.admin ?? { dashboard: { widgets: [] } }
   const dashboard: DashboardConfig = (adminConfig.dashboard ??= { widgets: [] })
 
-  dashboard.widgets.push({
+  const registerDefaultWidget = (widget: Widget) => {
+    if (!dashboard.widgets.some(({ slug }) => slug === widget.slug)) {
+      dashboard.widgets.push(widget)
+    }
+  }
+
+  registerDefaultWidget({
     slug: 'welcome',
     Component: '@payloadcms/ui/rsc#WelcomeWidget',
     label: ({ t }) => t('general:welcome'),
     maxWidth: 'full',
     minWidth: 'full',
   })
-  dashboard.widgets.push({
+  registerDefaultWidget({
     slug: 'collections',
     Component: '@payloadcms/ui/rsc#CollectionCards',
     minWidth: 'full',
   })
-  dashboard.widgets.push({
+  registerDefaultWidget({
     slug: 'collection-query',
     Component: '@payloadcms/ui/rsc#CollectionQueryWidget',
     fields: sanitizeFields({
@@ -241,7 +247,7 @@ const addDefaultDashboardWidgets = ({
     }),
     minWidth: 'x-small',
   })
-  dashboard.widgets.push({
+  registerDefaultWidget({
     slug: 'activity',
     Component: '@payloadcms/ui/rsc#ActivityWidget',
     fields: sanitizeFields({
@@ -256,7 +262,7 @@ const addDefaultDashboardWidgets = ({
     minWidth: 'small',
   })
   if (uploadCollections.length > 0) {
-    dashboard.widgets.push({
+    registerDefaultWidget({
       slug: 'upload-dropzone',
       Component: '@payloadcms/ui/rsc#UploadDropzoneWidget',
       fields: sanitizeFields({
