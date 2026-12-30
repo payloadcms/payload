@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { absoluteRegExp, relativeOrAnchorRegExp, validateUrl } from './url.js'
+import { absoluteRegExp, isRelativeUrl, relativeOrAnchorRegExp, validateUrl } from './url.js'
 
 describe('Lexical URL Regex Matchers', () => {
   describe('relativeOrAnchorRegExp', () => {
@@ -240,6 +240,44 @@ describe('Lexical URL Regex Matchers', () => {
         invalidUrls.forEach((url) => {
           expect(validateUrl(url)).toBe(false)
         })
+      })
+    })
+  })
+
+  describe('isRelativeUrl', () => {
+    it('should accept relative addresses with any characters a browser accepts', () => {
+      const relative = [
+        '/privacy-policy',
+        '/search?q=a+b',
+        '/products/(sale)',
+        '/offers?ids=1,2,3',
+        '/%C3%A4',
+        '/ä',
+        '/page?campaign={{code}}',
+        '?page=2',
+        '#section',
+      ]
+
+      relative.forEach((url) => {
+        expect(isRelativeUrl(url)).toBe(true)
+      })
+    })
+
+    it('should reject absolute, protocol-relative and malformed addresses', () => {
+      const notRelative = [
+        'https://example.com',
+        '//example.com',
+        '/\\other.example',
+        '\\/other.example',
+        '/\t/other.example',
+        '/\n/other.example',
+        'example',
+        '/with space',
+        '',
+      ]
+
+      notRelative.forEach((url) => {
+        expect(isRelativeUrl(url)).toBe(false)
       })
     })
   })

@@ -10,7 +10,7 @@ import type {
 
 import type { LinkFields } from './schema.js'
 
-import { validateUrl, validateUrlMinimal } from '../../../lexical/utils/url.js'
+import { isRelativeUrl, validateUrl, validateUrlMinimal } from '../../../lexical/utils/url.js'
 
 export const getBaseFields = (
   config: SanitizedConfig,
@@ -74,7 +74,9 @@ export const getBaseFields = (
               return
             }
 
-            if (!validateUrl(value)) {
+            // A relative address is kept as typed, as an absolute one is. Encoding it as a whole
+            // (`/` as `%2F`) turned it into a different, broken address.
+            if (!validateUrl(value) && !isRelativeUrl(value)) {
               return encodeURIComponent(value)
             }
             return value
