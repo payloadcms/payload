@@ -40,7 +40,7 @@ export type AzureStorageOptions = {
    * rules must allow the `OPTIONS` and `PUT` methods and the required headers
    * (allowed headers `*`, or at minimum `x-ms-*,content-type,content-length`).
    *
-   * Files at or above the upload session threshold (64MB by default) use resumable upload
+   * Files at or above the upload session threshold (8 MiB by default) use resumable upload
    * sessions instead: Payload signs each block, and an interrupted upload continues from the
    * blocks Azure already has.
    */
