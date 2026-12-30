@@ -180,6 +180,8 @@ async function processImportBatch({
   const collectionConfig = collectionEntry?.config
   const collectionHasVersions = Boolean(collectionConfig?.versions)
   const hasCustomIdField = Boolean(collectionEntry?.customIDType)
+  // Adapters only use an incoming `id` when `allowIDOnCreate` is enabled; keep it in that case
+  const keepIncomingId = hasCustomIdField || Boolean(req.payload.db.allowIDOnCreate)
 
   const configuredLocales = req.payload.config.localization
     ? req.payload.config.localization.localeCodes
@@ -204,7 +206,7 @@ async function processImportBatch({
 
       if (importMode === 'create') {
         const createData = { ...document }
-        if (!hasCustomIdField) {
+        if (!keepIncomingId) {
           delete createData.id
         }
 
@@ -469,7 +471,7 @@ async function processImportBatch({
           }
 
           const createData = { ...document }
-          if (!hasCustomIdField) {
+          if (!keepIncomingId) {
             delete createData.id
           }
 
