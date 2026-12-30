@@ -83,9 +83,21 @@ export const createVersion: CreateVersion = async function createVersion(
           },
         },
         {
-          updatedAt: {
-            $lt: new Date(doc.updatedAt),
-          },
+          $or: [
+            {
+              updatedAt: {
+                $lt: new Date(doc.updatedAt),
+              },
+            },
+            {
+              updatedAt: {
+                $eq: new Date(doc.updatedAt),
+              },
+              _id: {
+                $lt: doc._id,
+              },
+            },
+          ],
         },
       ],
     },
