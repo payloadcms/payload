@@ -5,6 +5,7 @@ import type { FlattenedBlock, FlattenedField } from '../fields/config/types.js'
  * Get the field by its schema path, e.g. group.title, array.group.title
  * If there were any localized on the path, `pathHasLocalized` will be true and `localizedPath` will look like:
  * `group.<locale>.title` // group is localized here
+ * Returns `null` if the path does not exist, including when it continues past a field without subfields.
  */
 export const getFieldByPath = ({
   config,
@@ -49,8 +50,11 @@ export const getFieldByPath = ({
       localizedPath = `${localizedPath}.<locale>`
     }
 
+    let canDescend = false
+
     if ('flattenedFields' in field) {
       currentFields = field.flattenedFields
+      canDescend = true
     }
 
     if (
@@ -64,6 +68,7 @@ export const getFieldByPath = ({
       )?.flattenedFields
       if (flattenedFields) {
         currentFields = flattenedFields
+        canDescend = true
       }
 
       if (segments.length === 1 && segments[0] === 'id') {
@@ -93,6 +98,16 @@ export const getFieldByPath = ({
           path: segments.join('.'),
         })
       }
+
+      // A path without the block slug, such as a join's `on: 'blocks.category'`, keeps resolving
+      // against the fields around the blocks field. Join sanitization relies on that today.
+      canDescend = true
+    }
+
+    // A field without subfields, such as a text field, ends the path. Looking up the remaining
+    // segments in the same fields would resolve `title.tags` to an unrelated sibling `tags`.
+    if (segments.length > 0 && !canDescend) {
+      return null
     }
 
     currentField = field
