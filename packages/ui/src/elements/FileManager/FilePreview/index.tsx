@@ -18,6 +18,8 @@ const baseClass = 'file-preview'
 
 type Props = {
   readonly data: Record<string, unknown>
+  /** A preview of unsaved edits to the main image. Image sizes are not previewed. */
+  readonly editPreviewSrc?: null | string
   /** The image to preview. Defaults to `getFilePreviewSrc` when omitted. */
   readonly fileSrc?: null | string
   readonly imageCacheTag?: false | string
@@ -29,6 +31,7 @@ type Props = {
 export const FilePreview: React.FC<Props> = ({
   collectionSlug,
   data,
+  editPreviewSrc,
   fileSrc,
   imageCacheTag,
   selectedSize,
@@ -43,7 +46,10 @@ export const FilePreview: React.FC<Props> = ({
   const mimeType = (data?.mimeType as string) ?? ''
   const isImageFile = isImage(mimeType)
   const originalUrl = data?.url as string | undefined
-  const previewSrc = fileSrc ?? getFilePreviewSrc({ data, selectedSizeData })
+  const isEditPreview = Boolean(editPreviewSrc) && !selectedSize
+  const previewSrc = isEditPreview
+    ? editPreviewSrc
+    : (fileSrc ?? getFilePreviewSrc({ data, selectedSizeData }))
 
   const nativePreviewSrc = originalUrl ? appendCacheTag(originalUrl, imageCacheTag) : undefined
 
@@ -75,6 +81,10 @@ export const FilePreview: React.FC<Props> = ({
   }
 
   const metaString = (() => {
+    // The saved dimensions and file size do not describe the edited image.
+    if (isEditPreview) {
+      return t('version:preview')
+    }
     // Describe only the selected size. A size can leave out values it does not record, such as the
     // file size of one built when it is requested, and the original's values would be wrong for it.
     const describedFile = selectedSizeData ?? data
