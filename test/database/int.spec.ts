@@ -8136,6 +8136,44 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
   )
 
   test.options(
+    'ensure mongodb checkbox equals false also matches null (untouched checkbox)',
+    { db: 'mongo' },
+    ({ payload }) => {
+      for (const val of [false, 'false']) {
+        const res = sanitizeQueryValue({
+          field: {
+            name: 'featured',
+            type: 'checkbox',
+          },
+          hasCustomID: false,
+          operator: 'equals',
+          parentIsLocalized: false,
+          path: 'featured',
+          payload,
+          val,
+        })
+
+        expect(res).toEqual({ operator: 'in', val: [false, null] })
+      }
+
+      const resTrue = sanitizeQueryValue({
+        field: {
+          name: 'featured',
+          type: 'checkbox',
+        },
+        hasCustomID: false,
+        operator: 'equals',
+        parentIsLocalized: false,
+        path: 'featured',
+        payload,
+        val: true,
+      })
+
+      expect(resTrue).toEqual({ operator: 'equals', val: true })
+    },
+  )
+
+  test.options(
     'ensure mongodb respects collation when using collection in the config',
     { db: 'mongo' },
     async ({ payload }) => {

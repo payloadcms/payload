@@ -175,6 +175,14 @@ export const sanitizeQueryValue = ({
     }
   }
 
+  // An untouched checkbox is stored as null (or absent) but displayed (and filtered)
+  // as unchecked, so `equals: false` must match null/missing as well as false. This
+  // mirrors `not_equals: true`, where `$ne: true` already includes null/missing docs.
+  if (field.type === 'checkbox' && operator === 'equals' && formattedValue === false) {
+    // `$in: [false, null]` also matches documents where the field is absent.
+    return { operator: 'in', val: [false, null] }
+  }
+
   if (['all', 'in', 'not_in'].includes(operator) && typeof formattedValue === 'string') {
     formattedValue = createArrayFromCommaDelineated(formattedValue)
 
