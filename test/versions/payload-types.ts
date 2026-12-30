@@ -1583,6 +1583,7 @@ export interface Media2 {
 export interface RestoreAccess {
   id: string;
   title: string;
+  createOnly?: string | null;
   createdBy?:
     | ({
         relationTo: 'users';
@@ -2600,6 +2601,7 @@ export interface Media2Select<T extends boolean = true> {
  */
 export interface RestoreAccessSelect<T extends boolean = true> {
   title?: T;
+  createOnly?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
