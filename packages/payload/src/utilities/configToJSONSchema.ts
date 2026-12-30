@@ -490,13 +490,14 @@ export function fieldsToJSONSchema({
       const inputName = `${name}Input`
       const candidate = withTitle(inputName)
       const existing = interfaceNameDefinitions.get(inputName)
-      if (
-        schemaPurpose === 'discovery' &&
-        existing &&
-        isSameShape(existing, candidate) &&
-        JSON.stringify(existing) !== JSON.stringify(candidate)
-      ) {
-        return undefined
+      if (schemaPurpose === 'discovery' && existing) {
+        const matchesShape = isSameShape(
+          resolveSchemaDefs(existing, interfaceNameDefinitions),
+          resolveSchemaDefs(candidate, interfaceNameDefinitions),
+        )
+        if (matchesShape && JSON.stringify(existing) !== JSON.stringify(candidate)) {
+          return undefined
+        }
       }
       claimInterfaceName(interfaceNameDefinitions, inputName, candidate, name)
       markExplicitInterfaceName(interfaceNameDefinitions, inputName)
@@ -1599,6 +1600,37 @@ const toShape = (schema: unknown, isProperties = false): unknown => {
     }
   }
   return result
+}
+
+/** Expands local `#/$defs/` references so inline and referenced children compare equal in shape. */
+const resolveSchemaDefs = (
+  schema: unknown,
+  definitions: Map<string, JSONSchema4>,
+  seen: Set<string> = new Set(),
+): JSONSchema4 => {
+  const expand = (node: unknown, active: Set<string>): unknown => {
+    if (Array.isArray(node)) {
+      return node.map((item) => expand(item, active))
+    }
+    if (!node || typeof node !== 'object') {
+      return node
+    }
+    const obj = node as JSONSchema4
+    if (typeof obj.$ref === 'string' && obj.$ref.startsWith('#/$defs/')) {
+      const refName = obj.$ref.slice('#/$defs/'.length)
+      const target = definitions.get(refName)
+      if (target && !active.has(refName)) {
+        const nextActive = new Set(active)
+        nextActive.add(refName)
+        return expand(target, nextActive)
+      }
+    }
+    return Object.fromEntries(
+      Object.entries(obj).map(([key, value]) => [key, expand(value, active)]),
+    )
+  }
+
+  return expand(schema, seen) as JSONSchema4
 }
 
 /** Whether two schemas generate the same type. */

@@ -1788,6 +1788,130 @@ describe('configToJSONSchema', () => {
       )
     })
 
+    it('handles nested named interfaces when localized differs on only one parent group', () => {
+      for (const localizedFirst of [false, true]) {
+        const groups = [
+          {
+            name: 'firstNav',
+            type: 'group' as const,
+            interfaceName: 'Nav',
+            localized: localizedFirst,
+            fields: [
+              {
+                name: 'links',
+                type: 'array' as const,
+                interfaceName: 'Links',
+                fields: [{ name: 'label', type: 'text' as const }],
+              },
+            ],
+          },
+          {
+            name: 'secondNav',
+            type: 'group' as const,
+            interfaceName: 'Nav',
+            localized: !localizedFirst,
+            fields: [
+              {
+                name: 'links',
+                type: 'array' as const,
+                interfaceName: 'Links',
+                fields: [{ name: 'label', type: 'text' as const }],
+              },
+            ],
+          },
+        ]
+
+        // @ts-expect-error partial config
+        const config = sanitizeConfig({
+          collections: [{ slug: 'pages', fields: groups }],
+          localization,
+        } as Config)
+
+        const discoverySchema = entityToStandaloneJSONSchema({
+          config,
+          defaultIDType: 'text',
+          entity: config.collections[0]!,
+          schemaPurpose: 'discovery',
+          variant: 'input',
+        })
+
+        const resolveSchema = (node: JSONSchema4 | undefined): JSONSchema4 | undefined => {
+          if (node?.$ref?.startsWith('#/$defs/')) {
+            return discoverySchema.$defs?.[node.$ref.slice('#/$defs/'.length)] as
+              | JSONSchema4
+              | undefined
+          }
+          return node
+        }
+
+        const firstLinks = resolveSchema(
+          resolveSchema(discoverySchema.properties?.firstNav)?.properties?.links,
+        )
+        const secondLinks = resolveSchema(
+          resolveSchema(discoverySchema.properties?.secondNav)?.properties?.links,
+        )
+
+        const localizedLinks = localizedFirst ? firstLinks : secondLinks
+        const sharedLinks = localizedFirst ? secondLinks : firstLinks
+
+        expect((sharedLinks?.items as JSONSchema4)?.properties?.id?.description).toBeUndefined()
+        expect((localizedLinks?.items as JSONSchema4)?.properties?.id?.description).toContain(
+          'Row IDs belong to one locale.',
+        )
+      }
+    })
+
+    it('still throws when nested named interfaces have genuinely different shapes', () => {
+      // @ts-expect-error partial config
+      const config = sanitizeConfig({
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'firstNav',
+                type: 'group',
+                interfaceName: 'Nav',
+                fields: [
+                  {
+                    name: 'links',
+                    type: 'array',
+                    interfaceName: 'Links',
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+              {
+                name: 'secondNav',
+                type: 'group',
+                interfaceName: 'Nav',
+                localized: true,
+                fields: [
+                  {
+                    name: 'links',
+                    type: 'array',
+                    interfaceName: 'Links',
+                    fields: [{ name: 'label', type: 'number' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      } as Config)
+
+      expect(() =>
+        entityToStandaloneJSONSchema({
+          config,
+          defaultIDType: 'text',
+          entity: config.collections[0]!,
+          schemaPurpose: 'discovery',
+          variant: 'input',
+        }),
+      ).toThrow(/interfaceName "Links"/)
+    })
+
     it('does not add row id descriptions when localization is disabled', () => {
       // @ts-expect-error partial config
       const config = sanitizeConfig({
