@@ -346,7 +346,39 @@ function entityOrFieldToJsDocs({
   return description
 }
 
+const localizedRowIDDescription =
+  'Row IDs belong to one locale. Include id only when updating a row read in the same locale. Omit id when writing rows copied from another locale.'
+
+const withLocalizedRowIDDescription = (properties: {
+  [k: string]: JSONSchema4
+}): { [k: string]: JSONSchema4 } => {
+  const idSchema = properties.id
+  if (!idSchema || typeof idSchema !== 'object') {
+    return properties
+  }
+
+  const existingDescription =
+    typeof idSchema.description === 'string' && idSchema.description.length > 0
+      ? idSchema.description
+      : undefined
+
+  if (existingDescription?.includes(localizedRowIDDescription)) {
+    return properties
+  }
+
+  return {
+    ...properties,
+    id: {
+      ...idSchema,
+      description: existingDescription
+        ? `${existingDescription} ${localizedRowIDDescription}`
+        : localizedRowIDDescription,
+    },
+  }
+}
+
 type ConfigToJSONSchemaOptions = {
+  describeLocalizedRowIDs?: boolean
   forceInlineBlocks?: boolean
 }
 
@@ -371,7 +403,79 @@ export function fieldsToJSONSchema(
   }
   required: string[]
 } {
+  return buildFieldsToJSONSchema({
+    collectionIDFieldTypes,
+    config,
+    fields,
+    i18n,
+    interfaceNameDefinitions,
+    opts,
+    parentIsLocalized: false,
+  })
+}
+
+function buildFieldsToJSONSchema({
+  collectionIDFieldTypes,
+  config,
+  fields,
+  i18n,
+  interfaceNameDefinitions,
+  opts = {},
+  parentIsLocalized = false,
+}: {
+  collectionIDFieldTypes: { [key: string]: 'number' | 'string' }
+  config?: SanitizedConfig
+  fields: FlattenedField[]
+  i18n?: I18n
+  interfaceNameDefinitions: Map<string, JSONSchema4>
+  opts?: ConfigToJSONSchemaOptions
+  parentIsLocalized?: boolean
+}): {
+  properties: {
+    [k: string]: JSONSchema4
+  }
+  required: string[]
+} {
   const requiredFieldNames = new Set<string>()
+  const localizationEnabled = config ? Boolean(config.localization) : true
+  const shouldAnnotateLocalizedRowID = Boolean(opts.describeLocalizedRowIDs)
+
+  const hasLocalizedRowIDDescription = (node: unknown): boolean => {
+    if (Array.isArray(node)) {
+      return node.some(hasLocalizedRowIDDescription)
+    }
+    if (!node || typeof node !== 'object') {
+      return false
+    }
+    const obj = node as JSONSchema4
+    if (
+      typeof obj.description === 'string' &&
+      obj.description.includes(localizedRowIDDescription)
+    ) {
+      return true
+    }
+    return Object.values(obj).some(hasLocalizedRowIDDescription)
+  }
+
+  const registerInterface = (name: string, schema: JSONSchema4): JSONSchema4 => {
+    // Keep annotated schemas inline so consumers like plugin-mcp that read only the entity
+    // definition still see the localized row id description regardless of registration order.
+    if (shouldAnnotateLocalizedRowID && hasLocalizedRowIDDescription(schema)) {
+      return schema
+    }
+    const existing = interfaceNameDefinitions.get(name)
+    if (
+      shouldAnnotateLocalizedRowID &&
+      existing &&
+      JSON.stringify(existing) !== JSON.stringify(schema)
+    ) {
+      return schema
+    }
+    interfaceNameDefinitions.set(name, schema)
+    return {
+      $ref: `#/definitions/${name}`,
+    }
+  }
 
   return {
     properties: Object.fromEntries(
@@ -385,32 +489,38 @@ export function fieldsToJSONSchema(
         }
 
         let fieldSchema: JSONSchema4
+        const isLocalized =
+          localizationEnabled &&
+          Boolean(parentIsLocalized || ('localized' in field && field.localized))
 
         switch (field.type) {
           case 'array': {
+            const arrayItemSchema = buildFieldsToJSONSchema({
+              collectionIDFieldTypes,
+              config,
+              fields: field.flattenedFields,
+              i18n,
+              interfaceNameDefinitions,
+              opts,
+              parentIsLocalized: isLocalized,
+            })
+
             fieldSchema = {
               ...baseFieldSchema,
               type: withNullableJSONSchemaType('array', isRequired),
               items: {
                 type: 'object',
                 additionalProperties: false,
-                ...fieldsToJSONSchema(
-                  collectionIDFieldTypes,
-                  field.flattenedFields,
-                  interfaceNameDefinitions,
-                  config,
-                  i18n,
-                  opts,
-                ),
+                ...arrayItemSchema,
+                properties:
+                  shouldAnnotateLocalizedRowID && isLocalized
+                    ? withLocalizedRowIDDescription(arrayItemSchema.properties)
+                    : arrayItemSchema.properties,
               },
             }
 
             if (field.interfaceName) {
-              interfaceNameDefinitions.set(field.interfaceName, fieldSchema)
-
-              fieldSchema = {
-                $ref: `#/definitions/${field.interfaceName}`,
-              }
+              fieldSchema = registerInterface(field.interfaceName, fieldSchema)
             }
             break
           }
@@ -443,20 +553,26 @@ export function fieldsToJSONSchema(
 
                         block = resolvedBlock
                       }
-                      const blockFieldSchemas = fieldsToJSONSchema(
+                      const blockFieldSchemas = buildFieldsToJSONSchema({
                         collectionIDFieldTypes,
-                        block.flattenedFields,
-                        interfaceNameDefinitions,
                         config,
+                        fields: block.flattenedFields,
                         i18n,
+                        interfaceNameDefinitions,
                         opts,
-                      )
+                        parentIsLocalized: isLocalized,
+                      })
+
+                      const blockProperties =
+                        shouldAnnotateLocalizedRowID && isLocalized
+                          ? withLocalizedRowIDDescription(blockFieldSchemas.properties)
+                          : blockFieldSchemas.properties
 
                       const blockSchema: JSONSchema4 = {
                         type: 'object',
                         additionalProperties: false,
                         properties: {
-                          ...blockFieldSchemas.properties,
+                          ...blockProperties,
                           blockType: {
                             const: block.slug,
                           },
@@ -465,11 +581,7 @@ export function fieldsToJSONSchema(
                       }
 
                       if (!opts.forceInlineBlocks && block.interfaceName) {
-                        interfaceNameDefinitions.set(block.interfaceName, blockSchema)
-
-                        return {
-                          $ref: `#/definitions/${block.interfaceName}`,
-                        }
+                        return registerInterface(block.interfaceName, blockSchema)
                       }
 
                       return blockSchema
@@ -503,20 +615,19 @@ export function fieldsToJSONSchema(
                 ...baseFieldSchema,
                 type: 'object',
                 additionalProperties: false,
-                ...fieldsToJSONSchema(
+                ...buildFieldsToJSONSchema({
                   collectionIDFieldTypes,
-                  field.flattenedFields,
-                  interfaceNameDefinitions,
                   config,
+                  fields: field.flattenedFields,
                   i18n,
+                  interfaceNameDefinitions,
                   opts,
-                ),
+                  parentIsLocalized: isLocalized,
+                }),
               }
 
               if (field.interfaceName) {
-                interfaceNameDefinitions.set(field.interfaceName, fieldSchema)
-
-                fieldSchema = { $ref: `#/definitions/${field.interfaceName}` }
+                fieldSchema = registerInterface(field.interfaceName, fieldSchema)
               }
             }
             break
@@ -803,11 +914,7 @@ export function fieldsToJSONSchema(
               }
 
               if (field.interfaceName) {
-                interfaceNameDefinitions.set(field.interfaceName, fieldSchema)
-
-                fieldSchema = {
-                  $ref: `#/definitions/${field.interfaceName}`,
-                }
+                fieldSchema = registerInterface(field.interfaceName, fieldSchema)
               }
               break
             }
@@ -819,20 +926,19 @@ export function fieldsToJSONSchema(
               ...baseFieldSchema,
               type: 'object',
               additionalProperties: false,
-              ...fieldsToJSONSchema(
+              ...buildFieldsToJSONSchema({
                 collectionIDFieldTypes,
-                field.flattenedFields,
-                interfaceNameDefinitions,
                 config,
+                fields: field.flattenedFields,
                 i18n,
+                interfaceNameDefinitions,
                 opts,
-              ),
+                parentIsLocalized: isLocalized,
+              }),
             }
 
             if (field.interfaceName) {
-              interfaceNameDefinitions.set(field.interfaceName, fieldSchema)
-
-              fieldSchema = { $ref: `#/definitions/${field.interfaceName}` }
+              fieldSchema = registerInterface(field.interfaceName, fieldSchema)
             }
             break
           }

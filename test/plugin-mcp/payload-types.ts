@@ -438,6 +438,20 @@ export interface FieldType {
    * Text field inside an unnamed tab
    */
   unnamedTabText?: string | null;
+  localizedArrayField?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  localizedBlocksField?:
+    | {
+        heading?: string | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'localizedCallout';
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -882,6 +896,23 @@ export interface FieldTypesSelect<T extends boolean = true> {
         namedTabText?: T;
       };
   unnamedTabText?: T;
+  localizedArrayField?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  localizedBlocksField?:
+    | T
+    | {
+        localizedCallout?:
+          | T
+          | {
+              heading?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1025,6 +1056,12 @@ export interface SiteSetting {
    * Contact email address for the site
    */
   contactEmail?: string | null;
+  navigation?:
+    | {
+        label?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1037,6 +1074,12 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   siteDescription?: T;
   maintenanceMode?: T;
   contactEmail?: T;
+  navigation?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

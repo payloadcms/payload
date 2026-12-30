@@ -527,4 +527,363 @@ describe('configToJSONSchema', () => {
     expect(grpBlocksInline).not.toHaveProperty('$ref')
     expect(grpBlocksInline.properties?.blockType).toStrictEqual({ const: 'myBlock' })
   })
+
+  describe('localized array and block row id descriptions', () => {
+    const localization = {
+      defaultLocale: 'en',
+      locales: ['en', 'es'],
+    }
+
+    it('describes per-locale row ids only when describeLocalizedRowIDs is enabled', async () => {
+      // @ts-expect-error partial config
+      const config: Config = {
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'localizedItems',
+                type: 'array',
+                localized: true,
+                fields: [{ name: 'label', type: 'text' }],
+              },
+              {
+                name: 'sharedItems',
+                type: 'array',
+                fields: [{ name: 'label', type: 'text', localized: true }],
+              },
+              {
+                name: 'localizedLayout',
+                type: 'blocks',
+                localized: true,
+                blocks: [
+                  {
+                    slug: 'hero',
+                    fields: [{ name: 'heading', type: 'text' }],
+                  },
+                ],
+              },
+              {
+                name: 'sharedLayout',
+                type: 'blocks',
+                blocks: [
+                  {
+                    slug: 'banner',
+                    fields: [{ name: 'heading', type: 'text', localized: true }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      }
+
+      const sanitizedConfig = await sanitizeConfig(config)
+
+      const defaultSchema = configToJSONSchema(sanitizedConfig, 'text')
+      const defaultPage = defaultSchema.definitions!.pages
+      expect(
+        (defaultPage.properties!.localizedItems.items as JSONSchema4).properties?.id?.description,
+      ).toBeUndefined()
+
+      const mcpSchema = configToJSONSchema(sanitizedConfig, 'text', undefined, {
+        describeLocalizedRowIDs: true,
+        forceInlineBlocks: true,
+      })
+      const mcpPage = mcpSchema.definitions!.pages
+
+      expect(mcpPage.properties?.id?.description).toBeUndefined()
+      expect(
+        (mcpPage.properties!.localizedItems.items as JSONSchema4).properties?.id?.description,
+      ).toContain('Row IDs belong to one locale.')
+      expect(
+        (mcpPage.properties!.sharedItems.items as JSONSchema4).properties?.id?.description,
+      ).toBeUndefined()
+
+      const localizedBlock = (
+        (mcpPage.properties!.localizedLayout.items as JSONSchema4).oneOf as JSONSchema4[]
+      )[0]!
+      const sharedBlock = (
+        (mcpPage.properties!.sharedLayout.items as JSONSchema4).oneOf as JSONSchema4[]
+      )[0]!
+
+      expect(localizedBlock.properties?.id?.description).toContain('Row IDs belong to one locale.')
+      expect(sharedBlock.properties?.id?.description).toBeUndefined()
+    })
+
+    it('propagates localized context through groups, named tabs, and nested arrays/blocks', async () => {
+      // @ts-expect-error partial config
+      const config: Config = {
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'localizedGroup',
+                type: 'group',
+                localized: true,
+                fields: [
+                  {
+                    name: 'nestedItems',
+                    type: 'array',
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+              {
+                type: 'tabs',
+                tabs: [
+                  {
+                    name: 'localizedTab',
+                    localized: true,
+                    fields: [
+                      {
+                        name: 'tabBlocks',
+                        type: 'blocks',
+                        blocks: [{ slug: 'cta', fields: [{ name: 'text', type: 'text' }] }],
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                name: 'sharedOuter',
+                type: 'array',
+                fields: [
+                  {
+                    name: 'localizedInner',
+                    type: 'array',
+                    localized: true,
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+              {
+                name: 'localizedOuter',
+                type: 'array',
+                localized: true,
+                fields: [
+                  {
+                    name: 'inheritedInner',
+                    type: 'array',
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      }
+
+      const sanitizedConfig = await sanitizeConfig(config)
+      const mcpSchema = configToJSONSchema(sanitizedConfig, 'text', undefined, {
+        describeLocalizedRowIDs: true,
+        forceInlineBlocks: true,
+      })
+      const mcpPage = mcpSchema.definitions!.pages
+
+      expect(
+        (mcpPage.properties!.localizedGroup.properties!.nestedItems.items as JSONSchema4).properties
+          ?.id?.description,
+      ).toContain('Row IDs belong to one locale.')
+
+      const tabBlock = (
+        (mcpPage.properties!.localizedTab.properties!.tabBlocks.items as JSONSchema4)
+          .oneOf as JSONSchema4[]
+      )[0]!
+      expect(tabBlock.properties?.id?.description).toContain('Row IDs belong to one locale.')
+
+      const sharedOuterItems = mcpPage.properties!.sharedOuter.items as JSONSchema4
+      expect(sharedOuterItems.properties?.id?.description).toBeUndefined()
+      expect(
+        (sharedOuterItems.properties!.localizedInner.items as JSONSchema4).properties?.id
+          ?.description,
+      ).toContain('Row IDs belong to one locale.')
+
+      const localizedOuterItems = mcpPage.properties!.localizedOuter.items as JSONSchema4
+      expect(localizedOuterItems.properties?.id?.description).toContain(
+        'Row IDs belong to one locale.',
+      )
+      expect(
+        (localizedOuterItems.properties!.inheritedInner.items as JSONSchema4).properties?.id
+          ?.description,
+      ).toContain('Row IDs belong to one locale.')
+    })
+
+    it('keeps localized and non-localized arrays distinct when they share an interfaceName', async () => {
+      // @ts-expect-error partial config
+      const config: Config = {
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'sharedNav',
+                type: 'array',
+                interfaceName: 'NavLinks',
+                fields: [{ name: 'label', type: 'text' }],
+              },
+              {
+                name: 'localizedNav',
+                type: 'array',
+                interfaceName: 'NavLinks',
+                localized: true,
+                fields: [{ name: 'label', type: 'text' }],
+              },
+            ],
+          },
+        ],
+        localization,
+      }
+
+      const sanitizedConfig = await sanitizeConfig(config)
+      const mcpSchema = configToJSONSchema(sanitizedConfig, 'text', undefined, {
+        describeLocalizedRowIDs: true,
+        forceInlineBlocks: true,
+      })
+      const mcpPage = mcpSchema.definitions!.pages
+
+      const resolveSchema = (node: JSONSchema4 | undefined): JSONSchema4 | undefined => {
+        if (node?.$ref?.startsWith('#/definitions/')) {
+          return mcpSchema.definitions?.[node.$ref.slice('#/definitions/'.length)] as
+            | JSONSchema4
+            | undefined
+        }
+        return node
+      }
+
+      const sharedNav = resolveSchema(mcpPage.properties?.sharedNav)
+      const localizedNav = resolveSchema(mcpPage.properties?.localizedNav)
+
+      expect((sharedNav?.items as JSONSchema4)?.properties?.id?.description).toBeUndefined()
+      expect((localizedNav?.items as JSONSchema4)?.properties?.id?.description).toContain(
+        'Row IDs belong to one locale.',
+      )
+    })
+
+    it('keeps a localized array with a unique interfaceName inline so MCP sees the id description', async () => {
+      // @ts-expect-error partial config
+      const config: Config = {
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'localizedNav',
+                type: 'array',
+                interfaceName: 'UniqueLocalizedNav',
+                localized: true,
+                fields: [{ name: 'label', type: 'text' }],
+              },
+              {
+                name: 'localizedGroup',
+                type: 'group',
+                interfaceName: 'UniqueLocalizedGroup',
+                localized: true,
+                fields: [
+                  {
+                    name: 'items',
+                    type: 'array',
+                    interfaceName: 'UniqueNestedNav',
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      }
+
+      const sanitizedConfig = await sanitizeConfig(config)
+      const mcpSchema = configToJSONSchema(sanitizedConfig, 'text', undefined, {
+        describeLocalizedRowIDs: true,
+        forceInlineBlocks: true,
+      })
+      const mcpPage = mcpSchema.definitions!.pages
+
+      expect(mcpPage.properties?.localizedNav?.$ref).toBeUndefined()
+      expect(
+        (mcpPage.properties?.localizedNav?.items as JSONSchema4)?.properties?.id?.description,
+      ).toContain('Row IDs belong to one locale.')
+
+      expect(mcpPage.properties?.localizedGroup?.$ref).toBeUndefined()
+      const nestedItems = mcpPage.properties?.localizedGroup?.properties?.items
+      expect(nestedItems?.$ref).toBeUndefined()
+      expect((nestedItems?.items as JSONSchema4)?.properties?.id?.description).toContain(
+        'Row IDs belong to one locale.',
+      )
+    })
+
+    it('does not add row id descriptions when localization is disabled', async () => {
+      // @ts-expect-error partial config
+      const config: Config = {
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'items',
+                type: 'array',
+                localized: true,
+                fields: [{ name: 'label', type: 'text' }],
+              },
+            ],
+          },
+        ],
+      }
+
+      const sanitizedConfig = await sanitizeConfig(config)
+      const mcpSchema = configToJSONSchema(sanitizedConfig, 'text', undefined, {
+        describeLocalizedRowIDs: true,
+        forceInlineBlocks: true,
+      })
+      const mcpPage = mcpSchema.definitions!.pages
+
+      expect(
+        (mcpPage.properties!.items.items as JSONSchema4).properties?.id?.description,
+      ).toBeUndefined()
+    })
+
+    it('preserves a custom id field description inside a localized array', async () => {
+      // @ts-expect-error partial config
+      const config: Config = {
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'items',
+                type: 'array',
+                localized: true,
+                fields: [
+                  {
+                    name: 'id',
+                    type: 'text',
+                    admin: { description: 'Custom row identifier.' },
+                  },
+                  { name: 'label', type: 'text' },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      }
+
+      const sanitizedConfig = await sanitizeConfig(config)
+      const mcpSchema = configToJSONSchema(sanitizedConfig, 'text', undefined, {
+        describeLocalizedRowIDs: true,
+        forceInlineBlocks: true,
+      })
+      const mcpPage = mcpSchema.definitions!.pages
+
+      const idDescription = (mcpPage.properties!.items.items as JSONSchema4).properties?.id
+        ?.description
+      expect(idDescription).toContain('Custom row identifier.')
+      expect(idDescription).toContain('Row IDs belong to one locale.')
+    })
+  })
 })
