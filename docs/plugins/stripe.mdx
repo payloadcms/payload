@@ -140,7 +140,7 @@ const res = await fetch(`/api/stripe/rest`, {
 })
 ```
 
-If you need to proxy the API server-side, use the [stripeProxy](#node) function.
+If you need to proxy the API server-side, use the [stripeProxy](#nodejs) function.
 
 For Payload v4, migrate `rest: true` to the allowlisted configuration:
 
@@ -169,7 +169,7 @@ config.
 
 Opening the REST proxy endpoint in production is sensitive because every allowlisted method uses
 your Stripe secret key. An allowlist does not enforce resource ownership or application-specific
-billing rules. Prefer a narrow application endpoint and use the [stripeProxy](#node) function
+billing rules. Prefer a narrow application endpoint and use the [stripeProxy](#nodejs) function
 server-side when you need those checks.
 
 </Banner>
