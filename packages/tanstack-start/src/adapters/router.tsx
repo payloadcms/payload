@@ -193,6 +193,9 @@ export const TanStackRouterAdapter: RouterAdapterComponent = ({ children }) => {
       Link: TanStackLinkAdapter,
       params: adaptedParams,
       pathname: location.pathname,
+      // TanStack Router re-runs loaders when the history moves, so Payload's `popstate` refresh
+      // isn't needed.
+      revalidatesOnHistoryNavigation: true,
       router: adaptedRouter,
       searchParams,
     }),

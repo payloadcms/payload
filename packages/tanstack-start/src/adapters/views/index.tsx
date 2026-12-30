@@ -123,6 +123,10 @@ const adminRouteOptions = ({
   loaderDeps: ({ search }: { search: Record<string, unknown> }) => ({
     searchKey: JSON.stringify(search),
   }),
+  // Admin pages are always reloaded when entered, including through browser back/forward, which
+  // the router adapter's `revalidatesOnHistoryNavigation` relies on. A route `staleTime` takes
+  // precedence over the app router's `defaultStaleTime`.
+  staleTime: 0,
   validateSearch: (search: Record<string, unknown>) => search,
 })
 
