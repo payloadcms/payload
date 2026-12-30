@@ -77,12 +77,47 @@ export const mergeServerFormState = ({
 
   const newState = { ...currentState }
 
+  // A field nested inside an array or blocks row that already exists in the previous state can be
+  // introduced for the first time by a server response, for example when a row is rendered after the
+  // initial form state was built. Accept those paths (with their values) instead of dropping the
+  // incoming entry, while still ignoring new paths that do not belong to an existing row.
+  const isNestedUnderExistingRow = (path: string): boolean => {
+    const segments = path.split('.')
+    let isUnderExistingRow = false
+
+    for (let index = 1; index < segments.length; index += 1) {
+      const segment = segments[index]
+
+      if (!/^\d+$/.test(segment)) {
+        continue
+      }
+
+      const rowIndex = Number(segment)
+      const ancestor = previousState[segments.slice(0, index).join('.')]
+
+      if (!Array.isArray(ancestor?.rows)) {
+        continue
+      }
+
+      if (rowIndex >= ancestor.rows.length) {
+        return false
+      }
+
+      isUnderExistingRow = true
+    }
+
+    return isUnderExistingRow
+  }
+
   for (const [path, incomingField] of Object.entries(incomingState || {})) {
-    if (!(path in previousState) && !incomingField.addedByServer) {
+    const isNewNestedRowField = !(path in previousState) && isNestedUnderExistingRow(path)
+
+    if (!(path in previousState) && !incomingField.addedByServer && !isNewNestedRowField) {
       continue
     }
 
-    const shouldAcceptValue = incomingField.addedByServer || acceptValues === true
+    const shouldAcceptValue =
+      incomingField.addedByServer || acceptValues === true || isNewNestedRowField
 
     let sanitizedIncomingField = incomingField
 
