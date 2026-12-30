@@ -24,6 +24,8 @@ export function clientModuleResolution(): PluginOption {
     /^@payloadcms\/tanstack-start\/rsc$/,
   ]
 
+  const workspaceClientExport = /^@payloadcms\/(?:plugin|storage)-[^/]+\/client$/
+
   const serverOnlyExports: Record<string, string[]> = {
     '@payloadcms/next/rsc': ['CollectionCards', 'HierarchyTypeFieldServer'],
     '@payloadcms/richtext-lexical/rsc': [
@@ -41,56 +43,61 @@ export function clientModuleResolution(): PluginOption {
   return {
     name: 'payload:client-module-resolution',
     enforce: 'pre',
-    load(id) {
-      if (!id.startsWith(stubPrefix)) {
-        return
-      }
-      const specifier = id.slice(stubPrefix.length)
-      const exports = serverOnlyExports[specifier]
-      if (exports) {
-        return exports.map((name) => `export const ${name} = () => null;`).join('\n')
-      }
-      return `export default null;`
+    load: {
+      filter: { id: /^\x00payload:server-stub:/ },
+      handler(id) {
+        if (!id.startsWith(stubPrefix)) {
+          return
+        }
+        const specifier = id.slice(stubPrefix.length)
+        const exports = serverOnlyExports[specifier]
+        if (exports) {
+          return exports.map((name) => `export const ${name} = () => null;`).join('\n')
+        }
+        return `export default null;`
+      },
     },
-    async resolveId(id, importer, options) {
-      if (options?.ssr) {
-        return
-      }
-
-      if (serverOnlyPatterns.some((p) => p.test(id))) {
-        return stubPrefix + id
-      }
-
-      if (id === 'payload' && importer && !importer.includes('/node_modules/')) {
-        const isPayloadPackage = /\/packages\/(?:payload|ui|richtext-|tanstack-start|next)\//.test(
-          importer,
-        )
-        if (!isPayloadPackage) {
-          return this.resolve('payload/shared', importer, { ...options, skipSelf: true })
+    resolveId: {
+      filter: { id: [/^payload$/, ...serverOnlyPatterns, workspaceClientExport] },
+      async handler(id, importer, options) {
+        if (options?.ssr) {
+          return
         }
-      }
 
-      if (/^@payloadcms\/(?:plugin|storage)-[^/]+\/client$/.test(id)) {
-        const resolved = await this.resolve(id, importer, { ...options, skipSelf: true })
-        if (resolved) {
-          return resolved
+        if (serverOnlyPatterns.some((p) => p.test(id))) {
+          return stubPrefix + id
         }
-        const pkgName = id.replace(/\/client$/, '')
-        const pkgResolved = await this.resolve(pkgName, importer, { ...options, skipSelf: true })
-        if (pkgResolved) {
-          const pkgDir = path.dirname(pkgResolved.id)
-          const candidates = [
-            path.resolve(pkgDir, 'src', 'exports', 'client.ts'),
-            path.resolve(pkgDir, 'src', 'exports', 'client.js'),
-            path.resolve(pkgDir, 'dist', 'exports', 'client.js'),
-          ]
-          for (const candidate of candidates) {
-            if (fs.existsSync(candidate)) {
-              return candidate
+
+        if (id === 'payload' && importer && !importer.includes('/node_modules/')) {
+          const isPayloadPackage =
+            /\/packages\/(?:payload|ui|richtext-|tanstack-start|next)\//.test(importer)
+          if (!isPayloadPackage) {
+            return this.resolve('payload/shared', importer, { ...options, skipSelf: true })
+          }
+        }
+
+        if (workspaceClientExport.test(id)) {
+          const resolved = await this.resolve(id, importer, { ...options, skipSelf: true })
+          if (resolved) {
+            return resolved
+          }
+          const pkgName = id.replace(/\/client$/, '')
+          const pkgResolved = await this.resolve(pkgName, importer, { ...options, skipSelf: true })
+          if (pkgResolved) {
+            const pkgDir = path.dirname(pkgResolved.id)
+            const candidates = [
+              path.resolve(pkgDir, 'src', 'exports', 'client.ts'),
+              path.resolve(pkgDir, 'src', 'exports', 'client.js'),
+              path.resolve(pkgDir, 'dist', 'exports', 'client.js'),
+            ]
+            for (const candidate of candidates) {
+              if (fs.existsSync(candidate)) {
+                return candidate
+              }
             }
           }
         }
-      }
+      },
     },
   }
 }
