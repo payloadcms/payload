@@ -1,11 +1,13 @@
 import type { I18nClient } from '@payloadcms/translations'
 import type {
   ClientCollectionConfig,
+  ClientConfig,
   ClientGlobalConfig,
   SanitizedPermissions,
   VisibleEntities,
 } from 'payload'
 
+import { createUnauthenticatedClientConfig } from 'payload'
 import { describe, expect, it } from 'vitest'
 
 import { buildActions } from './buildActions.js'
@@ -106,6 +108,31 @@ describe('buildActions', () => {
       ),
     )
     expect(groups).toHaveLength(0)
+  })
+
+  it('returns no actions for the unauthenticated client config', () => {
+    // The config the client receives once the admin session ends: the auth collection is
+    // reduced to `{ slug, auth }` and every other entity is dropped.
+    const unauthenticated = createUnauthenticatedClientConfig({
+      clientConfig: {
+        admin: { routes: {}, user: 'users' },
+        collections: [{ ...makeCollection('users'), auth: {} }, makeCollection('posts')],
+        globals: [makeGlobal('settings')],
+        routes: { admin: '/admin', api: '/api' },
+      } as unknown as ClientConfig,
+    })
+
+    const groups = buildActions({
+      adminRoute: '/admin',
+      collections: unauthenticated.collections,
+      globals: unauthenticated.globals,
+      i18n,
+      // Permissions and visibility still held in memory from the session that just ended.
+      permissions: { collections: { users: { read: true } } } as unknown as SanitizedPermissions,
+      visibleEntities: { collections: ['users', 'posts'], globals: ['settings'] },
+    })
+
+    expect(groups).toEqual([])
   })
 })
 
