@@ -87,6 +87,45 @@ describe('Group', () => {
         )
         .toBe(false)
     })
+
+    test('should render consecutive group divider above the second group label inside a collapsible', async () => {
+      await page.goto(url.create)
+
+      const firstGroup = page.locator('#field-collapsibleFirstGroup')
+      const secondGroup = page.locator('#field-collapsibleSecondGroup')
+      const secondGroupHeader = secondGroup.locator('> .group-field__wrap > .group-field__header')
+
+      await secondGroup.scrollIntoViewIfNeeded()
+      await expect(firstGroup).toBeVisible()
+      await expect(secondGroup).toBeVisible()
+      await expect(secondGroupHeader).toContainText('Collapsible Second Group')
+
+      await expect(async () => {
+        const geometry = await secondGroup.evaluate((groupEl) => {
+          const headerEl = groupEl.querySelector(
+            ':scope > .group-field__wrap > .group-field__header',
+          )
+          if (!headerEl) {
+            throw new Error('Missing .group-field__header')
+          }
+
+          const beforeStyle = getComputedStyle(groupEl, '::before')
+          const groupRect = groupEl.getBoundingClientRect()
+          const headerRect = headerEl.getBoundingClientRect()
+          const beforeTop = groupRect.top + parseFloat(beforeStyle.top)
+          const beforeBottom = beforeTop + parseFloat(beforeStyle.borderTopWidth)
+
+          return {
+            beforeBottom,
+            beforeDisplay: beforeStyle.display,
+            headerTop: headerRect.top,
+          }
+        })
+
+        expect(geometry.beforeDisplay).not.toBe('none')
+        expect(geometry.beforeBottom).toBeLessThanOrEqual(geometry.headerTop)
+      }).toPass()
+    })
   })
 
   describe('Unnamed', () => {
