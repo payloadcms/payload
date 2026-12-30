@@ -29,6 +29,8 @@ export interface TestConfig {
 interface MatrixEntry {
   artifactSuite: string
   suite: string
+  /** `suite` with `/` replaced, since `upload-artifact` rejects it in artifact names */
+  artifactSuite: string
   framework: 'next' | 'tanstack-start'
   shard: number
   'total-shards': number
@@ -62,6 +64,7 @@ function generateMatrix(testConfigs: TestConfig[]): Matrix {
       include.push({
         artifactSuite: file.replaceAll('/', '__'),
         suite: file,
+        artifactSuite: file.replaceAll('/', '-'),
         framework,
         shard,
         'total-shards': shards,
