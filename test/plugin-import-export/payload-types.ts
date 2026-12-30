@@ -63,6 +63,13 @@ export type SupportedTimezones =
   | 'UTC';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FileMetadata".
+ */
+export type FileMetadata = {
+  [k: string]: unknown;
+} | null;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "UploadTransforms".
  */
 export type UploadTransforms = {
@@ -576,6 +583,7 @@ export interface Media {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -865,6 +873,7 @@ export interface Export {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -924,6 +933,7 @@ export interface PostsExport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -983,6 +993,7 @@ export interface PostsNoJobsQueueExport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1044,6 +1055,7 @@ export interface PostsWithS3Export {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1103,6 +1115,7 @@ export interface PostsWithLimitsExport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1167,6 +1180,7 @@ export interface PostsWithHooksExport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1231,6 +1245,7 @@ export interface PostsWithHooksJobsExport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1290,6 +1305,7 @@ export interface PostsWithFieldHooksExport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1349,6 +1365,7 @@ export interface PostsWithColumnMapExport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1407,6 +1424,7 @@ export interface Import {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1465,6 +1483,7 @@ export interface PostsImport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1525,6 +1544,7 @@ export interface PostsWithS3Import {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1583,6 +1603,7 @@ export interface PostsWithLimitsImport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1645,6 +1666,7 @@ export interface PostsWithHooksImport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1707,6 +1729,7 @@ export interface PostsWithHooksJobsImport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1765,6 +1788,7 @@ export interface PostsWithFieldHooksImport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1823,6 +1847,7 @@ export interface PostsWithColumnMapImport {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2410,6 +2435,7 @@ export interface MediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2468,6 +2494,7 @@ export interface ExportsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2514,6 +2541,7 @@ export interface PostsExportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2560,6 +2588,7 @@ export interface PostsNoJobsQueueExportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2608,6 +2637,7 @@ export interface PostsWithS3ExportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2654,6 +2684,7 @@ export interface PostsWithLimitsExportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2705,6 +2736,7 @@ export interface PostsWithHooksExportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2756,6 +2788,7 @@ export interface PostsWithHooksJobsExportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2802,6 +2835,7 @@ export interface PostsWithFieldHooksExportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2848,6 +2882,7 @@ export interface PostsWithColumnMapExportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2895,6 +2930,7 @@ export interface ImportsSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2942,6 +2978,7 @@ export interface PostsImportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2991,6 +3028,7 @@ export interface PostsWithS3ImportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -3038,6 +3076,7 @@ export interface PostsWithLimitsImportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -3089,6 +3128,7 @@ export interface PostsWithHooksImportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -3140,6 +3180,7 @@ export interface PostsWithHooksJobsImportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -3187,6 +3228,7 @@ export interface PostsWithFieldHooksImportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -3234,6 +3276,7 @@ export interface PostsWithColumnMapImportSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T

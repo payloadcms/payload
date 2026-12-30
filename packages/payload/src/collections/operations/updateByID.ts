@@ -31,6 +31,7 @@ import {
   getLocalizedUploadProperties,
   getUploadDestination,
   mergeUploadDataWithDocument,
+  removeFileMetadataInput,
   sanitizeUploadData,
 } from '../../uploads/sanitizeUploadData.js'
 import { unlinkTempFiles } from '../../uploads/unlinkTempFiles.js'
@@ -91,6 +92,10 @@ export const updateByIDOperation = async <
 
   try {
     const shouldCommit = !args.disableTransaction && (await initTransaction(args.req))
+
+    if (args.collection.config.upload) {
+      args = { ...args, data: removeFileMetadataInput(args.data) }
+    }
 
     if (args.collection.config.upload && !args.overrideAccess) {
       const { objectKey, prefix } = getUploadDestination({ data: args.data, file: args.req.file })

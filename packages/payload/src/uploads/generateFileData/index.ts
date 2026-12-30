@@ -171,6 +171,7 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
       editArgs,
       edits,
       files,
+      isNewFile: source.type === 'newUpload' || source.type === 'externalURL',
       transforms: pipelineDoc._transforms,
     })
   }
@@ -383,12 +384,15 @@ async function assembleResult<T>({
   editArgs,
   edits,
   files,
+  isNewFile,
   transforms,
 }: {
   data: Document
   editArgs: Parameters<typeof resolveUploadEdits>[0]
   edits: ResolvedEdits
   files: FileToSave[]
+  /** A new file replaces the stored one, so facts read from the old file no longer apply. */
+  isNewFile: boolean
   /** The final `_transforms` of the transformer `doc`, after every stage ran. */
   transforms: Document['_transforms']
 }): Result<T> {
@@ -406,6 +410,7 @@ async function assembleResult<T>({
       ...finalEdits.applyTransformState(data),
       ...focalFields,
       _transforms: transforms ?? null,
+      ...(isNewFile ? { _metadata: null } : {}),
     } as T,
     files,
   }

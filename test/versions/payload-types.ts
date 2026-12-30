@@ -8,6 +8,13 @@
 
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FileMetadata".
+ */
+export type FileMetadata = {
+  [k: string]: unknown;
+} | null;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "UploadTransforms".
  */
 export type UploadTransforms = {
@@ -1392,6 +1399,7 @@ export interface Media {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1459,6 +1467,7 @@ export interface DraftWithUpload {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1512,6 +1521,7 @@ export interface DraftWithUploadCloudStorage {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -1561,6 +1571,7 @@ export interface Media2 {
   width?: number | null;
   height?: number | null;
   _stored?: boolean | null;
+  _metadata?: FileMetadata;
   _transforms?: UploadTransforms;
   original?: {
     filename?: string | null;
@@ -2471,6 +2482,7 @@ export interface DraftWithUploadSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2509,6 +2521,7 @@ export interface DraftWithUploadCloudStorageSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2543,6 +2556,7 @@ export interface MediaSelect<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
@@ -2577,6 +2591,7 @@ export interface Media2Select<T extends boolean = true> {
   width?: T;
   height?: T;
   _stored?: T;
+  _metadata?: T;
   _transforms?: T;
   original?:
     | T
