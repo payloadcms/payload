@@ -67,6 +67,35 @@ describe('Field Error States', () => {
     await ensureCompilationIsDone({ page, serverURL })
   })
 
+  test('should show the error message of a field on small screens', async ({ page }) => {
+    await page.setViewportSize({ height: 800, width: 390 })
+    await page.goto(validateDraftsOff.create)
+    await waitForFormReady(page)
+    await saveDocAndAssert(page, '#action-save', 'error')
+
+    await expect(page.locator('.field-type.text .field-error')).toBeVisible()
+  })
+
+  test('should wrap a long error message above its field on small screens', async ({ page }) => {
+    await page.setViewportSize({ height: 800, width: 390 })
+    await page.goto(validateDraftsOn.create)
+    await waitForFormReady(page)
+    await page.locator('#field-title').fill('Title')
+    await page.locator('#field-failValidation').click()
+    await saveDocAndAssert(page, '#action-save-draft', 'error')
+
+    const message = page.locator('.field-type.text .field-error')
+    await expect(message).toBeVisible()
+    const isCutOff = await message
+      .locator('.tooltip-content')
+      .evaluate((el) => el.scrollWidth > el.clientWidth)
+    expect(isCutOff).toBe(false)
+
+    const messageBox = await message.boundingBox()
+    const inputBox = await page.locator('#field-validatedField').boundingBox()
+    expect(messageBox!.y + messageBox!.height).toBeLessThanOrEqual(inputBox!.y)
+  })
+
   test('Remove row should remove error states from parent fields', async ({ page }) => {
     await page.goto(
       formatAdminURL({ adminRoute, path: '/collections/error-fields/create', serverURL }),
