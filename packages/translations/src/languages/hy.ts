@@ -527,6 +527,7 @@ export const hyTranslations: DefaultTranslationsObject = {
     settings: 'Կարգավորումներ',
     showAllLabel: 'Ցուցադրել բոլոր {{label}}-ները',
     showHelpTooltips: 'Ցուցադրել ուղղորդող խորհուրդները',
+    showingCurrentOfTotal: 'Ցուցադրվում է {{current}}-ը {{total}}-ից',
     shownInTable: 'Արտացոլված է աղյուսակում',
     showSidebar: 'Ցուցադրել կողային վահանակը',
     skipToContent: 'Անցնել բովանդակությանը',

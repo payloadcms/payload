@@ -516,6 +516,7 @@ export const faTranslations: DefaultTranslationsObject = {
     settings: 'تنظیمات',
     showAllLabel: 'نمایش همه {{label}}',
     showHelpTooltips: 'نمایش نکات راهنما',
+    showingCurrentOfTotal: 'نمایش {{current}} از {{total}}',
     shownInTable: 'نمایش داده شده در جدول',
     showSidebar: 'نمایش نوار کناری',
     skipToContent: 'رفتن به محتوا',

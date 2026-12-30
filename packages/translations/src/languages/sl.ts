@@ -523,6 +523,7 @@ export const slTranslations: DefaultTranslationsObject = {
     settings: 'Nastavitve',
     showAllLabel: 'Pokaži vse {{label}}',
     showHelpTooltips: 'Prikaži nasvete za uporabo',
+    showingCurrentOfTotal: 'Prikazano {{current}} od {{total}}',
     shownInTable: 'Prikazano v tabeli',
     showSidebar: 'Prikaži stransko vrstico',
     skipToContent: 'Preskoči na vsebino',

@@ -525,6 +525,7 @@ export const bgTranslations: DefaultTranslationsObject = {
     settings: 'Настройки',
     showAllLabel: 'Покажи всички {{label}}',
     showHelpTooltips: 'Показване на насочващи съвети',
+    showingCurrentOfTotal: 'Показани {{current}} от {{total}}',
     shownInTable: 'Показано в таблица',
     showSidebar: 'Показване на страничната лента',
     skipToContent: 'Към съдържанието',

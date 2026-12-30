@@ -533,6 +533,7 @@ export const nlTranslations: DefaultTranslationsObject = {
     settings: 'Instellingen',
     showAllLabel: 'Toon alle {{label}}',
     showHelpTooltips: 'Gebruikstips tonen',
+    showingCurrentOfTotal: '{{current}} van {{total}} weergegeven',
     shownInTable: 'Weergegeven in tabel',
     showSidebar: 'Zijbalk weergeven',
     skipToContent: 'Ga naar inhoud',

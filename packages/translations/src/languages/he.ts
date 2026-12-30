@@ -509,6 +509,7 @@ export const heTranslations: DefaultTranslationsObject = {
     settings: 'הגדרות',
     showAllLabel: 'הצג את כל ה{{label}}',
     showHelpTooltips: 'הצגת עצות הדרכה',
+    showingCurrentOfTotal: 'מוצגים {{current}} מתוך {{total}}',
     shownInTable: 'מוצג בטבלה',
     showSidebar: 'הצג סרגל צד',
     skipToContent: 'דילוג לתוכן',

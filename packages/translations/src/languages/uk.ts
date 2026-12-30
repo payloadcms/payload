@@ -520,6 +520,7 @@ export const ukTranslations: DefaultTranslationsObject = {
     settings: 'Налаштування',
     showAllLabel: 'Показати всі {{label}}',
     showHelpTooltips: 'Показувати поради щодо використання',
+    showingCurrentOfTotal: 'Показано {{current}} з {{total}}',
     shownInTable: 'Показано у таблиці',
     showSidebar: 'Показати бічну панель',
     skipToContent: 'Перейти до вмісту',

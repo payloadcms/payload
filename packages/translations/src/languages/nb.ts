@@ -527,6 +527,7 @@ export const nbTranslations: DefaultTranslationsObject = {
     settings: 'Innstillinger',
     showAllLabel: 'Vis alle {{label}}',
     showHelpTooltips: 'Vis veiledningstips',
+    showingCurrentOfTotal: 'Viser {{current}} av {{total}}',
     shownInTable: 'Vist i tabell',
     showSidebar: 'Vis sidepanel',
     skipToContent: 'Hopp til innhold',
