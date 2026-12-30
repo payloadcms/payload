@@ -200,6 +200,7 @@ export const zhTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: '已有用户使用了该用户名进行注册。',
     usernameOrPasswordIncorrect: '提供的用户名或密码不正确。',
     valueMustBeUnique: '值必须是唯一的',
+    valueMustBeUniqueInTrash: '值必须唯一。回收站中的文档已在使用此值。',
     verificationTokenInvalid: '验证令牌无效。',
   },
   fields: {

@@ -214,6 +214,8 @@ export const idTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Pengguna dengan nama pengguna yang diberikan sudah terdaftar.',
     usernameOrPasswordIncorrect: 'Nama pengguna atau kata sandi yang diberikan salah.',
     valueMustBeUnique: 'Nilai harus unik',
+    valueMustBeUniqueInTrash:
+      'Nilai harus unik. Dokumen di tempat sampah sudah menggunakan nilai ini.',
     verificationTokenInvalid: 'Token verifikasi tidak valid.',
   },
   fields: {

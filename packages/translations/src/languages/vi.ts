@@ -214,6 +214,8 @@ export const viTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Một người dùng với tên đăng nhập đã cho đã được đăng ký.',
     usernameOrPasswordIncorrect: 'Tên người dùng hoặc mật khẩu được cung cấp không chính xác.',
     valueMustBeUnique: 'Lỗi - Giá trị không được trùng lặp.',
+    valueMustBeUniqueInTrash:
+      'Giá trị phải là duy nhất. Một tài liệu trong thùng rác đã sử dụng giá trị này.',
     verificationTokenInvalid: 'Lỗi - Token dùng để xác thực không hợp lệ.',
   },
   fields: {

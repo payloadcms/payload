@@ -15,6 +15,11 @@ export const Posts: CollectionConfig = {
       required: true,
     },
     {
+      name: 'slug',
+      type: 'text',
+      unique: true,
+    },
+    {
       name: 'localizedField',
       type: 'text',
       localized: true,

@@ -196,7 +196,16 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
         tableName,
       })
     } catch (error) {
-      handleUpsertError({ id, adapter, collectionSlug, error, globalSlug, req, tableName })
+      await handleUpsertError({
+        id,
+        adapter,
+        collectionSlug,
+        data,
+        error,
+        globalSlug,
+        req,
+        tableName,
+      })
     }
   }
   // Split out the incoming data into the corresponding:
@@ -706,7 +715,16 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       }
     }
   } catch (error) {
-    handleUpsertError({ id, adapter, collectionSlug, error, globalSlug, req, tableName })
+    await handleUpsertError({
+      id,
+      adapter,
+      collectionSlug,
+      data,
+      error,
+      globalSlug,
+      req,
+      tableName,
+    })
   }
 
   if (ignoreResult === 'idOnly') {

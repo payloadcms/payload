@@ -141,7 +141,7 @@ export const updateOne: UpdateOne = async function updateOne(
       result = await Model.findOneAndUpdate(query, updateData, findOptions)
     }
   } catch (error) {
-    handleError({ collection: collectionSlug, error, req })
+    await handleError({ id, collection: collectionSlug, error, req })
   }
 
   if (!result) {

@@ -221,6 +221,8 @@ export const deTranslations: DefaultTranslationsObject = {
       'Ein Benutzer mit dem angegebenen Benutzernamen ist bereits registriert.',
     usernameOrPasswordIncorrect: 'Der angegebene Benutzername oder das Passwort ist falsch.',
     valueMustBeUnique: 'Wert muss einzigartig sein',
+    valueMustBeUniqueInTrash:
+      'Der Wert muss eindeutig sein. Ein Dokument im Papierkorb verwendet diesen Wert bereits.',
     verificationTokenInvalid: 'Verifizierungs-Token ist nicht korrekt.',
   },
   fields: {

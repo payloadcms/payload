@@ -213,6 +213,8 @@ export const rsLatinTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Korisnik sa datim korisničkim imenom je već registrovan.',
     usernameOrPasswordIncorrect: 'Korisničko ime ili lozinka koju ste uneli su netačni.',
     valueMustBeUnique: 'Vrednost mora biti jedinstvena.',
+    valueMustBeUniqueInTrash:
+      'Vrednost mora biti jedinstvena. Dokument u korpi za otpatke već koristi ovu vrednost.',
     verificationTokenInvalid: 'Verifikacioni token je nevalidan.',
   },
   fields: {

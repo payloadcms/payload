@@ -214,6 +214,8 @@ export const ptTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'Um usuário com o nome de usuário fornecido já está registrado.',
     usernameOrPasswordIncorrect: 'O nome de usuário ou senha fornecidos estão incorretos.',
     valueMustBeUnique: 'Valor deve ser único',
+    valueMustBeUniqueInTrash:
+      'O valor deve ser único. Um documento na lixeira já está usando este valor.',
     verificationTokenInvalid: 'Token de verificação inválido.',
   },
   fields: {

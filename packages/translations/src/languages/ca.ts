@@ -216,6 +216,8 @@ export const caTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: "Ja hi ha un usuari registrat amb aquest nom d'usuari.",
     usernameOrPasswordIncorrect: "El nom d'usuari o la contrasenya proporcionats no són correctes.",
     valueMustBeUnique: 'El valor ha de ser únic.',
+    valueMustBeUniqueInTrash:
+      'El valor ha de ser únic. Un document de la paperera ja utilitza aquest valor.',
     verificationTokenInvalid: 'El token de verificació és invàlid.',
   },
   fields: {

@@ -202,6 +202,7 @@ export const thTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: 'ผู้ใช้ที่มีชื่อผู้ใช้ที่ระบุไว้แล้วถูกลงทะเบียนเอาไว้แล้ว',
     usernameOrPasswordIncorrect: 'ชื่อผู้ใช้หรือรหัสผ่านที่คุณให้มาไม่ถูกต้อง',
     valueMustBeUnique: 'ค่าต้องไม่ซ้ำกับเอกสารอื่น',
+    valueMustBeUniqueInTrash: 'ค่าต้องไม่ซ้ำกัน เอกสารในถังขยะใช้ค่านี้อยู่แล้ว',
     verificationTokenInvalid: 'Token ยืนยันตัวตนไม่ถูกต้อง',
   },
   fields: {

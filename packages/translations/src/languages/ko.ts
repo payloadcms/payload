@@ -211,6 +211,8 @@ export const koTranslations: DefaultTranslationsObject = {
     usernameAlreadyRegistered: '주어진 사용자 이름을 가진 사용자가 이미 등록되어 있습니다.',
     usernameOrPasswordIncorrect: '제공된 사용자 이름 또는 비밀번호가 잘못되었습니다.',
     valueMustBeUnique: '값은 고유해야 합니다.',
+    valueMustBeUniqueInTrash:
+      '값은 고유해야 합니다. 휴지통에 있는 문서가 이미 이 값을 사용하고 있습니다.',
     verificationTokenInvalid: '확인 토큰이 유효하지 않습니다.',
   },
   fields: {

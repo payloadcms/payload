@@ -55,6 +55,10 @@ From the Trash view, you can:
 
 When deleting a document from the main collection List View, Payload will soft-delete the document by default. A checkbox in the delete confirmation modal allows users to skip the trash and permanently delete instead. The hierarchy list uses the same behavior when all selected collections support Trash. Bulk delete actions are hidden when the user lacks delete permission for any selected collection.
 
+### Unique field values
+
+Trashing a document does not free values on fields configured with `unique: true`. This keeps the value reserved in case the document is restored. If a value is held by a trashed document, the uniqueness error identifies that the conflicting document is in the trash. Permanently delete the trashed document or change its value before reusing it.
+
 ## API Support
 
 Soft deletes are fully supported across all Payload APIs: **Local**, **REST**, and **GraphQL**.
