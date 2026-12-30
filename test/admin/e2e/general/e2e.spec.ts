@@ -947,6 +947,20 @@ describe('General', () => {
     })
   })
 
+  describe('account', () => {
+    test('should keep the divider lines within a small screen', async () => {
+      const smallPage = await context.newPage()
+      await smallPage.setViewportSize({ height: 800, width: 390 })
+      await smallPage.goto(postsUrl.account)
+      const settings = smallPage.locator('.payload-settings')
+      await expect(settings).toBeVisible()
+
+      const lineWidth = await settings.evaluate((el) => getComputedStyle(el, '::before').width)
+      expect(lineWidth).toBe('390px')
+      await smallPage.close()
+    })
+  })
+
   describe('i18n', () => {
     test('should allow changing language', async () => {
       await page.goto(postsUrl.account)

@@ -15,7 +15,7 @@
       display: block;
       height: 1px;
       background: var(--theme-elevation-100);
-      width: calc(100% + calc(var(--base) * 5));
+      width: calc(100% + calc(var(--gutter-h) * 2));
       left: calc(var(--gutter-h) * -1);
       top: 0;
       position: absolute;
