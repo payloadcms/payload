@@ -2,6 +2,7 @@ import type { CollectionConfig, FileHandlerOperation, PayloadRequest, TypeWithID
 
 import { getFilePrefix as getDocPrefix } from '@payloadcms/plugin-cloud-storage/utilities'
 import { BlobNotFoundError, head } from '@vercel/blob'
+import { APIError } from 'payload'
 import { getRangeRequestInfo, isXmlMimeType, uploadContentSecurityPolicy } from 'payload/internal'
 
 import { generateURL } from './generateURL.js'
@@ -133,6 +134,10 @@ export async function getFile({
       status: rangeResult.status,
     })
   } catch (err: unknown) {
+    // Client errors (e.g. invalid filename) keep their status via the endpoint error handler
+    if (err instanceof APIError && err.status < 500) {
+      throw err
+    }
     if (err instanceof BlobNotFoundError) {
       return new Response(null, { status: 404, statusText: 'Not Found' })
     }
