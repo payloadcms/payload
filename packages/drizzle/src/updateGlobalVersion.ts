@@ -10,8 +10,7 @@ import toSnakeCase from 'to-snake-case'
 
 import type { DrizzleAdapter } from './types.js'
 
-import { buildQuery } from './queries/buildQuery.js'
-import { upsertRow } from './upsertRow/index.js'
+import { updateVersionRow } from './queries/updateVersionRow.js'
 import { getPrimaryDb } from './utilities/getPrimaryDb.js'
 import { getTransaction } from './utilities/getTransaction.js'
 
@@ -31,7 +30,6 @@ export async function updateGlobalVersion<T extends JsonObject = JsonObject>(
   const globalConfig: SanitizedGlobalConfig = this.payload.globals.config.find(
     ({ slug }) => slug === global,
   )
-  const whereToUse = whereArg || { id: { equals: id } }
 
   const tableName = this.tableNameMap.get(
     `_${toSnakeCase(globalConfig.slug)}${this.versionsSuffix}`,
@@ -39,17 +37,8 @@ export async function updateGlobalVersion<T extends JsonObject = JsonObject>(
 
   const fields = buildVersionGlobalFields(this.payload.config, globalConfig, true)
 
-  const { where } = buildQuery({
-    adapter: this,
-    fields,
-    locale,
-    tableName,
-    where: whereToUse,
-  })
-
   const db = getPrimaryDb(this, await getTransaction(this, req))
-
-  const result = await upsertRow<TypeWithVersion<T>>({
+  const result = await updateVersionRow<TypeWithVersion<T>>({
     id,
     adapter: this,
     data: versionData,
@@ -57,11 +46,11 @@ export async function updateGlobalVersion<T extends JsonObject = JsonObject>(
     fields,
     globalSlug: global,
     ignoreResult: returning === false,
-    operation: 'update',
+    locale,
     req,
     select,
     tableName,
-    where,
+    where: whereArg,
   })
 
   if (returning === false) {

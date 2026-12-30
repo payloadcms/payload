@@ -10,8 +10,7 @@ import toSnakeCase from 'to-snake-case'
 
 import type { DrizzleAdapter } from './types.js'
 
-import { buildQuery } from './queries/buildQuery.js'
-import { upsertRow } from './upsertRow/index.js'
+import { updateVersionRow } from './queries/updateVersionRow.js'
 import { getPrimaryDb } from './utilities/getPrimaryDb.js'
 import { getTransaction } from './utilities/getTransaction.js'
 
@@ -29,24 +28,14 @@ export async function updateVersion<T extends JsonObject = JsonObject>(
   }: UpdateVersionArgs<T>,
 ): Promise<TypeWithVersion<T>> {
   const collectionConfig: SanitizedCollectionConfig = this.payload.collections[collection].config
-  const whereToUse = whereArg || { id: { equals: id } }
   const tableName = this.tableNameMap.get(
     `_${toSnakeCase(collectionConfig.slug)}${this.versionsSuffix}`,
   )
 
   const fields = buildVersionCollectionFields(this.payload.config, collectionConfig, true)
 
-  const { where } = buildQuery({
-    adapter: this,
-    fields,
-    locale,
-    tableName,
-    where: whereToUse,
-  })
-
   const db = getPrimaryDb(this, await getTransaction(this, req))
-
-  const result = await upsertRow<TypeWithVersion<T>>({
+  const result = await updateVersionRow<TypeWithVersion<T>>({
     id,
     adapter: this,
     collectionSlug: collection,
@@ -55,11 +44,11 @@ export async function updateVersion<T extends JsonObject = JsonObject>(
     fields,
     ignoreResult: returning === false,
     joinQuery: false,
-    operation: 'update',
+    locale,
     req,
     select,
     tableName,
-    where,
+    where: whereArg,
   })
 
   if (returning === false) {
