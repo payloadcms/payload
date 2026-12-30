@@ -8,10 +8,11 @@ import { usePathname } from '../../providers/RouterAdapter/index.js'
 
 type NavContextType = {
   hydrated: boolean
+  navCloseRef?: React.RefObject<HTMLButtonElement | null>
   navOpen: boolean
   navRef: React.RefObject<HTMLDivElement | null>
   navToggleRef?: React.RefObject<HTMLAnchorElement | HTMLButtonElement | null>
-  setNavOpen: (value: boolean, persist?: boolean) => void
+  setNavOpen: (isOpen: boolean, persist?: boolean) => void
 }
 
 /**
@@ -44,30 +45,34 @@ export const NavProvider: React.FC<{
   initialIsOpen?: boolean
 }> = ({ children, initialIsOpen }) => {
   const {
-    breakpoints: { l: largeBreak, m: midBreak, s: smallBreak },
+    breakpoints: { m: midBreak, s: smallBreak },
   } = useWindowInfo()
 
   const pathname = usePathname()
 
   const { getPreference, setPreference } = usePreferences()
-  const navRef = useRef(null)
+  const navRef = useRef<HTMLDivElement>(null)
+  const navCloseRef = useRef<HTMLButtonElement>(null)
   const navToggleRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null)
-  const previousBreakpoints = useRef({
-    large: largeBreak,
-    mid: midBreak,
-    small: smallBreak,
-  })
+  const shouldReturnFocus = useRef(false)
+  const navPreferenceVersion = useRef(0)
+  const previousBreakpoints = useRef<{ mid?: boolean; small?: boolean }>({})
   const previousPathname = useRef(pathname)
 
   // The server supplies the saved open state for the initial render.
   const [navOpen, setNavOpenState] = React.useState(initialIsOpen)
 
   const setNavOpen = React.useCallback(
-    (value: boolean, persist = false) => {
-      setNavOpenState(value)
+    (isOpen: boolean, persist = false) => {
+      shouldReturnFocus.current = isOpen
+        ? navToggleRef.current === document.activeElement
+        : Boolean(navRef.current?.parentElement?.contains(document.activeElement))
+
+      setNavOpenState(isOpen)
 
       if (persist) {
-        void setPreference(PREFERENCE_KEYS.NAV, { open: value }, true)
+        navPreferenceVersion.current += 1
+        void setPreference(PREFERENCE_KEYS.NAV, { open: isOpen }, true)
       }
     },
     [setPreference],
@@ -75,17 +80,36 @@ export const NavProvider: React.FC<{
 
   const [hydrated, setHydrated] = React.useState(false)
 
+  useEffect(() => {
+    if (shouldReturnFocus.current) {
+      shouldReturnFocus.current = false
+      const focusTarget = navOpen ? navCloseRef.current : navToggleRef.current
+
+      focusTarget?.focus({ preventScroll: true })
+    }
+  }, [navOpen])
+
   // on load check the user's preference and set "initial" state
   useEffect(() => {
-    if (largeBreak === false) {
+    let isCancelled = false
+
+    if (midBreak === false) {
+      const preferenceVersion = navPreferenceVersion.current
       const setNavFromPreferences = async () => {
         const preferredState = await getNavPreference(getPreference)
-        setNavOpen(preferredState)
+
+        if (!isCancelled && preferenceVersion === navPreferenceVersion.current) {
+          setNavOpen(preferredState)
+        }
       }
 
       void setNavFromPreferences()
     }
-  }, [largeBreak, getPreference, setNavOpen])
+
+    return () => {
+      isCancelled = true
+    }
+  }, [midBreak, getPreference, setNavOpen])
 
   // on smaller screens where the nav is a modal
   // close the nav when the user navigates away
@@ -108,29 +132,25 @@ export const NavProvider: React.FC<{
     }
   }, [navOpen, midBreak])
 
-  // on smaller screens where the nav is a modal
-  // close the nav when the user resizes down to mobile
-  // the sidebar is a modal on mobile
+  // Automatically collapse on tablet/mobile without changing the saved preference.
   useEffect(() => {
     const previous = previousBreakpoints.current
 
     if (
-      (largeBreak === true && previous.large === false) ||
-      (midBreak === true && previous.mid === false) ||
+      (midBreak === true && previous.mid !== true) ||
       (smallBreak === true && previous.small !== true)
     ) {
       setNavOpen(false)
     }
 
     previousBreakpoints.current = {
-      large: largeBreak,
       mid: midBreak,
       small: smallBreak,
     }
     if (typeof smallBreak === 'boolean') {
       setHydrated(true)
     }
-  }, [largeBreak, midBreak, setNavOpen, smallBreak])
+  }, [midBreak, setNavOpen, smallBreak])
 
   // when the component unmounts, clear all body scroll locks
   useEffect(() => {
@@ -142,7 +162,7 @@ export const NavProvider: React.FC<{
   }, [])
 
   return (
-    <NavContext value={{ hydrated, navOpen, navRef, navToggleRef, setNavOpen }}>
+    <NavContext value={{ hydrated, navCloseRef, navOpen, navRef, navToggleRef, setNavOpen }}>
       {children}
     </NavContext>
   )

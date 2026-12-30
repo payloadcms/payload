@@ -11,16 +11,8 @@ import { useNav } from '../context.js'
 export const NavSidebarToggle: React.FC<{
   baseClass?: string
 }> = ({ baseClass }) => {
-  const { navOpen, navToggleRef, setNavOpen } = useNav()
+  const { navCloseRef, navOpen, setNavOpen } = useNav()
   const { t } = useTranslation()
-  const shouldReturnFocus = React.useRef(false)
-
-  React.useEffect(() => {
-    if (!navOpen && shouldReturnFocus.current) {
-      shouldReturnFocus.current = false
-      navToggleRef?.current?.focus({ preventScroll: true })
-    }
-  }, [navOpen, navToggleRef])
 
   return (
     <button
@@ -28,9 +20,9 @@ export const NavSidebarToggle: React.FC<{
       aria-label={t('general:hideSidebar')}
       className={`${baseClass}__close`}
       onClick={() => {
-        shouldReturnFocus.current = true
         setNavOpen(false, true)
       }}
+      ref={navCloseRef}
       tabIndex={!navOpen ? -1 : undefined}
       type="button"
     >
