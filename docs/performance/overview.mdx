@@ -230,6 +230,8 @@ Both Next.js and TanStack Start support the `devBundleServerPackages` option in 
 
 Payload has thousands of modules. Skipping unnecessary bundling and transforms reduces the number of files the dev server needs to process, improving initial load times.
 
+In Next.js development with Turbopack, Node.js also loads selected Lexical, MCP, and OpenTelemetry dependencies directly. If your app lists one of these dependencies in `transpilePackages`, Next.js continues to compile it.
+
 For Next.js, configure the option in your `next.config.js` file:
 
 ```ts

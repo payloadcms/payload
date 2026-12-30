@@ -13,6 +13,25 @@ import {
 
 import { getUploadTracingInclude } from './getUploadTracingInclude.js'
 
+// Node can load these packages directly. Keep @lexical/react in the Next
+// module graph so it shares React with the rest of the admin.
+const devServerDependencies = [
+  '@lexical/clipboard',
+  '@lexical/headless',
+  '@lexical/html',
+  '@lexical/link',
+  '@lexical/list',
+  '@lexical/mark',
+  '@lexical/markdown',
+  '@lexical/rich-text',
+  '@lexical/selection',
+  '@lexical/table',
+  '@lexical/utils',
+  '@modelcontextprotocol/server',
+  '@opentelemetry/api',
+  'lexical',
+]
+
 const poweredByHeader = {
   key: 'X-Powered-By',
   value: 'Next.js, Payload',
@@ -25,6 +44,10 @@ const poweredByHeader = {
  * */
 export const withPayload = (nextConfig = {}, options = {}) => {
   const env = { ...nextConfig.env }
+  const externalizeDevPackages =
+    process.env.NODE_ENV === 'development' && options.devBundleServerPackages !== true
+  const useTurbopackDev = externalizeDevPackages && Boolean(process.env.TURBOPACK)
+
   // Adds `export const instant = false` to the admin layout and page. See `instantLoader.js` for
   // why this cannot live in the generated admin files.
   const instantLoader = nextConfig.cacheComponents
@@ -154,8 +177,10 @@ export const withPayload = (nextConfig = {}, options = {}) => {
         // file-type v22 uses `import(specifier)` with a non-literal specifier, which Turbopack rejects
         // with "Cannot find module as expression is too dynamic"
         'file-type',
-        ...(process.env.NODE_ENV === 'development' && options.devBundleServerPackages !== true
-          ? devServerExternalPayloadPackages
+        ...(externalizeDevPackages ? devServerExternalPayloadPackages : []),
+        // Next rejects a package listed in both transpilePackages and serverExternalPackages.
+        ...(useTurbopackDev
+          ? devServerDependencies.filter((name) => !nextConfig.transpilePackages?.includes(name))
           : []),
       ]),
     ],
