@@ -8,7 +8,7 @@ import type {
 } from 'payload'
 
 import { Types } from 'mongoose'
-import { APIError, escapeRegExp, getFieldByPath, getLocalizedPaths } from 'payload'
+import { APIError, getFieldByPath, getLocalizedPaths } from 'payload'
 import { getNestedRelationshipReadConstraint } from 'payload/internal'
 import {
   getDateOnlyComparison,
@@ -22,8 +22,9 @@ import type { OperatorMapKey } from './operatorMap.js'
 
 import { getCollection } from '../utilities/getEntity.js'
 import { isObjectID } from '../utilities/isObjectID.js'
+import { buildRegexPattern } from './buildRegexPattern.js'
 import { operatorMap } from './operatorMap.js'
-import { sanitizeQueryValue } from './sanitizeQueryValue.js'
+import { resolveNestedField, sanitizeQueryValue } from './sanitizeQueryValue.js'
 
 type SearchParam = {
   path?: string
@@ -441,7 +442,13 @@ export async function buildSearchParam({
             $and: words.map((word) => ({
               [path]: {
                 $options: 'i',
-                $regex: escapeRegExp(word),
+                $regex: buildRegexPattern({
+                  field: resolveNestedField({ field, path, payload }),
+                  operator: 'like',
+                  path,
+                  payload,
+                  value: word,
+                }),
               },
             })),
           },
@@ -459,7 +466,13 @@ export async function buildSearchParam({
               [path]: {
                 $not: {
                   $options: 'i',
-                  $regex: escapeRegExp(word),
+                  $regex: buildRegexPattern({
+                    field: resolveNestedField({ field, path, payload }),
+                    operator: 'not_like',
+                    path,
+                    payload,
+                    value: word,
+                  }),
                 },
               },
             })),

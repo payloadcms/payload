@@ -29,6 +29,7 @@ import type {
   MigrateDownArgs,
   MigrateUpArgs,
   MongooseMigration,
+  MongooseQueryConfig,
 } from './types.js'
 
 import { connect } from './connect.js'
@@ -52,6 +53,7 @@ import { findOne } from './findOne.js'
 import { findVersions } from './findVersions.js'
 import { init } from './init.js'
 import { migrateFresh } from './migrateFresh.js'
+import { validateOperatorHandlers } from './queries/validateOperatorHandlers.js'
 import { queryDrafts } from './queryDrafts.js'
 import { beginTransaction } from './transactions/beginTransaction.js'
 import { commitTransaction } from './transactions/commitTransaction.js'
@@ -64,7 +66,16 @@ import { updateOne } from './updateOne.js'
 import { updateVersion } from './updateVersion.js'
 import { upsert } from './upsert.js'
 
-export type { MigrateDownArgs, MigrateUpArgs } from './types.js'
+export { mongooseAccentInsensitive } from './queries/mongooseAccentInsensitive.js'
+
+export type {
+  MigrateDownArgs,
+  MigrateUpArgs,
+  MongooseOperatorHandler,
+  MongooseOperatorHandlerContext,
+  MongooseQueryConfig,
+  MongooseRegexOperator,
+} from './types.js'
 
 export interface Args {
   afterCreateConnection?: (adapter: MongooseAdapter) => Promise<void> | void
@@ -147,6 +158,12 @@ export interface Args {
   mongoMemoryServer?: MongoMemoryReplSet
   prodMigrations?: MongooseMigration[]
 
+  /**
+   * Customize how the `contains`, `like` and `not_like` query operators build their `$regex`, for
+   * example to make text matching accent-insensitive with `mongooseAccentInsensitive()`.
+   */
+  query?: MongooseQueryConfig
+
   transactionOptions?: false | TransactionOptions
 
   /** The URL to connect to MongoDB or false to start payload and prevent connecting */
@@ -206,7 +223,7 @@ export type MongooseAdapter = {
 
 declare module 'payload' {
   export interface DatabaseAdapter
-    extends Omit<BaseDatabaseAdapter, 'sessions'>, Omit<Args, 'migrationDir'> {
+    extends Omit<BaseDatabaseAdapter, 'sessions'>, Omit<Args, 'migrationDir' | 'query'> {
     collections: {
       [slug: string]: CollectionModel
     }
@@ -258,6 +275,7 @@ export function mongooseAdapter({
   migrationDir: migrationDirArg,
   mongoMemoryServer,
   prodMigrations,
+  query,
   transactionOptions = {},
   url,
   useAlternativeDropDatabase = false,
@@ -265,6 +283,10 @@ export function mongooseAdapter({
   useJoinAggregations = true,
   usePipelineInSortLookup = true,
 }: Args): DatabaseAdapterObj {
+  const operatorHandlers = query?.operatorHandlers ?? []
+
+  validateOperatorHandlers(operatorHandlers)
+
   function adapter({ payload }: { payload: Payload }) {
     const migrationDir = findMigrationDir(migrationDirArg)
     mongoose.set('strictQuery', false)
@@ -288,6 +310,7 @@ export function mongooseAdapter({
       globals: undefined,
       // @ts-expect-error Should not be required
       mongoMemoryServer,
+      query: { operatorHandlers },
       sessions: {},
       transactionOptions: transactionOptions === false ? undefined : transactionOptions,
       updateJobs,

@@ -1,8 +1,10 @@
 import type { FlattenedBlock, FlattenedField, Operator, Payload, RelationshipField } from 'payload'
 
 import { Types } from 'mongoose'
-import { createArrayFromCommaDelineated, escapeRegExp } from 'payload'
+import { createArrayFromCommaDelineated } from 'payload'
 import { fieldShouldBeLocalized } from 'payload/shared'
+
+import { buildRegexPattern } from './buildRegexPattern.js'
 
 type SanitizeQueryValueArgs = {
   field: FlattenedField
@@ -80,6 +82,25 @@ const getFieldFromSegments = ({
   }
 }
 
+/** Resolves the field a dot-notation path points to inside an array, blocks, group or tab field. */
+export const resolveNestedField = ({
+  field,
+  path,
+  payload,
+}: {
+  field: FlattenedField
+  path: string
+  payload: Payload
+}): FlattenedField => {
+  if (['array', 'blocks', 'group', 'tab'].includes(field.type) && path.includes('.')) {
+    const segments = path.split('.')
+    segments.shift()
+    return getFieldFromSegments({ field, payload, segments }) ?? field
+  }
+
+  return field
+}
+
 export const sanitizeQueryValue = ({
   field,
   hasCustomID,
@@ -99,15 +120,7 @@ export const sanitizeQueryValue = ({
   let formattedValue = val
   let formattedOperator = operator
 
-  if (['array', 'blocks', 'group', 'tab'].includes(field.type) && path.includes('.')) {
-    const segments = path.split('.')
-    segments.shift()
-    const foundField = getFieldFromSegments({ field, payload, segments })
-
-    if (foundField) {
-      field = foundField
-    }
-  }
+  field = resolveNestedField({ field, path, payload })
 
   // Disregard invalid _ids
   if (path === '_id') {
@@ -463,7 +476,13 @@ export const sanitizeQueryValue = ({
         // For hasMany text/number, "contains" means substring matching within array elements
         if (typeof formattedValue === 'string') {
           // Search for documents where any array element contains this string
-          const escapedValue = escapeRegExp(formattedValue)
+          const escapedValue = buildRegexPattern({
+            field,
+            operator: 'contains',
+            path,
+            payload,
+            value: formattedValue,
+          })
           return {
             rawQuery: {
               [path]: {
@@ -479,7 +498,13 @@ export const sanitizeQueryValue = ({
           return {
             rawQuery: {
               $or: formattedValue.map((val) => {
-                const escapedValue = escapeRegExp(String(val))
+                const escapedValue = buildRegexPattern({
+                  field,
+                  operator: 'contains',
+                  path,
+                  payload,
+                  value: String(val),
+                })
                 return {
                   [path]: {
                     $elemMatch: {
@@ -496,7 +521,13 @@ export const sanitizeQueryValue = ({
         // Regular (non-hasMany) text field
         formattedValue = {
           $options: 'i',
-          $regex: escapeRegExp(formattedValue),
+          $regex: buildRegexPattern({
+            field,
+            operator: 'contains',
+            path,
+            payload,
+            value: String(formattedValue),
+          }),
         }
       }
     }
