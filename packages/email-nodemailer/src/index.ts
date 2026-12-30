@@ -25,6 +25,25 @@ export type NodemailerAdapterArgs = {
 type NodemailerAdapter = EmailAdapter<unknown>
 
 /**
+ * The ethereal mock account is created at most once per process. The adapter
+ * factory runs again whenever the config is reloaded (for example on every
+ * dev-server HMR reload, which can also load a fresh copy of this module), so
+ * the pending transport is kept on `globalThis` instead of a module variable.
+ * A failed creation is not cached, so the next call retries.
+ */
+const mockTransportCacheKey = Symbol.for('payload.email-nodemailer.mockTransport')
+
+type MockTransportCache = {
+  transport?: Promise<Transporter>
+}
+
+function getMockTransportCache(): MockTransportCache {
+  const globalRecord = globalThis as Record<symbol, MockTransportCache>
+  globalRecord[mockTransportCacheKey] ??= {}
+  return globalRecord[mockTransportCacheKey]
+}
+
+/**
  * Creates an email adapter using nodemailer
  *
  * If no email configuration is provided, an ethereal email test account is returned
@@ -99,9 +118,26 @@ async function verifyTransport(transport: Transporter) {
 }
 
 /**
- * Use ethereal.email to create a mock email account
+ * Use ethereal.email to create a mock email account. Concurrent and later
+ * calls share the first creation, see `getMockTransportCache`.
  */
 async function createMockAccount(emailConfig?: NodemailerAdapterArgs) {
+  const cache = getMockTransportCache()
+  cache.transport ??= createMockAccountTransport(emailConfig)
+
+  const transport = cache.transport
+
+  try {
+    return await transport
+  } catch (err) {
+    if (cache.transport === transport) {
+      cache.transport = undefined
+    }
+    throw err
+  }
+}
+
+async function createMockAccountTransport(emailConfig?: NodemailerAdapterArgs) {
   try {
     const etherealAccount = await nodemailer.createTestAccount()
 

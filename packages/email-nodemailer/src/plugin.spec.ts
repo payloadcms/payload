@@ -109,6 +109,162 @@ describe('email-nodemailer', () => {
     })
   })
 
+  describe('mock ethereal account', () => {
+    const clearMockTransportCache = () => {
+      Reflect.deleteProperty(globalThis, Symbol.for('payload.email-nodemailer.mockTransport'))
+    }
+
+    it('should create the mock account once and retry after a failed creation', async () => {
+      const createTestAccount = vitest
+        .spyOn(nodemailer, 'createTestAccount')
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockResolvedValue({
+          pass: 'pass',
+          user: 'user',
+          web: 'https://ethereal.email/message/test',
+        } as never)
+      vitest.spyOn(console, 'info').mockImplementation(() => undefined)
+
+      try {
+        await expect(nodemailerAdapter({ ...defaultArgs, skipVerify: true })).rejects.toThrow(
+          'Unable to create Nodemailer test account. Error: boom',
+        )
+
+        await nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+        await nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+
+        expect(createTestAccount).toHaveBeenCalledTimes(2)
+      } finally {
+        vitest.restoreAllMocks()
+      }
+    })
+
+    it('should share a pending mock creation between concurrent callers', async () => {
+      clearMockTransportCache()
+      let resolveCreate: (value: unknown) => void = () => undefined
+      const createTestAccount = vitest
+        .spyOn(nodemailer, 'createTestAccount')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              resolveCreate = resolve as (value: unknown) => void
+            }),
+        )
+        .mockResolvedValue({
+          pass: 'pass',
+          user: 'user',
+          web: 'https://ethereal.email/message/test',
+        } as never)
+      vitest.spyOn(console, 'info').mockImplementation(() => undefined)
+
+      try {
+        const first = nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+        const second = nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+
+        resolveCreate({
+          pass: 'pass',
+          user: 'user',
+          web: 'https://ethereal.email/message/test',
+        })
+
+        await first
+        await second
+
+        expect(createTestAccount).toHaveBeenCalledTimes(1)
+      } finally {
+        vitest.restoreAllMocks()
+        clearMockTransportCache()
+      }
+    })
+
+    it('should not clear a newer retry when a late rejection handler runs', async () => {
+      clearMockTransportCache()
+      let rejectCreate: (reason?: unknown) => void = () => undefined
+      const createTestAccount = vitest
+        .spyOn(nodemailer, 'createTestAccount')
+        .mockImplementationOnce(
+          () =>
+            new Promise((_resolve, reject) => {
+              rejectCreate = reject as (reason?: unknown) => void
+            }),
+        )
+        .mockResolvedValue({
+          pass: 'pass',
+          user: 'user',
+          web: 'https://ethereal.email/message/test',
+        } as never)
+      vitest.spyOn(console, 'info').mockImplementation(() => undefined)
+      vitest.spyOn(console, 'error').mockImplementation(() => undefined)
+
+      try {
+        const first = nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+        const cache = (globalThis as Record<symbol, { transport?: Promise<unknown> }>)[
+          Symbol.for('payload.email-nodemailer.mockTransport')
+        ]
+        let retry: Promise<unknown> | undefined
+        cache?.transport?.catch(() => {
+          retry = nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+        })
+        const second = nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+
+        const firstRejection = expect(first).rejects.toThrow(
+          'Unable to create Nodemailer test account. Error: boom',
+        )
+        const secondRejection = expect(second).rejects.toThrow(
+          'Unable to create Nodemailer test account. Error: boom',
+        )
+
+        rejectCreate(new Error('boom'))
+
+        await firstRejection
+        await secondRejection
+        expect(retry).toBeDefined()
+        await retry
+        await nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+
+        expect(createTestAccount).toHaveBeenCalledTimes(2)
+      } finally {
+        vitest.restoreAllMocks()
+        clearMockTransportCache()
+      }
+    })
+
+    it('should reuse the cached mock account after a fresh module load', async () => {
+      clearMockTransportCache()
+      const createTestAccount = vitest.spyOn(nodemailer, 'createTestAccount').mockResolvedValue({
+        pass: 'pass',
+        user: 'user',
+        web: 'https://ethereal.email/message/test',
+      } as never)
+      vitest.spyOn(console, 'info').mockImplementation(() => undefined)
+
+      try {
+        await nodemailerAdapter({ ...defaultArgs, skipVerify: true })
+        expect(createTestAccount).toHaveBeenCalledTimes(1)
+
+        vitest.resetModules()
+        const freshNodemailer = (await import('nodemailer')).default
+        const freshCreateTestAccount = vitest
+          .spyOn(freshNodemailer, 'createTestAccount')
+          .mockResolvedValue({
+            pass: 'pass',
+            user: 'user',
+            web: 'https://ethereal.email/message/test',
+          } as never)
+        const freshAdapter = (await import('./index.js')).nodemailerAdapter
+        expect(freshAdapter).not.toBe(nodemailerAdapter)
+        freshCreateTestAccount.mockClear()
+
+        await freshAdapter({ ...defaultArgs, skipVerify: true })
+
+        expect(freshCreateTestAccount).not.toHaveBeenCalled()
+      } finally {
+        vitest.restoreAllMocks()
+        clearMockTransportCache()
+      }
+    })
+  })
+
   describe('sendEmail', () => {
     it('should send the message ID string when inReplyTo is an address object', async () => {
       const transport = nodemailer.createTransport({ jsonTransport: true })
