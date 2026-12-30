@@ -18,6 +18,10 @@
     // Tooltips are hidden here, but without its message a field would only turn red
     @include mid-break {
       display: block;
+      // Long messages wrap, growing upwards to stay clear of the field
+      top: auto;
+      bottom: 100%;
+      white-space: normal;
     }
   }
 }
