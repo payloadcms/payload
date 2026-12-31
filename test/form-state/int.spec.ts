@@ -1053,6 +1053,70 @@ describe('Form State', () => {
     })
   })
 
+  it('should keep changes to every field edited while an autosave request was pending, not only the field edited last', () => {
+    // Values at the time the autosave request was sent
+    const requestState: Record<string, FieldState> = {
+      subtitle: {
+        initialValue: 'Old subtitle',
+        passesCondition: true,
+        valid: true,
+        value: 'Old subtitle',
+      },
+      title: { initialValue: 'Old title', passesCondition: true, valid: true, value: 'Old title' },
+    }
+
+    // While the request was pending, `title` was changed and then `subtitle` was changed.
+    // Changing `subtitle` removed `isModified` from `title`, so only `subtitle` is still marked.
+    const currentState: Record<string, FieldState> = {
+      subtitle: { ...requestState.subtitle, isModified: true, value: 'New subtitle' },
+      title: { ...requestState.title, value: 'New title' },
+    }
+
+    // The autosave response carries the values that were sent
+    const incomingStateFromServer: Record<string, FieldState> = {
+      subtitle: requestState.subtitle,
+      title: requestState.title,
+    }
+
+    const newState = mergeServerFormState({
+      acceptValues: { overrideLocalChanges: false },
+      currentState,
+      incomingState: incomingStateFromServer,
+      requestState,
+    })
+
+    expect(newState.title?.value).toBe('New title')
+    expect(newState.subtitle?.value).toBe('New subtitle')
+  })
+
+  it('should still accept server values on autosave for fields that were not changed since the request was sent', () => {
+    const requestState: Record<string, FieldState> = {
+      slug: { initialValue: '', passesCondition: true, valid: true, value: '' },
+      title: { initialValue: 'Old title', passesCondition: true, valid: true, value: 'Old title' },
+    }
+
+    const currentState: Record<string, FieldState> = {
+      slug: requestState.slug,
+      title: { ...requestState.title, isModified: true, value: 'New title' },
+    }
+
+    // A hook filled in `slug` on the server
+    const incomingStateFromServer: Record<string, FieldState> = {
+      slug: { ...requestState.slug, value: 'new-title' },
+      title: currentState.title,
+    }
+
+    const newState = mergeServerFormState({
+      acceptValues: { overrideLocalChanges: false },
+      currentState,
+      incomingState: incomingStateFromServer,
+      requestState,
+    })
+
+    expect(newState.slug?.value).toBe('new-title')
+    expect(newState.title?.value).toBe('New title')
+  })
+
   it('should preserve client row data after reorder and delete during autosave', () => {
     /**
      * Regression test for the "ghost item" bug.
