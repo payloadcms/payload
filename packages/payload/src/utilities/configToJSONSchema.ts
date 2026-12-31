@@ -490,12 +490,16 @@ export function fieldsToJSONSchema({
       const inputName = `${name}Input`
       const candidate = withTitle(inputName)
       const existing = interfaceNameDefinitions.get(inputName)
-      if (schemaPurpose === 'discovery' && existing) {
+      if (
+        schemaPurpose === 'discovery' &&
+        existing &&
+        JSON.stringify(existing) !== JSON.stringify(candidate)
+      ) {
         const matchesShape = isSameShape(
           resolveSchemaDefs(existing, interfaceNameDefinitions),
           resolveSchemaDefs(candidate, interfaceNameDefinitions),
         )
-        if (matchesShape && JSON.stringify(existing) !== JSON.stringify(candidate)) {
+        if (matchesShape) {
           return undefined
         }
       }
