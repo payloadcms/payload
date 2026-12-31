@@ -196,8 +196,8 @@ export const sanitizeJoinQuery = async ({
 /**
  * `sanitizeJoinQuery` only validates and access-checks queries keyed on a configured `joinPath`, so
  * every other key is left out before the query reaches a database adapter. Returns a new top-level
- * object, so the caller's `joins` keeps all of its keys, but the query objects it keeps are the
- * caller's own, and `sanitizeJoinQuery` still updates their `where` in place.
+ * object with a copy of each query object it keeps, so `sanitizeJoinQuery` can update `where`
+ * without mutating the caller's `joins` when the same object is reused across calls.
  */
 const removeUnknownJoinPaths = ({
   collectionConfig,
@@ -219,6 +219,8 @@ const removeUnknownJoinPaths = ({
   }
 
   return Object.fromEntries(
-    Object.entries(joinsQuery).filter(([joinPath]) => knownJoinPaths.has(joinPath)),
+    Object.entries(joinsQuery)
+      .filter(([joinPath]) => knownJoinPaths.has(joinPath))
+      .map(([joinPath, query]) => [joinPath, query ? { ...query } : query]),
   ) as Exclude<JoinQuery, false>
 }

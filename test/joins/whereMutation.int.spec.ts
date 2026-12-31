@@ -80,4 +80,30 @@ test.suite('Join field where immutability', { config: './config.ts' }, () => {
       usersConfig.access.read = originalReadAccess
     }
   })
+
+  test('should not mutate a joins object reused across reads', async ({ payload }) => {
+    const category = await payload.create({
+      collection: categoriesSlug,
+      data: { name: 'Reused joins object' },
+      overrideAccess: true,
+    })
+
+    const joins = {
+      relatedPosts: { limit: 5 },
+    }
+
+    for (let i = 0; i < 2; i++) {
+      await payload.findByID({
+        id: category.id,
+        collection: categoriesSlug,
+        depth: 0,
+        joins,
+        overrideAccess: true,
+      })
+
+      expect(joins).toEqual({
+        relatedPosts: { limit: 5 },
+      })
+    }
+  })
 })
