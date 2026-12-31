@@ -815,6 +815,136 @@ describe('database', () => {
       })
     })
 
+    describe('updateOne by id', { db: 'drizzle' }, () => {
+      const createdDocs: { collection: CollectionSlug; id: number | string }[] = []
+
+      afterEach(async () => {
+        for (const { id, collection } of createdDocs) {
+          await payload.db.deleteMany({ collection, where: { id: { equals: id } } })
+        }
+        createdDocs.length = 0
+      })
+
+      const beginTransaction = async () => {
+        const transactionID = await payload.db.beginTransaction()
+
+        assert(transactionID)
+
+        return transactionID
+      }
+
+      const setLockTimeout = async (transactionID: number | string) => {
+        const db = payload.db as unknown as PostgresAdapter
+        const transaction = db.sessions[transactionID]!.db as PostgresAdapter['drizzle']
+
+        await transaction.execute(sql`SET LOCAL lock_timeout = '2s'`)
+      }
+
+      it(
+        'should allow another transaction to reference a document while it is being updated',
+        { db: (adapter) => adapter.startsWith('postgres') },
+        async () => {
+          const post = await payload.create({ collection: postsSlug, data: { title: 'pending' } })
+          createdDocs.push({ id: post.id, collection: postsSlug })
+
+          const updatingTransactionID = await beginTransaction()
+          const referencingTransactionID = await beginTransaction()
+
+          try {
+            // The array lives in its own table, so this does not take the optimized single UPDATE.
+            await payload.update({
+              id: post.id,
+              collection: postsSlug,
+              data: { arrayWithIDs: [{ text: 'item' }], title: 'processing' },
+              req: { transactionID: updatingTransactionID },
+            })
+            await setLockTimeout(referencingTransactionID)
+
+            const category = await payload.create({
+              collection: 'categories',
+              data: { hideout: { camera1: { time1Image: post.id } }, title: 'referencing' },
+              depth: 0,
+              req: { transactionID: referencingTransactionID },
+            })
+
+            expect(category.hideout?.camera1?.time1Image).toBe(post.id)
+          } finally {
+            await payload.db.rollbackTransaction(referencingTransactionID)
+            await payload.db.rollbackTransaction(updatingTransactionID)
+          }
+        },
+      )
+
+      it(
+        'should update documents with unique fields that reference each other in parallel transactions',
+        { db: (adapter) => adapter.startsWith('postgres') },
+        async () => {
+          const collection = 'unique-fields'
+          const first = await payload.create({ collection, data: { slugField: 'first' } })
+          createdDocs.push({ id: first.id, collection })
+          const second = await payload.create({ collection, data: { slugField: 'second' } })
+          createdDocs.push({ id: second.id, collection })
+
+          const firstTransactionID = await beginTransaction()
+          const secondTransactionID = await beginTransaction()
+
+          try {
+            await payload.update({
+              id: first.id,
+              collection,
+              data: { related: [second.id] },
+              req: { transactionID: firstTransactionID },
+            })
+            await setLockTimeout(secondTransactionID)
+            await payload.update({
+              id: second.id,
+              collection,
+              data: { related: [first.id] },
+              req: { transactionID: secondTransactionID },
+            })
+
+            await payload.db.commitTransaction(firstTransactionID)
+            await payload.db.commitTransaction(secondTransactionID)
+          } finally {
+            await payload.db.rollbackTransaction(firstTransactionID)
+            await payload.db.rollbackTransaction(secondTransactionID)
+          }
+
+          const { docs } = await payload.find({
+            collection,
+            depth: 0,
+            sort: 'slugField',
+            where: { id: { in: [first.id, second.id] } },
+          })
+
+          expect(docs).toEqual([
+            expect.objectContaining({ id: first.id, related: [second.id], slugField: 'first' }),
+            expect.objectContaining({ id: second.id, related: [first.id], slugField: 'second' }),
+          ])
+        },
+      )
+
+      it('should create a missing document when upserting complex data by ID', async () => {
+        const post = await payload.create({ collection: postsSlug, data: { title: 'deleted' } })
+        createdDocs.push({ id: post.id, collection: postsSlug })
+
+        await payload.delete({ id: post.id, collection: postsSlug })
+
+        const result = await payload.db.updateOne({
+          id: post.id,
+          collection: postsSlug,
+          data: { numbersHasMany: [1, 2], title: 'upserted' },
+          options: { upsert: true },
+        })
+
+        expect(result).toMatchObject({
+          id: post.id,
+          numbersHasMany: [1, 2],
+          title: 'upserted',
+        })
+      })
+    })
+
     it('should allow createdAt to be set in updateVersion', async () => {
       const category = await payload.create({
         collection: 'categories',

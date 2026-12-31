@@ -789,6 +789,7 @@ export interface BlocksDoc {
 export interface UniqueField {
   id: string;
   slugField?: string | null;
+  related?: (string | UniqueField)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1589,6 +1590,7 @@ export interface BlocksDocsSelect<T extends boolean = true> {
  */
 export interface UniqueFieldsSelect<T extends boolean = true> {
   slugField?: T;
+  related?: T;
   updatedAt?: T;
   createdAt?: T;
 }
