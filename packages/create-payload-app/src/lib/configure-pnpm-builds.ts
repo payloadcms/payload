@@ -68,7 +68,7 @@ export function upsertBuildApprovals(content: string): string {
       const pattern = new RegExp(`^\\s+(['"]?)${escapeRegExp(name)}\\1\\s*:`)
       const index = allow.lines.findIndex((line) => pattern.test(line))
       if (index >= 0) {
-        const comment = allow.lines[index].match(/[ \t]+#.*/)?.[0] ?? ''
+        const comment = /[ \t]+#.*/.exec(allow.lines[index] ?? '')?.[0] ?? ''
         allow.lines[index] = `  ${yamlKey(name)}: true${comment}`
       } else {
         allow.lines.push(`  ${yamlKey(name)}: true`)
