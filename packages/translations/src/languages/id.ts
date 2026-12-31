@@ -633,6 +633,7 @@ export const idTranslations: DefaultTranslationsObject = {
     revertUnsuccessful:
       'Pengembalian gagal. Tidak ada versi yang sebelumnya dipublikasikan ditemukan.',
     saveDraft: 'Simpan Draf',
+    scheduleAs: 'Jadwalkan sebagai',
     scheduledSuccessfully: 'Berhasil dijadwalkan.',
     schedulePublish: 'Jadwalkan Publikasi',
     selectLocales: 'Pilih lokal untuk ditampilkan',

@@ -53,7 +53,7 @@ export const getExternalFile = async ({ data, req, uploadConfig }: Args): Promis
 
     let fileURL = parsedFileURL.toString()
     const requestHeaders = Object.fromEntries(new Headers(req.headers))
-    const cookies = (req.headers.get('cookie') ?? '').split(';')
+    const cookie = req.headers.get('cookie')
 
     let res
     let redirectCount = 0
@@ -61,19 +61,16 @@ export const getExternalFile = async ({ data, req, uploadConfig }: Args): Promis
 
     while (redirectCount <= maxRedirects) {
       const isSameOrigin = Boolean(baseOrigin && new URL(fileURL).origin === baseOrigin)
+      // Cookies can hold sessions from any auth system, not only Payload's, so only a trusted
+      // origin receives them.
       const headers = uploadConfig.externalFileHeaderFilter
         ? uploadConfig.externalFileHeaderFilter(
             { ...requestHeaders },
             { isSameOrigin, url: fileURL },
           )
-        : {
-            cookie: cookies
-              .filter(
-                (cookie) =>
-                  isSameOrigin || !cookie.trim().startsWith(req.payload.config.cookiePrefix),
-              )
-              .join(';'),
-          }
+        : isSameOrigin && cookie
+          ? { cookie }
+          : {}
 
       const skipSafeFetch: boolean =
         uploadConfig.skipSafeFetch === true

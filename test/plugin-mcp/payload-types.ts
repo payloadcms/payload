@@ -167,11 +167,13 @@ export interface User {
   enableAPIKey?: boolean | null;
   apiKey?: string | null;
   apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
   email: string;
   resetPasswordToken?: string | null;
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -556,6 +558,14 @@ export interface PayloadMcpApiKey {
      * Rolls a virtual dice with a specified number of sides
      */
     diceRoll?: boolean | null;
+    /**
+     * Tool injected by a plugin listed before mcp
+     */
+    injectedBefore?: boolean | null;
+    /**
+     * Tool injected by a plugin listed after mcp
+     */
+    injectedAfter?: boolean | null;
   };
   'payload-mcp-resource'?: {
     /**
@@ -582,6 +592,7 @@ export interface PayloadMcpApiKey {
   enableAPIKey?: boolean | null;
   apiKey?: string | null;
   apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
   collection: 'payload-mcp-api-keys';
 }
 /**
@@ -710,11 +721,13 @@ export interface UsersSelect<T extends boolean = true> {
   enableAPIKey?: T;
   apiKey?: T;
   apiKeyIndex?: T;
+  hasAPIKey?: T;
   email?: T;
   resetPasswordToken?: T;
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -928,6 +941,8 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
     | T
     | {
         diceRoll?: T;
+        injectedBefore?: T;
+        injectedAfter?: T;
       };
   'payload-mcp-resource'?:
     | T
@@ -946,6 +961,7 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
   enableAPIKey?: T;
   apiKey?: T;
   apiKeyIndex?: T;
+  hasAPIKey?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

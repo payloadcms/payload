@@ -8,6 +8,8 @@ import type {
   TransformCollectionWithSelect,
 } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type DeleteBaseOptions<
   T extends PayloadTypesShape,
   TSlug extends CollectionSlug<T>,
@@ -91,7 +93,7 @@ export async function deleteOperation<
     args: options,
     init,
     method: 'DELETE',
-    path: `/${options.collection}${options.id ? `/${options.id}` : ''}`,
+    path: `/${encodePathSegment({ segment: options.collection })}${options.id ? `/${encodePathSegment({ segment: options.id })}` : ''}`,
   })
 
   const json = await response.json()

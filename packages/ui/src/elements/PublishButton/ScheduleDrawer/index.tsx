@@ -36,7 +36,6 @@ import { buildUpcomingColumns } from './buildUpcomingColumns.js'
 const baseClass = 'schedule-publish'
 
 type Props = {
-  defaultType?: PublishType
   schedulePublishConfig?: SchedulePublish
   slug: string
 }
@@ -46,7 +45,7 @@ const defaultLocaleOption = {
   value: 'all',
 }
 
-export const ScheduleDrawer: React.FC<Props> = ({ slug, defaultType, schedulePublishConfig }) => {
+export const ScheduleDrawer: React.FC<Props> = ({ slug, schedulePublishConfig }) => {
   const { toggleModal } = useModal()
   const {
     config: {
@@ -61,7 +60,7 @@ export const ScheduleDrawer: React.FC<Props> = ({ slug, defaultType, schedulePub
   const { title } = useDocumentTitle()
   const { i18n, t } = useTranslation()
   const { getUpcomingScheduledPublish, schedulePublish } = useServerFunctions()
-  const [type, setType] = React.useState<PublishType>(defaultType || 'publish')
+  const [type, setType] = React.useState<PublishType>('publish')
   const [date, setDate] = React.useState<Date>()
   const [now, setNow] = React.useState(() => new Date())
   const [timezone, setTimezone] = React.useState<string>(defaultTimezone)
@@ -278,14 +277,14 @@ export const ScheduleDrawer: React.FC<Props> = ({ slug, defaultType, schedulePub
       slug={slug}
     >
       <Gutter className={`${baseClass}__scheduler`}>
-        <FieldLabel label={t('version:type')} required />
+        <FieldLabel label={t('version:scheduleAs')} required />
         <ul className={`${baseClass}__type`}>
           <li>
             <Radio
               id={`${slug}-type`}
               isSelected={type === 'publish'}
               onChange={() => setType('publish')}
-              option={{ label: t('version:publish'), value: 'publish' }}
+              option={{ label: t('version:published'), value: 'publish' }}
               path={`${slug}-type`}
               readOnly={processing}
             />
@@ -295,7 +294,7 @@ export const ScheduleDrawer: React.FC<Props> = ({ slug, defaultType, schedulePub
               id={`${slug}-type`}
               isSelected={type === 'unpublish'}
               onChange={() => setType('unpublish')}
-              option={{ label: t('version:unpublish'), value: 'unpublish' }}
+              option={{ label: t('version:draft'), value: 'unpublish' }}
               path={`${slug}-type`}
               readOnly={processing}
             />

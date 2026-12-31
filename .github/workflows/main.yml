@@ -45,6 +45,8 @@ jobs:
           filters: |
             needs_build:
               - '.github/workflows/main.yml'
+              - '.github/workflows/{int,e2e}.config.ts'
+              - '.github/workflows/utilities/{int,e2e}-matrix.ts'
               - '.github/actions/start-services/**'
               - '.github/actions/setup/**'
               - 'packages/**'
@@ -54,7 +56,10 @@ jobs:
               - 'templates/**'
             needs_tests:
               - '.github/workflows/main.yml'
+              - '.github/workflows/{int,e2e}.config.ts'
+              - '.github/workflows/utilities/{int,e2e}-matrix.ts'
               - '.github/actions/start-services/**'
+              - '.github/actions/setup/**'
               - 'packages/**'
               - 'test/**'
               - 'pnpm-lock.yaml'
@@ -207,7 +212,7 @@ jobs:
         id: generate
         run: |
           matrix=$(node .github/workflows/int.config.ts)
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   tests-int:
     permissions:
@@ -246,7 +251,7 @@ jobs:
 
       - name: Configure Redis
         run: |
-          echo "REDIS_URL=redis://127.0.0.1:6379" >> $GITHUB_ENV
+          echo "REDIS_URL=redis://127.0.0.1:6379" >> "$GITHUB_ENV"
 
       - name: Start services
         id: db
@@ -284,7 +289,7 @@ jobs:
         id: generate
         run: |
           matrix=$(node .github/workflows/e2e.config.ts)
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   # Prepare prod test environment once, shared by all E2E shards
   e2e-prep:
@@ -316,6 +321,7 @@ jobs:
         with:
           name: e2e-prep-${{ github.sha }}
           path: e2e-prep.tar.zst
+          compression-level: 0
           if-no-files-found: error
 
   tests-e2e:
@@ -338,13 +344,24 @@ jobs:
       - name: Node setup
         uses: ./.github/actions/setup
         with:
+          pnpm-restore-cache: false
           restore-build: true
 
+      # A stalled artifact transfer can consume most of the job timeout.
       - name: Download prepared test environment
+        id: download
+        timeout-minutes: 4
+        continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
+        with: &prepared-artifact
           name: e2e-prep-${{ github.sha }}
           path: .
+
+      - name: Retry prepared environment download
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with: *prepared-artifact
 
       - name: Extract prepared test environment
         shell: bash
@@ -367,6 +384,7 @@ jobs:
         uses: ./.github/actions/start-services
         with:
           database: mongodb
+          storage: ${{ !matrix.suite || startsWith(matrix.suite, 'storage-') || matrix.suite == 'plugin-cloud-storage' || matrix.suite == 'plugin-import-export' }}
 
       - name: Store Playwright's Version
         run: |
@@ -374,7 +392,7 @@ jobs:
           # project, and a multi-line value would break the GITHUB_ENV write.
           PLAYWRIGHT_VERSION=$(pnpm ls @playwright/test --depth=0 | awk '/@playwright\/test/ {print $2; exit}')
           echo "Playwright's Version: $PLAYWRIGHT_VERSION"
-          echo "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" >> $GITHUB_ENV
+          echo "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" >> "$GITHUB_ENV"
 
       - name: Cache Playwright Browsers for Playwright's Version
         id: cache-playwright-browsers
@@ -492,7 +510,7 @@ jobs:
       - name: Build Template
         run: |
           pnpm run script:pack --all --dest templates/${{ matrix.template }}
-          pnpm run script:build-template-with-local-pkgs ${{ matrix.template }} $DB_CONNECTION
+          pnpm run script:build-template-with-local-pkgs ${{ matrix.template }} ${DB_CONNECTION:+"$DB_CONNECTION"}
         env:
           NODE_OPTIONS: ${{ env.NODE_HEAP_HIGH }}
           DB_CONNECTION: ${{ steps.db.outputs.POSTGRES_URL || steps.db.outputs.MONGODB_URL }}
@@ -503,7 +521,7 @@ jobs:
           # project, and a multi-line value would break the GITHUB_ENV write.
           PLAYWRIGHT_VERSION=$(pnpm ls @playwright/test --depth=0 | awk '/@playwright\/test/ {print $2; exit}')
           echo "Playwright's Version: $PLAYWRIGHT_VERSION"
-          echo "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" >> $GITHUB_ENV
+          echo "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" >> "$GITHUB_ENV"
 
       - name: Cache Playwright Browsers for Playwright's Version
         id: cache-playwright-browsers
@@ -553,6 +571,7 @@ jobs:
         run: pnpm --filter scripts check-template-build-approvals
 
   tests-type-generation:
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
@@ -568,7 +587,16 @@ jobs:
           restore-build: true
 
       - name: Generate Payload Types
-        run: pnpm dev:generate-types fields
+        run: pnpm dev:generate-types
+
+      - name: Check Payload Types are up to date
+        run: |
+          if [ -n "$(git status --porcelain -- ':(glob)test/**/payload-types.ts')" ]; then
+            git status --short -- ':(glob)test/**/payload-types.ts'
+            git diff -- ':(glob)test/**/payload-types.ts'
+            echo "::error::Some test/**/payload-types.ts files are out of date. Run 'pnpm dev:generate-types' and commit the result."
+            exit 1
+          fi
 
       - name: Generate GraphQL schema file
         run: pnpm dev:generate-graphql-schema graphql-schema-gen
@@ -593,6 +621,10 @@ jobs:
     # passes, migrate to the `tests-int` matrix pattern (`pnpm test:int`
     # with --shard); `test:int:summary` cannot shard.
     continue-on-error: true
+    env:
+      # Only high-integrity figma/figma CI pushes to the `release-` copy. The
+      # non-release repository also gets images built from unmerged branches.
+      CONTENT_API_ECR_REPOSITORY: release-payload/content-api
     permissions:
       actions: read
       id-token: write
@@ -651,20 +683,22 @@ jobs:
       # Figma publishes ECR tags as the 40-char SHA of the figma/figma commit
       # that built the image. There is no reliable floating alias, so pick the
       # most recently pushed SHA tag (skipping cosign `.sig` signatures).
-      # `--max-results 100 --no-paginate` bounds the call to a single page;
-      # without it the CLI pages through the full history and takes ~50s.
+      # ECR returns images in no particular order, so every tagged image has to
+      # be fetched before sorting. `jq` sorts the merged result because
+      # `--query` would only sort within each page.
       - name: Resolve latest Content API image tag
         id: resolve-image
         run: |
+          set -o pipefail
           TAG=$(aws ecr describe-images \
-            --repository-name payload/content-api \
+            --repository-name "$CONTENT_API_ECR_REPOSITORY" \
             --region us-west-2 \
-            --max-results 100 \
-            --no-paginate \
-            --query 'reverse(sort_by(imageDetails,& imagePushedAt))[].imageTags[]' \
-            --output text | tr '\t' '\n' | grep -E '^[a-f0-9]{40}$' | head -n1)
+            --filter tagStatus=TAGGED \
+            --page-size 1000 \
+            --output json \
+            | jq -r '[.imageDetails[] | {pushedAt: .imagePushedAt, tag: (.imageTags[] | select(test("^[a-f0-9]{40}$")))}] | max_by(.pushedAt) | .tag // empty')
           if [ -z "$TAG" ]; then
-            echo "::error::No git-SHA-like tag found in payload/content-api ECR"
+            echo "::error::No git-SHA-like tag found in $CONTENT_API_ECR_REPOSITORY ECR"
             exit 1
           fi
           echo "Using tag: $TAG"
@@ -677,11 +711,11 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: /tmp/content-api-image.tar
-          key: content-api-image-${{ steps.resolve-image.outputs.tag }}
+          key: content-api-image-${{ env.CONTENT_API_ECR_REPOSITORY }}-${{ steps.resolve-image.outputs.tag }}
 
       - name: Start Content API
         run: |
-          IMAGE=060562746757.dkr.ecr.us-west-2.amazonaws.com/payload/content-api:${{ steps.resolve-image.outputs.tag }}
+          IMAGE=060562746757.dkr.ecr.us-west-2.amazonaws.com/$CONTENT_API_ECR_REPOSITORY:${{ steps.resolve-image.outputs.tag }}
           if [ -f /tmp/content-api-image.tar ]; then
             echo "Loading Content API image from cache"
             docker load -i /tmp/content-api-image.tar
@@ -706,7 +740,7 @@ jobs:
 
       - name: Wait for Content API to be ready
         run: |
-          for i in $(seq 1 60); do
+          for _ in {1..60}; do
             if curl -sf http://localhost:8080/health > /dev/null; then
               echo "Content API is ready"
               exit 0

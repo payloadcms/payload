@@ -630,6 +630,7 @@ export const enTranslations = {
     revertToPublished: 'Revert to published',
     revertUnsuccessful: 'Revert unsuccessful. No previously published version found.',
     saveDraft: 'Save Draft',
+    scheduleAs: 'Schedule as',
     scheduledSuccessfully: 'Scheduled successfully.',
     schedulePublish: 'Schedule Publish',
     selectLocales: 'Select locales to display',

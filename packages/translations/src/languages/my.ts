@@ -640,6 +640,7 @@ export const myTranslations: DefaultTranslationsObject = {
     revertToPublished: 'အများဆိုင်သို့ ပြန်ပြောင်းပါ။',
     revertUnsuccessful: 'ပြန်လည်ပြောင်းခြင်း မအောင်မြင်ပါ။ ယခင်က ထုတ်ဝေထားသော ဗားရှင်း မတွေ့ပါ။',
     saveDraft: 'မှုကြမ်းကို သိမ်းဆည်းမည်။',
+    scheduleAs: 'အဖြစ် အချိန်ဇယားဆွဲမည်',
     scheduledSuccessfully: 'အောင်မြင်စွာ နေ့စွဲထားသည်။',
     schedulePublish: 'ပြဌာန်းထုတ်ဝေချိန်း',
     selectLocales: 'ပြသရန် ဒေသန္တရများကို ရွေးပါ။',

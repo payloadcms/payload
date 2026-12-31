@@ -5,6 +5,9 @@ inputs:
   database:
     description: 'Database type: mongodb, mongodb-atlas, cosmosdb, documentdb, firestore, postgres, postgres-custom-schema, postgres-uuid, postgres-uuidv7, postgres-read-replica, postgres-read-replicas, vercel-postgres-read-replica, sqlite, sqlite-uuid, sqlite-uuidv7, supabase, d1'
     required: true
+  storage:
+    description: Start storage emulators
+    default: 'true'
 
 outputs:
   POSTGRES_URL:
@@ -20,59 +23,53 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Start storage services
+    - name: Start Docker services
       shell: bash
+      env:
+        DATABASE: ${{ inputs.database }}
+        STORAGE: ${{ inputs.storage }}
       run: |
-        for i in 1 2 3; do
-          docker compose -f test/docker-compose.yml --profile storage pull && break
-          echo "Pull attempt $i/3 for 'storage' profile failed, retrying in 10s..."
-          sleep 10
-        done
-        docker compose -f test/docker-compose.yml --profile storage up -d --wait
+        profiles=()
+        if [[ "$STORAGE" == true ]]; then profiles+=(--profile storage); fi
+        case "$DATABASE" in
+          mongodb|cosmosdb|documentdb|firestore) profiles+=(--profile mongodb) ;;
+          mongodb-atlas) profiles+=(--profile mongodb-atlas) ;;
+          postgres*) profiles+=(--profile postgres) ;;
+        esac
+        if (( ${#profiles[@]} == 0 )); then exit 0; fi
 
-    - name: Start MongoDB
+        # Start database and storage together. Stagger retries across the matrix.
+        compose=(docker compose -f test/docker-compose.yml "${profiles[@]}")
+        for attempt in 1 2 3 4 5; do
+          if "${compose[@]}" pull; then break; fi
+          delay=$((attempt * 10 + RANDOM % 10))
+          echo "Pull attempt $attempt failed, retrying in ${delay}s..."
+          sleep "$delay"
+        done
+        "${compose[@]}" up -d --wait
+
+    - name: Export MongoDB URL
       id: mongodb
       if: contains(fromJSON('["mongodb", "cosmosdb", "documentdb", "firestore"]'), inputs.database)
       shell: bash
-      run: |
-        for i in 1 2 3; do
-          docker compose -f test/docker-compose.yml --profile mongodb pull && break
-          echo "Pull attempt $i/3 for 'mongodb' profile failed, retrying in 10s..."
-          sleep 10
-        done
-        docker compose -f test/docker-compose.yml --profile mongodb up -d --wait
-        echo "url=mongodb://payload:payload@localhost:27018/payload?authSource=admin&directConnection=true&replicaSet=rs0" >> $GITHUB_OUTPUT
+      run: echo "url=mongodb://payload:payload@localhost:27018/payload?authSource=admin&directConnection=true&replicaSet=rs0" >> "$GITHUB_OUTPUT"
 
-    - name: Start MongoDB Atlas Local
+    - name: Export MongoDB Atlas URL
       id: mongodb-atlas
       if: inputs.database == 'mongodb-atlas'
       shell: bash
-      run: |
-        for i in 1 2 3; do
-          docker compose -f test/docker-compose.yml --profile mongodb-atlas pull && break
-          echo "Pull attempt $i/3 for 'mongodb-atlas' profile failed, retrying in 10s..."
-          sleep 10
-        done
-        docker compose -f test/docker-compose.yml --profile mongodb-atlas up -d --wait
-        echo "url=mongodb://localhost:27019/payload?directConnection=true&replicaSet=mongodb-atlas-local" >> $GITHUB_OUTPUT
+      run: echo "url=mongodb://localhost:27019/payload?directConnection=true&replicaSet=mongodb-atlas-local" >> "$GITHUB_OUTPUT"
 
-    - name: Start PostgreSQL
+    - name: Export PostgreSQL URL
       id: postgres
       if: startsWith(inputs.database, 'postgres')
       shell: bash
-      run: |
-        for i in 1 2 3; do
-          docker compose -f test/docker-compose.yml --profile postgres pull && break
-          echo "Pull attempt $i/3 for 'postgres' profile failed, retrying in 10s..."
-          sleep 10
-        done
-        docker compose -f test/docker-compose.yml --profile postgres up -d --wait
-        echo "url=postgresql://payload:payload@localhost:5433/payload" >> $GITHUB_OUTPUT
+      run: echo "url=postgresql://payload:payload@localhost:5433/payload" >> "$GITHUB_OUTPUT"
 
     - name: Export PostgreSQL replica URL
       if: contains(fromJSON('["postgres-read-replica", "postgres-read-replicas", "vercel-postgres-read-replica"]'), inputs.database)
       shell: bash
-      run: echo "POSTGRES_REPLICA_URL=postgresql://payload:payload@localhost:5434/payload" >> $GITHUB_ENV
+      run: echo "POSTGRES_REPLICA_URL=postgresql://payload:payload@localhost:5434/payload" >> "$GITHUB_ENV"
 
     - name: Configure PostgreSQL custom schema
       if: inputs.database == 'postgres-custom-schema'

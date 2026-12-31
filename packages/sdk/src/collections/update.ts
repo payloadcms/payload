@@ -17,6 +17,7 @@ import type {
   TransformCollectionWithSelect,
 } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
 import { resolveFileFromOptions } from '../utilities/resolveFileFromOptions.js'
 
 export type UpdateBaseOptions<
@@ -123,7 +124,7 @@ export async function update<
     init,
     json: options.data,
     method: 'PATCH',
-    path: `/${options.collection}${options.id ? `/${options.id}` : ''}`,
+    path: `/${encodePathSegment({ segment: options.collection })}${options.id ? `/${encodePathSegment({ segment: options.id })}` : ''}`,
   })
 
   const json = await response.json()

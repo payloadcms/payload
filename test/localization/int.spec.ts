@@ -12,6 +12,7 @@ import type {
   LocalizedPost,
   LocalizedSort,
   Nested,
+  RelationshipLocalized,
   WithLocalizedRelationship,
 } from './payload-types.js'
 
@@ -44,6 +45,7 @@ import {
   localeValidationSlug,
   localizedDateFieldsSlug,
   localizedDraftsSlug,
+  localizedFieldAccessSlug,
   localizedPostsSlug,
   localizedSortSlug,
   localizedStatusSharedGlobalSlug,
@@ -1107,6 +1109,58 @@ describe('Localization', () => {
       })
 
       describe('relationship - hasMany', () => {
+        // An explicit locale must not hide that the path goes into related documents, so a negated
+        // operator still matches when any one related document matches.
+        it('should match any related document for a negated operator with an explicit locale', async () => {
+          const relatedIDs: LocalizedPost['id'][] = []
+          let docID: RelationshipLocalized['id'] | undefined
+
+          try {
+            for (const title of ['negated-locale-matching', 'negated-locale-other']) {
+              const related = await payload.create({
+                collection: localizedPostsSlug,
+                data: { title },
+                overrideAccess: true,
+              })
+
+              relatedIDs.push(related.id)
+            }
+
+            const doc = await payload.create({
+              collection: relationshipLocalizedSlug,
+              data: { relationshipHasMany: relatedIDs },
+              overrideAccess: true,
+            })
+
+            docID = doc.id
+
+            const result = await payload.find({
+              collection: relationshipLocalizedSlug,
+              overrideAccess: true,
+              where: {
+                and: [
+                  { id: { equals: doc.id } },
+                  { 'relationshipHasMany.en.title': { not_equals: 'negated-locale-matching' } },
+                ],
+              },
+            })
+
+            expect(result.docs.map(({ id }) => id)).toEqual([doc.id])
+          } finally {
+            if (docID !== undefined) {
+              await payload.delete({
+                id: docID,
+                collection: relationshipLocalizedSlug,
+                overrideAccess: true,
+              })
+            }
+
+            for (const id of relatedIDs) {
+              await payload.delete({ id, collection: localizedPostsSlug, overrideAccess: true })
+            }
+          }
+        })
+
         it('default locale', async () => {
           const result = await payload.find({
             collection: withLocalizedRelSlug,
@@ -1983,6 +2037,57 @@ describe('Localization', () => {
     })
 
     describe('Duplicate Collection', () => {
+      const createdFieldAccessIDs: (number | string)[] = []
+
+      afterEach(async () => {
+        for (const id of createdFieldAccessIDs) {
+          await payload.delete({ id, collection: localizedFieldAccessSlug })
+        }
+        createdFieldAccessIDs.length = 0
+      })
+
+      it('should not copy any locale of a field denied by read access when duplicating', async () => {
+        const source = await payload.create({
+          collection: localizedFieldAccessSlug,
+          data: {
+            notes: 'english notes',
+            title: englishTitle,
+          },
+          locale: defaultLocale,
+        })
+
+        createdFieldAccessIDs.push(source.id)
+
+        await payload.update({
+          id: source.id,
+          collection: localizedFieldAccessSlug,
+          data: {
+            notes: 'spanish notes',
+            title: spanishTitle,
+          },
+          locale: spanishLocale,
+        })
+
+        const duplicate = await payload.duplicate({
+          id: source.id,
+          collection: localizedFieldAccessSlug,
+          locale: defaultLocale,
+          overrideAccess: false,
+        })
+
+        createdFieldAccessIDs.push(duplicate.id)
+
+        const allLocales = await payload.findByID({
+          id: duplicate.id,
+          collection: localizedFieldAccessSlug,
+          locale: 'all',
+        })
+
+        expect.soft(allLocales.title).toStrictEqual({ en: englishTitle, es: spanishTitle })
+        expect.soft(allLocales.notes?.en ?? null).toBeNull()
+        expect(allLocales.notes?.es ?? null).toBeNull()
+      })
+
       it('should duplicate localized document', async () => {
         const localizedPost = await payload.create({
           collection: localizedPostsSlug,

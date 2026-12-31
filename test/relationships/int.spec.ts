@@ -644,8 +644,7 @@ describe('Relationships', () => {
           expect(query2.totalDocs).toStrictEqual(2)
         })
 
-        // all operator is not supported in Postgres yet for any fields
-        mongoIt('should query using "all" by hasMany relationship field', async () => {
+        it('should query using "all" by hasMany relationship field', async () => {
           const movie1 = await payload.create({
             collection: 'movies',
             data: {},
@@ -681,8 +680,178 @@ describe('Relationships', () => {
             },
           })
 
-          // eslint-disable-next-line vitest/no-standalone-expect
           expect(query1.totalDocs).toStrictEqual(1)
+        })
+
+        it('should query using "all" on and through a hasMany relationship like MongoDB', async () => {
+          const movie1 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+          const movie2 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+
+          const [directorWithFirst, directorWithSecond, directorWithBoth] = await Promise.all(
+            [[movie1.id], [movie2.id], [movie1.id, movie2.id]].map((movies) =>
+              payload.create({
+                collection: 'directors',
+                data: { movies },
+              }),
+            ),
+          )
+
+          // Holds both movies only across two related directors
+          await payload.create({
+            collection: 'directors',
+            data: { directors: [directorWithFirst.id, directorWithSecond.id] },
+          })
+          const heldByOneDirector = await payload.create({
+            collection: 'directors',
+            data: { directors: [directorWithBoth.id] },
+          })
+
+          const findIDs = async (path: string) => {
+            const { docs } = await payload.find({
+              collection: 'directors',
+              depth: 0,
+              where: { [path]: { all: [movie1.id, movie2.id] } },
+            })
+
+            return docs.map(({ id }) => id)
+          }
+
+          expect(await findIDs('movies')).toEqual([directorWithBoth.id])
+          // One related director must hold every movie, as MongoDB runs `$all` inside the
+          // related collection.
+          expect(await findIDs('directors.movies')).toEqual([heldByOneDirector.id])
+        })
+
+        it('should query using "all" through a hasOne relationship', async () => {
+          const movieA = await payload.create({
+            collection: 'movies',
+            data: { name: 'All A' },
+          })
+          const movieB = await payload.create({
+            collection: 'movies',
+            data: { name: 'All B' },
+          })
+
+          const directorOfA = await payload.create({
+            collection: 'directors',
+            data: { movie: movieA.id },
+          })
+          await payload.create({
+            collection: 'directors',
+            data: { movie: movieB.id },
+          })
+
+          const single = await payload.find({
+            collection: 'directors',
+            depth: 0,
+            where: {
+              'movie.name': {
+                all: ['All A'],
+              },
+            },
+          })
+
+          const multiple = await payload.find({
+            collection: 'directors',
+            depth: 0,
+            where: {
+              'movie.name': {
+                all: ['All A', 'All B'],
+              },
+            },
+          })
+
+          expect(single.docs.map(({ id }) => id)).toEqual([directorOfA.id])
+          expect(multiple.docs).toHaveLength(0)
+        })
+
+        it('should read related documents in the path locale with all like with equals', async () => {
+          const director = await payload.create({
+            collection: 'directors',
+            data: { localized: 'All English' },
+            locale: 'en',
+          })
+
+          await payload.update({
+            id: director.id,
+            collection: 'directors',
+            data: { localized: 'All Deutsch' },
+            locale: 'de',
+          })
+
+          await payload.create({
+            collection: 'blocks',
+            data: {
+              blocks: [{ blockType: 'some', directors: [director.id] }],
+            },
+            locale: 'de',
+          })
+
+          // The relationship is read in `de`, and so is the related document.
+          const findIDs = async (operator: 'all' | 'equals') => {
+            const { docs } = await payload.find({
+              collection: 'blocks',
+              depth: 0,
+              locale: 'en',
+              where: {
+                'blocks.directors.de.localized':
+                  operator === 'all' ? { all: ['All Deutsch'] } : { equals: 'All Deutsch' },
+              },
+            })
+
+            return docs.map(({ id }) => id).sort()
+          }
+
+          expect(await findIDs('all')).toEqual(await findIDs('equals'))
+        })
+
+        it('should query using "all" through a relationship in blocks', async () => {
+          const movie1 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+          const movie2 = await payload.create({
+            collection: 'movies',
+            data: {},
+          })
+
+          const [directorWithFirst, directorWithSecond, directorWithBoth] = await Promise.all(
+            [[movie1.id], [movie2.id], [movie1.id, movie2.id]].map((movies) =>
+              payload.create({
+                collection: 'directors',
+                data: { movies },
+              }),
+            ),
+          )
+
+          const createBlocksDoc = (directors: (number | string)[]) =>
+            payload.create({
+              collection: 'blocks',
+              data: {
+                blocks: [{ blockType: 'some', directors }],
+              },
+            })
+
+          await createBlocksDoc([directorWithFirst.id, directorWithSecond.id])
+          const heldByOneDirector = await createBlocksDoc([directorWithBoth.id])
+
+          const { docs } = await payload.find({
+            collection: 'blocks',
+            depth: 0,
+            where: {
+              'blocks.directors.movies': {
+                all: [movie1.id, movie2.id],
+              },
+            },
+          })
+
+          expect(docs.map(({ id }) => id)).toEqual([heldByOneDirector.id])
         })
 
         it('should query using "in" by hasMany relationship field', async () => {
@@ -1953,8 +2122,7 @@ describe('Relationships', () => {
       expect(queryTwo.docs).toHaveLength(1)
     })
 
-    // all operator is not supported in Postgres yet for any fields
-    mongoIt('should allow REST all querying on polymorphic relationships', async () => {
+    it('should allow REST all querying on polymorphic relationships', async () => {
       const movie = await payload.create({
         collection: 'movies',
         data: {
@@ -1983,8 +2151,36 @@ describe('Relationships', () => {
         })
         .then((res) => res.json())
 
-      // eslint-disable-next-line vitest/no-standalone-expect
       expect(queryOne.docs).toHaveLength(1)
+    })
+
+    it('should match nothing when an all value on a polymorphic relationship is not an ID', async () => {
+      const movie = await payload.create({
+        collection: 'movies',
+        data: {
+          name: 'Pulp Fiction 3',
+        },
+      })
+      await payload.create({
+        collection: polymorphicRelationshipsSlug,
+        data: {
+          polymorphic: {
+            relationTo: 'movies',
+            value: movie.id,
+          },
+        },
+      })
+
+      const { docs } = await payload.find({
+        collection: polymorphicRelationshipsSlug,
+        where: {
+          'polymorphic.value': {
+            all: [movie.id, 'not-an-id'],
+          },
+        },
+      })
+
+      expect(docs).toHaveLength(0)
     })
 
     it('should allow querying on polymorphic relationships with an object syntax', async () => {

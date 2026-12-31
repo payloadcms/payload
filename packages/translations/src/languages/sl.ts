@@ -628,6 +628,7 @@ export const slTranslations: DefaultTranslationsObject = {
     revertToPublished: 'Vrni na objavljeno',
     revertUnsuccessful: 'Razveljavitev ni uspela. Ni najdenih predhodno objavljenih verzij.',
     saveDraft: 'Shrani osnutek',
+    scheduleAs: 'Načrtuj kot',
     scheduledSuccessfully: 'Uspešno načrtovano.',
     schedulePublish: 'Razporedi objavo',
     selectLocales: 'Izberite jezike za prikaz',
