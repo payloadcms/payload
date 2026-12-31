@@ -22,6 +22,12 @@ type Args = {
   acceptValues?: AcceptValues
   currentState?: FormState
   incomingState: FormState
+  /**
+   * The form state that was sent with the request that `incomingState` is the answer to.
+   * When `overrideLocalChanges` is `false`, a field whose current value is different from the value
+   * that was sent has been changed locally since then, so the server value is not taken for it.
+   */
+  requestState?: FormState
 }
 
 /**
@@ -68,6 +74,27 @@ function parseArrayFieldPath(path: string): {
 }
 
 /**
+ * `isModified` is removed from every other field whenever a field value changes, so it only marks the
+ * field that was changed last. Comparing the current value with the value that was sent also catches
+ * fields that were changed earlier while the request was still pending.
+ */
+function hasChangedSinceRequest({
+  currentState,
+  path,
+  requestState,
+}: {
+  currentState: FormState
+  path: string
+  requestState?: FormState
+}): boolean {
+  if (!requestState || !(path in currentState) || !(path in requestState)) {
+    return false
+  }
+
+  return !dequal(currentState[path]?.value, requestState[path]?.value)
+}
+
+/**
  * This function receives form state from the server and intelligently merges it into the client state.
  * The server contains extra properties that the client may not have, e.g. custom components and error states.
  * We typically do not want to merge properties that rely on user input, however, such as values, unless explicitly requested.
@@ -83,6 +110,7 @@ export const mergeServerFormState = ({
   acceptValues,
   currentState = {},
   incomingState,
+  requestState,
 }: Args): FormState => {
   const newState = { ...currentState }
 
@@ -104,7 +132,8 @@ export const mergeServerFormState = ({
         acceptValues !== null &&
         // Note: Must be explicitly `false`, allow `null` or `undefined` to mean true
         acceptValues.overrideLocalChanges === false &&
-        !currentState[path]?.isModified)
+        !currentState[path]?.isModified &&
+        !hasChangedSinceRequest({ currentState, path, requestState }))
 
     /**
      * For array row fields, verify the row IDs match at the given index before accepting
