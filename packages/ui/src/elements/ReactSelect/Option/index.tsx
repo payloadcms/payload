@@ -38,6 +38,11 @@ export const Option: React.FC<OptionProps<OptionType, boolean, GroupBase<OptionT
       {...props}
       innerProps={{
         ...props.innerProps,
+        ...(typeof window !== 'undefined' &&
+        'chrome' in window &&
+        props.innerProps['aria-selected'] === undefined
+          ? { 'aria-selected': props.isMulti ? props.isSelected : props.isFocused }
+          : {}),
         ...(accessibleName ? { 'aria-label': accessibleName } : {}),
       }}
     />

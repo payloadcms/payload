@@ -23,6 +23,7 @@ import { copyVercelBlobFile } from './copyFile.js'
 import { deleteFile } from './deleteFile.js'
 import { generateURL } from './generateURL.js'
 import { getFile } from './getFile.js'
+import { createSegmentedUpload } from './segmentedUpload.js'
 import { uploadFile } from './uploadFile.js'
 
 interface CreateVercelBlobAdapterArgs {
@@ -142,6 +143,18 @@ export function createVercelBlobAdapter({
         }
       },
       requiresUploadReceipt: true,
+      // Sessions upload straight to Vercel Blob, so they follow the `clientUploads` setting.
+      segmented: clientUploads
+        ? createSegmentedUpload({
+            access: clientUploadsAccess,
+            baseUrl,
+            blobAccess: access,
+            cacheControlMaxAge,
+            collectionPrefix: prefix,
+            token,
+            useCompositePrefixes,
+          })
+        : undefined,
       useInAdmin: true,
     },
 

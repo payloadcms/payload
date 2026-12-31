@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Page, Request } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import dotenv from 'dotenv'
@@ -11,6 +11,11 @@ import { fileURLToPath } from 'url'
 
 import { gotoAndWaitForForm } from '../../__helpers/e2e/helpers.js'
 import { isFormStateRequest } from '../../__helpers/e2e/isFormStateRequest.js'
+import {
+  getUploadPercents,
+  recordToastHistory,
+  throttleUploads,
+} from '../../__helpers/e2e/uploadProgress.js'
 import { AdminUrlUtil } from '../../__helpers/shared/adminUrlUtil.js'
 import { initPayloadE2ENoConfig } from '../../__helpers/shared/initPayloadE2ENoConfig.js'
 import { ensureCompilationIsDone } from '../../__setup/e2e/ensureCompilationIsDone.js'
@@ -232,6 +237,31 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await context.close()
   })
 
+  test('should show progress as the parts of a picked file are sent', async ({ browser }) => {
+    const { page } = await openCreateForm({ browser })
+    const getToastHistory = await recordToastHistory({ page })
+    // 11 MiB at 2 MiB/s takes several seconds. The file is three parts, so more than three
+    // percentages means progress moves while parts are still being sent.
+    const stopThrottling = await throttleUploads({ bytesPerSecond: 2 * 1024 * 1024, page })
+    const progressPattern = new RegExp(`Uploading ${path.basename(filePath)}: (\\d+)%`)
+    const getPercents = async () =>
+      getUploadPercents({ history: await getToastHistory(), pattern: progressPattern })
+
+    try {
+      await pickFile(page)
+      await expect
+        .poll(async () => (await getPercents()).length, { timeout: TEST_TIMEOUT_LONG })
+        .toBeGreaterThan(4)
+    } finally {
+      await stopThrottling()
+    }
+
+    const percents = await getPercents()
+
+    expect(percents.length, `Toasts: ${(await getToastHistory()).join(' | ')}`).toBeGreaterThan(4)
+    expect(percents).toEqual([...percents].sort((a, b) => a - b))
+  })
+
   test('should save a document after the upload finished', async ({ browser }) => {
     const { context, log, page } = await openCreateForm({ browser })
     const title = `Saved after upload ${Date.now()}`
@@ -275,6 +305,9 @@ test.describe('storage-s3 upload sessions E2E', () => {
 
     await pickFile(page)
     await expect.poll(() => log.partPuts).toBeGreaterThan(0)
+    // The file preview pushes Title below the fold, and a field error hides while its field is
+    // off screen.
+    await page.getByLabel('Title').scrollIntoViewIfNeeded()
     // Title is required; Save must fail now, not after the upload finishes.
     await page.locator('#action-save').click()
 
@@ -305,9 +338,9 @@ test.describe('storage-s3 upload sessions E2E', () => {
     // Valid as a draft, invalid once published.
     const title = `${draftOnlyTitlePrefix} ${Date.now()}`
 
-    // A background refresh validates the title as a draft, so one sent after Publish would clear
-    // the error. Only the early check sends the `published` status that Publish adds.
-    let refreshCount = 0
+    // Background refreshes validate the title as a draft. Only the early check sends the
+    // `published` status that Publish adds.
+    const refreshResponses: Promise<unknown>[] = []
     const pageURL = page.url()
 
     page.on('request', (request) => {
@@ -315,7 +348,7 @@ test.describe('storage-s3 upload sessions E2E', () => {
         isFormStateRequest({ pageURL, request }) &&
         !(request.postData() ?? '').includes('"published"')
       ) {
-        refreshCount += 1
+        refreshResponses.push(request.response())
       }
     })
 
@@ -329,12 +362,17 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await expect(page.locator('#field-error-title')).toBeVisible()
     expect(log.sessionCalls.some((call) => call.endsWith('/intent'))).toBe(false)
 
-    // The onChange refresh starts 250 ms after a change. This counts requests sent, so a slow
-    // reply cannot make the check pass early.
-    const refreshCountWithErrors = refreshCount
-
+    // The onChange refresh starts 250 ms after a change. Publish usually comes sooner than that
+    // after the fill, so the refresh for the title goes out after the error shows. Wait for it.
     await page.waitForTimeout(1000)
-    expect(refreshCount).toBe(refreshCountWithErrors)
+    await Promise.all(refreshResponses)
+
+    // This counts requests sent, so a slow reply cannot make the check pass early.
+    const refreshCountAfterPublish = refreshResponses.length
+
+    await page.waitForTimeout(500)
+    expect(refreshResponses).toHaveLength(refreshCountAfterPublish)
+    // That refresh found the title valid as a draft, and the error from Publish must outlast it.
     await expect(page.locator('#field-error-title')).toBeVisible()
 
     releaseParts()
@@ -351,8 +389,9 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await page.locator('#action-save').click()
     await expect.poll(() => log.sessionCalls.some((call) => call.endsWith('/intent'))).toBe(true)
 
-    // Client-side navigation keeps the upload coordinator mounted.
+    // Keep the upload waiting until navigation has unmounted the form.
     await page.getByRole('link', { name: 'Users' }).first().click()
+    await expect(page.getByRole('heading', { exact: true, name: 'Users' })).toBeVisible()
     releaseParts()
 
     await expectVideo(title)
@@ -489,6 +528,65 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await chooser.setFiles(filePath)
 
     await expectVideo(title)
+
+    await context.close()
+  })
+
+  test('should stop the other parts and keep offering to select the file when a resumed upload fails', async ({
+    browser,
+  }) => {
+    const { context, log, page, releaseParts } = await openCreateForm({ browser, holdParts: true })
+
+    await pickFile(page)
+    await expect.poll(() => log.partPuts).toBeGreaterThan(0)
+    await page.reload()
+    // Routes outlive the reload, so the resumed upload goes through the route below first.
+    releaseParts()
+
+    let rejectFirstPart = () => {}
+    const firstPartRejected = new Promise<void>((resolve) => {
+      rejectFirstPart = resolve
+    })
+    const heldParts: Request[] = []
+    const getPartNumber = (url: string) => new URL(url).searchParams.get('partNumber')
+
+    // Registered after the logging route, so it runs first. Part 1 is rejected for good once the
+    // other parts are sending. Those are never answered, so they can only end by being cancelled.
+    await page.route(
+      (url) => url.host === s3Host,
+      async (route) => {
+        if (route.request().method() !== 'PUT') {
+          return route.fallback()
+        }
+
+        if (getPartNumber(route.request().url()) === '1') {
+          await firstPartRejected
+
+          return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, status: 400 })
+        }
+
+        heldParts.push(route.request())
+      },
+    )
+
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('[data-sonner-toast]').getByRole('button', { name: 'Select a file' }).click(),
+    ])
+
+    await chooser.setFiles(filePath)
+    await expect.poll(() => heldParts.length).toBe(2)
+    rejectFirstPart()
+
+    const recoveryToast = page.locator('[data-sonner-toast]', { hasText: 'was interrupted' })
+
+    // The description is only set when the offer shows again after a failed resume.
+    await expect(recoveryToast.getByText('Upload failed with status 400')).toBeVisible()
+    // Left running, they would upload next to a retry and report progress that replaces the offer.
+    await expect.poll(() => heldParts.filter((request) => request.failure()).length).toBe(2)
+
+    await expect(page.getByText(/^Uploading .*%$/)).toHaveCount(0)
+    await expect(recoveryToast.getByRole('button', { name: 'Select a file' })).toBeVisible()
 
     await context.close()
   })
@@ -633,6 +731,7 @@ test.describe('storage-s3 upload sessions E2E', () => {
     await page.locator('#action-save').click()
     await expect.poll(() => log.sessionCalls.some((call) => call.endsWith('/intent'))).toBe(true)
     await page.getByRole('link', { name: 'Users' }).first().click()
+    await expect(page.getByRole('heading', { exact: true, name: 'Users' })).toBeVisible()
     releaseParts()
 
     await expect(page.getByText('Upload finished and the document was saved.')).toBeVisible({

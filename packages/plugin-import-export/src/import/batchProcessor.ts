@@ -200,7 +200,7 @@ async function processImportBatch({
 
     try {
       let savedDocument: Record<string, unknown> | undefined
-      let existingDocResult: { docs: Array<Record<string, unknown>> } | undefined
+      let matchedDoc: null | Record<string, unknown> = null
 
       if (importMode === 'create') {
         const createData = { ...document }
@@ -310,10 +310,9 @@ async function processImportBatch({
         const isValidObjectIdFormat = /^[0-9a-f]{24}$/i.test(matchValueStr)
 
         try {
-          existingDocResult = await req.payload.find({
+          matchedDoc = await req.payload.findOne({
             collection: collectionSlug,
             depth: 0,
-            limit: 1,
             overrideAccess: false,
             req,
             user,
@@ -326,7 +325,7 @@ async function processImportBatch({
         } catch (error) {
           // MongoDB may throw for invalid ObjectID format - handle gracefully for upsert
           if (isMatchingById && importMode === 'upsert' && !isValidObjectIdFormat) {
-            existingDocResult = { docs: [] }
+            matchedDoc = null
           } else if (isMatchingById && importMode === 'update' && !isValidObjectIdFormat) {
             throw new Error(`Invalid ID format for update: ${matchValueStr}`)
           } else {
@@ -334,11 +333,8 @@ async function processImportBatch({
           }
         }
 
-        if (existingDocResult.docs.length > 0) {
-          const existingDoc = existingDocResult.docs[0]
-          if (!existingDoc) {
-            throw new Error(`Document not found`)
-          }
+        if (matchedDoc) {
+          const existingDoc = matchedDoc
 
           // Debug: log what we found
           if (req.payload.config.debug) {
@@ -564,7 +560,7 @@ async function processImportBatch({
         } else if (importMode === 'update') {
           operation = 'updated'
         } else if (importMode === 'upsert') {
-          if (existingDocResult && existingDocResult.docs.length > 0) {
+          if (matchedDoc) {
             operation = 'updated'
           } else {
             operation = 'created'

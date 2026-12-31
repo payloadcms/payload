@@ -78,6 +78,8 @@ The following arguments are provided to all Field Hooks:
 | **`siblingFields`**         | The sibling fields of the field which the hook is running against.                                                                                    |
 | **`value`**                 | The value of the [Field](../fields/overview).                                                                                                         |
 
+For `beforeValidate`, `beforeChange`, and `afterChange`, `draft` reports whether the operation saves a draft version. Payload calculates it from the write options and publication status, so `_status: 'draft'` alone does not make it `true`. On-demand validation passes `undefined` because it does not save. During normal reads, `afterRead` uses `draft` to indicate whether draft data was requested. The final `afterRead` during version restore receives `undefined`, even when restoring with `draft: true`; use `afterChange` to determine the save destination.
+
 <Banner type="success">
   **Tip:** It's a good idea to conditionally scope your logic based on which
   operation is executing. For example, if you are writing a `beforeChange` hook,

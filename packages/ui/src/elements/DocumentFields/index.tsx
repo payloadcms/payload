@@ -1,7 +1,7 @@
 'use client'
 import type { ClientField, SanitizedDocumentPermissions } from 'payload'
 
-import { fieldIsSidebar } from 'payload/shared'
+import { fieldIsHiddenOrDisabled, fieldIsSidebar } from 'payload/shared'
 import React, { useMemo } from 'react'
 
 import { RenderFields } from '../../forms/RenderFields/index.js'
@@ -41,7 +41,11 @@ export const DocumentFields: React.FC<Args> = ({
   schemaPathSegments,
 }) => {
   const { hasSidebarFields, mainFields, sidebarFields } = useMemo(() => {
-    if (disableSidebar) {
+    const hasVisibleMainFields = fields.some(
+      (field) => !fieldIsSidebar(field) && !fieldIsHiddenOrDisabled(field) && !field.admin?.hidden,
+    )
+
+    if (disableSidebar || (forceSidebarWrap && !hasVisibleMainFields)) {
       return {
         hasSidebarFields: false,
         mainFields: fields,
@@ -67,7 +71,7 @@ export const DocumentFields: React.FC<Args> = ({
         sidebarFields: [] as ClientField[],
       },
     )
-  }, [disableSidebar, fields])
+  }, [disableSidebar, fields, forceSidebarWrap])
 
   return (
     <div

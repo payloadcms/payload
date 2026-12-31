@@ -169,7 +169,10 @@ export function lexicalEditor(args?: LexicalEditorArgs): LexicalRichTextAdapterP
       hooks: getLexicalHooks({
         editorConfig: finalSanitizedEditorConfig,
       }),
-      jsonSchema: getFieldToJSONSchema({ editorConfig: finalSanitizedEditorConfig }),
+      jsonSchema: getFieldToJSONSchema({
+        editorConfig: finalSanitizedEditorConfig,
+        interfaceName: args?.interfaceName,
+      }),
       presets: {
         llmInstructions: (presetArgs) =>
           lexicalEditor({ features: getLLMInstructionsFeatures })(presetArgs),

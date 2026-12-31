@@ -1,3 +1,5 @@
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
+
 import { getTableColumns } from 'drizzle-orm'
 
 import type { BaseSQLiteAdapter, Insert } from './types.js'
@@ -6,36 +8,45 @@ export const insert: Insert = async function (
   // Here 'this' is not a parameter. See:
   // https://www.typescriptlang.org/docs/handbook/2/classes.html#this-parameters
   this: BaseSQLiteAdapter,
-  { db, onConflictDoUpdate, tableName, values },
+  { db, onConflictDoUpdate, returningInOrder, tableName, values },
 ): Promise<Record<string, unknown>[]> {
-  const table = this.tables[tableName]
+  const table: SQLiteTable = this.tables[tableName]
 
-  // Batch insert if limitedBoundParameters: true
-  if (this.limitedBoundParameters && Array.isArray(values)) {
-    const results: Record<string, unknown>[] = []
-    // Drizzle emits a value for every table column per row, not just the keys present on the row —
-    // omitted columns fall back to their default / defaultFn, which is also a bound parameter
-    const colsPerRow = Math.max(1, Object.keys(getTableColumns(table)).length)
-    const maxParams = 100
-    const maxRowsPerBatch = Math.max(1, Math.floor(maxParams / colsPerRow))
-
-    for (let i = 0; i < values.length; i += maxRowsPerBatch) {
-      const batch = values.slice(i, i + maxRowsPerBatch)
-
-      const batchResult = onConflictDoUpdate
-        ? await db.insert(table).values(batch).onConflictDoUpdate(onConflictDoUpdate).returning()
-        : await db.insert(table).values(batch).returning()
-
-      results.push(...(batchResult as Record<string, unknown>[]))
-    }
-
-    return results
+  const insertRows = (rows: typeof values) => {
+    const query = db.insert(table).values(rows)
+    return onConflictDoUpdate
+      ? query.onConflictDoUpdate(onConflictDoUpdate).returning()
+      : query.returning()
   }
 
-  const result = onConflictDoUpdate
-    ? await db.insert(table).values(values).onConflictDoUpdate(onConflictDoUpdate).returning()
-    : await db.insert(table).values(values).returning()
+  if (!Array.isArray(values) || (!returningInOrder && !this.limitedBoundParameters)) {
+    return insertRows(values)
+  }
 
-  // See https://github.com/payloadcms/payload/pull/11831#discussion_r2010431908
-  return result as Record<string, unknown>[]
+  if (values.length === 0) {
+    return []
+  }
+
+  // D1 allows 100 bind parameters. Drizzle can bind a default for every omitted column.
+  const columnsPerRow = Math.max(1, Object.keys(getTableColumns(table)).length)
+  const rowsPerStatement = returningInOrder ? 1 : Math.max(1, Math.floor(100 / columnsPerRow))
+  if (values.length <= rowsPerStatement) {
+    return insertRows(values)
+  }
+
+  const first = insertRows(values.slice(0, rowsPerStatement))
+  const statements: [typeof first, ...(typeof first)[]] = [first]
+  for (let offset = rowsPerStatement; offset < values.length; offset += rowsPerStatement) {
+    statements.push(insertRows(values.slice(offset, offset + rowsPerStatement)))
+  }
+
+  // A database batch rolls back every chunk on conflict. An active transaction already does so.
+  if (typeof db.batch === 'function') {
+    return (await db.batch(statements)).flat()
+  }
+  const inserted = []
+  for (const statement of statements) {
+    inserted.push(...(await statement))
+  }
+  return inserted
 }

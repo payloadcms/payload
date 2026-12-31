@@ -9,12 +9,11 @@ import type { ClipboardCopyData, OnPasteFn } from './types.js'
 
 import { ClipboardIcon } from '../../icons/Clipboard/index.js'
 import { CopyIcon } from '../../icons/Copy/index.js'
-import { MoreIcon } from '../../icons/More/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
+import { MoreButton } from '../MoreButton/index.js'
 import { Popup, PopupList } from '../Popup/index.js'
 import { clipboardCopy, clipboardPaste } from './clipboardUtilities.js'
 import { useCanPasteClipboard } from './useCanPasteClipboard.js'
-import './index.css'
 
 const baseClass = 'clipboard-action'
 
@@ -98,9 +97,9 @@ export const ClipboardAction: FC<Props> = ({
 
   return (
     <Popup
-      button={<MoreIcon />}
-      buttonAriaLabel={t('general:moreOptions')}
+      button={<MoreButton aria-label={t('general:moreOptions')} />}
       buttonClassName={`${baseClass}__button`}
+      buttonType="custom"
       caret={false}
       className={classes}
       disabled={disabled}

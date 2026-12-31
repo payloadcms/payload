@@ -417,21 +417,21 @@ test.suite('Dynamic default file', { config: './config.ts' }, () => {
     )
   })
 
-  test('should write a size entry with no stored file when an upload bridge is planned but does not run', async ({
+  test('should write a size entry with no stored file when an upload stage is planned but does not run', async ({
     payload,
   }) => {
-    const created = await createImage({ context: { isUploadBridgeEnabled: true }, payload })
+    const created = await createImage({ context: { isUploadStageEnabled: true }, payload })
 
     expect(await readStoredFlag({ id: created.id, payload })).toBe(false)
     expect(created.variants?.card).toMatchObject({ _stored: false, filename: 'photo-card.png' })
   })
 
-  test('should write a size entry with no stored file when an upload bridge that does not own the size runs', async ({
+  test('should write a size entry with no stored file when an upload stage that does not own the size runs', async ({
     payload,
   }) => {
     const created = await createImage({
       _transforms: null,
-      context: { isUploadBridgeEnabled: true },
+      context: { isUploadStageEnabled: true },
       payload,
     })
 

@@ -15,7 +15,6 @@ import './index.css'
 
 export type TabMetadata = {
   icon: React.ReactNode
-  isDefaultActive?: boolean
   label: string
   /** Whether this tab can be loaded/revalidated via serverFunction */
   lazyLoadable?: boolean

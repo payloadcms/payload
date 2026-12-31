@@ -5,15 +5,6 @@
     display: flex;
   }
 
-  .hierarchy-field .field-label {
-    display: flex;
-    font-size: var(--text-body-large-font-size);
-    font-weight: var(--text-body-large-font-weight);
-    line-height: var(--text-body-large-line-height);
-    letter-spacing: var(--text-body-large-letter-spacing);
-    margin: unset;
-  }
-
   .hierarchy-field__label {
     display: flex;
     align-items: center;

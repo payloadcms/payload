@@ -112,6 +112,7 @@ const DrawerInner: React.FC<Props> = ({
     // IMPORTANT: do not render the drawer until it is explicitly open, this is to avoid large html trees especially when nesting drawers
     return (
       <Modal
+        aria-label={title || undefined}
         className={[className, baseClass, animateIn && `${baseClass}--is-open`]
           .filter(Boolean)
           .join(' ')}

@@ -72,12 +72,10 @@ export async function getRootLayoutData({
 
   const navPrefs = await getNavPrefs(req)
   const helpPreferences = user
-    ? await req.payload.find({
+    ? await req.payload.findOne({
         collection: 'payload-preferences',
         depth: 0,
-        limit: 1,
         overrideAccess: false,
-        pagination: false,
         req: { ...req, transactionID: undefined },
         user,
         where: { key: { equals: 'showHelpTooltips' } },
@@ -106,7 +104,7 @@ export async function getRootLayoutData({
     languageOptions,
     locale: req.locale ?? undefined,
     permissions: user ? permissions : null,
-    shouldShowHelpTooltips: helpPreferences?.docs?.[0]?.value?.showHelpTooltips !== false,
+    shouldShowHelpTooltips: helpPreferences?.value?.showHelpTooltips !== false,
     suppressHydrationWarning:
       config.admin.theme === 'all' || Boolean(config.admin.suppressHydrationWarning),
     theme,

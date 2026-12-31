@@ -6,7 +6,10 @@ import type {
   Operation,
   PayloadRequest,
   SanitizedConfig,
+  WithFrontendURL,
 } from 'payload'
+
+import { getFrontendURL } from './getFrontendURL.js'
 
 export const getLivePreviewConfig = ({
   collectionConfig,
@@ -68,6 +71,7 @@ export const handleLivePreview = async ({
   collectionSlug,
   config,
   data,
+  frontendURL: frontendURLFromArgs,
   globalSlug,
   operation,
   req,
@@ -78,7 +82,7 @@ export const handleLivePreview = async ({
   globalSlug?: string
   operation?: Operation
   req: PayloadRequest
-}): Promise<{
+} & Partial<WithFrontendURL>): Promise<{
   isLivePreviewEnabled?: boolean
   livePreviewConfig?: LivePreviewConfig
   livePreviewURL?: LivePreviewURLType
@@ -114,12 +118,15 @@ export const handleLivePreview = async ({
 
   if (typeof livePreviewConfig?.url === 'function' && operation !== 'create') {
     try {
+      const frontendURL =
+        frontendURLFromArgs === undefined
+          ? await getFrontendURL({ collectionSlug, data, globalSlug, req })
+          : frontendURLFromArgs
       const result = await livePreviewConfig.url({
         collectionConfig,
         data,
+        frontendURL,
         globalConfig,
-        locale: { code: req.locale, label: '' },
-        payload: req.payload,
         req,
       })
 

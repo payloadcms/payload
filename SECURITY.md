@@ -4,6 +4,8 @@
 
 Please report any security issues or concerns to [security@payloadcms.com](mailto:security@payloadcms.com).
 
+Each report should contain only one finding. If you have more than one finding, email each one separately as its own standalone report.
+
 ## Development Environments
 
 Development mode enables framework debugging features that can expose source code, stack traces, and server-component props to the browser. This debug output can include sensitive values. Payload authentication does not restrict access to framework development tooling.

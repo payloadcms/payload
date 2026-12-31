@@ -22,7 +22,7 @@ export const validateCollectionData = ({
   const schema = getCollectionInputSchema({
     collectionSlug: slug,
     req,
-    shouldKeepDeprecatedProperties: true,
+    schemaPurpose: 'validation',
   })
 
   validateEntityData({ slug, data, entity: 'collection', partial, req, schema })
@@ -40,7 +40,7 @@ export const validateGlobalData = ({
   const schema = getGlobalInputSchema({
     globalSlug: slug,
     req,
-    shouldKeepDeprecatedProperties: true,
+    schemaPurpose: 'validation',
   })
 
   validateEntityData({ slug, data, entity: 'global', partial: true, req, schema })

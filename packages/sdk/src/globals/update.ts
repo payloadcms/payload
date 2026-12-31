@@ -9,6 +9,8 @@ import type {
   TransformGlobalWithSelect,
 } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type UpdateGlobalOptions<
   T extends PayloadTypesShape,
   TSlug extends GlobalSlug<T>,
@@ -62,7 +64,7 @@ export async function updateGlobal<
     init,
     json: options.data,
     method: 'POST',
-    path: `/globals/${options.slug}`,
+    path: `/globals/${encodePathSegment({ segment: options.slug })}`,
   })
 
   const { result } = await response.json()

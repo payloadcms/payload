@@ -32,6 +32,12 @@
     --shine-fg: var(--color-border);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .shimmer-effect__shine {
+      animation: none;
+    }
+  }
+
   @keyframes shimmer {
     100% {
       transform: translate3d(100%, 0, 0);

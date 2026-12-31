@@ -28,7 +28,7 @@ import {
   TableCellNode,
 } from '@lexical/table'
 import { mergeRegister } from '@lexical/utils'
-import { useScrollInfo } from '@payloadcms/ui'
+import { MoreButton, useScrollInfo, useTranslation } from '@payloadcms/ui'
 import {
   $getSelection,
   $isElementNode,
@@ -47,7 +47,6 @@ import { createPortal } from 'react-dom'
 import type { PluginComponentWithAnchor } from '../../../../typesClient.js'
 
 import './index.css'
-import { MeatballsIcon } from '../../../../../lexical/ui/icons/Meatballs/index.js'
 import { $computeSelectionCount } from './computeSelectionCount.js'
 
 function $canUnmerge(): boolean {
@@ -500,6 +499,7 @@ function TableCellActionMenuContainer({
   cellMerge: boolean
 }): JSX.Element {
   const [editor] = useLexicalComposerContext()
+  const { t } = useTranslation()
 
   const menuButtonRef = useRef<HTMLDivElement | null>(null)
   const menuRootRef = useRef<HTMLButtonElement | null>(null)
@@ -633,17 +633,16 @@ function TableCellActionMenuContainer({
     <div className="table-cell-action-button-container" ref={menuButtonRef}>
       {tableCellNode != null && (
         <React.Fragment>
-          <button
+          <MoreButton
+            aria-expanded={isMenuOpen}
+            aria-label={t('general:moreOptions')}
             className="table-cell-action-button"
             onClick={(e) => {
               e.stopPropagation()
               setIsMenuOpen(!isMenuOpen)
             }}
             ref={menuRootRef}
-            type="button"
-          >
-            <MeatballsIcon />
-          </button>
+          />
           {isMenuOpen && (
             <TableActionMenu
               cellMerge={cellMerge}

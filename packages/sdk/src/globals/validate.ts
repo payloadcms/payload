@@ -5,6 +5,8 @@ import type { ValidationLocaleOption } from '../collections/validate.js'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromGlobalSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type ValidateGlobalOptions<T extends PayloadTypesShape, TSlug extends GlobalSlug<T>> = {
   /**
    * Partial data to merge over the newest draft of the global (or the global itself) before
@@ -32,7 +34,7 @@ export async function validateGlobal<T extends PayloadTypesShape, TSlug extends 
     init,
     json: options.data ?? {},
     method: 'POST',
-    path: `/globals/${options.slug}/validate`,
+    path: `/globals/${encodePathSegment({ segment: options.slug })}/validate`,
   })
 
   return response.json()

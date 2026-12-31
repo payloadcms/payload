@@ -184,6 +184,18 @@ async function main() {
       base: 'none',
     },
     {
+      name: 'with-cloudflare-d1-tanstack',
+      db: 'd1-sqlite',
+      dirname: 'with-cloudflare-d1-tanstack',
+      sharp: false,
+      skipReadme: true,
+      storage: 'r2Storage',
+      configureConfig: false,
+      workspace: false,
+      base: 'none',
+      targetDeployment: 'cloudflare',
+    },
+    {
       name: 'website',
       db: 'mongodb',
       dirname: 'website',
@@ -412,9 +424,10 @@ async function main() {
       await fs.rm(path.join(destDir, 'pnpm-workspace.yaml'), { force: true })
     }
 
-    // Vercel variants pin pnpm >= 11, which reads build approvals only from pnpm-workspace.yaml.
-    // They deploy from the repo without create-payload-app, so they must ship the approvals.
-    if (targetDeployment === 'vercel') {
+    // pnpm >= 11 reads build approvals only from pnpm-workspace.yaml. Vercel and Cloudflare variants
+    // deploy from the repo through their deploy buttons, without create-payload-app, so they must
+    // ship the approvals.
+    if (targetDeployment === 'vercel' || targetDeployment === 'cloudflare') {
       await ensurePnpmBuildApprovals({ packageManager: 'pnpm', projectDir: destDir })
     }
 

@@ -68,7 +68,7 @@ describe('Checkboxes', () => {
     await expect(tooltip).toBeVisible()
 
     expect(await tooltip.evaluate((element) => Boolean(element.closest('.field-type')))).toBe(true)
-    await expect(tooltip).toHaveAttribute('role', 'alert')
+    await expect(tooltip).toHaveAttribute('role', 'tooltip')
     await tooltip.focus()
     await expect(tooltip).toBeFocused()
 

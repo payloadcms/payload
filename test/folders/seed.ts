@@ -4,10 +4,11 @@ import path from 'path'
 import { getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
 
+import { getTestSuiteDir } from '../__helpers/shared/getTestSuiteDir.js'
 import { folderSlug, postSlug } from './shared.js'
 
 const filename = fileURLToPath(import.meta.url)
-const dirname = path.dirname(filename)
+const dirname = getTestSuiteDir({ fallbackDir: path.dirname(filename), suitePath: 'folders' })
 
 export const seed = async (payload: Payload): Promise<void> => {
   // ============================================

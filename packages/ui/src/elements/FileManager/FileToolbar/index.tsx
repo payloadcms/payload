@@ -18,6 +18,7 @@ import './index.css'
 const baseClass = 'file-toolbar'
 
 type Props = {
+  readonly actions?: React.ReactNode
   readonly filename: string
   readonly fileSrc?: null | string
   readonly fileUrl?: null | string
@@ -28,6 +29,7 @@ type Props = {
 }
 
 export const FileToolbar: React.FC<Props> = ({
+  actions,
   filename,
   fileSrc,
   fileUrl,
@@ -113,6 +115,7 @@ export const FileToolbar: React.FC<Props> = ({
             <DownloadIcon size={24} />
           </a>
         )}
+        {actions}
       </div>
     </div>
   )

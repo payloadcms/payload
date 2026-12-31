@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 
-import { test } from '../__helpers/int/vitest.js'
+import { isMongo, test } from '../__helpers/int/vitest.js'
 import {
   articlesSlug,
   draftArticlesSlug,
@@ -507,7 +507,7 @@ test.suite('Joins through relationships and uploads', { config: './config.ts' },
 
   test.options(
     'should filter draft members by the document createdAt timestamp',
-    { db: 'drizzle' },
+    { db: () => !isMongo },
     async ({ payload }) => {
       const topic = await payload.create({
         collection: topicsSlug,
@@ -553,7 +553,7 @@ test.suite('Joins through relationships and uploads', { config: './config.ts' },
 
   test.options(
     'should count and page members once for the requested parent and field',
-    { db: 'drizzle' },
+    { db: () => !isMongo },
     async ({ payload }) => {
       const featured = await payload.create({
         collection: topicsSlug,

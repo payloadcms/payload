@@ -969,6 +969,13 @@ const posts = await sdk.findByID({
   locale: 'en',
 })
 
+// Find one operation, returns the first matching document or `null`
+// Pass `unique: true` to throw if more than one document matches
+const post = await sdk.findOne({
+  collection: 'posts',
+  where: { slug: { equals: 'hello-world' } },
+})
+
 // Auth login operation
 const result = await sdk.login({
   collection: 'users',
@@ -1235,9 +1242,10 @@ export const sdk = new PayloadSDK({
     }
     const request = new Request(url, init)
 
+    // Next.js passes catch-all route segments decoded, so decode the SDK's encoded segments
     const params = {
       params: Promise.resolve({
-        slug: slugs.split('/'),
+        slug: slugs.split('/').map((segment) => decodeURIComponent(segment)),
       }),
     }
 

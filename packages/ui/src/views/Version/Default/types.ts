@@ -1,5 +1,8 @@
 export type CompareOption = {
   label: React.ReactNode | string
+  plainTextLabel?: string
+  publishedLocaleLabel?: string
+  updatedAt?: string
   value: string
 }
 
@@ -10,6 +13,8 @@ export type VersionPill = {
 
 export type DefaultVersionsViewProps = {
   canUpdate: boolean
+  /** The previous and current file of an upload document. Shown above the field diffs. */
+  FileComparison?: React.ReactNode
   modifiedOnly: boolean
   RenderedDiff: React.ReactNode
   selectedLocales: string[]

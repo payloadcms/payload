@@ -3,6 +3,7 @@ import type { JoinQuery, PayloadRequest, Where } from '../types/index.js'
 
 import { executeAccess } from '../auth/executeAccess.js'
 import { QueryError } from '../errors/QueryError.js'
+import { appendNonTrashedFilter } from '../utilities/appendNonTrashedFilter.js'
 import { deepCopyObjectSimple } from '../utilities/deepCopyObject.js'
 import { combineQueries } from './combineQueries.js'
 import { validateQueryPaths } from './queryValidation/validateQueryPaths.js'
@@ -95,6 +96,11 @@ const sanitizeJoinFieldQuery = async ({
     })
     joinQuery.where = combineQueries(joinQuery.where, accessResult)
   }
+
+  joinQuery.where = appendNonTrashedFilter({
+    enableTrash: joinCollectionConfig.trash,
+    where: joinQuery.where,
+  })
 }
 
 /**
@@ -118,6 +124,8 @@ export const sanitizeJoinQuery = async ({
 
   const errors: { path: string }[] = []
   const promises: Promise<void>[] = []
+
+  joinsQuery = removeUnknownJoinPaths({ collectionConfig, joinsQuery })
 
   for (const collectionSlug in collectionConfig.joins) {
     for (const join of collectionConfig.joins[collectionSlug]!) {
@@ -183,4 +191,34 @@ export const sanitizeJoinQuery = async ({
   }
 
   return joinsQuery
+}
+
+/**
+ * `sanitizeJoinQuery` only validates and access-checks queries keyed on a configured `joinPath`, so
+ * every other key is left out before the query reaches a database adapter. Returns a new top-level
+ * object, so the caller's `joins` keeps all of its keys, but the query objects it keeps are the
+ * caller's own, and `sanitizeJoinQuery` still updates their `where` in place.
+ */
+const removeUnknownJoinPaths = ({
+  collectionConfig,
+  joinsQuery,
+}: {
+  collectionConfig: SanitizedCollectionConfig
+  joinsQuery: Exclude<JoinQuery, false>
+}): Exclude<JoinQuery, false> => {
+  const knownJoinPaths = new Set<string>()
+
+  for (const collectionSlug in collectionConfig.joins) {
+    for (const join of collectionConfig.joins[collectionSlug]!) {
+      knownJoinPaths.add(join.joinPath)
+    }
+  }
+
+  for (const join of collectionConfig.polymorphicJoins) {
+    knownJoinPaths.add(join.joinPath)
+  }
+
+  return Object.fromEntries(
+    Object.entries(joinsQuery).filter(([joinPath]) => knownJoinPaths.has(joinPath)),
+  ) as Exclude<JoinQuery, false>
 }

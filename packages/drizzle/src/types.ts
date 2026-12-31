@@ -39,6 +39,7 @@ import type { SQLiteRaw } from 'drizzle-orm/sqlite-core/query-builders/raw'
 import type { QueryResult } from 'pg'
 
 import type { DrizzleResolvedOperator, Operators } from './queries/operatorMap.js'
+import type { convertPathToJSONTraversal } from './sqlite/createJSONQuery/convertPathToJSONTraversal.js'
 
 export type PostgresDB = NodePgDatabase<Record<string, unknown>>
 
@@ -118,6 +119,8 @@ export type Execute<T> = (args: {
 export type Insert = (args: {
   db: DrizzleTransaction | LibSQLDatabase | PostgresDB
   onConflictDoUpdate?: unknown
+  /** Return storage rows in input order when the caller cannot distinguish their positions. */
+  returningInOrder?: boolean
   tableName: string
   values: Record<string, unknown> | Record<string, unknown>[]
 }) => Promise<Record<string, unknown>[]>
@@ -443,7 +446,7 @@ export type DrizzleQueryConfig = {
 export interface DrizzleAdapter extends BaseDatabaseAdapter {
   blocksAsJSON?: boolean
   blocksToJsonMigrator?: BlocksToJsonMigrator
-  convertPathToJSONTraversal?: (incomingSegments: string[]) => string
+  convertPathToJSONTraversal?: typeof convertPathToJSONTraversal
   countDistinct: CountDistinct
   createJSONQuery: (args: CreateJSONQueryArgs) => string
   defaultDrizzleSnapshot: Record<string, unknown>

@@ -22,6 +22,10 @@ on:
         description: "Override reason (required if bump is not 'auto')"
         type: string
         default: ''
+      security_release:
+        description: 'Security release: put a critical security fix notice at the top of the release notes'
+        type: boolean
+        default: false
       dry_run:
         description: 'Dry run: log git commands, push nothing'
         type: boolean
@@ -53,17 +57,18 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           case "$ACTOR" in
-            denolfe|DanRibbens) ;;
+            denolfe | DanRibbens | AlessioGr | GermanJablo | jacobsfletch | JarrodMFlesch | \
+            JessRynkar | nathanlentz | PatrikKozak | paulpopus | r1tsuu | sling-figma) ;;
             *) echo "::error::$ACTOR is not authorized to dispatch release-bump"; exit 1 ;;
           esac
       - name: Mint App token
         id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       - name: Checkout
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           # Full history is required so the rebase-retry loop can rebase onto a
@@ -74,10 +79,11 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
       - name: Bump
-        run: pnpm release-bump --preid "$PREID" --bump "$BUMP" --override-reason "$OVERRIDE_REASON" ${DRY_RUN_FLAG:-}
+        run: pnpm release-bump --preid "$PREID" --bump "$BUMP" --override-reason "$OVERRIDE_REASON" ${SECURITY_RELEASE_FLAG:-} ${DRY_RUN_FLAG:-}
         env:
           PREID: ${{ inputs.preid }}
           BUMP: ${{ inputs.bump }}
           OVERRIDE_REASON: ${{ inputs.override_reason }}
+          SECURITY_RELEASE_FLAG: ${{ inputs.security_release && '--security-release' || '' }}
           DRY_RUN_FLAG: ${{ inputs.dry_run && '--dry-run' || '' }}
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}

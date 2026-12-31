@@ -62,15 +62,15 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_FBAF94D5".
+ * via the `definition` "LexicalNodes_182A44B2".
  */
-export type LexicalNodes_FBAF94D5 =
+export type LexicalNodes_182A44B2 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_FBAF94D5>
-  | SerializedAutoLinkNode<LexicalNodes_FBAF94D5, LexicalLinkFields_11D2ED94>
-  | SerializedLinkNode<LexicalNodes_FBAF94D5, LexicalLinkFields_11D2ED94>
+  | SerializedParagraphNode<LexicalNodes_182A44B2>
+  | SerializedAutoLinkNode<LexicalNodes_182A44B2, LexicalLinkFields_BF60D767>
+  | SerializedLinkNode<LexicalNodes_182A44B2, LexicalLinkFields_BF60D767>
   | SerializedBlockNode<NestedBlock>
   | SerializedHorizontalRuleNode
   | {
@@ -82,7 +82,7 @@ export type LexicalNodes_FBAF94D5 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_FBAF94D5>
+  | SerializedQuoteNode<LexicalNodes_182A44B2>
   | SerializedRelationshipNode<
       | 'beforeOperation'
       | 'before-change-hooks'
@@ -107,9 +107,9 @@ export type LexicalNodes_FBAF94D5 =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalNodes_FBAF94D5>
-  | SerializedListItemNode<LexicalNodes_FBAF94D5>
-  | SerializedHeadingNode<LexicalNodes_FBAF94D5>;
+  | SerializedListNode<LexicalNodes_182A44B2>
+  | SerializedListItemNode<LexicalNodes_182A44B2>
+  | SerializedHeadingNode<LexicalNodes_182A44B2>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -473,7 +473,7 @@ export interface NestedAfterChangeHook {
         }[]
       | null;
   };
-  lexical?: LexicalRichText<LexicalNodes_FBAF94D5> | null;
+  lexical?: LexicalRichText<LexicalNodes_182A44B2> | null;
   createdBy?: {
     relationTo: 'hooks-users';
     value: string | HooksUser;
@@ -1252,11 +1252,12 @@ export interface NestedLinkBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_11D2ED94".
+ * via the `definition` "LexicalLinkFields_BF60D767".
  */
-export interface LexicalLinkFields_11D2ED94 {
+export interface LexicalLinkFields_BF60D767 {
   linkBlocks?: NestedLinkBlock[] | null;
   doc?: {
+    frontendURL?: string | null;
     relationTo: string;
     value:
       | string
@@ -1342,6 +1343,7 @@ export interface SerializedParagraphNode<TChildren> extends SerializedLexicalEle
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

@@ -4,8 +4,9 @@ import type { AdminUrlUtil } from '../shared/adminUrlUtil.js'
 
 import { waitForFormReady } from './helpers.js'
 
+/** Opens the first document in the list view, in table or grid layout. */
 export const goToFirstCell = async (page: Page, serverURL: string) => {
-  const cellLink = page.locator(`tbody tr:first-child td a`).first()
+  const cellLink = page.locator(`tbody tr:first-child td a, a.document-card__title`).first()
   const linkURL = await cellLink.getAttribute('href')
   await page.goto(`${serverURL}${linkURL}`)
 }

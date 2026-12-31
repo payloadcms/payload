@@ -13,7 +13,7 @@ import {
   ErrorPill,
   Form,
   formatDrawerSlug,
-  MoreIcon,
+  MoreButton,
   Pill,
   Popup,
   PopupList,
@@ -27,7 +27,6 @@ import {
   useOperation,
   useServerFunctions,
   useTranslation,
-  XIcon,
 } from '@payloadcms/ui'
 import { abortAndIgnore } from '@payloadcms/ui/shared'
 import { $getNodeByKey, $getRoot, SKIP_DOM_SELECTION_TAG } from 'lexical'
@@ -549,9 +548,9 @@ export const BlockComponent: React.FC<BlockComponentProps> = (props) => {
                       Actions
                     ) : isEditable ? (
                       <Popup
-                        button={<MoreIcon />}
-                        buttonAriaLabel={t('general:moreOptions')}
+                        button={<MoreButton aria-label={t('general:moreOptions')} />}
                         buttonClassName={`${baseClass}__actions-button`}
+                        buttonType="custom"
                         caret={false}
                         horizontalAlign="right"
                         popupType="menu"
@@ -591,7 +590,6 @@ export const BlockComponent: React.FC<BlockComponentProps> = (props) => {
                                   close()
                                 }}
                               >
-                                <XIcon />
                                 {t('general:remove')}
                               </PopupList.Button>
                             )}

@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 
 import type { PopupProps } from './index.js'
 
-import { useEffect } from 'react'
+import { createRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 
 import { describe, expect, test, vi } from 'vitest'
@@ -14,6 +14,7 @@ import {
   PopupTestRoot,
 } from '../../../../../test/__helpers/components/PopupTestRoot/index.js'
 import { useTheme } from '../../providers/Theme/index.js'
+import { MoreButton } from '../MoreButton/index.js'
 import { Popup, PopupList } from './index.js'
 
 describe('document', () => runPopupTests({ isShadowRoot: false }))
@@ -23,6 +24,185 @@ function runPopupTests({ isShadowRoot }: { isShadowRoot: boolean }) {
   function Root({ children }: { children: ReactNode }) {
     return <PopupTestRoot isShadowRoot={isShadowRoot}>{children}</PopupTestRoot>
   }
+
+  test('should name a standalone MoreButton using its explicit label', async () => {
+    const screen = await render(<MoreButton aria-label="More options" />, { wrapper: Root })
+
+    await expect.element(screen.getByRole('button')).toHaveAccessibleName('More options')
+  })
+
+  test('should render a MoreButton as a single ghost trigger', async () => {
+    const screen = await render(
+      <Popup
+        button={<MoreButton aria-label="More commands" />}
+        buttonType="custom"
+        popupType="menu"
+      />,
+      { wrapper: Root },
+    )
+
+    const trigger = screen.getByRole('button', { name: 'More commands' })
+    const element = trigger.element()
+    const target = element.getBoundingClientRect()
+    const icon = element.querySelector<SVGPathElement>('svg path')?.getBBox()
+    const restingBackground = getComputedStyle(element).backgroundColor
+
+    expect(screen.getByRole('button').all()).toHaveLength(1)
+    await expect.element(trigger).toHaveAttribute('type', 'button')
+    await expect.element(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(target.width).toBeGreaterThanOrEqual(24)
+    expect(target.height).toBeGreaterThanOrEqual(24)
+    expect(icon!.width).toBeGreaterThan(icon!.height)
+    expect(restingBackground).toBe('rgba(0, 0, 0, 0)')
+
+    await trigger.hover()
+    const hoveredBackground = getComputedStyle(element).backgroundColor
+    expect(hoveredBackground).not.toBe(restingBackground)
+
+    await trigger.click()
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(getComputedStyle(element).backgroundColor).not.toBe(hoveredBackground)
+  })
+
+  test('should render a solid secondary MoreButton trigger before hover', async () => {
+    const screen = await render(
+      <>
+        <div style={{ backgroundColor: 'var(--color-bg)' }}>Overlay surface</div>
+        <Popup
+          button={<MoreButton aria-label="More options" buttonStyle="secondary" />}
+          buttonType="custom"
+          popupType="menu"
+        />
+      </>,
+      { wrapper: Root },
+    )
+    const surface = screen.getByText('Overlay surface')
+    const trigger = screen.getByRole('button', { name: 'More options' })
+
+    await surface.hover()
+    const background = getComputedStyle(trigger.element()).backgroundColor
+
+    expect(background).toBe(getComputedStyle(surface.element()).backgroundColor)
+    expect(background).not.toBe('rgba(0, 0, 0, 0)')
+  })
+
+  test('should preserve a MoreButton label and ref through keyboard focus restoration', async () => {
+    const triggerRef = createRef<HTMLButtonElement>()
+    const onClick = vi.fn()
+    const screen = await render(
+      <Popup
+        button={<MoreButton aria-label="Document options" onClick={onClick} ref={triggerRef} />}
+        buttonType="custom"
+        id="document-actions"
+        popupAriaLabel="Document actions"
+        popupType="menu"
+      >
+        <PopupList.Button onClick={() => {}}>Duplicate</PopupList.Button>
+        <PopupList.Button onClick={() => {}}>Delete</PopupList.Button>
+      </Popup>,
+      { wrapper: Root },
+    )
+    const trigger = screen.getByRole('button', { name: 'Document options' })
+
+    expect(triggerRef.current).toBe(trigger.element())
+    await userEvent.keyboard('{Tab}')
+    await expectFocus({ locator: trigger })
+    expect(getComputedStyle(trigger.element()).outlineStyle).toBe('solid')
+    await userEvent.keyboard('{Enter}')
+    await expectFocus({ locator: screen.getByRole('menuitem', { name: 'Duplicate' }) })
+    await expect.element(trigger).toHaveAttribute('aria-controls', 'document-actions-content')
+    await expect
+      .element(screen.getByRole('menu', { name: 'Document actions' }))
+      .toHaveAttribute('id', 'document-actions-content')
+    await userEvent.keyboard('{ArrowDown}')
+    await expectFocus({ locator: screen.getByRole('menuitem', { name: 'Delete' }) })
+    await userEvent.keyboard('{Escape}')
+    await expectFocus({ locator: trigger })
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    await trigger.click()
+    expect(onClick).toHaveBeenCalledOnce()
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('should leave a disabled MoreButton out of the tab order', async () => {
+    const unsupportedProps = { extraButtonProps: { disabled: false } }
+    const screen = await render(
+      <>
+        <Popup
+          button={<MoreButton {...unsupportedProps} aria-label="Document options" />}
+          buttonType="custom"
+          disabled
+          popupType="menu"
+        />
+        <button type="button">Next control</button>
+      </>,
+      { wrapper: Root },
+    )
+    const trigger = screen.getByRole('button', { name: 'Document options' })
+
+    expect(trigger.element()).toHaveProperty('disabled', true)
+    await userEvent.keyboard('{Tab}')
+    await expectFocus({ locator: screen.getByRole('button', { name: 'Next control' }) })
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('should open a MoreButton popup despite unsupported extra handlers', async () => {
+    const unsupportedProps = { extraButtonProps: { onClick: () => {}, onKeyDown: () => {} } }
+    const screen = await render(
+      <Popup
+        button={<MoreButton {...unsupportedProps} aria-label="Document options" />}
+        buttonType="custom"
+        popupType="menu"
+      >
+        <PopupList.Button onClick={() => {}}>Duplicate</PopupList.Button>
+      </Popup>,
+      { wrapper: Root },
+    )
+    const trigger = screen.getByRole('button', { name: 'Document options' })
+
+    await trigger.click()
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    await expectFocus({ locator: trigger })
+    await userEvent.keyboard('{Enter}')
+    await expectFocus({ locator: screen.getByRole('menuitem', { name: 'Duplicate' }) })
+  })
+
+  test('should keep a standalone MoreButton from submitting a form', async () => {
+    const unsupportedProps = { extraButtonProps: { type: 'submit' } }
+    const onSubmit = vi.fn()
+    const screen = await render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSubmit()
+        }}
+      >
+        <MoreButton {...unsupportedProps} aria-label="Document options" />
+      </form>,
+      { wrapper: Root },
+    )
+
+    await screen.getByRole('button', { name: 'Document options' }).click()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  test('should keep an explicitly disabled MoreButton transparent on hover', async () => {
+    const screen = await render(
+      <Popup
+        button={<MoreButton aria-label="Document options" disabled />}
+        buttonType="custom"
+        popupType="menu"
+      />,
+      { wrapper: Root },
+    )
+    const trigger = screen.getByRole('button', { name: 'Document options' })
+
+    await trigger.hover()
+    expect(getComputedStyle(trigger.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  })
 
   test('should inset menu items from the panel edges', async () => {
     const screen = await render(
@@ -250,7 +430,11 @@ function runPopupTests({ isShadowRoot }: { isShadowRoot: boolean }) {
   test('should return focus to the submenu trigger on Escape', async () => {
     const screen = await render(
       <Popup button="Actions" popupType="menu">
-        <Popup button="More actions" popupType="menu">
+        <Popup
+          button={<MoreButton aria-label="More actions" />}
+          buttonType="custom"
+          popupType="menu"
+        >
           <PopupList.Button onClick={() => {}}>Nested action</PopupList.Button>
         </Popup>
       </Popup>,

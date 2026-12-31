@@ -15,6 +15,7 @@ import {
 } from '../../../utilities/hierarchyCollectionRestrictions.js'
 import { getHierarchyListURL } from '../../../views/HierarchyList/getHierarchyListURL.js'
 import { Button } from '../../Button/index.js'
+import { CollectionIcon } from '../../CollectionIcon/index.js'
 import { HierarchyActionsMenu } from '../ActionsMenu/index.js'
 import { useHierarchyModal } from '../Modal/useHierarchyModal.js'
 import './index.css'
@@ -25,18 +26,14 @@ export type HierarchyButtonClientProps = {
   fieldName: string
   hasMany?: boolean
   hierarchyCollectionSlug: string
-  Icon?: React.ReactNode
   readOnly?: boolean
-  SmallIcon?: React.ReactNode
 }
 
 export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
   fieldName,
   hasMany = false,
   hierarchyCollectionSlug,
-  Icon,
   readOnly: readOnlyFromProps,
-  SmallIcon,
 }) => {
   const { i18n, t } = useTranslation()
   const { config, getEntityConfig } = useConfig()
@@ -109,7 +106,6 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
     disabledIds,
     filterByCollection,
     hierarchyCollectionSlug,
-    Icon,
   })
 
   // Fetch item name when currentId changes
@@ -241,7 +237,12 @@ export const HierarchyButtonClient: React.FC<HierarchyButtonClientProps> = ({
             className={buttonClassName}
             disabled={readOnly}
             extraButtonProps={triggerProps?.extraButtonProps}
-            icon={SmallIcon ?? Icon}
+            icon={
+              <CollectionIcon
+                collectionSlug={hierarchyCollectionSlug}
+                placement="document-header"
+              />
+            }
             iconPosition="left"
             margin={false}
             onClick={triggerProps?.onClick ?? handleClick}

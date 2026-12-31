@@ -2,7 +2,6 @@ import type { Payload } from 'payload'
 
 import { renderTabHandler } from '@payloadcms/ui/rsc'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
@@ -23,30 +22,26 @@ test.suite('Tags Helpers', { config: './config.ts' }, () => {
     test('should have parentFieldName in hierarchy config', ({ payload }) => {
       const tagsCollection = payload.config.collections.find((c) => c.slug === tagsSlug)
       expect(tagsCollection?.hierarchy).not.toBe(false)
-
-      if (tagsCollection?.hierarchy !== false) {
-        expect(tagsCollection?.hierarchy).toHaveProperty('parentFieldName')
-      }
+      expect(tagsCollection?.hierarchy).toHaveProperty('parentFieldName')
     })
 
     test('should add parent field to tags collection', ({ payload }) => {
       const tagsCollection = payload.config.collections.find((c) => c.slug === tagsSlug)
       expect(tagsCollection?.hierarchy).not.toBe(false)
 
-      if (tagsCollection?.hierarchy !== false) {
-        const parentFieldName = tagsCollection?.hierarchy?.parentFieldName
-        const parentField = tagsCollection?.fields.find(
-          (f: any) => f.name === parentFieldName && f.type === 'relationship',
-        )
+      const hierarchy = tagsCollection?.hierarchy
+      const parentFieldName = hierarchy ? hierarchy.parentFieldName : undefined
+      const parentField = tagsCollection?.fields.find(
+        (f: any) => f.name === parentFieldName && f.type === 'relationship',
+      )
 
-        expect(parentField).toBeDefined()
+      expect(parentField).toBeDefined()
 
-        expect(parentField).toMatchObject({
-          type: 'relationship',
-          hasMany: false,
-          relationTo: tagsSlug,
-        })
-      }
+      expect(parentField).toMatchObject({
+        type: 'relationship',
+        hasMany: false,
+        relationTo: tagsSlug,
+      })
     })
 
     test('should add virtual path fields', ({ payload }) => {
@@ -113,7 +108,9 @@ test.suite('Tags Helpers', { config: './config.ts' }, () => {
           payload: {
             config: {
               admin: {
-                components: { sidebar: { tabs: [{ slug: tabSlug, components: { Content } }] } },
+                components: {
+                  sidebar: { tabs: { items: [{ slug: tabSlug, components: { Content } }] } },
+                },
               },
             },
             importMap: payload.importMap,

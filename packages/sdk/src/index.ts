@@ -32,6 +32,7 @@ export type { DocAccessOptions } from './collections/docAccess.js'
 export type { DuplicateOptions } from './collections/duplicate.js'
 export type { FindOptions } from './collections/find.js'
 export type { FindByIDOptions } from './collections/findByID.js'
+export type { FindOneOptions } from './collections/findOne.js'
 export type { FindVersionByIDOptions } from './collections/findVersionByID.js'
 export type { FindVersionsOptions } from './collections/findVersions.js'
 export type { RenameFileOptions } from './collections/renameFile.js'
@@ -75,6 +76,7 @@ import type { DocAccessOptions } from './collections/docAccess.js'
 import type { DuplicateOptions } from './collections/duplicate.js'
 import type { FindOptions } from './collections/find.js'
 import type { FindByIDOptions } from './collections/findByID.js'
+import type { FindOneOptions } from './collections/findOne.js'
 import type { FindVersionByIDOptions } from './collections/findVersionByID.js'
 import type { FindVersionsOptions } from './collections/findVersions.js'
 import type { RenameFileOptions } from './collections/renameFile.js'
@@ -113,6 +115,7 @@ import { docAccess } from './collections/docAccess.js'
 import { duplicate } from './collections/duplicate.js'
 import { find } from './collections/find.js'
 import { findByID } from './collections/findByID.js'
+import { findOne } from './collections/findOne.js'
 import { findVersionByID } from './collections/findVersionByID.js'
 import { findVersions } from './collections/findVersions.js'
 import { renameFile } from './collections/renameFile.js'
@@ -133,6 +136,7 @@ import { restoreGlobalVersion } from './globals/restoreVersion.js'
 import { updateGlobal } from './globals/update.js'
 import { validateGlobal } from './globals/validate.js'
 import { buildSearchParams } from './utilities/buildSearchParams.js'
+import { hasDotSegment } from './utilities/encodePathSegment.js'
 
 type Args = {
   /** Base passed `RequestInit` to `fetch`. For base headers / credentials include etc. */
@@ -181,9 +185,10 @@ type Args = {
    *
    *     const request = new Request(url, init);
    *
+   *     // Next.js passes catch-all route segments decoded, so decode the SDK's encoded segments
    *     const params = {
    *       params: Promise.resolve({
-   *         slug: slugs.split('/'),
+   *         slug: slugs.split('/').map((segment) => decodeURIComponent(segment)),
    *       }),
    *     };
    *
@@ -350,6 +355,19 @@ export class PayloadSDK<T extends PayloadTypesShape = PayloadTypes> {
   ): Promise<PaginatedDocs<TypeWithVersion<DataFromGlobalSlug<T, TSlug>>>> {
     return findGlobalVersions(this, options, init)
   }
+
+  /**
+   * @description Find the first document matching the query
+   * @param options
+   * @returns the first document satisfying the query, or `null` if none matches
+   */
+  findOne<TSlug extends CollectionSlug<T>, TSelect extends SelectFromCollectionSlug<T, TSlug>>(
+    options: FindOneOptions<T, TSlug, TSelect>,
+    init?: RequestInit,
+  ): Promise<null | TransformCollectionWithSelect<T, TSlug, TSelect>> {
+    return findOne(this, options, init)
+  }
+
   findVersionByID<TSlug extends CollectionSlug<T>, TDisableErrors extends boolean>(
     options: FindVersionByIDOptions<T, TSlug, TDisableErrors>,
     init?: RequestInit,
@@ -451,6 +469,11 @@ export class PayloadSDK<T extends PayloadTypesShape = PayloadTypes> {
         headers.set('Content-Type', 'application/json')
         init.body = JSON.stringify(json)
       }
+    }
+
+    // URL parsing resolves dot segments, which would send the request outside of `path`
+    if (hasDotSegment({ path })) {
+      throw new Error(`Invalid request path "${path}" passed to the Payload SDK.`)
     }
 
     const response = await this.fetch(`${this.baseURL}${path}${buildSearchParams(args)}`, init)

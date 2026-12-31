@@ -76,7 +76,10 @@ export const Text: React.FC<TextFieldDiffClientProps> = ({
   const renderedValueTo: string = formattedValueTo.value ?? placeholder
 
   const { From, To } = getHTMLDiffComponents({
-    deletedLabel: i18n.t('general:deleted'),
+    deletionLabels: {
+      end: i18n.t('version:endDeletedText'),
+      start: i18n.t('version:deletedText'),
+    },
     fromHTML: '<p>' + renderedValueFrom + '</p>',
     fromLabel: i18n.t('version:comparingAgainst'),
     postProcess: unescapeDiffHTML,

@@ -237,7 +237,7 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
     payload,
   }) => {
     const upload = payload.collections[versionedDynamicMediaSlug].config.upload
-    const { variants, variantsTransformerSlug } = upload
+    const { variantOwners, variants } = upload
 
     removedVariants.set(versionedDynamicMediaSlug, variants)
     upload.variants = []
@@ -247,7 +247,10 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
     expect(selected.version.variants?.card?.filename).toBeFalsy()
 
     upload.variants = variants
-    upload.variantsTransformerSlug = 'unavailable-variants'
+    upload.variantOwners = variantOwners?.map((owner) => ({
+      ...owner,
+      slug: 'unavailable-variants',
+    }))
 
     try {
       const restored = await payload.restoreVersion({
@@ -261,7 +264,116 @@ test.suite('Restore request-time files', { config: './config.ts' }, () => {
       expect(restored.variants?.card?.filename).toBeFalsy()
       expect(sourceReadCalls).toHaveLength(0)
     } finally {
-      upload.variantsTransformerSlug = variantsTransformerSlug
+      upload.variantOwners = variantOwners
+    }
+  })
+
+  test('should fail with 400 when a request-time variant of the version has no owner for its MIME type', async ({
+    payload,
+  }) => {
+    const { created, selected } = await prepareHistory({ payload })
+    const upload = payload.collections[versionedDynamicMediaSlug].config.upload
+    const { variantOwners } = upload
+    const docBefore = await payload.db.findOne({
+      collection: versionedDynamicMediaSlug,
+      where: { id: { equals: created.id } },
+    })
+
+    expect(selected.version.variants?.card?._stored).toBe(false)
+
+    // `card` is still declared, but its owner now makes variants only for videos.
+    upload.variantOwners = variantOwners?.map((owner) => ({ ...owner, mimeTypes: ['video/*'] }))
+
+    try {
+      await expect(
+        payload.restoreVersion({
+          id: String(selected.id),
+          collection: versionedDynamicMediaSlug,
+          overrideAccess: true,
+        }),
+      ).rejects.toMatchObject({
+        message: 'No compatible transformer can restore the configured file variants.',
+        status: 400,
+      })
+      expect(
+        await payload.db.findOne({
+          collection: versionedDynamicMediaSlug,
+          where: { id: { equals: created.id } },
+        }),
+      ).toEqual(docBefore)
+    } finally {
+      upload.variantOwners = variantOwners
+    }
+  })
+
+  test('should leave out a request-time variant of the version whose name is no longer configured', async ({
+    payload,
+  }) => {
+    const { created, selected } = await prepareHistory({ payload })
+    const upload = payload.collections[versionedDynamicMediaSlug].config.upload
+    const { variantOwners, variants } = upload
+
+    expect(selected.version.variants?.card?._stored).toBe(false)
+
+    // Every owner of `card` is gone from the config, so `card` is no longer a variant.
+    upload.variants = variants?.filter(({ name }) => name !== 'card')
+    upload.variantOwners = variantOwners?.map((owner) => ({
+      ...owner,
+      variantNames: owner.variantNames.filter((name) => name !== 'card'),
+    }))
+
+    try {
+      const restored = await payload.restoreVersion({
+        id: String(selected.id),
+        collection: versionedDynamicMediaSlug,
+        overrideAccess: true,
+      })
+
+      expect(restored._stored).toBe(false)
+      expect(restored.variants?.card?.filename ?? null).toBeNull()
+      expect(restored.variants?.card?._stored ?? null).toBeNull()
+
+      const stored = await payload.db.findOne<Record<string, any>>({
+        collection: versionedDynamicMediaSlug,
+        where: { id: { equals: created.id } },
+      })
+
+      expect(stored?.variants?.card?.filename ?? null).toBeNull()
+      expect(stored?.variants?.card?._stored ?? null).toBeNull()
+      expect(sourceReadCalls).toHaveLength(0)
+    } finally {
+      upload.variants = variants
+      upload.variantOwners = variantOwners
+    }
+  })
+
+  test('should restore a request-time variant its owner can build when another owner cannot build its own variant', async ({
+    payload,
+  }) => {
+    const { selected } = await prepareMixedHistory({ payload })
+    const upload = payload.collections[versionedDynamicMediaSlug].config.upload
+    const { variantOwners } = upload
+
+    expect(selected.version.variants?.archive?.filename).toBeFalsy()
+
+    // `declined-archive` now owns `archive` for images, but declines to build it at request time.
+    upload.variantOwners = variantOwners?.map((owner) =>
+      owner.slug === 'declined-archive' ? { ...owner, mimeTypes: ['image/*'] } : owner,
+    )
+
+    try {
+      const restored = await payload.restoreVersion({
+        id: String(selected.id),
+        collection: versionedDynamicMediaSlug,
+        overrideAccess: true,
+      })
+
+      expect(restored.variants?.card).toMatchObject({ _stored: false })
+      expect(restored.variants?.card?.filename).toBeTruthy()
+      expect(restored.variants?.archive?.filename).toBeFalsy()
+      expect(sourceReadCalls).toHaveLength(0)
+    } finally {
+      upload.variantOwners = variantOwners
     }
   })
 

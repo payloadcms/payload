@@ -99,7 +99,10 @@ export const Select: React.FC<SelectFieldDiffClientProps> = ({
       : ''
 
   const { From, To } = getHTMLDiffComponents({
-    deletedLabel: i18n.t('general:deleted'),
+    deletionLabels: {
+      end: i18n.t('version:endDeletedText'),
+      start: i18n.t('version:deletedText'),
+    },
     fromHTML: '<p>' + escapeDiffHTML(renderedValueFrom) + '</p>',
     postProcess: unescapeDiffHTML,
     toHTML: '<p>' + escapeDiffHTML(renderedValueTo) + '</p>',
