@@ -368,6 +368,10 @@ query {
         return data
       }
 
+      afterEach(async () => {
+        await payload.delete({ collection: 'sanitized-names', where: { id: { exists: true } } })
+      })
+
       it('should store the values on create', async () => {
         const { createSanitizedName } = await sendQuery(
           restClient,
