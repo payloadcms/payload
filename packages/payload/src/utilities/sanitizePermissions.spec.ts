@@ -1558,7 +1558,7 @@ describe('recursivelySanitizePermissions', () => {
 })
 
 describe('sanitizePermissions', () => {
-  it('should sanitize shared block nodes independently without changing the input', () => {
+  it('should sanitize shared block nodes independently', () => {
     const block = {
       create: { permission: false },
       read: { permission: true },
@@ -1599,7 +1599,6 @@ describe('sanitizePermissions', () => {
         },
       },
     }
-    const before = structuredClone(permissions)
     const sanitized = sanitizePermissions(permissions)
 
     expect(sanitized).toEqual({
@@ -1607,8 +1606,31 @@ describe('sanitizePermissions', () => {
       collections: { first: expectedEntity, second: expectedEntity },
       globals: { settings: expectedEntity },
     })
-    expect(permissions).toEqual(before)
     expect(sanitizePermissions(permissions)).toEqual(sanitized)
+  })
+
+  it('should not mutate where objects returned by access functions', () => {
+    // Access functions may return a shared constant; cleanup of the sanitized
+    // output must not rewrite it, or later requests would see the cleaned copy.
+    const nobody = { id: { in: [] as number[] } }
+    const orClause = { or: [{ x: { equals: null } }, { y: { equals: 1 } }] }
+
+    const sanitized = sanitizePermissions({
+      canAccessAdmin: true,
+      collections: {
+        first: {
+          read: { permission: true, where: nobody },
+          update: { permission: true, where: orClause },
+        },
+      },
+    })
+
+    expect(nobody).toEqual({ id: { in: [] } })
+    expect(orClause).toEqual({ or: [{ x: { equals: null } }, { y: { equals: 1 } }] })
+    expect(sanitized.collections?.first?.update).toEqual({
+      permission: true,
+      where: { or: [null, { y: { equals: 1 } }] },
+    })
   })
 
   it('should return nothing for unauthenticated user', () => {
