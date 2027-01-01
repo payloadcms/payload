@@ -4,6 +4,8 @@ import { isolateObjectProperty, updateByIDOperation } from 'payload'
 
 import type { Context } from '../types.js'
 
+import { restoreInputFieldNames } from '../../utilities/restoreInputFieldNames.js'
+
 export type Resolver<TSlug extends CollectionSlug> = (
   _: unknown,
   args: {
@@ -51,7 +53,7 @@ export function updateResolver<TSlug extends CollectionSlug>(
       id: args.id,
       autosave: args.autosave,
       collection,
-      data: args.data as any,
+      data: restoreInputFieldNames(collection.config.flattenedFields, args.data) as any,
       depth: 0,
       draft: args.draft,
       req: isolateObjectProperty(req, 'transactionID'),

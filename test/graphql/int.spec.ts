@@ -342,6 +342,107 @@ query {
       expect(afterDelete.errors).toBeUndefined()
     })
 
+    describe('names that GraphQL does not allow', () => {
+      const input = `{
+        my_text: "text"
+        my_group: { group_text: "group" }
+        my_array: [{ row_text: "row" }]
+        my_tab: { tab_text: "tab" }
+        unnamed_tab_text: "unnamed"
+      }`
+
+      const stored = {
+        'my-array': [expect.objectContaining({ 'row-text': 'row' })],
+        'my-group': { 'group-text': 'group' },
+        'my-tab': { 'tab-text': 'tab' },
+        'my-text': 'text',
+        'unnamed-tab-text': 'unnamed',
+      }
+
+      const sendQuery = async (restClient: NextRESTClient, query: string) => {
+        const response = await restClient.GRAPHQL_POST({ body: JSON.stringify({ query }) })
+        const { data, errors } = await response.json()
+
+        expect(errors).toBeUndefined()
+
+        return data
+      }
+
+      afterEach(async () => {
+        await payload.delete({ collection: 'sanitized-names', where: { id: { exists: true } } })
+      })
+
+      it('should store the values on create', async () => {
+        const { createSanitizedName } = await sendQuery(
+          restClient,
+          `mutation { createSanitizedName(data: ${input}) { id my_text my_tab { tab_text } } }`,
+        )
+
+        expect(createSanitizedName).toMatchObject({ my_tab: { tab_text: 'tab' }, my_text: 'text' })
+
+        const doc = await payload.findByID({
+          id: createSanitizedName.id,
+          collection: 'sanitized-names',
+        })
+
+        expect(doc).toMatchObject(stored)
+      })
+
+      it('should store the values on update', async () => {
+        const { id } = await payload.create({ collection: 'sanitized-names', data: {} })
+
+        await sendQuery(
+          restClient,
+          `mutation { updateSanitizedName(id: ${idToString(id, payload)}, data: ${input}) { id } }`,
+        )
+
+        const doc = await payload.findByID({ id, collection: 'sanitized-names' })
+
+        expect(doc).toMatchObject(stored)
+      })
+
+      it('should store the values on duplicate', async () => {
+        const { id } = await payload.create({ collection: 'sanitized-names', data: {} })
+
+        const { duplicateSanitizedName } = await sendQuery(
+          restClient,
+          `mutation { duplicateSanitizedName(id: ${idToString(id, payload)}, data: ${input}) { id } }`,
+        )
+
+        const doc = await payload.findByID({
+          id: duplicateSanitizedName.id,
+          collection: 'sanitized-names',
+        })
+
+        expect(doc).toMatchObject(stored)
+      })
+
+      it('should store the values on global update', async () => {
+        await sendQuery(
+          restClient,
+          `mutation { updateSanitizedNamesGlobal(data: ${input}) { my_text } }`,
+        )
+
+        const doc = await payload.findGlobal({ slug: 'sanitized-names-global' })
+
+        expect(doc).toMatchObject(stored)
+      })
+
+      it('should return a named tab with select: true', async () => {
+        const { id } = await payload.create({
+          collection: 'sanitized-names',
+          data: { 'my-tab': { 'tab-text': 'tab' } },
+        })
+
+        const { SanitizedName } = await sendQuery(
+          restClient,
+          `query { SanitizedName(id: ${idToString(id, payload)}, select: true) { my_tab { tab_text } } }`,
+        )
+
+        expect(SanitizedName.my_tab.tab_text).toBe('tab')
+      })
+    })
+
     describe('nullable schema types', () => {
       it('should not mark required virtual fields as non-null in the mutation input type', () => {
         const { schema } = configToSchema(payload.config)

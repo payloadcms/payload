@@ -67,6 +67,7 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'sanitized-names': SanitizedName;
     posts: Post;
     'virtual-fields': VirtualField;
     'payload-kv': PayloadKv;
@@ -77,6 +78,7 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    'sanitized-names': SanitizedNamesSelect<false> | SanitizedNamesSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     'virtual-fields': VirtualFieldsSelect<false> | VirtualFieldsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -90,9 +92,11 @@ export interface Config {
   };
   fallbackLocale: null;
   globals: {
+    'sanitized-names-global': SanitizedNamesGlobal;
     home: Home;
   };
   globalsSelect: {
+    'sanitized-names-global': SanitizedNamesGlobalSelect<false> | SanitizedNamesGlobalSelect<true>;
     home: HomeSelect<false> | HomeSelect<true>;
   };
   locale: null;
@@ -122,6 +126,29 @@ export interface UserAuthOperations {
     email: string;
     password: string;
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sanitized-names".
+ */
+export interface SanitizedName {
+  id: string;
+  'my-text'?: string | null;
+  'my-group'?: {
+    'group-text'?: string | null;
+  };
+  'my-array'?:
+    | {
+        'row-text'?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  'my-tab'?: {
+    'tab-text'?: string | null;
+  };
+  'unnamed-tab-text'?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -207,6 +234,10 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'sanitized-names';
+        value: string | SanitizedName;
+      } | null)
+    | ({
         relationTo: 'posts';
         value: string | Post;
       } | null)
@@ -259,6 +290,32 @@ export interface PayloadMigration {
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sanitized-names_select".
+ */
+export interface SanitizedNamesSelect<T extends boolean = true> {
+  'my-text'?: T;
+  'my-group'?:
+    | T
+    | {
+        'group-text'?: T;
+      };
+  'my-array'?:
+    | T
+    | {
+        'row-text'?: T;
+        id?: T;
+      };
+  'my-tab'?:
+    | T
+    | {
+        'tab-text'?: T;
+      };
+  'unnamed-tab-text'?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -359,6 +416,29 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sanitized-names-global".
+ */
+export interface SanitizedNamesGlobal {
+  id: string;
+  'my-text'?: string | null;
+  'my-group'?: {
+    'group-text'?: string | null;
+  };
+  'my-array'?:
+    | {
+        'row-text'?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  'my-tab'?: {
+    'tab-text'?: string | null;
+  };
+  'unnamed-tab-text'?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home".
  */
 export interface Home {
@@ -371,6 +451,33 @@ export interface Home {
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sanitized-names-global_select".
+ */
+export interface SanitizedNamesGlobalSelect<T extends boolean = true> {
+  'my-text'?: T;
+  'my-group'?:
+    | T
+    | {
+        'group-text'?: T;
+      };
+  'my-array'?:
+    | T
+    | {
+        'row-text'?: T;
+        id?: T;
+      };
+  'my-tab'?:
+    | T
+    | {
+        'tab-text'?: T;
+      };
+  'unnamed-tab-text'?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

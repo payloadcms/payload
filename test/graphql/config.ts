@@ -5,6 +5,7 @@ import path from 'path'
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
 import { devUser } from '../credentials.js'
 import { ContentBlock } from './blocks/ContentBlock.js'
+import { SanitizedNames, SanitizedNamesGlobal } from './sanitizedNames.js'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -12,6 +13,7 @@ const dirname = path.dirname(filename)
 export default buildConfigWithDefaults({
   // ...extend config here
   collections: [
+    SanitizedNames,
     {
       slug: 'posts',
       fields: [
@@ -75,6 +77,7 @@ export default buildConfigWithDefaults({
     },
   ],
   globals: [
+    SanitizedNamesGlobal,
     {
       slug: 'home',
       versions: { drafts: true },
