@@ -5,7 +5,7 @@ import { GraphQLNonNull } from 'graphql'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
-import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
+import type { RESTClient } from '../__helpers/shared/RESTClient.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { idToString } from '../__helpers/shared/idToString.js'
@@ -348,7 +348,7 @@ query {
         'unnamed-tab-text': 'unnamed',
       }
 
-      const sendQuery = async (restClient: NextRESTClient, query: string) => {
+      const sendQuery = async (restClient: RESTClient, query: string) => {
         const response = await restClient.GRAPHQL_POST({ body: JSON.stringify({ query }) })
         const { data, errors } = await response.json()
 
