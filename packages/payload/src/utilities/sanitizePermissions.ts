@@ -116,7 +116,12 @@ function checkAndSanitizeBlockPermissions({
             block[key] = true
             continue
           } else if (block[key]['permission'] === true && 'where' in block[key]) {
-            // otherwise do nothing so we can keep the where clause
+            // Keep the where clause, but copy it first: it is the object the access
+            // function returned, and empty-object cleanup must not rewrite it.
+            block[key]['where'] = copyPermissions({
+              copies: new WeakMap(),
+              value: block[key]['where'],
+            })
             blockPermissions = false
           } else {
             blockPermissions = false
@@ -203,7 +208,12 @@ function checkAndSanitizePermissions({
           data[key] = true
           continue
         } else if (data[key]['permission'] === true && 'where' in data[key]) {
-          // otherwise do nothing so we can keep the where clause
+          // Keep the where clause, but copy it first: it is the object the access
+          // function returned, and empty-object cleanup must not rewrite it.
+          data[key]['where'] = copyPermissions({
+            copies: new WeakMap(),
+            value: data[key]['where'],
+          })
           otherPermissions = false
         } else {
           otherPermissions = false
@@ -352,9 +362,13 @@ export function recursivelySanitizeGlobals(obj: Permissions['globals']): void {
 export function sanitizePermissions(
   permissions: MarkOptional<Permissions, 'canAccessAdmin'>,
 ): SanitizedPermissions {
-  // Sanitize a copy so the input stays intact. Shared nodes stay shared in the copy and are
-  // sanitized once: their result depends only on their own contents, not on where they occur.
-  const data = copyPermissions({ copies: new WeakMap(), value: permissions })
+  // Sanitize in place: the permissions tree is built fresh for each call, so copying the
+  // whole tree up front only doubles the work on configs with many blocks. The `where`
+  // objects are the exception -- they belong to access functions, which may return a
+  // shared constant -- so those are copied during traversal before cleanup runs.
+  // Shared nodes are sanitized once: their result depends only on their own contents,
+  // not on where they occur.
+  const data = permissions
 
   if (data.canAccessAdmin === false) {
     delete data.canAccessAdmin
