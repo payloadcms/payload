@@ -12,6 +12,7 @@ export type PopupButtonRenderProps = {
   'aria-controls': AriaAttributes['aria-controls']
   'aria-expanded': AriaAttributes['aria-expanded']
   'aria-haspopup'?: AriaAttributes['aria-haspopup']
+  disabled?: boolean
   onClick: React.MouseEventHandler
   onKeyDown: React.KeyboardEventHandler
   role?: 'menuitem'
@@ -100,6 +101,7 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
           'aria-controls': contentId,
           'aria-expanded': active,
           'aria-haspopup': popupType,
+          disabled,
           onClick: handleClick,
           onKeyDown: handleKeyDown,
           role: isMenuItem ? 'menuitem' : undefined,
@@ -152,6 +154,7 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
     return (
       <div
         aria-controls={contentId}
+        aria-disabled={disabled}
         aria-expanded={active}
         aria-haspopup={popupType}
         aria-label={buttonAriaLabel}
@@ -159,7 +162,7 @@ export const PopupTrigger: React.FC<PopupTriggerProps> = (props) => {
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         role={isMenuItem ? 'menuitem' : 'button'}
-        tabIndex={isMenuItem ? -1 : 0}
+        tabIndex={disabled ? -1 : isMenuItem ? -1 : 0}
       >
         {button}
       </div>
