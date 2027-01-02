@@ -10,8 +10,8 @@ type Args = {
 /**
  * Whether another document in `collection` already uses `value` for `field`.
  *
- * Runs the `find` operation outside the caller's transaction while preserving the rest of the
- * request by default. This avoids concurrent session operations during slug generation in field
+ * On MongoDB, runs the `find` operation outside the caller's transaction by default while preserving
+ * the rest of the request. This avoids concurrent session operations during slug generation in field
  * hooks. On-demand validation can opt into the caller's transaction to see uncommitted writes.
  * `draft` includes slugs that only exist in a draft version.
  */

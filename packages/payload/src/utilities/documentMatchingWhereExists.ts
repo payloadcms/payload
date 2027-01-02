@@ -16,7 +16,7 @@ export type DocumentMatchingWhereExistsArgs = {
   locale?: Locale['code']
   overrideAccess?: boolean
   req: PayloadRequest
-  /** Include uncommitted writes when validating within the caller's transaction. */
+  /** Always read in the caller's transaction, also on MongoDB, to include uncommitted writes. */
   shouldUseTransaction?: boolean
   where: Where
 }
@@ -35,7 +35,9 @@ export const documentMatchingWhereExists = async ({
   const queryReq = isolateObjectProperty(req, ['query', 'transactionID'])
   queryReq.query = { ...req.query }
 
-  if (!shouldUseTransaction) {
+  // Field hooks can run this read in parallel with others, which fails on a new MongoDB transaction.
+  // Elsewhere it has to share the transaction's connection, or concurrent saves can exhaust the pool.
+  if (!shouldUseTransaction && req.payload.db.name === 'mongoose') {
     delete queryReq.transactionID
   }
 
