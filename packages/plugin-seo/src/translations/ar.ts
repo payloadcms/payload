@@ -3,14 +3,14 @@ import type { GenericTranslationsObject } from '@payloadcms/translations'
 export const ar: GenericTranslationsObject = {
   $schema: './translation-schema.json',
   'plugin-seo': {
-    almostThere: 'قريبًا',
+    almostThere: 'أوشكت على الانتهاء',
     autoGenerate: 'توليد تلقائي',
     bestPractices: 'أفضل الممارسات',
     characterCount: '{{current}}/{{minLength}}-{{maxLength}} أحرف، ',
-    charactersLeftOver: '{{characters}} متبقية',
-    charactersToGo: '{{characters}} للمضي قدمًا',
+    charactersLeftOver: '{{characters}} حرفًا متبقيًا',
+    charactersToGo: '{{characters}} متبقية',
     charactersTooMany: '{{characters}} أكثر من اللازم',
-    checksPassing: '{{current}}/{{max}} التحقق تم بنجاح',
+    checksPassing: '{{current}}/{{max}} فحص ناجح',
     good: 'جيد',
     imageAutoGenerationTip: 'سيقوم التوليد التلقائي باسترجاع الصورة الرئيسية المحددة.',
     lengthTipDescription:

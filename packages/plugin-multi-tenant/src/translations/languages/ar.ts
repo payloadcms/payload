@@ -5,7 +5,7 @@ export const arTranslations: PluginDefaultTranslationsObject = {
     'assign-tenant-button-label': 'تعيين المستأجر',
     'assign-tenant-modal-title': 'قم بتعيين "{{title}}"',
     'field-assignedTenant-label': 'المستأجر المعين',
-    'nav-tenantSelector-label': 'المستأجر',
+    'nav-tenantSelector-label': 'التصفية حسب المستأجر',
   },
 }
 

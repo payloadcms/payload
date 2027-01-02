@@ -3,7 +3,7 @@ import type { PluginLanguage } from '../types.js'
 export const arTranslations = {
   $schema: './translation-schema.json',
   'plugin-ecommerce': {
-    abandoned: 'مهجور',
+    abandoned: 'متروك',
     active: 'نشط',
     address: 'عنوان',
     addressCity: 'المدينة',
@@ -19,10 +19,10 @@ export const arTranslations = {
     addressPhone: 'الهاتف',
     addressPostalCode: 'الرمز البريدي',
     addressState: 'الولاية',
-    addressTitle: 'العنوان',
+    addressTitle: 'اللقب',
     amount: 'المبلغ',
     availableVariants: 'المتغيرات المتاحة',
-    billing: 'الفواتير',
+    billing: 'الفوترة',
     billingAddress: 'عنوان الفواتير',
     cancelled: 'ملغى',
     cart: 'سلة التسوق',
