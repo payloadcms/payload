@@ -352,7 +352,7 @@ describe('mergeLocalizedData', () => {
       ])
     })
 
-    it('should keep each row’s other locale values when rows are reordered', () => {
+    it('should keep other locales when reordering rows with a zero ID', () => {
       const fields: Field[] = [
         {
           name: 'items',
@@ -369,7 +369,7 @@ describe('mergeLocalizedData', () => {
 
       const docWithLocales = {
         items: [
-          { id: 'first', name: { en: 'First EN', es: 'First ES' } },
+          { id: 0, name: { en: 'First EN', es: 'First ES' } },
           { id: 'second', name: { en: 'Second EN', es: 'Second ES' } },
         ],
       }
@@ -377,7 +377,7 @@ describe('mergeLocalizedData', () => {
       const dataWithLocales = {
         items: [
           { id: 'second', name: { en: 'Updated Second EN' } },
-          { id: 'first', name: { en: 'Updated First EN' } },
+          { id: 0, name: { en: 'Updated First EN' } },
         ],
       }
 
@@ -391,7 +391,7 @@ describe('mergeLocalizedData', () => {
 
       expect(result.items).toEqual([
         { id: 'second', name: { en: 'Updated Second EN', es: 'Second ES' } },
-        { id: 'first', name: { en: 'Updated First EN', es: 'First ES' } },
+        { id: 0, name: { en: 'Updated First EN', es: 'First ES' } },
       ])
     })
   })

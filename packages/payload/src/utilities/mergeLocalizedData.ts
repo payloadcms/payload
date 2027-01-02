@@ -130,7 +130,6 @@ export function mergeLocalizedData({
               result[field.name] = null
             } else if (Array.isArray(newValue)) {
               // Non-localized array - still process children for any localized fields
-              // Index the existing rows once instead of scanning them for every new row
               const existingById = new Map<unknown, JsonObject>()
               if (Array.isArray(existingValue)) {
                 for (const item of existingValue) {
@@ -138,7 +137,7 @@ export function mergeLocalizedData({
                     item &&
                     typeof item === 'object' &&
                     !Array.isArray(item) &&
-                    item.id &&
+                    (item.id || item.id === 0) &&
                     !existingById.has(item.id)
                   ) {
                     existingById.set(item.id, item as JsonObject)
@@ -146,7 +145,7 @@ export function mergeLocalizedData({
                 }
               }
               result[field.name] = newValue.map((newItem: JsonObject) => {
-                const existingItem = newItem.id ? (existingById.get(newItem.id) ?? {}) : {}
+                const existingItem = existingById.get(newItem.id) ?? {}
 
                 return mergeLocalizedData({
                   configBlockReferences,
@@ -188,7 +187,6 @@ export function mergeLocalizedData({
               result[field.name] = null
             } else if (Array.isArray(newValue)) {
               // Non-localized blocks - still process children for any localized fields
-              // Index the existing blocks once instead of scanning them for every new block
               const existingBlocks = new Map<unknown, Map<unknown, JsonObject>>()
               if (Array.isArray(existingValue)) {
                 for (const item of existingValue) {
