@@ -239,12 +239,37 @@ export const buildSortParam = ({
     sort.push(fallbackSort)
   }
 
+  // Draft queries run against the versions collection, where the snapshot fields live under the
+  // `version` group. A sort property that names a snapshot field but is not prefixed (for example
+  // the collection defaultSort reaching queryDrafts without a sort from findByID) is prefixed here,
+  // matching the `version.`-prefixed sorts the find operation already passes for drafts. Properties
+  // already prefixed, and top-level version fields such as `parent`, are left alone.
+  const versionGroupField = versions
+    ? fields.find(
+        (field) => field.name === 'version' && (field.type === 'group' || field.type === 'tab'),
+      )
+    : undefined
+  const versionFieldNames =
+    versionGroupField && 'flattenedFields' in versionGroupField
+      ? new Set(versionGroupField.flattenedFields.map((field) => field.name))
+      : undefined
+
   const sorting = sort.reduce<Record<string, string>>((acc, item) => {
-    const { direction: sortDirection, property: sortProperty } = parseSortItem(item)
+    const { direction: sortDirection, property: rawSortProperty } = parseSortItem(item)
+    let sortProperty = rawSortProperty
 
     if (sortProperty === 'id') {
       acc['_id'] = sortDirection
       return acc
+    }
+
+    if (versionFieldNames && !sortProperty.startsWith('version.')) {
+      const [firstSegment] = sortProperty.split('.')
+      const isTopLevelField = fields.some((field) => field.name === firstSegment)
+
+      if (!isTopLevelField && firstSegment && versionFieldNames.has(firstSegment)) {
+        sortProperty = `version.${sortProperty}`
+      }
     }
 
     if (sortAggregation) {

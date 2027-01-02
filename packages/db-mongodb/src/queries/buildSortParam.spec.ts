@@ -228,6 +228,104 @@ describe('builds sort params', () => {
     expect(result).toStrictEqual({ 'version.order': 'desc', createdAt: 'desc' })
   })
 
+  // Draft queries run against the versions collection, where the snapshot fields live under
+  // `version.`. Callers that omit the sort (queryDrafts then falls back to the collection
+  // defaultSort) pass the unprefixed collection field name, so it is prefixed here.
+  it('prefixes an unprefixed sort property with version. when sorting drafts', () => {
+    const result = buildSortParam({
+      config,
+      parentIsLocalized: false,
+      fields: [
+        {
+          name: 'version',
+          type: 'group',
+          flattenedFields: [
+            {
+              name: 'date',
+              type: 'date',
+            },
+            {
+              name: 'title',
+              type: 'text',
+            },
+          ],
+        },
+      ],
+      locale: 'en',
+      sort: '-date',
+      timestamps: true,
+      versions: true,
+      adapter: {
+        disableFallbackSort: false,
+      } as MongooseAdapter,
+    })
+
+    expect(result).toStrictEqual({ 'version.date': 'desc', createdAt: 'desc' })
+  })
+
+  it('prefixes a localized sort property with version. when sorting drafts', () => {
+    const result = buildSortParam({
+      config,
+      parentIsLocalized: false,
+      fields: [
+        {
+          name: 'version',
+          type: 'group',
+          flattenedFields: [
+            {
+              localized: true,
+              name: 'title',
+              type: 'text',
+            },
+          ],
+        },
+      ],
+      locale: 'en',
+      sort: '-title',
+      timestamps: true,
+      versions: true,
+      adapter: {
+        disableFallbackSort: false,
+      } as MongooseAdapter,
+    })
+
+    expect(result).toStrictEqual({ 'version.title.en': 'desc', createdAt: 'desc' })
+  })
+
+  it('prefixes a nested sort property with version. when sorting drafts', () => {
+    const result = buildSortParam({
+      config,
+      parentIsLocalized: false,
+      fields: [
+        {
+          name: 'version',
+          type: 'group',
+          flattenedFields: [
+            {
+              flattenedFields: [
+                {
+                  name: 'rank',
+                  type: 'number',
+                },
+              ],
+              name: 'meta',
+              type: 'group',
+            },
+          ],
+        },
+      ],
+      locale: 'en',
+      sort: '-meta.rank',
+      timestamps: true,
+      versions: true,
+      adapter: {
+        disableFallbackSort: false,
+      } as MongooseAdapter,
+    })
+
+    expect(result).toStrictEqual({ 'version.meta.rank': 'desc', createdAt: 'desc' })
+  })
+
   it('adds a fallback on descending non-unique field', () => {
     const result = buildSortParam({
       config,
