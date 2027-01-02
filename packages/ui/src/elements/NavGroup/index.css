@@ -14,7 +14,7 @@
     color: var(--color-text-secondary);
     background: transparent;
     border: 0;
-    text-align: left;
+    text-align: start;
     display: flex;
     width: 100%;
     align-items: center;

@@ -20,7 +20,7 @@
   }
 
   .tree-node__content-wrapper {
-    margin-left: calc(
+    margin-inline-start: calc(
       (var(--tree-depth, 0) * var(--tree-indent)) + (var(--spacer-1) * var(--tree-depth))
     );
     margin-bottom: var(--tree-row-gap);
@@ -64,7 +64,7 @@
     display: flex;
     align-items: center;
     gap: var(--spacer-1);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     padding-block: var(--spacer-1);
     padding-inline-end: var(--spacer-1);
