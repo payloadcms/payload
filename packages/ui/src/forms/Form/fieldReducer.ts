@@ -95,7 +95,7 @@ export function fieldReducer(state: FormState, action: FieldAction): FormState {
 
       newState = Object.entries(newState).reduce((acc, [path, fieldState]) => {
         const fieldErrorPaths = errorPaths.reduce((errorACC, { fieldErrorPath, parentPath }) => {
-          if (parentPath.startsWith(path)) {
+          if (parentPath === path || parentPath.startsWith(`${path}.`)) {
             errorACC.push(fieldErrorPath)
           }
           return errorACC
