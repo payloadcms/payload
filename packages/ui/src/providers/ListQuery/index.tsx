@@ -35,7 +35,7 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
 
   const router = useRouter()
   const rawSearchParams = useSearchParams()
-  const { startRouteTransition } = useRouteTransition()
+  const { isTransitioning, startRouteTransition } = useRouteTransition()
   const [modified, setModified] = useState(false)
   const contextRef = useRef({} as IListQueryContext)
   contextRef.current.modified = modified
@@ -174,9 +174,18 @@ export const ListQueryProvider: React.FC<ListQueryProps> = ({
       query: newQuery,
     })
 
-    if (window.location.search !== search) {
+    const urlMatches = window.location.search === search
+    // An older server response can arrive while a newer query is still in flight.
+    if (urlMatches && isTransitioning) {
+      return
+    }
+
+    requestedQueryRef.current = newQuery
+    if (!dequal(query, newQuery)) {
       setQuery(newQuery)
-      requestedQueryRef.current = newQuery
+    }
+
+    if (!urlMatches) {
       // Important: do not use router.replace here to avoid re-rendering.
       // Go through the adapter's replaceState so routers that observe history
       // mutations (e.g. TanStack) don't re-run their loader and double-load the
