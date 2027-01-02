@@ -103,11 +103,8 @@ export type LexicalNodes_E2336CF4 =
   | SerializedHeadingNode<LexicalNodes_E2336CF4>
   | {
       type: 'upload';
-      /**
-       * @deprecated
-       * Lexical's internal serialization version for this node type.
-       */
-      version?: number;
+      /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+      version: number;
       [k: string]: unknown;
     }
   | SerializedQuoteNode<LexicalNodes_E2336CF4>
