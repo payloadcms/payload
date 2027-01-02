@@ -233,11 +233,19 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       if (hasMainRowData) {
         if (id) {
           rowToInsert.row.id = id
+          // Keep the id out of the ON CONFLICT DO UPDATE SET list. Postgres
+          // picks the row lock from the columns named in SET, so naming the
+          // key column takes FOR UPDATE instead of FOR NO KEY UPDATE, which
+          // blocks concurrent inserts of referencing rows until commit.
+          const { id: _conflictTargetID, ...rowWithoutID } = rowToInsert.row
+          // Drizzle requires at least one value in the update set. Preserve the
+          // existing upsert behavior when the ID is the only main-table value.
+          const updateSet = Object.keys(rowWithoutID).length ? rowWithoutID : { id }
           ;[insertedRow] = await adapter.insert({
             db,
             onConflictDoUpdate: where
-              ? { set: rowToInsert.row, target, where }
-              : { set: rowToInsert.row, target },
+              ? { set: updateSet, target, where }
+              : { set: updateSet, target },
             tableName,
             values: rowToInsert.row,
           })

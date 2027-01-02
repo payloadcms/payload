@@ -2,7 +2,10 @@ import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import type { SQLiteAdapter } from '@payloadcms/db-sqlite'
 import type { PostgresDB } from '@payloadcms/drizzle'
 
+import { upsertRow } from '@payloadcms/drizzle'
+
 import { eq, sql } from '@payloadcms/db-postgres/drizzle'
+import { randomUUID } from 'node:crypto'
 import { expect, vi } from 'vitest'
 
 import type { Post } from './payload-types.js'
@@ -379,4 +382,82 @@ test.suite('Conditional database updates', { config: './config.ts' }, () => {
       },
     )
   }
+
+  test.options(
+    'should allow a foreign key insert during a complex PostgreSQL update',
+    { db: (adapter) => adapter === 'postgres' },
+    async ({ payload }) => {
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { title: 'pending' },
+        overrideAccess: true,
+      })
+      const db = payload.db as unknown as PostgresAdapter
+      const table = db.tables[db.tableNameMap.get(postsSlug)!]!
+      const childTableName = `upsert_lock_${randomUUID().replaceAll('-', '')}`
+      const childTable = sql.identifier(childTableName)
+
+      // Create a referencing table with the same ID type as the configured database.
+      await db.drizzle.execute(
+        sql`CREATE TABLE ${childTable} AS SELECT id AS parent_id FROM ${table} WHERE false`,
+      )
+      await db.drizzle.execute(
+        sql`ALTER TABLE ${childTable} ADD FOREIGN KEY (parent_id) REFERENCES ${table} (id)`,
+      )
+      const transactionID = await db.beginTransaction()
+      if (transactionID === null) {
+        throw new Error('Expected PostgreSQL to start a transaction')
+      }
+      const child = await db.pool.connect()
+      try {
+        await payload.db.updateOne({
+          collection: postsSlug,
+          data: { title: 'updated', arrayWithIDs: [] },
+          id: post.id,
+          req: { transactionID },
+          returning: false,
+        })
+        await child.query('BEGIN')
+        await child.query("SET LOCAL lock_timeout = '2s'")
+        await child.query(`INSERT INTO "${childTableName}" (parent_id) VALUES ($1)`, [post.id])
+        await child.query('ROLLBACK')
+      } finally {
+        await child.query('ROLLBACK')
+        child.release()
+        await db.rollbackTransaction(transactionID)
+        await db.drizzle.execute(sql`DROP TABLE ${childTable}`)
+      }
+    },
+  )
+
+  test.options(
+    'should preserve an ID-only conflict update for a custom ID',
+    { db: (adapter) => adapter === 'postgres' },
+    async ({ payload }) => {
+      const id = randomUUID()
+      await payload.create({
+        collection: 'custom-id-with-uuid',
+        data: { id },
+        overrideAccess: true,
+      })
+      const db = payload.db as unknown as PostgresAdapter
+      const config = payload.collections['custom-id-with-uuid']!.config
+      const tableName = db.tableNameMap.get('custom_id_with_uuid')!
+
+      const result = await upsertRow({
+        id,
+        adapter: db,
+        collectionSlug: 'custom-id-with-uuid',
+        data: { id, updatedAt: null },
+        db: db.drizzle,
+        fields: config.flattenedFields,
+        ignoreResult: 'idOnly',
+        isRestoringVersion: true,
+        operation: 'update',
+        tableName,
+      })
+
+      expect(result).toEqual({ id })
+    },
+  )
 })
