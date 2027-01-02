@@ -4,6 +4,9 @@ import type { UploadTransformer } from '../../transformers/types.js'
 import type { PlannedHookOwner } from '../../transformState/planUpload.js'
 import type { UploadStages } from '../plan/planUploadStages.js'
 
+import fs from 'fs/promises'
+import path from 'path'
+import { fileURLToPath } from 'url'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ValidationError } from '../../../errors/index.js'
@@ -30,6 +33,7 @@ const createMP4 = ({ mediaDataSize }: { mediaDataSize: number }): Buffer => {
 }
 
 const MINIMAL_MP4 = createMP4({ mediaDataSize: 10_000 })
+const fixturesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures')
 
 // A minimal valid 1x1 transparent PNG, so `file-type` can detect `image/png` from it.
 const PNG_SIGNATURE = Buffer.from(
@@ -312,6 +316,66 @@ describe('getCheckedClientUploadSource', () => {
     const { source } = getSource({ contentType: 'video/quicktime', stored: MINIMAL_MP4 })
 
     expect(await source).toBeUndefined()
+  })
+
+  it('should accept an audio-only MP4 whose track list is past the first bytes', async () => {
+    const stored = await fs.readFile(path.join(fixturesDir, 'long-tone.mp4'))
+    const { source } = getSource({
+      collection: createCollection({ mimeTypes: ['audio/*'] }),
+      stored,
+    })
+
+    expect(await source).toMatchObject({
+      mimeType: 'audio/mp4',
+      sizeInBytes: stored.length,
+    })
+  })
+
+  it('should accept an audio-only WebM when only audio uploads are allowed', async () => {
+    const stored = await fs.readFile(path.join(fixturesDir, 'long-tone.webm'))
+    const { source } = getSource({
+      collection: createCollection({ mimeTypes: ['audio/*'] }),
+      stored,
+    })
+
+    expect(await source).toMatchObject({ mimeType: 'audio/webm', sizeInBytes: stored.length })
+  })
+
+  it('should reject an invalid MP4 without reading its tracks', async () => {
+    const stored = Buffer.concat([
+      await fs.readFile(path.join(fixturesDir, 'long-tone.mp4')),
+      Buffer.alloc(4, 0xff),
+    ])
+    const { handler, source } = getSource({
+      collection: createCollection({ mimeTypes: ['audio/*'] }),
+      stored,
+    })
+
+    await expect(source).rejects.toMatchObject({
+      data: {
+        errors: [
+          {
+            message: 'Invalid or corrupted ISO base media file., Invalid MIME type: video/mp4.',
+          },
+        ],
+      },
+    })
+    // The top-level box check reads the movie header. No track data is read after it.
+    expect(getRangeHeaders(handler)).toEqual(['bytes=0-4099', 'bytes=17650-17665'])
+  })
+
+  it('should reject an MP4 with a video track when only audio uploads are allowed', async () => {
+    const stored = await fs.readFile(path.join(fixturesDir, 'long-video.mp4'))
+    const { source } = getSource({
+      collection: createCollection({ mimeTypes: ['audio/*'] }),
+      stored,
+    })
+
+    await expect(source).rejects.toMatchObject({
+      data: {
+        errors: [{ message: 'Invalid MIME type: video/mp4.', path: 'file' }],
+      },
+    })
   })
 
   it('should return no source when the box check needs too many reads', async () => {

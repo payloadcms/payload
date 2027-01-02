@@ -11,7 +11,9 @@ import type { UploadTransformerOutput } from './runUploadTransformers.js'
 import { MissingFile } from '../../errors/index.js'
 import { deepCopyObject } from '../../utilities/deepCopyObject.js'
 import { deepFreeze } from '../../utilities/deepFreeze.js'
+import { validateMimeType } from '../../utilities/validateMimeType.js'
 import { fetchFullClientUpload as downloadFullClientUpload } from '../getFileFromUploadInstructions.js'
+import { getMimeTypeEssence } from '../getFileTypeIdentity.js'
 import { hasFullFileContents } from '../hasFullFileContents.js'
 import { getRequestTimeDefaultFileData } from '../requestTimeFileData.js'
 import { createDeclaredTransformChecks } from './edits/declaredTransformChecks.js'
@@ -290,11 +292,26 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
     pipelineDoc,
     req,
   }
+  // A declared video container may turn out to be audio, with different transformers.
+  const declaredMime = getMimeTypeEssence(file.mimetype)
+  const correspondingAudioMime =
+    declaredMime === 'video/mp4' ? 'audio/mp4' : declaredMime === 'video/webm' ? 'audio/webm' : null
+  const allowedMimeTypes = collection.upload.mimeTypes
+  const deferCoverageValidation =
+    correspondingAudioMime !== null &&
+    hasDeferredContentChecks({ collection, file }) &&
+    Array.isArray(allowedMimeTypes) &&
+    allowedMimeTypes.length > 0 &&
+    validateMimeType(correspondingAudioMime, allowedMimeTypes)
+
   let stages = await planUploadStages({
     ...stagePlanArgs,
+    deferCoverageValidation,
     mimeType: file.mimetype,
     pipelineOriginalDoc,
   })
+  const deferredCoverageError = stages.deferredCoverageError
+  let replanned = false
 
   // `resolveUploadEdits` drops `crop` from a duplicate before this, even with no claimer. A copy
   // made from the source's original keeps every key.
@@ -307,9 +324,32 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
   // A client upload can arrive with only a header probe or no contents. When only hook owners or
   // its content checks read it, read it by byte ranges. Otherwise download it only when a stage
   // or a check needs its bytes, which `canTransform` decides here with the real document.
-  const rangedSource = shouldReadClientUploadByRanges({ collection, file, stages })
+  const mimeTypeBeforeRangeCheck = file.mimetype
+  let rangedSource = shouldReadClientUploadByRanges({
+    collection,
+    file,
+    stages,
+  })
     ? await getCheckedClientUploadSource({ collection, file, req })
     : undefined
+
+  if (rangedSource && file.mimetype !== mimeTypeBeforeRangeCheck) {
+    setIncomingFileFields({ doc: pipelineDoc, file })
+    pipelineOriginalDoc = createOriginalDoc({ doc: pipelineDoc })
+    stages = await planUploadStages({
+      ...stagePlanArgs,
+      mimeType: file.mimetype,
+      pipelineOriginalDoc,
+    })
+
+    replanned = true
+
+    // A transformer for the detected audio type needs the whole file.
+    if (stages.pipeline.length > 0) {
+      rangedSource = undefined
+      file.mimetype = mimeTypeBeforeRangeCheck
+    }
+  }
 
   if (!rangedSource && needsFullClientUpload({ collection, file, stages })) {
     const download = await downloadClientUpload({ collection, fetchFullClientUpload, file, req })
@@ -325,7 +365,14 @@ export const generateFileData = async <T>(args: Args<T>): Result<T> => {
         mimeType: file.mimetype,
         pipelineOriginalDoc,
       })
+      replanned = true
+    } else {
+      replanned = false
     }
+  }
+
+  if (deferredCoverageError && !replanned) {
+    throw deferredCoverageError.error
   }
 
   // The doc now has the file's final name, size and MIME type, and no stage has run yet.

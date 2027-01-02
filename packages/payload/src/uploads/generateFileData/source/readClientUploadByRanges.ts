@@ -8,6 +8,7 @@ import type { UploadStages } from '../plan/planUploadStages.js'
 import { canCheckContentsByRanges } from '../../canCheckContentsByRanges.js'
 import { checkFileRestrictions } from '../../checkFileRestrictions.js'
 import { hasMimeTypeAllowList } from '../../getFileContentRequirement.js'
+import { getMimeTypeEssence } from '../../getFileTypeIdentity.js'
 import { hasFullFileContents } from '../../hasFullFileContents.js'
 import {
   isISOBaseMediaMimeType,
@@ -26,6 +27,9 @@ const FILE_TYPE_SAMPLE_BYTE_LENGTH = 4100
  * needs more reads, such as a fragmented MP4, is downloaded instead.
  */
 const MAX_BOX_HEADER_READS = 32
+
+/** Storage reads allowed while deciding whether an MP4 or WebM upload is audio-only. */
+const MAX_AUDIO_CONTAINER_READS = 64
 
 /**
  * True when the content checks of a client upload that arrived without its whole contents were
@@ -127,12 +131,68 @@ export async function getCheckedClientUploadSource({
     return undefined
   }
 
-  await checkFileRestrictions({
-    collection,
-    file: { ...file, data: firstBytes },
-    hasValidISOBaseMediaBoxes: boxCheck === undefined ? undefined : boxCheck === 'valid',
-    req,
-  })
+  let storageReads = 0
+  let readBudgetExceeded = false
+  let checkedType: { mime: string } | undefined
+  let cachedRange = Buffer.alloc(0)
+  let cachedRangeStart = 0
+
+  try {
+    checkedType = await checkFileRestrictions({
+      collection,
+      file: { ...file, data: firstBytes },
+      hasValidISOBaseMediaBoxes: boxCheck === undefined ? undefined : boxCheck === 'valid',
+      readUploadBytes: async (position, length) => {
+        if (position + length <= firstBytes.length) {
+          return firstBytes.subarray(position, position + length)
+        }
+
+        if (
+          position >= cachedRangeStart &&
+          position + length <= cachedRangeStart + cachedRange.length
+        ) {
+          return cachedRange.subarray(
+            position - cachedRangeStart,
+            position - cachedRangeStart + length,
+          )
+        }
+
+        storageReads += 1
+        if (storageReads > MAX_AUDIO_CONTAINER_READS) {
+          readBudgetExceeded = true
+          return Buffer.alloc(0)
+        }
+
+        cachedRange = Buffer.from(
+          await fileSource.readFileBytes({
+            numberOfBytes: Math.max(length, Math.min(4096, file.size - position)),
+            startByte: position,
+          }),
+        )
+        cachedRangeStart = position
+        return cachedRange.subarray(0, length)
+      },
+      req,
+    })
+  } catch (error) {
+    if (readBudgetExceeded) {
+      return undefined
+    }
+    throw error
+  }
+
+  if (readBudgetExceeded) {
+    return undefined
+  }
+
+  if (
+    checkedType?.mime === 'audio/mp4' ||
+    checkedType?.mime === 'audio/webm' ||
+    (checkedType?.mime === 'audio/x-m4a' && getMimeTypeEssence(file.mimetype) === 'video/mp4')
+  ) {
+    file.mimetype = checkedType.mime
+    fileSource.mimeType = checkedType.mime
+  }
 
   return fileSource
 }
