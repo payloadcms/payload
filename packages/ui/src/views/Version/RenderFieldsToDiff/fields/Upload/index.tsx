@@ -111,7 +111,10 @@ export const HasManyUploadDiff: React.FC<{
     : null
 
   const diffResult = getHTMLDiffComponents({
-    deletedLabel: i18n.t('general:deleted'),
+    deletionLabels: {
+      end: i18n.t('version:endDeletedText'),
+      start: i18n.t('version:deletedText'),
+    },
     fromHTML:
       `<div class="${baseClass}-hasMany">` +
       (FromComponents
@@ -196,7 +199,10 @@ export const SingleUploadDiff: React.FC<{
     : '<p>' + '' + '</p>'
 
   const diffResult = getHTMLDiffComponents({
-    deletedLabel: i18n.t('general:deleted'),
+    deletionLabels: {
+      end: i18n.t('version:endDeletedText'),
+      start: i18n.t('version:deletedText'),
+    },
     fromHTML: fromHtml,
     toHTML: toHtml,
     tokenizeByCharacter: false,

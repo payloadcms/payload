@@ -1,6 +1,6 @@
 import type { DocumentPreferences, VisibleEntities } from 'payload'
 
-import { canAccessAdmin, isEntityHidden } from 'payload'
+import { isEntityHidden } from 'payload'
 import { applyLocaleFiltering } from 'payload/shared'
 
 import type { RenderDocumentServerFunction } from '../../providers/ServerFunctions/index.js'
@@ -36,8 +36,6 @@ export const renderDocumentHandler: RenderDocumentServerFunction = async (args) 
     user: userWithReadAccess,
     versions,
   } = args
-
-  await canAccessAdmin({ req })
 
   const clientConfig = getClientConfig({
     config,

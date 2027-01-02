@@ -363,7 +363,7 @@ const countRootAdminComponents = (config: SanitizedConfig): number => {
       .map(({ slug }) => `hierarchy-${slug}`),
   )
   const sidebarTabComponentCount =
-    components.sidebar?.tabs?.reduce((count, tab) => {
+    components.sidebar?.tabs?.items?.reduce((count, tab) => {
       if (hierarchyTabSlugs.has(tab.slug)) {
         return count
       }

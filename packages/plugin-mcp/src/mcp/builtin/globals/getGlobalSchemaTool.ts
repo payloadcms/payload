@@ -1,4 +1,10 @@
-import { getAccessResults, getGlobalInputSchema, getGlobalSchemaInputSchema } from 'payload'
+import {
+  getAccessResults,
+  getGlobalInputSchema,
+  getGlobalSchemaInputSchema,
+  strictObject,
+  z,
+} from 'payload'
 import { getLLMInstructions } from 'payload/internal'
 
 import { defaultAccess } from '../../../defaultAccess.js'
@@ -19,6 +25,11 @@ export const getGlobalSchemaTool = defineGlobalTool({
   },
   description: 'Get the input schema and LLM instructions before updating a global.',
   input: getGlobalSchemaInputSchema,
+  output: strictObject({
+    slug: z.string(),
+    instructions: z.optional(z.string()),
+    schema: z.record(z.string(), z.unknown()).check(z.describe('JSON Schema for the global data.')),
+  }),
 }).handler(async ({ slug, authorizedMCP, req }) => {
   const permissions = authorizedMCP.overrideAccess
     ? null

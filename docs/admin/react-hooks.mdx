@@ -765,6 +765,34 @@ const CustomComponent: React.FC = () => {
 }
 ```
 
+## useTabsField
+
+The `useTabsField` hook reads or sets which tab a `tabs` field shows. Pass the `path` of the `tabs` field. Call it from any component inside the same form, even before the `tabs` field mounts, for example right before opening a drawer that renders it.
+
+| Property           | Description                                                                                                                                                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`activeTab`**    | The tab that was last set, as a tab name or index. Starts from the user's saved preference, `undefined` if none.                                                                                                                                                                                          |
+| **`setActiveTab`** | Sets the active tab by tab `name` (named tabs) or by index, and saves it to the user's preferences for the document, like clicking a tab. Pass `{ saveToPreferences: false }` as the second argument to change it for this form only. Outside a document, such as in dashboard widgets, nothing is saved. |
+
+**Example:**
+
+```tsx
+'use client'
+import React from 'react'
+
+import { useTabsField } from '@payloadcms/ui'
+
+const CustomComponent: React.FC = () => {
+  const { setActiveTab } = useTabsField({ path: 'content.blocks.0._index-1' })
+
+  return (
+    <button onClick={() => setActiveTab('rule')} type="button">
+      Edit rule
+    </button>
+  )
+}
+```
+
 ## useDocumentInfo
 
 The `useDocumentInfo` hook provides information about the current document being edited, including the following:
@@ -800,6 +828,7 @@ The `useDocumentInfo` hook provides information about the current document being
 | **`unpublishedVersionCount`**      | The number of unpublished versions of the document.                                                                                              |
 | **`updateDocumentEditor`**         | Method to update who is currently editing the document. [More details](./locked-documents).                                                      |
 | **`setData`**                      | Method to update the saved document data.                                                                                                        |
+| **`uploadProgress`**               | Experimental. Bytes sent for the file of the current save, with its status. [More details](../upload/overview#upload-progress).                  |
 | **`uploadStatus`**                 | Status of any uploads in progress ('idle', 'uploading', or 'failed').                                                                            |
 | **`versionCount`**                 | The current version count of the document.                                                                                                       |
 
@@ -1032,34 +1061,47 @@ Returns methods to set and get user preferences. More info can be found [here](h
 
 ## useTheme
 
-Returns the currently selected theme (`light`, `dark` or `auto`), a set function to update it and a boolean `autoMode`, used to determine if the theme value should be set automatically based on the user's device preferences.
+Returns `theme` (`'light'` or `'dark'`), `autoMode`, `highContrastMode`, and setters from the nearest provider.
 
 ```tsx
 'use client'
 import { useTheme } from '@payloadcms/ui'
 
 const MyComponent: React.FC = () => {
-  // highlight-start
-  const { autoMode, setTheme, theme } = useTheme()
-  // highlight-end
+  const { theme } = useTheme()
+
+  return <span>The surrounding theme is {theme}</span>
+}
+```
+
+Use `ThemeProvider` to override theme or contrast for part of the UI. Values you omit inherit from the parent. To use the local setters, pass a ref to the themed element through `targetRef`.
+
+## useRootTheme
+
+Use `useRootTheme` to escape nested overrides and read or change the Admin's root preferences. In a dark popup on a light page, `theme` below is `'dark'` and `rootTheme` is `'light'`:
+
+```tsx
+'use client'
+import { useRootTheme, useTheme } from '@payloadcms/ui'
+
+function ThemeControls() {
+  const { theme } = useTheme()
+  const { theme: rootTheme, setTheme: setRootTheme } = useRootTheme()
 
   return (
     <>
-      <span>
-        The current theme is {theme} and autoMode is {autoMode}
-      </span>
-      <button
-        type="button"
-        onClick={() =>
-          setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
-        }
-      >
-        Toggle theme
+      <p>
+        Panel theme: {theme}. Page theme: {rootTheme}.
+      </p>
+      <button type="button" onClick={() => setRootTheme('auto')}>
+        Use system theme
       </button>
     </>
   )
 }
 ```
+
+Automatic mode is a root preference, so use this hook for `setTheme('auto')`.
 
 ## useTableColumns
 

@@ -183,6 +183,28 @@ export const BlocksFieldAccess: CollectionConfig = {
         },
       ],
     },
+    {
+      name: 'blockTypeRows',
+      type: 'blocks',
+      blocks: [
+        {
+          slug: 'lockedValueBlock',
+          fields: [{ name: 'value', type: 'text', access: { update: () => false } }],
+        },
+        {
+          slug: 'openValueBlock',
+          fields: [{ name: 'value', type: 'text' }],
+        },
+      ],
+    },
+    {
+      name: 'arrayRowsWithBlockType',
+      type: 'array',
+      fields: [
+        { name: 'blockType', type: 'text' },
+        { name: 'value', type: 'text', access: { update: () => false } },
+      ],
+    },
   ],
   versions: { drafts: true },
 }

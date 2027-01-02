@@ -801,6 +801,22 @@ test.describe('Group By', () => {
     ).toHaveCount(1)
   })
 
+  test('describes bulk deletion when the group value contains spaces', async () => {
+    await page.goto(url.list)
+    await addGroupBy(page, { fieldLabel: 'Title', fieldPath: 'title' })
+
+    const group = page.locator('[data-group-id="Find me"]')
+    await group.locator('input#select-all').check()
+    await group.locator('.list-selection .delete-documents__toggle').click()
+
+    const confirmation = page.getByRole('dialog')
+    await expect(confirmation).toHaveAccessibleDescription(
+      'You are about to move 2 Posts to the trash',
+    )
+    await page.keyboard.press('Escape')
+    await expect(confirmation).toBeHidden()
+  })
+
   test('can bulk delete within a single table without affecting the others', async () => {
     await page.goto(url.list)
 

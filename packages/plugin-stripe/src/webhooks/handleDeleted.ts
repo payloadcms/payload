@@ -38,19 +38,15 @@ export const handleDeleted: HandleDeleted = async (args) => {
     }
 
     try {
-      const payloadQuery = await payload.find({
+      const foundDoc = (await payload.findOne({
         collection: collectionSlug,
-        limit: 1,
         overrideAccess: true,
-        pagination: false,
         where: {
           stripeID: {
             equals: stripeID,
           },
         },
-      })
-
-      const foundDoc = payloadQuery.docs[0] as any
+      })) as any
 
       if (!foundDoc) {
         if (logs) {

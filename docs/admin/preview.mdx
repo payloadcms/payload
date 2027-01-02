@@ -49,16 +49,23 @@ The following arguments are provided to the `preview` function:
 
 The `options` object contains the following properties:
 
-| Path         | Description                                        |
-| ------------ | -------------------------------------------------- |
-| **`locale`** | The current locale of the Document being edited.   |
-| **`req`**    | The Payload Request object.                        |
-| **`token`**  | The JWT token of the currently authenticated user. |
+| Path              | Description                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`frontendURL`** | The URL returned by the [`generateFrontendURL`](../configuration/collections#frontend-url) of the Collection or Global, or `null` if there is none. |
+| **`req`**         | The Payload Request object.                                                                                                                         |
+| **`token`**       | The JWT token of the currently authenticated user.                                                                                                  |
 
-If your application requires a fully qualified URL, such as within deploying to Vercel Preview Deployments, you can use the `req` property to build this URL:
+If the Collection or Global has `generateFrontendURL`, build the preview URL from `frontendURL`, so the URL is defined in one place. Return `null` to hide the preview button:
 
 ```ts
-preview: (doc, { req }) => `${req.protocol}//${req.host}/${doc.slug}` // highlight-line
+preview: (doc, { frontendURL }) => frontendURL // highlight-line
+```
+
+`frontendURL` is exactly what `generateFrontendURL` returned, so a path stays relative to the Admin Panel. If your application requires a fully qualified URL, such as within deploying to Vercel Preview Deployments, you can use the `req` property to build this URL:
+
+```ts
+preview: (doc, { frontendURL, req }) =>
+  frontendURL ? new URL(frontendURL, `${req.protocol}//${req.host}`).href : null // highlight-line
 ```
 
 ## Draft Preview

@@ -144,6 +144,7 @@ export const CopyLocaleData: React.FC = () => {
           />
         }
         slug={drawerSlug}
+        title={t('localization:copyToLocale')}
       >
         <div className={`${baseClass}__sub-header`}>
           <span>
@@ -197,10 +198,8 @@ export const CopyLocaleData: React.FC = () => {
           <SelectInput
             label={t('localization:copyTo')}
             name="toLocale"
-            onChange={(selectedOption: { value: string }) => {
-              if (selectedOption?.value) {
-                setToLocale(selectedOption.value)
-              }
+            onChange={(selectedOption: { value: string } | null) => {
+              setToLocale(selectedOption?.value ?? null)
             }}
             options={localeOptionsWithoutCurrent}
             path="toLocale"

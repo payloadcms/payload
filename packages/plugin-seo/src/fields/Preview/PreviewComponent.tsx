@@ -4,48 +4,27 @@ import '../colors.css'
 
 import type { UIField } from 'payload'
 
-import {
-  useAllFormFields,
-  useConfig,
-  useDocumentInfo,
-  useDocumentTitle,
-  useForm,
-  useLocale,
-  useTranslation,
-} from '@payloadcms/ui'
-import { reduceToSerializableFields } from '@payloadcms/ui/shared'
-import { formatAdminURL } from 'payload/shared'
+import { useAllFormFields, useConfig, useDocumentInfo, useTranslation } from '@payloadcms/ui'
 import React, { useEffect, useState } from 'react'
 
 import type { PluginSEOTranslationKeys, PluginSEOTranslations } from '../../translations/index.js'
-import type { GenerateURL } from '../../types.js'
 
 type PreviewProps = {
   readonly descriptionPath?: string
-  readonly hasGenerateURLFn: boolean
   readonly titlePath?: string
 } & UIField
 
 export const PreviewComponent: React.FC<PreviewProps> = (props) => {
-  const {
-    descriptionPath: descriptionPathFromContext,
-    hasGenerateURLFn,
-    titlePath: titlePathFromContext,
-  } = props
+  const { descriptionPath: descriptionPathFromContext, titlePath: titlePathFromContext } = props
 
   const { t } = useTranslation<PluginSEOTranslations, PluginSEOTranslationKeys>()
 
   const {
-    config: {
-      routes: { api },
-    },
+    config: { serverURL },
   } = useConfig()
 
-  const locale = useLocale()
   const [fields] = useAllFormFields()
-  const { getData } = useForm()
-  const docInfo = useDocumentInfo()
-  const { title } = useDocumentTitle()
+  const { frontendURL } = useDocumentInfo()
 
   const descriptionPath = descriptionPathFromContext || 'meta.description'
   const titlePath = titlePathFromContext || 'meta.title'
@@ -53,48 +32,16 @@ export const PreviewComponent: React.FC<PreviewProps> = (props) => {
   const metaDescription = fields[descriptionPath]?.value
   const metaTitle = fields[titlePath]?.value
 
-  const [href, setHref] = useState<string>()
+  // `window` is only available after hydration, so paths stay relative on the server render.
+  const [origin, setOrigin] = useState(serverURL)
 
   useEffect(() => {
-    const endpoint = formatAdminURL({
-      apiRoute: api,
-      path: '/plugin-seo/generate-url',
-    })
-
-    const getHref = async () => {
-      const genURLResponse = await fetch(endpoint, {
-        body: JSON.stringify({
-          id: docInfo.id,
-          collectionSlug: docInfo.collectionSlug,
-          doc: getData(),
-          docPermissions: docInfo.docPermissions,
-          globalSlug: docInfo.globalSlug,
-          hasPublishPermission: docInfo.hasPublishPermission,
-          hasSavePermission: docInfo.hasSavePermission,
-          initialData: docInfo.initialData,
-          initialState: reduceToSerializableFields(docInfo.initialState ?? {}),
-          locale: locale?.code,
-          title,
-        } satisfies Omit<
-          Parameters<GenerateURL>[0],
-          'collectionConfig' | 'globalConfig' | 'hasPublishedDoc' | 'req' | 'versionCount'
-        >),
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      })
-
-      const { result: newHref } = await genURLResponse.json()
-
-      setHref(newHref)
+    if (!serverURL) {
+      setOrigin(window.location.origin)
     }
+  }, [serverURL])
 
-    if (hasGenerateURLFn && !href) {
-      void getHref()
-    }
-  }, [fields, href, locale, docInfo, hasGenerateURLFn, getData, api, title])
+  const href = frontendURL && origin ? new URL(frontendURL, origin).href : frontendURL
 
   return (
     <div

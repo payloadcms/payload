@@ -4,6 +4,7 @@ import {
   combineWhereConstraints,
   DEFAULT_HIERARCHY_TREE_LIMIT,
   formatAdminURL,
+  HIERARCHY_CONTENTS_FIELD,
 } from 'payload/shared'
 import * as qs from 'qs-esm'
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
@@ -18,6 +19,7 @@ import type {
 import { useEffectEvent } from '../../../hooks/useEffectEvent.js'
 import { useAuth } from '../../../providers/Auth/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
+import { useLocale } from '../../../providers/Locale/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
 import { Spinner } from '../../Spinner/index.js'
 import { Column } from './Column/index.js'
@@ -41,6 +43,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
   useAsTitle = 'id',
 }: { ref?: React.RefObject<HierarchyColumnBrowserRef | null> } & HierarchyColumnBrowserProps) {
   const { i18n } = useTranslation()
+  const locale = useLocale()?.code
   const { permissions } = useAuth()
   const {
     config: {
@@ -89,7 +92,14 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
       const whereWithBaseFilter = combineWhereConstraints([parentWhere, baseFilter])
 
       const queryString = qs.stringify(
-        { limit: treeLimit, page, sort: useAsTitle, where: whereWithBaseFilter },
+        {
+          joins: { [HIERARCHY_CONTENTS_FIELD]: false },
+          limit: treeLimit,
+          locale,
+          page,
+          sort: useAsTitle,
+          where: whereWithBaseFilter,
+        },
         { addQueryPrefix: true },
       )
 
@@ -134,6 +144,7 @@ export const HierarchyColumnBrowser = function HierarchyColumnBrowser({
       api,
       baseFilter,
       hierarchyConfig,
+      locale,
       parentFieldName,
       serverURL,
       hierarchyCollectionSlug,

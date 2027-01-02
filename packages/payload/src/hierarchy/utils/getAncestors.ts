@@ -1,6 +1,7 @@
 import type { CollectionSlug } from '../../index.js'
 import type { Document, PayloadRequest } from '../../types/index.js'
 
+import { HIERARCHY_CONTENTS_FIELD } from '../constants.js'
 import { findUseAsTitleField } from './findUseAsTitle.js'
 import { getLocalizedValue } from './getLocalizedValue.js'
 
@@ -84,6 +85,7 @@ export async function getAncestors({
           id: currentId,
           collection: collectionSlug,
           depth: 0,
+          joins: { [HIERARCHY_CONTENTS_FIELD]: false },
           overrideAccess: false,
           req,
           select: {

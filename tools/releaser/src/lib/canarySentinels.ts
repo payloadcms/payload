@@ -8,20 +8,6 @@ export type CanaryRegistry = {
 }
 
 /**
- * Short names of the packages that stand for the whole canary publish. First and last
- * cover the set only because `runPublishSequence` publishes in list order and stops at
- * the first failure; `payload` is the package users install.
- */
-export const getCanarySentinelShortNames = ({
-  publishList,
-}: {
-  publishList: readonly string[]
-}): string[] => {
-  const candidates = [publishList[0], 'payload', publishList.at(-1)]
-  return [...new Set(candidates.filter((name): name is string => typeof name === 'string'))]
-}
-
-/**
  * True only when every sentinel's `canary` dist-tag is the same version, built from
  * `head`. Equal versions catch a partial re-run of the same commit on a later day.
  * Missing data or a registry error returns false: an extra canary costs less than a

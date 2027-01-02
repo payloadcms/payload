@@ -105,6 +105,7 @@
     --color-bg-selected-strong: var(--ramp-blue-500);
     --color-bg-selected-strong-hover: var(--ramp-blue-600);
     --color-bg-selected-strong-pressed: var(--ramp-blue-700);
+    --color-bg-selected-area: rgba(13, 153, 255, 0.2);
 
     --color-bg-success: var(--ramp-green-500);
     --color-bg-success-hover: var(--ramp-green-600);

@@ -17,24 +17,10 @@
   }
 
   .table-cell-action-button {
-    border: 0;
-    padding: 0;
     position: absolute;
-    top: var(--spacer-2);
+    inset-block-start: var(--spacer-2);
+    /* The anchor is the cell's physical right edge in both directions. */
     right: var(--spacer-2);
-    border-radius: var(--radius-medium);
-    color: var(--color-text-secondary);
-    background: transparent;
-    display: inline-block;
-    cursor: pointer;
-
-    &:hover {
-      background-color: var(--color-bg-secondary-hover);
-    }
-
-    &:active {
-      background-color: var(--color-bg-secondary-pressed);
-    }
   }
 
   .table-action-menu-dropdown {

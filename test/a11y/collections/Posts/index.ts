@@ -233,6 +233,22 @@ export const PostsCollection: CollectionConfig = {
                 fields: [],
                 labels: { plural: 'No handle blocks', singular: 'No handle block' },
               },
+              {
+                slug: 'keyboardFields',
+                fields: [
+                  { name: 'tags', type: 'text', hasMany: true, defaultValue: ['initial'] },
+                  {
+                    name: 'selection',
+                    type: 'select',
+                    defaultValue: 'one',
+                    options: [
+                      { label: 'Value One', value: 'one' },
+                      { label: 'Value Two', value: 'two' },
+                    ],
+                  },
+                ],
+                labels: { plural: 'Keyboard fields', singular: 'Keyboard fields' },
+              },
             ],
           }),
         ],

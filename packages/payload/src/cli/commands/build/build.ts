@@ -50,6 +50,9 @@ export async function build({
     if (!skipTypes) {
       await generateTypes(config, { log: !isJSON })
     }
+    for (const hook of config.hooks.beforeBuild ?? []) {
+      await hook({ config })
+    }
   } catch (err) {
     console.error('Pre-build generation failed:')
     console.error(err)
@@ -87,7 +90,21 @@ export async function build({
     })
   })
 
-  return exitCode
+  if (exitCode !== 0) {
+    return exitCode
+  }
+
+  try {
+    for (const hook of config.hooks.afterBuild ?? []) {
+      await hook({ config })
+    }
+  } catch (err) {
+    console.error('afterBuild hook failed:')
+    console.error(err)
+    return 1
+  }
+
+  return 0
 }
 
 /**

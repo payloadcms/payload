@@ -213,6 +213,7 @@ export const DeleteDocument: React.FC<Props> = (props) => {
                   label={t('general:deletePermanently')}
                   name="delete-forever"
                   onToggle={(e) => setDeletePermanently(e.target.checked)}
+                  shouldHideLabelFromScreenReader
                 />
               )}
             </Fragment>

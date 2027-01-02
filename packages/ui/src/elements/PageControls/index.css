@@ -42,6 +42,18 @@
     gap: var(--spacer-3);
   }
 
+  .page-controls__count-window {
+    display: inline-block;
+    direction: ltr;
+    overflow: hidden;
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .page-controls__count-text {
+    display: inline-block;
+  }
+
   /* stylelint-disable-next-line plugin/no-max-width-media-query -- TODO: pre-existing; migrate to a mobile-first min-width query */
   @media (max-width: 768px) {
     .page-controls__inner {

@@ -26,7 +26,6 @@ import { getSelectMenu } from '../../../../../__helpers/e2e/selectInput.js'
 import { AdminUrlUtil } from '../../../../../__helpers/shared/adminUrlUtil.js'
 import { reInitializeDB } from '../../../../../__helpers/shared/clearAndSeed/reInitializeDB.js'
 import { initPayloadE2ENoConfig } from '../../../../../__helpers/shared/initPayloadE2ENoConfig.js'
-import { RESTClient } from '../../../../../__helpers/shared/rest.js'
 import { initPage } from '../../../../../__setup/e2e/initPage.js'
 import { POLL_TOPASS_TIMEOUT, TEST_TIMEOUT_LONG } from '../../../../../playwright.config.js'
 import { lexicalCustomCellSlug, lexicalFieldsSlug, richTextFieldsSlug } from '../../../../slugs.js'
@@ -39,7 +38,6 @@ const dirname = path.resolve(currentFolder, '../../../../')
 const { beforeAll, beforeEach, describe } = test
 
 let payload: PayloadTestSDK<Config>
-let client: RESTClient
 let page: Page
 let context: BrowserContext
 let serverURL: string
@@ -91,12 +89,6 @@ describe('lexicalMain', () => {
     await reInitializeDB({
       serverURL,
     })
-
-    if (client) {
-      await client.logout()
-    }
-    client = new RESTClient({ defaultSlug: 'rich-text-fields', serverURL })
-    await client.login()
   })
 
   test('should not warn about unsaved changes when navigating to lexical editor with blocks node and then leaving the page without actually changing anything', async () => {
@@ -1462,7 +1454,7 @@ describe('lexicalMain', () => {
     await page.getByLabel('Title*').click()
     const docTitle = 'Indent and Text-align'
     await page.getByLabel('Title*').fill(docTitle)
-    await page.getByRole('paragraph').nth(1).click()
+    await page.locator('[data-field-path="lexicalCustomFields"] [contenteditable="true"]').click()
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     const pastedHTML = `<p style='text-align: center;'>paragraph centered</p><h1 style='text-align: right;'>Heading right</h1><p>paragraph without indent</p><p style='padding-inline-start: 40px;'>paragraph indent 1</p><h2 style='padding-inline-start: 80px;'>heading indent 2</h2><blockquote style='padding-inline-start: 120px;'>quote indent 3</blockquote>`
     await page.evaluate(

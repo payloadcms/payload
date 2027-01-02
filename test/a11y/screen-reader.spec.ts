@@ -18,6 +18,7 @@ import {
   openDashboardEditor,
   openDragReorderField,
   openNavigationFolders,
+  openVersionComparison,
   openWidgetDrawer,
   waitForKeyboardDragActivation,
 } from './helpers.js'
@@ -74,6 +75,74 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
         }
       })
     }
+
+    test('should communicate removed version text while browsing the comparison', async ({
+      page,
+      screenReader,
+    }) => {
+      // PYLD-3722
+      await openVersionComparison({ page, postsURL, serverURL, versionIndex: 0 })
+      const removed = page.locator('.text-diff [data-match-type="delete"]').first()
+
+      await expect(removed).toBeVisible()
+      await expect(removed).toHaveCSS('text-decoration-line', 'line-through')
+      const removedText = (
+        await removed.evaluate((element) =>
+          [...element.childNodes]
+            .filter((node) => node.nodeType === Node.TEXT_NODE)
+            .map((node) => node.textContent)
+            .join(''),
+        )
+      ).trim()
+
+      expect(removedText).not.toBe('')
+      const oldGroup = await navigateScreenReaderTo({
+        matches: /Comparing against.*group|group.*Comparing against/i,
+        screenReader,
+      })
+
+      expect(oldGroup).toMatch(/Comparing against/i)
+      const capture = await captureScreenReader({
+        action: async () => {
+          let hasReadStartBoundary = false
+          let hasReadRemovedText = false
+          let hasReadEndBoundary = false
+
+          for (let index = 0; index < 30; index++) {
+            await screenReader.next()
+            const item = await screenReader.itemText()
+
+            hasReadStartBoundary ||= /(?<!end )\bdeleted text\b/i.test(item.replace(/\s+/g, ' '))
+            hasReadRemovedText ||= hasReadStartBoundary && item.includes(removedText)
+            hasReadEndBoundary ||= /End deleted text/i.test(item)
+
+            if (hasReadStartBoundary && hasReadRemovedText && hasReadEndBoundary) {
+              return
+            }
+          }
+          throw new Error(`Did not reach removed text: ${removedText}`)
+        },
+        screenReader,
+      })
+
+      expect(capture.spokenPhrase).toContain(removedText)
+      const spoken = capture.spokenPhrase.replace(/\s+/g, ' ')
+      const startIndex = spoken.search(/(?<!end )\bdeleted text\b/i)
+      const removedIndex = spoken.indexOf(removedText, startIndex)
+      const endIndex = spoken
+        .toLowerCase()
+        .indexOf('end deleted text', removedIndex + removedText.length)
+
+      expect(startIndex).toBeGreaterThanOrEqual(0)
+      expect(removedIndex).toBeGreaterThan(startIndex)
+      expect(endIndex).toBeGreaterThan(removedIndex)
+      const newGroup = await navigateScreenReaderTo({
+        matches: /Currently viewing.*group|group.*Currently viewing/i,
+        screenReader,
+      })
+
+      expect(newGroup).not.toMatch(/Comparing against/i)
+    })
   })
   test.describe('2.1.1 Keyboard (A)', () => {
     for (const kind of ['Array', 'Blocks'] as const) {
@@ -363,5 +432,46 @@ test.describe('WCAG 2.2 Level AA — Screen readers', () => {
         )
       },
     )
+
+    test('should announce the collection trash result without hovering', async ({
+      page,
+      screenReader,
+    }) => {
+      // PYLD-3580: verify automatic speech for the collection-view notification.
+      const apiURL = formatAdminURL({ apiRoute: '/api', path: '/posts', serverURL })
+      const response = await page.request.post(apiURL, {
+        data: { title: 'Toast cursor persistence regression' },
+      })
+      expect(response.ok()).toBe(true)
+      const { doc } = await response.json()
+
+      try {
+        await gotoPostsList({ page, postsURL })
+        const row = page
+          .locator('tbody tr')
+          .filter({ hasText: 'Toast cursor persistence regression' })
+        await row.locator('.cell-_select input').check()
+        await page.locator('.list-selection__button[aria-label="Delete"]').click()
+        await screenReader.navigateToWebContent()
+        const capture = await captureScreenReader({
+          action: () =>
+            page.locator('#confirm-delete-many-docs [data-dialog-action="confirm"]').click(),
+          screenReader,
+        })
+        expect(capture.spokenPhrase).toMatch(/moved to trash/i)
+        await page.mouse.move(0, 0)
+        const notification = page
+          .locator('[data-sonner-toast]')
+          .filter({ hasText: /moved to trash/i })
+
+        await expect(notification).toBeVisible()
+        await notification.getByRole('button', { name: /close toast/i }).click()
+        await expect(notification).toHaveCount(0)
+        await expect(page.getByRole('status').filter({ hasText: /moved to trash/i })).toHaveCount(0)
+      } finally {
+        const cleanup = await page.request.delete(`${apiURL}/${doc.id}?trash=true`)
+        expect(cleanup.ok()).toBe(true)
+      }
+    })
   })
 })

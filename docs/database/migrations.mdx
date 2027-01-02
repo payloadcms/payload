@@ -308,3 +308,13 @@ This is an easy oversight, so be mindful of any environment-specific logic in yo
 - Manually update your migration file after it is generated to include any environment-specific configurations.
 - Temporarily enable any required production environment variables in your local setup when generating the migration to capture the necessary updates.
 - Use separate migration files for each environment to ensure the correct migration is executed in the corresponding environment.
+
+## Custom database schema
+
+You may run into a scenario where you want to add additional database schema beyond what Payload builds from the config. When extending a Payload-managed SQL database, define custom tables, columns, and foreign keys through the adapter's `beforeSchemaInit` or `afterSchemaInit` hooks. These additions become part of the Drizzle schema used by development schema push and generated migration snapshots. Use `afterSchemaInit` when referencing Payload-generated tables. See the [Postgres](/docs/database/postgres#drizzle-schema-hooks) and [SQLite](/docs/database/sqlite#drizzle-schema-hooks) schema hook documentation.
+
+Generated migrations require the previous migration snapshot to match the database being migrated. Changing the schema from a hook will not update an earlier snapshot. Establish a matching baseline with the previous Payload version before generating an upgrade migration.
+
+Direct SQL queries and custom migrations are supported. You are responsible for preserving database objects and dependencies that are not represented in Payload's schema and migration history.
+
+Development schema push can make destructive changes, including to tables defined through schema hooks. Review the prompt warnings when developing, and use reviewed migrations with `push: false` for production databases.

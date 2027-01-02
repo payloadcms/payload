@@ -8,12 +8,23 @@ import type {
   SanitizedCollectionConfig,
   SanitizedDocumentPermissions,
   SanitizedGlobalConfig,
+  UploadTransferProgress,
   User,
+  WithFrontendURL,
 } from 'payload'
 
 import React from 'react'
 
 import type { GetDocPermissions } from './useGetDocPermissions.js'
+
+/**
+ * Progress of the file upload in the current save. Processing is shown while `status` is
+ * `uploading` and all bytes are sent.
+ * @experimental
+ */
+export type SaveUploadProgress = {
+  status: 'failed' | 'success' | 'uploading'
+} & UploadTransferProgress
 
 export type DocumentInfoProps = {
   readonly action?: string
@@ -55,7 +66,7 @@ export type DocumentInfoProps = {
   readonly unpublishedVersionCount: number
   readonly Upload?: React.ReactNode
   readonly versionCount: number
-}
+} & Partial<Readonly<WithFrontendURL>>
 
 export type DocumentInfoContext = {
   currentEditor?: null | number | string | User
@@ -82,16 +93,25 @@ export type DocumentInfoContext = {
     fieldPreferences: { [key: string]: unknown } & Partial<InsideFieldsPreferences>,
   ) => void
   setDocumentIsLocked?: React.Dispatch<React.SetStateAction<boolean>>
+  setFrontendURL?: React.Dispatch<React.SetStateAction<WithFrontendURL['frontendURL']>>
   setHasPublishedDoc: React.Dispatch<React.SetStateAction<boolean>>
   setHasScheduledPublish: React.Dispatch<React.SetStateAction<boolean>>
   setIsStale: React.Dispatch<React.SetStateAction<boolean>>
   setLastUpdateTime: React.Dispatch<React.SetStateAction<number>>
   setMostRecentVersionIsAutosaved: React.Dispatch<React.SetStateAction<boolean>>
   setUnpublishedVersionCount: React.Dispatch<React.SetStateAction<number>>
+  /** @internal Set by Payload while a save uploads a file. */
+  setUploadProgress?: React.Dispatch<React.SetStateAction<SaveUploadProgress | undefined>>
   setUploadStatus?: (status: 'failed' | 'idle' | 'uploading') => void
   unlockDocument: (docID: number | string, slug: string) => Promise<void>
   unpublishedVersionCount: number
   updateDocumentEditor: (docID: number | string, slug: string, user: User) => Promise<void>
+  /**
+   * Progress of the file upload in the current save. Undefined until a save uploads a file.
+   * @experimental
+   */
+  uploadProgress?: SaveUploadProgress
+  /** `uploading` while a save uploads a file. */
   uploadStatus?: 'failed' | 'idle' | 'uploading'
   versionCount: number
 } & DocumentInfoProps

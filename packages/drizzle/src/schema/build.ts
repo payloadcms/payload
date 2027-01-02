@@ -11,6 +11,7 @@ import type {
   RawIndex,
   RawRelation,
   RawTable,
+  RawTableKind,
   RelationMap,
   SetColumnID,
 } from '../types.js'
@@ -18,6 +19,7 @@ import type {
 import { createTableName } from '../createTableName.js'
 import { buildForeignKeyName } from '../utilities/buildForeignKeyName.js'
 import { buildIndexName } from '../utilities/buildIndexName.js'
+import { exceedsIdentifierLength, fitIdentifierLength } from '../utilities/fitIdentifierLength.js'
 import { isUUIDType } from '../utilities/isUUIDType.js'
 import { traverseFields } from './traverseFields.js'
 
@@ -185,10 +187,15 @@ export const buildTable = ({
     indexes,
   }
 
-  adapter.rawTables[tableName] = table
+  // A table built earlier can already use this name, for example the `_locales` table of an array
+  // called `items` next to an array called `itemsLocales`.
+  trackTableName({ adapter, kind: isRoot ? 'root' : 'field', tableName })
+
+  adapter.rawTables[tableName] = promoteLongInlineForeignKeys({ adapter, table })
 
   if (hasLocalizedField || localizedRelations.size) {
     const localeTableName = `${tableName}${adapter.localesSuffix}`
+    trackTableName({ adapter, kind: 'companion', tableName: localeTableName })
     adapter.rawTables[localeTableName] = localesTable
 
     localesColumns.id = {
@@ -239,7 +246,10 @@ export const buildTable = ({
       indexes: localesIndexes,
     }
 
-    adapter.rawTables[localeTableName] = localesTable
+    adapter.rawTables[localeTableName] = promoteLongInlineForeignKeys({
+      adapter,
+      table: localesTable,
+    })
 
     const localeRelations: Record<string, RawRelation> = {
       _parentID: {
@@ -340,6 +350,7 @@ export const buildTable = ({
   if (isRoot) {
     if (hasManyTextField) {
       const textsTableName = `${rootTableName}_texts`
+      trackTableName({ adapter, kind: 'companion', tableName: textsTableName })
       adapter.rawTables[textsTableName] = textsTable
 
       const columns: Record<string, RawColumn> = {
@@ -446,6 +457,7 @@ export const buildTable = ({
 
     if (hasManyNumberField) {
       const numbersTableName = `${rootTableName}_numbers`
+      trackTableName({ adapter, kind: 'companion', tableName: numbersTableName })
       adapter.rawTables[numbersTableName] = numbersTable
       const columns: Record<string, RawColumn> = {
         id: {
@@ -576,6 +588,7 @@ export const buildTable = ({
       }
 
       const relationshipsTableName = `${tableName}${adapter.relationshipsSuffix}`
+      trackTableName({ adapter, kind: 'companion', tableName: relationshipsTableName })
 
       const relationshipIndexes: Record<string, RawIndex> = {
         order: {
@@ -795,4 +808,82 @@ export const buildTable = ({
     hasManyTextField,
     relationsToBuild,
   }
+}
+
+/**
+ * Records what a table name is used for before the table is written, since writing a second table
+ * with the same name replaces the first.
+ *
+ * Companion tables (`_locales`, `_texts`, `_numbers`, `_rels`) are named by appending a suffix to
+ * the parent table name, so they can match an array, block or `hasMany` select table. That clash is
+ * recorded, and `buildRawSchema` builds the schema again with a new name for the field table.
+ *
+ * Any other clash keeps the schema it has always had and is only reported. Renaming can't fix two
+ * field tables with the same name, since both would get the same new name.
+ */
+const trackTableName = ({
+  adapter,
+  kind,
+  tableName,
+}: {
+  adapter: DrizzleAdapter
+  kind: RawTableKind
+  tableName: string
+}): void => {
+  const existingKind = adapter.rawTableKinds?.get(tableName)
+
+  if (existingKind) {
+    const isFieldAndCompanion =
+      (existingKind === 'field' && kind === 'companion') ||
+      (existingKind === 'companion' && kind === 'field')
+
+    if (isFieldAndCompanion) {
+      adapter.subTableNameClashes?.add(tableName)
+    } else {
+      adapter.sharedTableNames?.add(tableName)
+    }
+  }
+
+  adapter.rawTableKinds?.set(tableName, kind)
+}
+
+/**
+ * Single-relation relationship/upload columns use Drizzle's inline `.references()`, which names
+ * the foreign key `<table>_<column>_<target>_<targetColumn>_fk` with no way to override it.
+ * When that name exceeds the Postgres identifier limit, Postgres stores a truncated name, so push
+ * never matches it and drops and re-adds the foreign key on every run, which can fail with
+ * "already exists". Those foreign keys are moved to explicitly named table-level foreign keys
+ * instead. Names that fit, and every foreign key on non-Postgres adapters, keep `.references()`.
+ */
+const promoteLongInlineForeignKeys = ({
+  adapter,
+  table,
+}: {
+  adapter: DrizzleAdapter
+  table: RawTable
+}): RawTable => {
+  for (const [columnKey, column] of Object.entries(table.columns)) {
+    if (!column.reference) {
+      continue
+    }
+
+    const { name: targetColumnName, onDelete, table: targetTableName } = column.reference
+    const drizzleForeignKeyName = `${table.name}_${column.name}_${targetTableName}_${targetColumnName}`
+
+    if (!exceedsIdentifierLength({ adapter, identifier: `${drizzleForeignKeyName}_fk` })) {
+      continue
+    }
+
+    table.foreignKeys ??= {}
+    table.foreignKeys[`${columnKey}Fk`] = {
+      name: fitIdentifierLength({ name: drizzleForeignKeyName, adapter, suffix: '_fk' }),
+      columns: [columnKey],
+      foreignColumns: [{ name: targetColumnName, table: targetTableName }],
+      onDelete,
+    }
+
+    delete column.reference
+  }
+
+  return table
 }

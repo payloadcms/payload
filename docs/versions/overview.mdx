@@ -285,4 +285,6 @@ Versions expose a new [Access Control](../access-control/overview) function on b
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | **`readVersions`** | Used to control who can read versions, and who can't. Will automatically restrict the Admin UI version viewing access. |
 
+Restoring a version requires `readVersions` access to the selected version as well as `update` access to the document or global. Restoring brings back the version's content without moving the document to or from the [trash](../trash/overview).
+
 For full details on how to use Access Control with Versions, see the [Access Control](../access-control/overview) documentation.

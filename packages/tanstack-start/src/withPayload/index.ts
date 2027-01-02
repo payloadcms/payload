@@ -22,6 +22,8 @@ import {
   onImportProtectionViolation,
   serverOnlyClientSpecifiers,
 } from './importProtection.js'
+import { payloadNodeDevTasks } from './nodeDevTasks/index.js'
+import { payloadServerEnvironments } from './serverEnvironments.js'
 import { clientModuleResolution } from './workarounds/clientModuleResolution.js'
 import { payloadDevTransforms } from './workarounds/devTransforms.js'
 import { reactDomServerInRsc } from './workarounds/reactDomServerInRsc.js'
@@ -86,9 +88,10 @@ export type WithPayloadOptions = {
   /** Transform server packages in development. Enable when linking Payload source. Defaults to `false`. */
   devBundleServerPackages?: boolean
   /**
-   * Packages added to `ssr.external` on dev serve only (the build bundles them).
+   * Packages externalized on dev serve only (the build bundles them).
    * List CommonJS deps that 500 with `__cjs_module_runner_transform` — the RSC
-   * plugin's CJS-to-ESM rewrite breaks on their circular `require`s.
+   * plugin's CJS-to-ESM rewrite breaks on their circular `require`s. Ignored in
+   * environments that run in workerd, which bundle everything.
    */
   devServerExternalPackages?: string[]
   /** Path to the user's `payload.config.ts` (required) */
@@ -190,20 +193,21 @@ export function withPayload(
     // Dev serve externalizes the server-only Node packages (including `pluralize`,
     // whose UMD wrapper breaks under Vite's SSR transform). The prod build instead
     // externalizes the package boundaries (`buildExternalPackages`) and drops
-    // `pluralize` so it bundles — leaving it in `ssr.external` here would win over
+    // `pluralize` so it bundles — leaving it in `ssr.external` would win over
     // `noExternal` and re-emit the bare specifier.
     // Dev serve also honors `devServerExternalPackages`, the app's own CJS
     // dependencies that break under the RSC plugin's CJS-to-ESM rewrite; the build
     // needs none of it, since Rollup bundles CJS correctly.
-    const ssrExternal = isBuild
-      ? buildExternalPackages
-      : [
-          ...new Set([
-            ...(devBundleServerPackages ? [] : devExternalPackages),
-            ...devServerExternalPackages,
-            ...ssrExternalPackages,
-          ]),
-        ]
+    // Environments that run in workerd get neither list (see `payloadServerEnvironments`).
+    const devExternal = [
+      ...new Set([
+        ...(devBundleServerPackages ? [] : devExternalPackages),
+        ...devServerExternalPackages,
+        ...ssrExternalPackages,
+      ]),
+    ]
+
+    const nodeDevTasks = payloadNodeDevTasks({ payloadConfigPath })
 
     const base: UserConfig = {
       build: {
@@ -220,22 +224,6 @@ export function withPayload(
       define: {
         global: 'globalThis',
       },
-      environments: {
-        rsc: {
-          build: { rollupOptions: { external: buildExternalPackages } },
-          resolve: {
-            external: isBuild ? undefined : ssrExternal,
-            noExternal: noExternalPatterns,
-          },
-        },
-        ssr: {
-          build: { rollupOptions: { external: buildExternalPackages } },
-          resolve: {
-            external: isBuild ? undefined : ssrExternal,
-            noExternal: noExternalPatterns,
-          },
-        },
-      },
       optimizeDeps: {
         exclude: optimizeDepsExcludeDefaults,
         include: optimizeDepsIncludeDefaults,
@@ -244,13 +232,20 @@ export function withPayload(
       // React plugins are appended below (default form) or by the consumer's
       // `build` callback (guest form).
       plugins: [
+        payloadServerEnvironments({
+          buildExternal: buildExternalPackages,
+          devExternal,
+          isBuild,
+          noExternal: noExternalPatterns,
+        }),
         clientModuleResolution(),
         wrapCjsForClient(),
         ssrStripDistStyleImports(),
         reactDomServerInRsc(),
         stubPrettierInClient(),
         payloadDevTransforms(),
-        payloadDevConfigReload({ payloadConfigPath }),
+        nodeDevTasks.plugin,
+        payloadDevConfigReload({ beforeReload: nodeDevTasks.rerun, payloadConfigPath }),
       ],
       resolve: {
         alias: [{ find: '@payload-config', replacement: path.resolve(payloadConfigPath) }],
@@ -263,10 +258,6 @@ export function withPayload(
         ],
         extensions: ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'],
         tsconfigPaths: true,
-      },
-      ssr: {
-        external: ssrExternal,
-        noExternal: noExternalPatterns,
       },
     }
 

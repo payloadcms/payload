@@ -1324,6 +1324,19 @@ describe('Dashboard', () => {
     ).toBeChecked()
     await drawer.getByRole('button', { name: 'Save Changes' }).click()
     await expect(drawer).toBeHidden()
+
+    await d.addWidget('Collection Query')
+    const queryWidget = d.widgetByPos(TOTAL_WIDGETS + 2)
+    await queryWidget.hover()
+    await queryWidget.locator('.widget-wrapper__edit-btn').click()
+    await selectInput({
+      multiSelect: false,
+      option: 'Media Alts',
+      page,
+      selectLocator: drawer.locator('#field-relatedCollection'),
+    })
+    await drawer.getByRole('button', { name: 'Save Changes' }).click()
+    await expect(drawer).toBeHidden()
     await d.saveChangesAndValidate()
 
     const dropzone = widget.locator('.upload-dropzone-widget__dropzone')
@@ -1447,6 +1460,7 @@ describe('Dashboard', () => {
     try {
       await modal.locator('.bulk-upload--actions-bar__saveButtons button').click()
       await expect(modal).toBeHidden()
+      await expect(queryWidget.getByText('Uploaded from the dashboard')).toBeVisible()
       const uploadedMedia = await page.request.get(`${serverURL}/api/media-alt?limit=10`)
       expect(uploadedMedia.ok()).toBe(true)
       expect((await uploadedMedia.json()).docs).toEqual(
@@ -1458,9 +1472,18 @@ describe('Dashboard', () => {
         ]),
       )
 
-      await dropzone.dispatchEvent('dragenter')
+      await dropzone.evaluate((element) => {
+        const transfer = new DataTransfer()
+        transfer.items.add(new File(['pdf'], 'dashboard.pdf', { type: 'application/pdf' }))
+        element.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer: transfer }))
+      })
       await expect(dropzone).toHaveClass(/dragging/)
-      await expect(dropzone.getByText('Drop files to upload')).toBeVisible()
+      await expect(icon).toBeVisible()
+      await expect(widget.getByRole('button', { name: 'Upload files' })).toBeVisible()
+      await expect(
+        dropzone.getByText('Upload from your computer via drag-and-drop', { exact: false }),
+      ).toBeVisible()
+      await expect(dropzone.getByText('Drop files to upload')).toHaveCount(0)
 
       await dropzone.evaluate((element) => {
         const transfer = new DataTransfer()
@@ -1735,7 +1758,10 @@ describe('Dashboard', () => {
 
     await titleInput.fill('Test Title')
 
+    await drawer.getByRole('tab', { name: 'Details' }).click()
     const descriptionInput = drawer.locator('textarea[name="description"]')
+    await expect(descriptionInput).toBeVisible()
+    expect(await page.pageErrors()).toEqual([])
     await descriptionInput.fill('short')
     await page.waitForTimeout(500)
     await drawer.getByRole('button', { name: 'Save Changes' }).click()

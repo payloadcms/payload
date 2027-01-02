@@ -248,6 +248,32 @@ describe('@payloadcms/typescript-plugin', () => {
       )
       expect(messages.some((m) => m.includes('DoesNotExist'))).toBe(true)
     })
+
+    it('should report a bad object form exportName once, on the exportName literal', () => {
+      const diagnostics = service.getSemanticDiagnostics(TEST_CONFIG_FILE)
+      const matching = diagnostics.filter((d) => {
+        const msg = typeof d.messageText === 'string' ? d.messageText : d.messageText.messageText
+        return d.code === 71002 && msg.includes("no exported member 'DoesNotExist'")
+      })
+
+      expect(matching).toHaveLength(1)
+      expect(
+        content.substring(matching[0]!.start!, matching[0]!.start! + matching[0]!.length!),
+      ).toBe('DoesNotExist')
+    })
+
+    it('should report a missing object form module once, on the path literal', () => {
+      const diagnostics = service.getSemanticDiagnostics(TEST_CONFIG_FILE)
+      const matching = diagnostics.filter((d) => {
+        const msg = typeof d.messageText === 'string' ? d.messageText : d.messageText.messageText
+        return d.code === 71001 && msg.includes('MissingModule')
+      })
+
+      expect(matching).toHaveLength(1)
+      expect(
+        content.substring(matching[0]!.start!, matching[0]!.start! + matching[0]!.length!),
+      ).toBe('/components/MissingModule.tsx')
+    })
   })
 
   describe('completions', () => {

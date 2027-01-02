@@ -12,6 +12,7 @@ import { useAuth } from '../../providers/Auth/index.js'
 import { useConfig } from '../../providers/Config/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { Button } from '../Button/index.js'
+import { Link } from '../Link/index.js'
 import { MenuSeparator } from '../MenuSeparator/index.js'
 import { Popup, PopupList } from '../Popup/index.js'
 import { RenderCustomComponent } from '../RenderCustomComponent/index.js'
@@ -161,7 +162,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         // Normal menu content (desktop always; mobile when no active submenu)
         <>
           {/* Profile header */}
-          <a
+          <Link
             aria-label={[t('authentication:account'), titleString, identifier]
               .filter(Boolean)
               .join(': ')}
@@ -177,7 +178,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
               {titleString && <p className={`${baseClass}__name`}>{titleString}</p>}
               {identifier && <p className={`${baseClass}__identifier`}>{identifier}</p>}
             </div>
-          </a>
+          </Link>
 
           {/* Preferences group: Theme + Language */}
           {showPreferencesGroup && (

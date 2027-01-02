@@ -22,59 +22,46 @@ With no arguments, runs every registered transform against the current directory
 
 ## `upgrade` command
 
-The `upgrade` command has three verbs.
+Run from the Payload project root. All three verbs detect the installed Payload version (or an unambiguous declared major when dependencies are not installed), then offer the latest release within that major separately from the CLI's latest release channel. Prerelease targets are labelled explicitly. Use `--tag <version-or-dist-tag>` to choose a target directly; this is required without an interactive terminal.
 
-### `upgrade` (pick how to run it)
+The package preview uses the core publish list for packages released together. Independently versioned plugins resolve to their own published releases compatible with the selected Payload version. Unrelated dependencies and independent overrides are preserved. Unresolved compatibility, conflicting pins, or unsupported local references stop the upgrade before files change.
 
-`npx @payloadcms/codemod upgrade` is the entry point. It detects installed coding-agent CLIs
-(`claude`, `codex`) and asks how you want to run the full v3 -> v4 upgrade, Next.js 16 included:
+### `upgrade` (choose how to run it)
 
-- Hand the orchestration prompt to a detected agent. The agent runs the whole sequence, calling
-  `upgrade run` for the mechanical slice as one step.
-- Run the mechanical steps here, the same work as `upgrade run`.
-- Just print the prompt to run it yourself or paste it elsewhere.
+```bash
+npx @payloadcms/codemod upgrade
+```
 
-Pin an agent with `--agent <claude|codex>` to skip the picker. When there is no TTY (CI), it prints
-the prompt instead of prompting.
+After choosing and reviewing the target, hand the project-specific prompt to an installed coding agent (`claude` or `codex`), run the mechanical steps, or print the prompt. `--agent <claude|codex>` selects an agent directly. Without a terminal, an explicit target prints the prompt. `--dry` previews the package changes without starting an agent, installing, or writing files.
 
-### `upgrade run` (mechanical slice)
+### `upgrade run` (install the selected releases)
 
-`npx @payloadcms/codemod upgrade run` performs the deterministic v3 -> v4 slice against the current
-directory (run it from your project root):
+```bash
+npx @payloadcms/codemod upgrade run --tag <version-or-dist-tag>
+```
 
-1. Resolves the current Payload version from the npm registry, using the dist-tag this CLI was installed under (its own prerelease id, else `beta`; override with `--tag <dist-tag>`).
-2. Rewrites `package.json`: pins `payload` + every `@payloadcms/*` to that exact version in
-   lockstep, removes dependency overrides pinning them, converts their carets to exact, and writes
-   the TypeScript / `@types/node` / `engines.node` floors. The `@payloadcms/eslint-*` packages are
-   versioned independently, so they are set to `latest` rather than lockstep-pinned.
-3. Installs with your detected package manager.
-4. Runs every registered transform against the now-v4 tree.
-5. Prints a report and points you at the bundled runbook for the rest.
+A same-major update changes the selected packages and installs them with the detected package manager. It does not run v3 -> v4 source transforms or raise the v4 toolchain floors.
 
-It does NOT upgrade Next.js. Payload v4 requires Next 16; run Next's own recommended agent
-workflow (linked from the bundled runbook) to bump Next and migrate the code together. The report
-prints the required Next target.
+For a v3 -> v4 migration, the command also previews and writes the TypeScript, `@types/node`, and Node engine floors. It verifies installed package versions before applying source transforms, then reports the remaining manual migration steps and bundled migration guide. With npm, this transitional install uses `--legacy-peer-deps`; framework upgrades and final peer verification remain required. If installation or verification fails, the command restores its own manifest changes when safe. Dependencies and the lockfile can still be partly changed, so reinstall with the original manifest before retrying.
+
+For Next.js projects, the mechanical slice does not upgrade Next.js. Follow the project-specific prompt and report to complete the Next.js 16 migration. Pre-upgrade migrations such as Slate -> Lexical must run while the project is still on v3.
 
 Flags:
 
-- `--tag <dist-tag>`: dist-tag to resolve Payload versions from. Defaults to the dist-tag this CLI was installed under (its own prerelease id, else `beta`).
-- `--dry`: preview the `package.json` changes and planned steps; write and install nothing.
+- `--tag <version-or-dist-tag>`: choose an exact Payload release or release channel.
+- `--dry`: preview package and toolchain changes; write and install nothing.
 - `--force`: skip the dirty-git-tree warning.
+- `--yes`: skip upgrade confirmation after the preview. This does not select a target or bypass compatibility checks. CPA supplies it after you confirm the complete package and toolchain preview; generated follow-up commands retain it.
 
-### `upgrade prompt` (print the prompt)
+### `upgrade prompt` (print the plan and prompt)
 
-`npx @payloadcms/codemod upgrade prompt` prints the orchestration prompt to stdout and exits. It is
-offline and stateless: it writes nothing and makes no network calls. The text is project-agnostic,
-so pipe it to any agent and run it from the project root. This is the same prompt the `upgrade`
-picker hands off, minus the detection and spawn.
+```bash
+npx @payloadcms/codemod upgrade prompt --tag <version-or-dist-tag>
+```
 
-The prompt sequences the upgrade (mechanical slice via `upgrade run`, then Next.js via Next's own
-codemods and agent workflow, then regeneration, judgment work, and verification) and points at the
-bundled runbook and migration guide for detail rather than restating them.
+Detects the project and reads registry metadata to print the package preview and a prompt for the selected target. It does not install dependencies, write project files, or start an agent. Same-major updates get an update prompt; v3 -> v4 migrations get the migration sequence and applicable framework steps.
 
-The mechanical-slice command inside the prompt re-invokes this CLI. A published install emits
-`npx @payloadcms/codemod`; a source checkout emits `node <bin>` so followers run the local build.
-Set `PAYLOAD_CODEMOD_COMMAND` to override the emitted token.
+The follow-up command pins the selected target and re-invokes this CLI. A published install emits `npx @payloadcms/codemod@<running-cli-version>` to retain the selected tooling release; a source checkout emits `node <bin>`. Set `PAYLOAD_CODEMOD_COMMAND` to override that token.
 
 ## How it works
 
@@ -100,6 +87,9 @@ The tool loads your project via [ts-morph](https://ts-morph.com/), using your `t
 - `rename-storage-adapters-to-storage`: renames the top-level `storageAdapters` config property to `storage`. Skips any object that already has a `storage` property. Run this if you previously ran `migrate-storage-adapters-to-config` and need to update the property name.
 - `migrate-azure-chunk-large-files`: removes the `chunkLargeFiles` option from `azureStorage` `clientUploads` config. Chunked client uploads are the default in v4, so the flag no longer exists; `clientUploads: { chunkLargeFiles: true }` collapses to `clientUploads: true`. Surfaces a note when `chunkLargeFiles: false` was removed, since v4 can no longer disable chunking (and its broader CORS requirements apply).
 - `remove-storage-always-insert-fields`: removes the obsolete `alwaysInsertFields` option from inline `cloudStoragePlugin`, `azureStorage`, `gcsStorage`, `r2Storage`, `s3Storage`, and `vercelBlobStorage` configs. The `prefix` field is now always inserted. Aliased named imports are supported; indirect or spread options must be updated manually.
+- `remove-seo-generate-url`: removes the `generateURL` option from inline `seoPlugin` configs and leaves a TODO comment in its place, since the search preview now uses `generateFrontendURL` of the collection or global. Aliased named imports are supported. Emits notes for each removal, for `GenerateURL` type imports, and for options passed through a spread, which must be updated manually.
+- `remove-seo-has-generate-fn`: removes the `hasGenerateFn` option from `PreviewField` calls of `@payloadcms/plugin-seo/fields`, since the search preview now shows the URL whenever the collection or global has `generateFrontendURL`. Aliased named imports are supported. Emits a note for options passed through a spread, which must be updated manually.
+- `migrate-preview-url-args`: replaces the removed `locale` and `payload` arguments of inline `admin.preview` and `admin.livePreview.url` functions with `req.locale` and `req.payload`, adding `req` to the destructured arguments when needed. `locale.code` of `livePreview.url` becomes `req.locale`, since `req.locale` is a string. Emits a note for each function it cannot migrate, such as one that reads `locale.label`.
 - `migrate-import-export-hooks`: migrates the deprecated `toCSV` and `fromCSV` field options in `custom['plugin-import-export']` to `hooks.beforeExport` and `hooks.beforeImport`. If a `hooks` object already exists it is merged into; if `hooks.beforeExport`/`hooks.beforeImport` already exist the deprecated sibling is dropped without overwriting. Review argument shapes after migration: `beforeExport` uses `siblingData` (not `row`) and `data` is the top-level document (previously `doc`).
 - `migrate-db-types-subpath`: rewrites imports from the removed `/types` subpath exports of `@payloadcms/drizzle`, `@payloadcms/db-postgres`, `@payloadcms/db-sqlite`, `@payloadcms/db-vercel-postgres`, and `@payloadcms/db-d1-sqlite` to their main entry points. Also handles re-export declarations and `declare module` augmentations.
 - `migrate-next-subpath-exports`: rewrites imports, re-exports, and string-literal component paths from the removed `@payloadcms/next/client`, `@payloadcms/next/rsc`, and `@payloadcms/next/templates` subpaths to their canonical `@payloadcms/ui` or `@payloadcms/ui/rsc` sources. After running, regenerate the import map with `payload generate:importmap`.
@@ -114,6 +104,7 @@ The tool loads your project via [ts-morph](https://ts-morph.com/), using your `t
 - `remove-default-locale-publish-option`: removes `localization.defaultLocalePublishOption` from Payload configs. The Admin UI Publish button now always defaults to publishing the active locale when localized fields exist, with "Publish all locales" available as a secondary dropdown option. Surfaces a note when the removed value was `'all'`, since that combination previously changed the default and now has no config equivalent.
 - `remove-localize-status-config`: removes `localizeStatus: true` from `versions.drafts` objects and `experimental.localizeStatus: true` from the root Payload config. Per-locale status is now automatic when localization is configured and localized fields exist; an explicit `localizeStatus: false` opt-out is preserved.
 - `remove-publish-specific-locale`: removes `publishSpecificLocale` from `payload.update()` and `payload.updateGlobal()` call-site options. If the options object lacks a `locale` the property is renamed to `locale` so the same value is preserved; otherwise it is dropped.
+- `remove-lexical-internal-doc-to-href`: removes the `internalDocToHref` option from inline `LinkFeature`, `LinkJSXConverter`, `LinkHTMLConverter` and `LinkHTMLConverterAsync` calls and leaves a TODO comment in its place, since internal links now use `generateFrontendURL` of the linked collection. Aliased named imports are supported. Emits notes for each removal and for options passed through a spread, which must be updated manually.
 - `rename-typescript-schema-to-json-schema`: renames the `typescriptSchema` field-config property to `jsonSchema` (it always accepted JSON Schema, not TypeScript). Skips any object that already defines a `jsonSchema` sibling and surfaces it as a note for manual review.
 - `migrate-build-script`: rewrites the `build` npm script in `package.json` from `next build` to `payload build`, so the Import Map (and types) are generated before the Next.js build. Matches the `next build` invocation only (leaves `next build-storybook` and the like untouched) and is a no-op when `build` is already `payload build`.
 - `migrate-slug-field`: converts the removed experimental `slugField()` helper (imported from `payload`) into the native `{ type: 'slug' }` field, mapping `useAsSlug`/`fieldToUse`, `slugify`, `required`, `localized`, `disableUnique` (→ `unique: false`), and `position` (→ `admin.position`), and dropping the obsolete `checkboxName`. Removes the now-unused `slugField` import. Calls using `overrides` (or other unrecognized options) are left in place with a note for manual migration.

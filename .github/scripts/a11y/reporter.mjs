@@ -122,7 +122,9 @@ export default class A11yReporter {
     }
     const markdown = buildSummary({
       report: {
-        framework: this.framework,
+        framework: process.env.A11Y_SHARD
+          ? `${this.framework} (${process.env.A11Y_SHARD})`
+          : this.framework,
         status: result.status,
         tests: [...this.tests.values()],
         errors: this.errors,

@@ -74,6 +74,25 @@ describe('Auth', () => {
       await expect(page.locator('#field-confirm-password')).toBeVisible()
     }
 
+    test('should show setup fields and omit private field schemas at sign-in', async ({ page }) => {
+      const { admin } = getRoutes({})
+
+      await page.goto(formatAdminURL({ adminRoute, path: admin.routes.createFirstUser, serverURL }))
+      await expect(
+        page
+          .locator('.rich-text-lexical .ContentEditable__root[data-lexical-editor="true"]')
+          .first(),
+      ).toBeEditable()
+
+      await reInitializeDB({ deleteOnly: false, serverURL })
+      await page.goto(url.login)
+
+      const loginConfig = page.locator('#unauthenticated-client-config')
+
+      await expect(loginConfig).toContainText('cookiePrefix')
+      await expect(loginConfig).not.toContainText('onlyShowInClientConfigWhenAuthenticated')
+    })
+
     test('should create first user and redirect to admin', async () => {
       const {
         admin: {
@@ -502,7 +521,9 @@ describe('Auth', () => {
       await page.fill('#field-serverFunctionPassword', 'invalid-password')
       await page.getByText('Custom Login', { exact: true }).click()
 
-      await expect(page.getByRole('alert')).toBeVisible()
+      await expect(
+        page.getByRole('alert').filter({ has: page.locator('.banner--type-danger') }),
+      ).toBeVisible()
       await expect(page).toHaveURL(
         formatAdminURL({ adminRoute, path: serverFunctionsPath, serverURL }),
       )

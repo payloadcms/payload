@@ -40,11 +40,14 @@ export const shouldUseOptimizedUpsertRow = ({
 
     if (field.type === 'array') {
       if (typeof value === 'object' && '$push' in value && value.$push) {
-        return shouldUseOptimizedUpsertRow({
-          // Only check first row - this function cares about field definitions. Each array row will have the same field definitions.
-          data: Array.isArray(value.$push) ? value.$push?.[0] : value.$push,
-          fields: field.flattenedFields,
-        })
+        const rows = Array.isArray(value.$push) ? value.$push : [value.$push]
+        if (
+          rows.every((row) =>
+            shouldUseOptimizedUpsertRow({ data: row, fields: field.flattenedFields }),
+          )
+        ) {
+          continue
+        }
       }
       return false
     }

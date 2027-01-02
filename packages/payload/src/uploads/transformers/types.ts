@@ -7,6 +7,7 @@ import type { Document, JsonObject, PayloadRequest } from '../../types/index.js'
  * A lazy, storage-neutral, read-only view of a file. No bytes are read until a method is
  * called, and each call reads the file again. A byte range is up to `numberOfBytes` bytes
  * starting at `startByte`. A range that runs past `sizeInBytes` stops at the end of the file.
+ * A source over a client upload in storage makes one storage request for each call.
  */
 export type FileSource = {
   filename: string
@@ -51,6 +52,17 @@ export type CanTransformArgs = {
    */
   purpose?: 'persisted-default' | 'request-override'
   req: PayloadRequest
+  /**
+   * @experimental This argument can change in a minor release while variant conversions are
+   * designed.
+   *
+   * The variant whose run core plans. Set on upload when core plans the stages that run on a
+   * variant after its owner's `transformVariant` returns it, with the same value that
+   * `TransformFileArgs.variantName` gets. `undefined` for the main file, and not set on request.
+   * A stage that applies only main-file keys, such as a crop, returns `false` when it is set. A
+   * stage that runs on a variant and claims a key makes a change to that key make the variant again.
+   */
+  variantName?: string
 }
 
 /**
@@ -61,7 +73,11 @@ export type CanTransformArgs = {
 export type CanTransformResult<TOptions = unknown> =
   | {
       canTransform: true
-      /** The `_transforms` keys this stage applies, for example `['crop']`. */
+      /**
+       * The `_transforms` keys this stage applies, for example `['crop']`. A transformer with only
+       * `transformVariant` is not a stage, so its keys are ignored. To say which keys a variant is
+       * built from, set `usesTransformKeys` on the variant in `registerUploadVariants`.
+       */
       handledTransformKeys?: string[]
       /**
        * Passed as `options` to this stage's `transformFile` or `handleRequest`. A transformer
@@ -88,11 +104,23 @@ export type TransformFileArgs<TOptions = unknown> = {
    * `originalDoc`: on an update, it already includes the incoming data.
    */
   originalDoc: Readonly<Document>
-  /** The retained original file, before any transformer changed it. */
+  /**
+   * The retained original file, before any transformer changed it. In a run on a variant that a
+   * `transformVariant` hook made, this is still the upload's original, not the variant: for the
+   * PNG poster of a video, it is the video.
+   */
   originalSource: FileSource
   req: PayloadRequest
   /** The current pipeline file: the upload, or the file that the previous stage returned. */
   source: FileSource
+  /**
+   * The variant this run finishes. Set when core runs this stage on a variant that its owner made
+   * with `transformVariant`; `undefined` for the main file. The variant's owner decides whether
+   * main-file keys such as `crop` apply to its variants (Sharp makes its sizes from the uncropped
+   * original). A stage that applies them returns `false` from `canTransform` when
+   * `CanTransformArgs.variantName` is set, so it does not run on variants or claim keys for them.
+   */
+  variantName?: string
 }
 
 export type TransformFileResult =
@@ -104,6 +132,66 @@ export type TransformFileResult =
       file?: File
       status: 'continue'
     }
+
+/**
+ * @experimental This API can change in a minor release while variant conversions are designed.
+ */
+export type TransformVariantArgs<TOptions = unknown> = {
+  collectionSlug: string
+  /**
+   * Read-only. The crop and focal point are in `doc._transforms`. The later stages that run on the
+   * variant get the same read-only `doc`. A change to `focalPoint` or a custom key alone rebuilds
+   * the file only when a stage claims the key or a variant lists it in its `usesTransformKeys`. A
+   * variant that lists its keys is kept as stored when a rebuild changes none of them.
+   */
+  doc: Readonly<Document>
+  /** The options from this transformer's `canTransform` result, or `undefined`. */
+  options: TOptions
+  /**
+   * The retained original file, before any transformer changed it. Build the variant from this
+   * file: core runs the later `transformFile` stages on the variant, so each one is applied once.
+   */
+  originalSource: FileSource
+  req: PayloadRequest
+  /**
+   * Stop the work when this is aborted. It is `req.signal` when the request has one. Otherwise it
+   * is a signal that is never aborted.
+   */
+  signal: AbortSignal
+  /**
+   * The main file after the pipeline, so the main file's `transformFile` stages already ran on it.
+   * Core runs the stages for the variant's type on the variant too, so a variant built from this
+   * file gets a stage twice when the stage matches both types.
+   */
+  source: FileSource
+  /** The variant to make. Core calls the hook once for each variant this transformer owns. */
+  variantName: string
+}
+
+/**
+ * @experimental This API can change in a minor release while variant conversions are designed.
+ *
+ * - `complete`: core runs the other eligible stages on `file`, then stores it as the variant.
+ * - `skip`: the variant is saved as `null`, and the upload still succeeds. Use it for an expected
+ *   failure, such as a codec the transformer cannot read. Throw for an unexpected failure: the
+ *   upload then fails.
+ */
+export type TransformVariantResult =
+  | {
+      file: File
+      /**
+       * The file's height. Core measures common image types itself. Pass it for a file type core
+       * cannot measure, or the variant is saved with no size.
+       */
+      height?: number
+      status: 'complete'
+      /**
+       * The file's width. Core measures common image types itself. Pass it for a file type core
+       * cannot measure, or the variant is saved with no size.
+       */
+      width?: number
+    }
+  | { status: 'skip' }
 
 export type HandleTransformRequestArgs<TOptions = unknown> = {
   collectionSlug: string
@@ -207,4 +295,9 @@ export type UploadTransformer = {
    * One-file-in, one-file-out upload processing primitive. Never writes to storage.
    */
   transformFile?: (args: TransformFileArgs) => Promise<TransformFileResult>
+  /**
+   * @experimental Makes one stored variant. Core calls it once for each variant this transformer
+   * registered with `registerUploadVariants` for the file's MIME type. Never writes to storage.
+   */
+  transformVariant?: (args: TransformVariantArgs) => Promise<TransformVariantResult>
 }

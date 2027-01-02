@@ -566,7 +566,11 @@ test.suite('File versioning fields', { config: './config.ts' }, () => {
     expect(resetDoc.url).toBe(created.original!.url)
     expect(current.filename).toBe(current.original?.filename)
     expect(await readFile(path.join(transformedMediaDir, resetDoc.filename!))).toEqual(bytes)
+    // Sharp's sizes use only the focal point, so a crop reset keeps the stored sizes.
     expect(current.variants?.small?.filename).toBe(cropped.variants?.small?.filename)
+    await expect(
+      sharp(path.join(transformedMediaDir, current.variants!.small!.filename!)).metadata(),
+    ).resolves.toMatchObject({ height: 200, width: 200 })
 
     const { docs: versions } = await payload.db.findVersions({
       collection: transformedMediaSlug,
@@ -971,6 +975,144 @@ test.suite('File versioning fields', { config: './config.ts' }, () => {
     } finally {
       payload.config.upload.transformers = transformers
       historySpy.mockRestore()
+    }
+  })
+
+  test('should return not found for a file missing from a version that has an unsafe storage key', async ({
+    payload,
+    restClient,
+  }) => {
+    const created = await payload.create({
+      collection: mediaSlug,
+      data: { alt: 'A' },
+      filePath: imageFixture,
+    })
+    const {
+      docs: [selected],
+    } = await payload.db.findVersions({
+      collection: mediaSlug,
+      limit: 1,
+      where: { parent: { equals: created.id } },
+    })
+    const unsafeFilename = '../unsafe.png'
+
+    await payload.db.updateVersion({
+      id: selected!.id,
+      collection: mediaSlug,
+      versionData: {
+        createdAt: selected!.createdAt,
+        latest: selected!.latest,
+        parent: selected!.parent,
+        updatedAt: selected!.updatedAt,
+        version: {
+          ...selected!.version,
+          original: {
+            ...selected!.version.original,
+            filename: unsafeFilename,
+            url: `/api/${mediaSlug}/file/${encodeURIComponent(unsafeFilename)}`,
+          },
+        },
+      },
+    })
+
+    const response = await restClient.GET(
+      `/${mediaSlug}/file/not-in-this-version.png?version=${selected!.id}`,
+    )
+
+    expect(response.status).toBe(404)
+  })
+
+  test('should serve a historical file when another entry in its version has an unsafe storage key', async ({
+    payload,
+    restClient,
+  }) => {
+    const created = await payload.create({
+      collection: mediaSlug,
+      data: { alt: 'damaged original' },
+      filePath: imageFixture,
+    })
+    const {
+      docs: [selected],
+    } = await payload.db.findVersions({
+      collection: mediaSlug,
+      limit: 1,
+      where: { parent: { equals: created.id } },
+    })
+    const unsafeFilename = 'unsafe\\name.png'
+
+    await payload.db.updateVersion({
+      id: selected!.id,
+      collection: mediaSlug,
+      versionData: {
+        createdAt: selected!.createdAt,
+        latest: selected!.latest,
+        parent: selected!.parent,
+        updatedAt: selected!.updatedAt,
+        version: {
+          ...selected!.version,
+          original: {
+            ...selected!.version.original,
+            filename: unsafeFilename,
+            url: `/api/${mediaSlug}/file/${encodeURIComponent(unsafeFilename)}`,
+          },
+        },
+      },
+    })
+
+    const response = await restClient.GET(
+      `/${mediaSlug}/file/${created.filename}?version=${selected!.id}`,
+    )
+
+    expect(response.status).toBe(200)
+  })
+
+  test('should check access before reporting a damaged historical file', async ({
+    payload,
+    restClient,
+  }) => {
+    const created = await payload.create({
+      collection: mediaSlug,
+      data: { alt: 'damaged main file' },
+      filePath: imageFixture,
+    })
+    const {
+      docs: [selected],
+    } = await payload.db.findVersions({
+      collection: mediaSlug,
+      limit: 1,
+      where: { parent: { equals: created.id } },
+    })
+    const unsafeFilename = 'unsafe\\name.png'
+
+    await payload.db.updateVersion({
+      id: selected!.id,
+      collection: mediaSlug,
+      versionData: {
+        createdAt: selected!.createdAt,
+        latest: selected!.latest,
+        parent: selected!.parent,
+        updatedAt: selected!.updatedAt,
+        version: {
+          ...selected!.version,
+          filename: unsafeFilename,
+          url: `/api/${mediaSlug}/file/${encodeURIComponent(unsafeFilename)}`,
+        },
+      },
+    })
+
+    const collection = payload.collections[mediaSlug].config
+    const readVersions = collection.access.readVersions
+    // The test client passes path segments to the route as decoded slugs, as Next.js does.
+    const url = `/${mediaSlug}/file/${unsafeFilename}?version=${selected!.id}`
+
+    try {
+      collection.access.readVersions = () => false
+      expect((await restClient.GET(url, { auth: false })).status).toBe(403)
+
+      collection.access.readVersions = () => true
+      expect((await restClient.GET(url, { auth: false })).status).toBe(500)
+    } finally {
+      collection.access.readVersions = readVersions
     }
   })
 
