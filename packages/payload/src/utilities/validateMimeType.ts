@@ -3,7 +3,8 @@ export const validateMimeType = (mimeType: string, allowedMimeTypes: string[]): 
     return true
   }
 
-  const cleanedMimeTypes = allowedMimeTypes.map((v) => v.replace('*', ''))
-
-  return cleanedMimeTypes.some((cleanedMimeType) => mimeType.startsWith(cleanedMimeType))
+  return allowedMimeTypes.some(
+    (allowedMimeType) =>
+      allowedMimeType === '*/*' || mimeType.startsWith(allowedMimeType.replace('*', '')),
+  )
 }

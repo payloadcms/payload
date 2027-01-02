@@ -15,6 +15,7 @@ describe('checkFileRestrictions', () => {
   it.each([
     { mimeTypes: undefined, isAllowed: true },
     { mimeTypes: ['application/xml'], isAllowed: true },
+    { mimeTypes: ['*/*'], isAllowed: true },
     { mimeTypes: ['image/png'], isAllowed: false },
   ])(
     'should apply the configured type list to stylesheet content with allowed=$isAllowed',
