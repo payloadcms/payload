@@ -18,6 +18,10 @@
     text-decoration: none;
     color: inherit;
     background-color: transparent;
+    /* Fast repeated taps must not zoom the page, and a long press must not select the label. */
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
 
     &.btn--disabled {
       cursor: not-allowed;

@@ -13,7 +13,7 @@
     flex-grow: 0;
     position: sticky;
     top: var(--doc-controls-height);
-    height: calc(100vh - var(--doc-controls-height));
+    height: calc(100dvh - var(--doc-controls-height));
     overflow: hidden;
   }
 

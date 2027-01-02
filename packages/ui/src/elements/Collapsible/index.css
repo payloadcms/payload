@@ -122,20 +122,11 @@
     border-radius: var(--button-radius) var(--button-radius) 0 0;
   }
 
-  /* When collapsed, animate border-radius after content finishes closing */
-  .collapsible--collapsed > .collapsible__toggle-wrap {
-    animation: collapsible-round-corners 150ms ease 300ms both;
-  }
-
-  @keyframes collapsible-round-corners {
-    from {
-      border-bottom-left-radius: 0;
-      border-bottom-right-radius: 0;
-    }
-    to {
-      border-bottom-left-radius: var(--button-radius);
-      border-bottom-right-radius: var(--button-radius);
-    }
+  /* Round the bottom corners after the content finishes closing. A transition does not run on
+     mount, so rows that load collapsed start with round corners. */
+  .collapsible--collapsed > .collapsible__toggle-wrap,
+  .collapsible--collapsed > .collapsible__toggle-wrap .collapsible__toggle:focus-visible {
+    transition: border-radius 150ms ease 300ms;
   }
 
   /* Focus ring: when expanded, only top corners rounded */
@@ -143,11 +134,6 @@
     > .collapsible__toggle-wrap
     .collapsible__toggle:focus-visible {
     border-radius: var(--button-radius) var(--button-radius) 0 0;
-  }
-
-  /* Focus ring: when collapsed, animate border-radius after content finishes closing */
-  .collapsible--collapsed > .collapsible__toggle-wrap .collapsible__toggle:focus-visible {
-    animation: collapsible-round-corners 150ms ease 300ms both;
   }
 
   .collapsible__actions-wrap {

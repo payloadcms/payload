@@ -46,8 +46,9 @@
       row-gap: var(--spacer-2);
     }
 
-    .list-controls .search-bar {
-      width: 100%;
+    .list-controls .search-input {
+      flex: 1;
+      min-width: 0;
     }
 
     .list-controls__left {

@@ -13,8 +13,6 @@
     flex-direction: column;
     pointer-events: none;
     z-index: calc(var(--z-status) + 1);
-    transition-property: left, width;
-    transition: 250ms ease;
   }
 
   .loading-overlay--entering {

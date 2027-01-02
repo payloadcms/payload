@@ -46,6 +46,7 @@
     z-index: 1;
     overflow-x: clip;
     overflow-y: auto;
+    overscroll-behavior: contain;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -73,6 +74,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .drawer__content {
+      transition: none;
+    }
+
     .drawer__fade-in {
       animation: none;
     }

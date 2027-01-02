@@ -280,6 +280,15 @@
       td {
         max-width: 70vw;
       }
+
+      /* Text in a flex container does not shrink to the capped cell width, so long URLs would
+         cover the next column. */
+      td.cell--linked > :is(a, button) {
+        display: block;
+        align-content: center;
+        overflow-wrap: break-word;
+        text-align: start;
+      }
     }
   }
 }

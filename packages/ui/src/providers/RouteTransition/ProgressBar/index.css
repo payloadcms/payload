@@ -12,7 +12,12 @@
   .progress-bar__progress {
     height: 100%;
     background-color: var(--color-text);
-    transition: width ease-in var(--transition-duration);
+    transform-origin: left;
+    transition: transform ease-out var(--transition-duration);
+  }
+
+  [dir='rtl'] .progress-bar__progress {
+    transform-origin: right;
   }
 
   .progress-bar--fade-out {

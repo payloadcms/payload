@@ -1,5 +1,5 @@
 'use client'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 
 import { CopyIcon } from '../../icons/Copy/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
@@ -7,6 +7,7 @@ import { Tooltip } from '../Tooltip/index.js'
 import './index.css'
 
 const baseClass = 'copy-to-clipboard'
+const successMessageDuration = 2000
 
 export type Props = {
   defaultMessage?: string
@@ -25,6 +26,17 @@ export const CopyToClipboard: React.FC<Props> = ({
   const [hovered, setHovered] = useState(false)
   const { t } = useTranslation()
   const copyLabel = defaultMessage ?? t('general:copy')
+
+  // Keyboard and touch users have no mouse-leave event to dismiss the success message.
+  useEffect(() => {
+    if (!copied) {
+      return
+    }
+
+    const timeoutID = setTimeout(() => setCopied(false), successMessageDuration)
+
+    return () => clearTimeout(timeoutID)
+  }, [copied])
 
   if (value) {
     return (

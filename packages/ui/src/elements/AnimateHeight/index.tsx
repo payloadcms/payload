@@ -91,8 +91,9 @@ export const AnimateHeight: React.FC<{
       id={id}
       ref={containerRef}
       style={{
+        // @ts-expect-error - TS doesn't like custom CSS properties
+        '--animate-height-duration': `${duration}ms`,
         overflow: parentOverflow,
-        transition: `height ${duration}ms ease`,
       }}
     >
       <div ref={contentRef} {...(childrenDisplay ? { style: { display: childrenDisplay } } : {})}>

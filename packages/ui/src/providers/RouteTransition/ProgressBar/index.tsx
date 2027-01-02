@@ -73,7 +73,8 @@ export const ProgressBar = () => {
         <div
           className={`${baseClass}__progress`}
           style={{
-            width: `${(progressToShow || 0) * 100}%`,
+            // A transform stays smooth while the main thread renders the next route.
+            transform: `scaleX(${progressToShow || 0})`,
           }}
         />
       </div>
