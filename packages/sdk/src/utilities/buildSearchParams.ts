@@ -75,7 +75,7 @@ export const buildSearchParams = (args: OperationArgs): string => {
     search.populate = args.populate
   }
 
-  if (args.joins) {
+  if (args.joins || args.joins === false) {
     search.joins = args.joins
   }
 
