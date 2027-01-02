@@ -155,5 +155,10 @@ export function RenderField({
 
     case 'upload':
       return <UploadField {...baseFieldProps} field={clientFieldConfig} path={path} />
+
+    case 'uuid':
+      return (
+        <TextField {...baseFieldProps} field={{ ...clientFieldConfig, type: 'text' }} path={path} />
+      )
   }
 }

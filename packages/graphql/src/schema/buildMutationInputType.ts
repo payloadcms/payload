@@ -25,6 +25,7 @@ import type {
   TextareaField,
   TextField,
   UploadField,
+  UUIDField,
 } from 'payload'
 
 import {
@@ -73,6 +74,7 @@ function buildMutationInputFields({
 const idFieldTypes = {
   number: GraphQLInt,
   text: GraphQLString,
+  uuid: GraphQLString,
 }
 
 export const getCollectionIDType = (
@@ -429,6 +431,17 @@ export function buildMutationInputType({
         [formatName(field.name)]: { type: field.hasMany ? new GraphQLList(type) : type },
       }
     },
+    uuid: (inputObjectTypeConfig: InputObjectTypeConfig, field: UUIDField) => ({
+      ...inputObjectTypeConfig,
+      [formatName(field.name)]: {
+        type: withNullableType({
+          type: GraphQLString,
+          field,
+          forceNullable,
+          parentIsLocalized,
+        }),
+      },
+    }),
   }
 
   const fieldName = formatName(name)

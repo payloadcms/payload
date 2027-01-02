@@ -27,6 +27,7 @@ import type {
   TextareaField,
   TextField,
   UploadField,
+  UUIDField,
 } from 'payload'
 
 import {
@@ -111,6 +112,7 @@ type FieldToSchemaMap = {
   text: (args: { field: TextField } & SharedArgs) => ObjectTypeConfig
   textarea: (args: { field: TextareaField } & SharedArgs) => ObjectTypeConfig
   upload: (args: { field: UploadField } & SharedArgs) => ObjectTypeConfig
+  uuid: (args: { field: UUIDField } & SharedArgs) => ObjectTypeConfig
 }
 
 export const fieldToSchemaMap: FieldToSchemaMap = {
@@ -1212,4 +1214,16 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
       [formatName(field.name)]: relationship,
     }
   },
+  uuid: ({ field, forceNullable, objectTypeConfig, parentIsLocalized }) => ({
+    ...objectTypeConfig,
+    [formatName(field.name)]: formattedNameResolver({
+      type: withNullableType({
+        type: GraphQLString,
+        field,
+        forceNullable,
+        parentIsLocalized,
+      }) as GraphQLOutputType,
+      field,
+    }),
+  }),
 }

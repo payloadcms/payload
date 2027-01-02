@@ -921,7 +921,7 @@ export interface SanitizedCollectionConfig
 
 export type Collection = {
   config: SanitizedCollectionConfig
-  customIDType?: 'number' | 'text'
+  customIDType?: 'number' | 'text' | 'uuid'
   graphQL?: {
     countType: GraphQLObjectType
     JWT: GraphQLObjectType

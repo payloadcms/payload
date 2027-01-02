@@ -6,7 +6,7 @@ start_services() {
   if [[ "$STORAGE" == true ]]; then profiles+=(--profile storage); fi
   if [[ "$REDIS" == true ]]; then profiles+=(--profile redis); fi
   case "$DATABASE" in
-    mongodb|cosmosdb|documentdb|firestore) profiles+=(--profile mongodb) ;;
+    mongodb|mongodb-uuid|cosmosdb|documentdb|firestore) profiles+=(--profile mongodb) ;;
     mongodb-atlas) profiles+=(--profile mongodb-atlas) ;;
     postgres*) profiles+=(--profile postgres) ;;
   esac

@@ -21,6 +21,16 @@ export const setColumnID: SetColumnID = ({ adapter, columns, fields }) => {
       }
       return 'varchar'
     }
+
+    if (idField.type === 'uuid') {
+      columns.id = {
+        name: 'id',
+        type: 'uuid',
+        defaultV7: true,
+        primaryKey: true,
+      }
+      return 'uuid'
+    }
   }
 
   if (adapter.idType === 'uuid') {

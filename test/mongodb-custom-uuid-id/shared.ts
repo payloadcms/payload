@@ -1,0 +1,5 @@
+export const uuidDocsSlug = 'mongodb-custom-uuid-docs'
+export const nestedUUIDDocsSlug = 'nested-uuid-docs'
+export const textIDDocsSlug = 'text-id-docs'
+export const uuidRefsSlug = 'uuid-refs'
+export const numberIDDocsSlug = 'number-id-docs'

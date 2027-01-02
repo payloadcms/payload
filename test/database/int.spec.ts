@@ -61,6 +61,11 @@ const collection = postsSlug
 const title = 'title'
 process.env.PAYLOAD_CONFIG_PATH = path.join(dirname, 'config.ts')
 
+// The mongoose adapter can be configured with `idType: 'uuid'`, in which case default
+// `_id`s are UUIDs rather than ObjectIds (see PAYLOAD_DATABASE=mongodb-uuid).
+const isMongooseUUIDIDType = (payload: Payload) =>
+  payload.db.name === 'mongoose' && (payload.db as MongooseAdapter).idType === 'uuid'
+
 test.suite('database', { config: './config.ts', resetBetweenTests: false }, () => {
   test.beforeAll(async ({ payloadInstance: payload, restClientInstance: restClient }) => {
     payload.db.migrationDir = path.join(dirname, './migrations')
@@ -1133,7 +1138,9 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
 
     test('local API - accepts ID on create', async ({ payload }) => {
       let id: any = null
-      if (payload.db.name === 'mongoose') {
+      if (isMongooseUUIDIDType(payload)) {
+        id = randomUUID()
+      } else if (payload.db.name === 'mongoose') {
         id = new mongoose.Types.ObjectId().toHexString()
       } else if (payload.db.idType === 'uuid' || payload.db.idType === 'uuidv7') {
         id = randomUUID()
@@ -1152,7 +1159,9 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
 
     test('rEST API - accepts ID on create', async ({ payload, restClient }) => {
       let id: any = null
-      if (payload.db.name === 'mongoose') {
+      if (isMongooseUUIDIDType(payload)) {
+        id = randomUUID()
+      } else if (payload.db.name === 'mongoose') {
         id = new mongoose.Types.ObjectId().toHexString()
       } else if (payload.db.idType === 'uuid' || payload.db.idType === 'uuidv7') {
         id = randomUUID()
@@ -1174,7 +1183,9 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
 
     test('graphQL - accepts ID on create', async ({ payload, restClient }) => {
       let id: any = null
-      if (payload.db.name === 'mongoose') {
+      if (isMongooseUUIDIDType(payload)) {
+        id = randomUUID()
+      } else if (payload.db.name === 'mongoose') {
         id = new mongoose.Types.ObjectId().toHexString()
       } else if (payload.db.idType === 'uuid' || payload.db.idType === 'uuidv7') {
         id = randomUUID()
@@ -2486,6 +2497,12 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
 
     test('mongoose - should execute migrateRelationshipsV2_V3', async ({ payload }) => {
       if (payload.db.name !== 'mongoose') {
+        return
+      }
+
+      // This legacy migration converts string relationships to ObjectIds and is not
+      // applicable when the adapter uses a UUID id type.
+      if (isMongooseUUIDIDType(payload)) {
         return
       }
 
@@ -6398,7 +6415,10 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     }
 
     const arrItemID = randomUUID()
+    // Match the adapter's default `_id` type so `findByID` can locate the raw-inserted doc.
+    const customIDValue = isMongooseUUIDIDType(payload) ? new mongoose.Types.UUID() : undefined
     const res = await payload.db.collections[postsSlug]?.collection.insertOne({
+      ...(customIDValue ? { _id: customIDValue } : {}),
       arrayWithIDs: [
         {
           id: arrItemID,
@@ -6409,13 +6429,17 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       SECRET_FIELD: 'secret data',
     })
 
+    const insertedIDString = customIDValue
+      ? customIDValue.toString()
+      : res!.insertedId.toHexString()
+
     let payloadRes: any = await payload.findByID({
-      id: res!.insertedId.toHexString(),
+      id: insertedIDString,
       collection: postsSlug,
       overrideAccess: true,
     })
 
-    expect(payloadRes.id).toBe(res!.insertedId.toHexString())
+    expect(payloadRes.id).toBe(insertedIDString)
     expect(payloadRes['SECRET_FIELD']).toBeUndefined()
     expect(payloadRes.arrayWithIDs).toBeDefined()
     expect(payloadRes.arrayWithIDs[0].id).toBe(arrItemID)
@@ -6426,12 +6450,12 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     payload.db.allowAdditionalKeys = true
 
     payloadRes = await payload.findByID({
-      id: res!.insertedId.toHexString(),
+      id: insertedIDString,
       collection: postsSlug,
       overrideAccess: true,
     })
 
-    expect(payloadRes.id).toBe(res!.insertedId.toHexString())
+    expect(payloadRes.id).toBe(insertedIDString)
     expect(payloadRes['SECRET_FIELD']).toBe('secret data')
     expect(payloadRes.arrayWithIDs[0].additionalKeyInArray).toBe('true')
 
@@ -6690,7 +6714,9 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
 
   test('should allow creating docs with payload.db.create with custom ID', async ({ payload }) => {
     if (payload.db.name === 'mongoose') {
-      const customId = new mongoose.Types.ObjectId().toHexString()
+      const customId = isMongooseUUIDIDType(payload)
+        ? randomUUID()
+        : new mongoose.Types.ObjectId().toHexString()
       const res = await payload.db.create({
         collection: 'simple',
         customID: customId,
@@ -8021,7 +8047,10 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       return
     }
 
+    // Match the adapter's default `_id` type so `findByID` can locate the raw-inserted doc.
+    const customIDValue = isMongooseUUIDIDType(payload) ? new mongoose.Types.UUID() : undefined
     const res = await payload.db.collections['blocks-docs']?.collection.insertOne({
+      ...(customIDValue ? { _id: customIDValue } : {}),
       testBlocks: [
         {
           id: '1',
@@ -8051,7 +8080,7 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     })
 
     const doc = await payload.findByID({
-      id: res?.insertedId?.toHexString() as string,
+      id: (customIDValue ? customIDValue.toString() : res?.insertedId?.toHexString()) as string,
       collection: 'blocks-docs',
       locale: 'en',
       overrideAccess: true,
@@ -8116,6 +8145,9 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
     'ensure mongodb query sanitization does not duplicate IDs',
     { db: 'mongo' },
     ({ payload }) => {
+      const id = isMongooseUUIDIDType(payload)
+        ? '68378b64-9ca4-5274-fb10-126f68378b64'
+        : '68378b649ca45274fb10126f'
       const res: any = sanitizeQueryValue({
         field: {
           name: '_id',
@@ -8126,12 +8158,12 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
         parentIsLocalized: false,
         path: '_id',
         payload,
-        val: ['68378b649ca45274fb10126f'],
+        val: [id],
       })
 
       expect(res?.val).toHaveLength(1)
       expect(typeof res?.val?.[0]).toBe('object')
-      expect(JSON.parse(JSON.stringify(res)).val[0]).toEqual('68378b649ca45274fb10126f')
+      expect(JSON.parse(JSON.stringify(res)).val[0]).toEqual(id)
     },
   )
 

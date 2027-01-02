@@ -36,6 +36,7 @@ export const init: Init = async function init(this: MongooseAdapter) {
 
       const schema = buildCollectionSchema({
         collection,
+        idType: this.idType,
         payload: this.payload,
         schemaBuildContext,
         schemaOptions,
@@ -52,6 +53,7 @@ export const init: Init = async function init(this: MongooseAdapter) {
           buildSchemaOptions: {
             disableUnique: true,
             draftsEnabled: true,
+            idType: this.idType,
             indexSortableFields: this.payload.config.indexSortableFields,
             options: {
               minimize: false,
@@ -107,6 +109,7 @@ export const init: Init = async function init(this: MongooseAdapter) {
           buildSchemaOptions: {
             disableUnique: true,
             draftsEnabled: true,
+            idType: this.idType,
             indexSortableFields: this.payload.config.indexSortableFields,
             options: {
               minimize: false,

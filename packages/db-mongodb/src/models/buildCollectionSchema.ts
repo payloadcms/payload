@@ -3,6 +3,7 @@ import type { Payload, SanitizedCollectionConfig } from 'payload'
 
 import paginate from 'mongoose-paginate-v2'
 
+import type { MongooseIDType } from './buildSchema.js'
 import type { MongoSchemaBuildContext } from './schemaBuildContext.js'
 
 import { getBuildQueryPlugin } from '../queries/getBuildQueryPlugin.js'
@@ -10,11 +11,13 @@ import { buildSchema } from './buildSchema.js'
 
 export const buildCollectionSchema = ({
   collection,
+  idType,
   payload,
   schemaBuildContext,
   schemaOptions = {},
 }: {
   collection: SanitizedCollectionConfig
+  idType?: MongooseIDType
   payload: Payload
   schemaBuildContext: MongoSchemaBuildContext
   schemaOptions?: SchemaOptions
@@ -24,6 +27,7 @@ export const buildCollectionSchema = ({
       draftsEnabled: Boolean(
         typeof collection?.versions === 'object' && collection.versions.drafts,
       ),
+      idType,
       indexSortableFields: payload.config.indexSortableFields,
       options: {
         minimize: false,

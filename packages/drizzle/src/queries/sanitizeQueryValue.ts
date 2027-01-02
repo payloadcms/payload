@@ -35,6 +35,50 @@ type SanitizedColumn = {
   value: unknown
 }
 
+// Same format the `uuid` field validator accepts
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const isValidUUID = (value: unknown): value is string =>
+  typeof value === 'string' && uuidRegex.test(value)
+
+/**
+ * Sanitizes a comparison against a custom `uuid` ID. A malformed UUID matches no rows, so it is
+ * removed from lists and a malformed scalar becomes an empty list. `null` keeps its meaning as an
+ * explicit filter for missing values.
+ */
+const sanitizeCustomUUIDValue = ({
+  operator,
+  value,
+}: {
+  operator: string
+  value: unknown
+}): { operator: string; value: unknown } => {
+  if (value === null || value === undefined || operator === 'exists') {
+    return { operator, value }
+  }
+
+  if (Array.isArray(value)) {
+    return {
+      operator,
+      value: value.filter((item) => item === null || isValidUUID(item)),
+    }
+  }
+
+  if (!isValidUUID(value)) {
+    return {
+      operator: ['not_equals', 'not_in', 'not_like'].includes(operator) ? 'not_in' : 'in',
+      value: [],
+    }
+  }
+
+  // UUID columns only support exact matches
+  if (operator === 'contains' || operator === 'like') {
+    return { operator: 'equals', value }
+  }
+
+  return { operator: operator === 'not_like' ? 'not_equals' : operator, value }
+}
+
 export const sanitizeQueryValue = ({
   adapter,
   columns,
@@ -111,7 +155,25 @@ export const sanitizeQueryValue = ({
     }
   }
 
-  if (isUUID && typeof formattedValue === 'string') {
+  const isCustomUUIDID =
+    (field.type === 'uuid' && field.name === 'id') ||
+    ((field.type === 'relationship' || field.type === 'upload') &&
+      typeof field.relationTo === 'string' &&
+      adapter.payload.collections[field.relationTo]?.customIDType === 'uuid')
+
+  if (isCustomUUIDID) {
+    if (field.type !== 'uuid' && formattedValue === 'null') {
+      formattedValue = null
+    }
+
+    const sanitized = sanitizeCustomUUIDValue({
+      operator,
+      value: Array.isArray(val) ? val : formattedValue,
+    })
+
+    operator = sanitized.operator
+    formattedValue = sanitized.value
+  } else if (isUUID && typeof formattedValue === 'string') {
     if (!uuidValidate(val)) {
       formattedValue = null
     }
@@ -151,12 +213,12 @@ export const sanitizeQueryValue = ({
     }
   }
 
-  if (field.type === 'relationship' || field.type === 'upload') {
+  if ((field.type === 'relationship' || field.type === 'upload') && !isCustomUUIDID) {
     if (val === 'null') {
       formattedValue = null
     } else if (!(formattedValue === null || typeof formattedValue === 'boolean')) {
       // convert the value to the idType of the relationship
-      let idType: 'number' | 'text'
+      let idType: 'number' | 'text' | 'uuid'
       if (typeof field.relationTo === 'string') {
         idType = getCollectionIdType({
           adapter,
@@ -179,6 +241,9 @@ export const sanitizeQueryValue = ({
               operator,
               value: val.value.value,
             }
+          }
+          if (idType === 'uuid') {
+            return sanitizeCustomUUIDValue({ operator, value: val.value })
           }
           return {
             operator,

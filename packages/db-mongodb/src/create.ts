@@ -28,7 +28,12 @@ export const create: Create = async function create(
     operation: 'write',
   })
 
-  if (customIDType) {
+  if (customIDType === 'uuid') {
+    // Leave `_id` unset when no ID is given, so the schema default generates a UUID v7
+    if (data.id) {
+      data._id = typeof data.id === 'string' ? new Types.UUID(data.id) : data.id
+    }
+  } else if (customIDType) {
     data._id = data.id
   } else if (customID) {
     // Mongoose 9 no longer treats numbers as valid ObjectIDs, so only strings are worth casting
@@ -38,13 +43,19 @@ export const create: Create = async function create(
       data._id = customID
     }
   } else if (this.allowIDOnCreate && data.id) {
-    try {
-      data._id = new Types.ObjectId(data.id as string)
-    } catch (error) {
-      this.payload.logger.error(
-        `It appears you passed ID to create operation data but it cannot be sanitized to ObjectID, value - ${JSON.stringify(data.id)}`,
-      )
-      throw error
+    // With a non-ObjectId adapter-wide `idType` (e.g. UUID), pass the value through and
+    // let Mongoose cast it to the schema's `_id` type.
+    if (this.idType && this.idType !== 'objectId') {
+      data._id = data.id
+    } else {
+      try {
+        data._id = new Types.ObjectId(data.id as string)
+      } catch (error) {
+        this.payload.logger.error(
+          `It appears you passed ID to create operation data but it cannot be sanitized to ObjectID, value - ${JSON.stringify(data.id)}`,
+        )
+        throw error
+      }
     }
   }
 

@@ -78,6 +78,7 @@ export const fieldComponents: FieldTypesComponents = {
   textarea: TextareaField,
   ui: UIField,
   upload: UploadField,
+  uuid: TextField,
 }
 
 export type FieldComponentsWithSlots = {

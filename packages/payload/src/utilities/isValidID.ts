@@ -1,6 +1,15 @@
 import { isValidObjectIdHex } from './objectIdHex.js'
 
-export const isValidID = (value: unknown, type: 'number' | 'ObjectID' | 'text'): boolean => {
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const isValidID = (
+  value: unknown,
+  type: 'number' | 'ObjectID' | 'text' | 'uuid',
+): boolean => {
+  if (type === 'uuid') {
+    return typeof value === 'string' && uuidRegex.test(value)
+  }
+
   if (type === 'text' && value) {
     return typeof value === 'string' || isValidObjectIdHex(value)
   }

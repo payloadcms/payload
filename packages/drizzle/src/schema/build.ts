@@ -645,6 +645,9 @@ export const buildTable = ({
         if (relatedCollectionCustomIDType === 'text') {
           colType = 'varchar'
         }
+        if (relatedCollectionCustomIDType === 'uuid') {
+          colType = 'uuid'
+        }
 
         const colName = `${relationTo}ID`
 

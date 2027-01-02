@@ -3,10 +3,10 @@ import { createPayloadRequest, UnauthorizedError } from 'payload'
 import { instructionsCollectionSlug, PREFERENCE_KEYS } from 'payload/shared'
 import { expect, vi } from 'vitest'
 
-// eslint-disable-next-line payload/no-relative-monorepo-imports -- Exercise the internal server handler against the real database.
-import { getActivityWidgetDocs } from '../../packages/ui/src/widgets/Activity/utils/getActivityWidgetDocs.js'
 // eslint-disable-next-line payload/no-relative-monorepo-imports -- Share the batch size used by the widget.
 import { DOCUMENTS_BATCH_SIZE } from '../../packages/ui/src/widgets/Activity/utils/constants.js'
+// eslint-disable-next-line payload/no-relative-monorepo-imports -- Exercise the internal server handler against the real database.
+import { getActivityWidgetDocs } from '../../packages/ui/src/widgets/Activity/utils/getActivityWidgetDocs.js'
 import { test } from '../__helpers/int/vitest.js'
 
 test.suite('Dashboard document pagination', { config: './config.ts' }, () => {

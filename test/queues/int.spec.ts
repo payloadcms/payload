@@ -1,8 +1,5 @@
-import type { Where } from 'payload'
-
-import { spawn } from 'node:child_process'
-import path from 'path'
 import {
+  type Where,
   _internal_jobSystemGlobals,
   _internal_resetJobSystemGlobals,
   createPayloadRequest,
@@ -11,6 +8,9 @@ import {
   type Payload,
   type User,
 } from 'payload'
+
+import { spawn } from 'node:child_process'
+import path from 'path'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 import { expect } from 'vitest'

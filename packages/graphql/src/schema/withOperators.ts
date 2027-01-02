@@ -31,6 +31,7 @@ type staticTypes =
   | 'text'
   | 'textarea'
   | 'upload'
+  | 'uuid'
 
 type dynamicTypes = 'radio' | 'select'
 
@@ -233,6 +234,14 @@ const defaults: DefaultsType = {
       ...[...operators.equality, ...operators.contains].map((operator) => ({
         name: operator,
         type: GraphQLJSON,
+      })),
+    ],
+  },
+  uuid: {
+    operators: [
+      ...[...operators.equality, ...operators.contains].map((operator) => ({
+        name: operator,
+        type: GraphQLString,
       })),
     ],
   },

@@ -18,6 +18,7 @@ import { fieldAffectsData, fieldShouldBeLocalized } from 'payload/shared'
 import type { MongooseAdapter } from '../index.js'
 
 import { isObjectID } from './isObjectID.js'
+import { isUUID, uuidToString } from './isUUID.js'
 
 interface RelationObject {
   relationTo: string
@@ -94,9 +95,18 @@ const convertRelationshipValue = ({
     (field) => fieldAffectsData(field) && field.name === 'id',
   )
 
+  // `customIDType` also covers an `id` field nested in a row or unnamed tab
+  const hasCustomUUIDID =
+    customIDField?.type === 'uuid' ||
+    adapter.payload.collections?.[relatedCollection.slug]?.customIDType === 'uuid'
+
   if (operation === 'read') {
     if (isObjectID(value)) {
       return value.toHexString()
+    }
+
+    if (isUUID(value)) {
+      return uuidToString(value)
     }
 
     if (
@@ -110,11 +120,45 @@ const convertRelationshipValue = ({
     return value
   }
 
-  if (customIDField) {
+  if (hasCustomUUIDID && operation === 'write' && typeof value === 'string') {
+    try {
+      return new Types.UUID(value)
+    } catch (e) {
+      if (validateRelationships) {
+        throw e
+      }
+      return value
+    }
+  }
+
+  if (customIDField || hasCustomUUIDID) {
     return value
   }
 
   if (typeof value === 'string') {
+    // With a UUID adapter `idType`, convert to a BSON UUID. This can't rely on Mongoose
+    // casting because polymorphic relationships store the value in a `Mixed` schema path.
+    if (adapter.idType === 'uuid') {
+      try {
+        return new Types.UUID(value)
+      } catch (e) {
+        if (validateRelationships) {
+          throw e
+        }
+        return value
+      }
+    }
+
+    // A `text` `idType` stores relationship ids as-is.
+    if (adapter.idType === 'text') {
+      return value
+    }
+
+    if (adapter.idType === 'number' || adapter.idType === 'bigint') {
+      const numericValue = Number(value)
+      return Number.isNaN(numericValue) ? value : numericValue
+    }
+
     try {
       return new Types.ObjectId(value)
     } catch (e) {
@@ -160,6 +204,8 @@ const sanitizeRelationship = ({
 
         if (isObjectID(item)) {
           value.docs[i] = item.toHexString()
+        } else if (isUUID(item)) {
+          value.docs[i] = uuidToString(item)
         } else if (Array.isArray(field.collection) && item) {
           // Fields here for polymorphic joins cannot be determinted, JSON.parse needed
           value.docs[i] = JSON.parse(JSON.stringify(value.docs[i]))
@@ -540,6 +586,8 @@ export const transform = ({
 
     if (isObjectID(data.id)) {
       data.id = data.id.toHexString()
+    } else if (isUUID(data.id)) {
+      data.id = uuidToString(data.id)
     }
 
     // Handle BigInt conversion for custom ID fields of type 'number'

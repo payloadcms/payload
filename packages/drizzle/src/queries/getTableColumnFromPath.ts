@@ -6,6 +6,7 @@ import type {
   NumberField,
   RelationshipField,
   TextField,
+  UUIDField,
 } from 'payload'
 
 import { and, eq, getTableName, like, sql } from 'drizzle-orm'
@@ -18,6 +19,7 @@ import { validate as uuidValidate } from 'uuid'
 import type { DrizzleAdapter, GenericColumn } from '../types.js'
 import type { BuildQueryJoinAliases } from './buildQuery.js'
 
+import { getCollectionIdType } from '../utilities/getCollectionIdType.js'
 import { isPolymorphicRelationship } from '../utilities/isPolymorphicRelationship.js'
 import { isUUIDType } from '../utilities/isUUIDType.js'
 import { jsonBuildObject } from '../utilities/json.js'
@@ -476,8 +478,11 @@ export const getTableColumnFromPath = ({
               constraints,
               field: {
                 name: 'id',
-                type: isUUIDType(adapter.idType) ? 'text' : 'number',
-              } as NumberField | TextField,
+                type: getCollectionIdType({
+                  adapter,
+                  collection: adapter.payload.collections[field.collection],
+                }),
+              } as NumberField | TextField | UUIDField,
               table: aliasRelationshipTable,
             }
           }
@@ -589,8 +594,11 @@ export const getTableColumnFromPath = ({
             constraints,
             field: {
               name: 'id',
-              type: isUUIDType(adapter.idType) ? 'text' : 'number',
-            } as NumberField | TextField,
+              type: getCollectionIdType({
+                adapter,
+                collection: adapter.payload.collections[field.collection],
+              }),
+            } as NumberField | TextField | UUIDField,
             table: newAliasTable,
           }
         }

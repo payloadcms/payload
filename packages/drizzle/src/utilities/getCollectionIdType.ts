@@ -16,6 +16,6 @@ export const getCollectionIdType = ({
 }: {
   adapter: DrizzleAdapter
   collection: Collection
-}) => {
-  return collection.customIDType ?? typeMap[adapter.idType]
+}): 'number' | 'text' | 'uuid' => {
+  return collection.customIDType ?? typeMap[adapter.idType] ?? 'number'
 }

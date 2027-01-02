@@ -6,6 +6,7 @@ export async function buildAndOrConditions({
   collectionSlug,
   fields,
   globalSlug,
+  isVersionQuery,
   locale,
   parentIsLocalized,
   payload,
@@ -14,6 +15,7 @@ export async function buildAndOrConditions({
   collectionSlug?: string
   fields: FlattenedField[]
   globalSlug?: string
+  isVersionQuery?: boolean
   locale?: string
   parentIsLocalized: boolean
   payload: Payload
@@ -30,6 +32,7 @@ export async function buildAndOrConditions({
         collectionSlug,
         fields,
         globalSlug,
+        isVersionQuery,
         locale,
         parentIsLocalized,
         payload,

@@ -1,12 +1,7 @@
 import type { FlattenedField } from 'payload'
 
 import { InvalidConfiguration } from 'payload'
-import {
-  fieldAffectsData,
-  fieldIsVirtual,
-  fieldShouldBeLocalized,
-  optionIsObject,
-} from 'payload/shared'
+import { fieldIsVirtual, fieldShouldBeLocalized, optionIsObject } from 'payload/shared'
 import toSnakeCase from 'to-snake-case'
 
 import type {
@@ -665,7 +660,10 @@ export const traverseFields = ({
       case 'code':
       case 'email':
       case 'slug':
-      case 'textarea': {
+      case 'textarea':
+      case 'uuid': {
+        // `setColumnID` handles a custom `uuid` id. Other uuid fields are stored as text, like
+        // MongoDB does, because drafts and cleared values are not always valid UUIDs.
         targetTable[fieldName] = withDefault(
           {
             name: columnName,
@@ -1022,14 +1020,18 @@ export const traverseFields = ({
 
           // get the id type of the related collection
           let colType: IDType = isUUIDType(adapter.idType) ? 'uuid' : 'integer'
-          const relatedCollectionCustomID = relationshipConfig.fields.find(
-            (field) => fieldAffectsData(field) && field.name === 'id',
+          // Flattened fields include an `id` nested in a row or unnamed tab
+          const relatedCollectionCustomID = relationshipConfig.flattenedFields.find(
+            (field) => field.name === 'id',
           )
           if (relatedCollectionCustomID?.type === 'number') {
             colType = 'numeric'
           }
           if (relatedCollectionCustomID?.type === 'text') {
             colType = 'varchar'
+          }
+          if (relatedCollectionCustomID?.type === 'uuid') {
+            colType = 'uuid'
           }
 
           // make the foreign key column for relationship using the correct id column type

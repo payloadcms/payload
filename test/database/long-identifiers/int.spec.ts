@@ -118,7 +118,7 @@ test.suite(
     })
 
     test('should not change anything when the same schema is pushed again', async () => {
-      const adapter = payload.db as unknown as DrizzleAdapter & { schemaName?: string }
+      const adapter = payload.db as unknown as { schemaName?: string } & DrizzleAdapter
 
       const { pushSchema } = await adapter.requireDrizzleKit()
 

@@ -59,8 +59,11 @@ export const getRequestCollectionWithID = <T extends boolean>(
   // If default db ID type is a number, we should sanitize
   let shouldSanitize = Boolean(req.payload.db.defaultIDType === 'number')
 
-  // UNLESS the customIDType for this collection is text.... then we leave it
-  if (shouldSanitize && collection.customIDType === 'text') {
+  // UNLESS the customIDType for this collection is text or uuid.... then we leave it
+  if (
+    shouldSanitize &&
+    (collection.customIDType === 'text' || collection.customIDType === 'uuid')
+  ) {
     shouldSanitize = false
   }
 
