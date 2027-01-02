@@ -1617,6 +1617,12 @@ describe('List View', () => {
 
     test('should delete many', async () => {
       await page.goto(postsUrl.list)
+      const postLinks = page.locator(`${tableRowLocator} .cell-id > a`)
+      await expect(postLinks).toHaveCount(3)
+      await expect(postLinks.nth(2)).toHaveAttribute('href', /\/posts\/[^/]+$/)
+      const unselectedPostHref = String(await postLinks.nth(2).getAttribute('href'))
+      const unselectedPostID = unselectedPostHref.split('/').at(-1)
+
       // delete should not appear without selection
       await expect(
         page.locator('#confirm-delete-many-docs [data-dialog-action="confirm"]'),
@@ -1632,6 +1638,19 @@ describe('List View', () => {
       await deleteBtn.click()
       await page.locator('#confirm-delete-many-docs [data-dialog-action="confirm"]').click()
       await expect(page.locator('.cell-_select')).toHaveCount(1)
+      await expect(postLinks).toHaveAttribute('href', unselectedPostHref)
+
+      await expect
+        .poll(async () => {
+          const { docs } = await payload.find({
+            collection: postsCollectionSlug,
+            depth: 0,
+            overrideAccess: true,
+            pagination: false,
+          })
+          return docs.map(({ id }) => String(id))
+        })
+        .toEqual([unselectedPostID])
     })
 
     test('should hide edit many from collection with disableBulkEdit: true', async () => {
