@@ -1530,4 +1530,457 @@ describe('configToJSONSchema', () => {
       expect(jsonSchema.$defs?.[definition]?.properties?.content).toStrictEqual(content)
     }
   })
+
+  describe('localized array and block row id descriptions', () => {
+    const localization = {
+      defaultLocale: 'en',
+      locales: ['en', 'es'],
+    }
+
+    it('describes per-locale row ids on localized arrays and blocks in discovery input schemas only', () => {
+      // @ts-expect-error partial config
+      const config = sanitizeConfig({
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'localizedItems',
+                type: 'array',
+                localized: true,
+                fields: [{ name: 'label', type: 'text' }],
+              },
+              {
+                name: 'sharedItems',
+                type: 'array',
+                fields: [{ name: 'label', type: 'text', localized: true }],
+              },
+              {
+                name: 'localizedLayout',
+                type: 'blocks',
+                localized: true,
+                blocks: [
+                  {
+                    slug: 'hero',
+                    fields: [{ name: 'heading', type: 'text' }],
+                  },
+                ],
+              },
+              {
+                name: 'sharedLayout',
+                type: 'blocks',
+                blocks: [
+                  {
+                    slug: 'banner',
+                    fields: [{ name: 'heading', type: 'text', localized: true }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+        typescript: { generateInputTypes: true },
+      } as Config)
+
+      const entity = config.collections[0]!
+
+      const discoverySchema = entityToStandaloneJSONSchema({
+        config,
+        defaultIDType: 'text',
+        entity,
+        schemaPurpose: 'discovery',
+        variant: 'input',
+      })
+
+      expect(discoverySchema.properties?.id?.description).toBeUndefined()
+      expect(
+        (discoverySchema.properties?.localizedItems?.items as JSONSchema4)?.properties?.id
+          ?.description,
+      ).toContain('Row IDs belong to one locale.')
+      expect(
+        (discoverySchema.properties?.sharedItems?.items as JSONSchema4)?.properties?.id
+          ?.description,
+      ).toBeUndefined()
+
+      const localizedBlock = (
+        (discoverySchema.properties?.localizedLayout?.items as JSONSchema4)?.oneOf as JSONSchema4[]
+      )[0]!
+      const sharedBlock = (
+        (discoverySchema.properties?.sharedLayout?.items as JSONSchema4)?.oneOf as JSONSchema4[]
+      )[0]!
+
+      expect(localizedBlock.properties?.id?.description).toContain('Row IDs belong to one locale.')
+      expect(sharedBlock.properties?.id?.description).toBeUndefined()
+
+      // Validation and output schemas should not receive discovery descriptions.
+      const validationSchema = entityToStandaloneJSONSchema({
+        config,
+        defaultIDType: 'text',
+        entity,
+        schemaPurpose: 'validation',
+        variant: 'input',
+      })
+      expect(
+        (validationSchema.properties?.localizedItems?.items as JSONSchema4)?.properties?.id
+          ?.description,
+      ).toBeUndefined()
+
+      const { jsonSchema: fullSchema } = configToJSONSchema(config, 'text')
+      for (const defName of ['pages', 'pages_input']) {
+        expect(
+          (fullSchema.$defs?.[defName]?.properties?.localizedItems?.items as JSONSchema4)
+            ?.properties?.id?.description,
+        ).toBeUndefined()
+      }
+    })
+
+    it('propagates localized context through groups, named tabs, and nested arrays/blocks', () => {
+      // @ts-expect-error partial config
+      const config = sanitizeConfig({
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'localizedGroup',
+                type: 'group',
+                localized: true,
+                fields: [
+                  {
+                    name: 'nestedItems',
+                    type: 'array',
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+              {
+                type: 'tabs',
+                tabs: [
+                  {
+                    name: 'localizedTab',
+                    localized: true,
+                    fields: [
+                      {
+                        name: 'tabBlocks',
+                        type: 'blocks',
+                        blocks: [{ slug: 'cta', fields: [{ name: 'text', type: 'text' }] }],
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                name: 'sharedOuter',
+                type: 'array',
+                fields: [
+                  {
+                    name: 'localizedInner',
+                    type: 'array',
+                    localized: true,
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+              {
+                name: 'localizedOuter',
+                type: 'array',
+                localized: true,
+                fields: [
+                  {
+                    name: 'inheritedInner',
+                    type: 'array',
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      } as Config)
+
+      const discoverySchema = entityToStandaloneJSONSchema({
+        config,
+        defaultIDType: 'text',
+        entity: config.collections[0]!,
+        schemaPurpose: 'discovery',
+        variant: 'input',
+      })
+
+      expect(
+        (discoverySchema.properties?.localizedGroup?.properties?.nestedItems?.items as JSONSchema4)
+          ?.properties?.id?.description,
+      ).toContain('Row IDs belong to one locale.')
+
+      const tabBlock = (
+        (discoverySchema.properties?.localizedTab?.properties?.tabBlocks?.items as JSONSchema4)
+          ?.oneOf as JSONSchema4[]
+      )[0]!
+      expect(tabBlock.properties?.id?.description).toContain('Row IDs belong to one locale.')
+
+      const sharedOuterItems = discoverySchema.properties?.sharedOuter?.items as JSONSchema4
+      expect(sharedOuterItems.properties?.id?.description).toBeUndefined()
+      expect(
+        (sharedOuterItems.properties?.localizedInner?.items as JSONSchema4)?.properties?.id
+          ?.description,
+      ).toContain('Row IDs belong to one locale.')
+
+      const localizedOuterItems = discoverySchema.properties?.localizedOuter?.items as JSONSchema4
+      expect(localizedOuterItems.properties?.id?.description).toContain(
+        'Row IDs belong to one locale.',
+      )
+      expect(
+        (localizedOuterItems.properties?.inheritedInner?.items as JSONSchema4)?.properties?.id
+          ?.description,
+      ).toContain('Row IDs belong to one locale.')
+    })
+
+    it('keeps localized and non-localized arrays distinct when they share an interfaceName', () => {
+      // @ts-expect-error partial config
+      const config = sanitizeConfig({
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'sharedNav',
+                type: 'array',
+                interfaceName: 'NavLinks',
+                fields: [{ name: 'label', type: 'text' }],
+              },
+              {
+                name: 'localizedNav',
+                type: 'array',
+                interfaceName: 'NavLinks',
+                localized: true,
+                fields: [{ name: 'label', type: 'text' }],
+              },
+            ],
+          },
+        ],
+        localization,
+      } as Config)
+
+      const discoverySchema = entityToStandaloneJSONSchema({
+        config,
+        defaultIDType: 'text',
+        entity: config.collections[0]!,
+        schemaPurpose: 'discovery',
+        variant: 'input',
+      })
+
+      const resolveSchema = (node: JSONSchema4 | undefined): JSONSchema4 | undefined => {
+        if (node?.$ref?.startsWith('#/$defs/')) {
+          return discoverySchema.$defs?.[node.$ref.slice('#/$defs/'.length)] as
+            | JSONSchema4
+            | undefined
+        }
+        return node
+      }
+
+      const sharedNav = resolveSchema(discoverySchema.properties?.sharedNav)
+      const localizedNav = resolveSchema(discoverySchema.properties?.localizedNav)
+
+      expect((sharedNav?.items as JSONSchema4)?.properties?.id?.description).toBeUndefined()
+      expect((localizedNav?.items as JSONSchema4)?.properties?.id?.description).toContain(
+        'Row IDs belong to one locale.',
+      )
+    })
+
+    it('handles nested named interfaces when localized differs on only one parent group', () => {
+      for (const localizedFirst of [false, true]) {
+        const groups = [
+          {
+            name: 'firstNav',
+            type: 'group' as const,
+            interfaceName: 'Nav',
+            localized: localizedFirst,
+            fields: [
+              {
+                name: 'links',
+                type: 'array' as const,
+                interfaceName: 'Links',
+                fields: [{ name: 'label', type: 'text' as const }],
+              },
+            ],
+          },
+          {
+            name: 'secondNav',
+            type: 'group' as const,
+            interfaceName: 'Nav',
+            localized: !localizedFirst,
+            fields: [
+              {
+                name: 'links',
+                type: 'array' as const,
+                interfaceName: 'Links',
+                fields: [{ name: 'label', type: 'text' as const }],
+              },
+            ],
+          },
+        ]
+
+        // @ts-expect-error partial config
+        const config = sanitizeConfig({
+          collections: [{ slug: 'pages', fields: groups }],
+          localization,
+        } as Config)
+
+        const discoverySchema = entityToStandaloneJSONSchema({
+          config,
+          defaultIDType: 'text',
+          entity: config.collections[0]!,
+          schemaPurpose: 'discovery',
+          variant: 'input',
+        })
+
+        const resolveSchema = (node: JSONSchema4 | undefined): JSONSchema4 | undefined => {
+          if (node?.$ref?.startsWith('#/$defs/')) {
+            return discoverySchema.$defs?.[node.$ref.slice('#/$defs/'.length)] as
+              | JSONSchema4
+              | undefined
+          }
+          return node
+        }
+
+        const firstLinks = resolveSchema(
+          resolveSchema(discoverySchema.properties?.firstNav)?.properties?.links,
+        )
+        const secondLinks = resolveSchema(
+          resolveSchema(discoverySchema.properties?.secondNav)?.properties?.links,
+        )
+
+        const localizedLinks = localizedFirst ? firstLinks : secondLinks
+        const sharedLinks = localizedFirst ? secondLinks : firstLinks
+
+        expect((sharedLinks?.items as JSONSchema4)?.properties?.id?.description).toBeUndefined()
+        expect((localizedLinks?.items as JSONSchema4)?.properties?.id?.description).toContain(
+          'Row IDs belong to one locale.',
+        )
+      }
+    })
+
+    it('still throws when nested named interfaces have genuinely different shapes', () => {
+      // @ts-expect-error partial config
+      const config = sanitizeConfig({
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'firstNav',
+                type: 'group',
+                interfaceName: 'Nav',
+                fields: [
+                  {
+                    name: 'links',
+                    type: 'array',
+                    interfaceName: 'Links',
+                    fields: [{ name: 'label', type: 'text' }],
+                  },
+                ],
+              },
+              {
+                name: 'secondNav',
+                type: 'group',
+                interfaceName: 'Nav',
+                localized: true,
+                fields: [
+                  {
+                    name: 'links',
+                    type: 'array',
+                    interfaceName: 'Links',
+                    fields: [{ name: 'label', type: 'number' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      } as Config)
+
+      expect(() =>
+        entityToStandaloneJSONSchema({
+          config,
+          defaultIDType: 'text',
+          entity: config.collections[0]!,
+          schemaPurpose: 'discovery',
+          variant: 'input',
+        }),
+      ).toThrow(/interfaceName "Links"/)
+    })
+
+    it('does not add row id descriptions when localization is disabled', () => {
+      // @ts-expect-error partial config
+      const config = sanitizeConfig({
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'items',
+                type: 'array',
+                localized: true,
+                fields: [{ name: 'label', type: 'text' }],
+              },
+            ],
+          },
+        ],
+      } as Config)
+
+      const discoverySchema = entityToStandaloneJSONSchema({
+        config,
+        defaultIDType: 'text',
+        entity: config.collections[0]!,
+        schemaPurpose: 'discovery',
+        variant: 'input',
+      })
+
+      expect(
+        (discoverySchema.properties?.items?.items as JSONSchema4)?.properties?.id?.description,
+      ).toBeUndefined()
+    })
+
+    it('preserves a custom id field description inside a localized array', () => {
+      // @ts-expect-error partial config
+      const config = sanitizeConfig({
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'items',
+                type: 'array',
+                localized: true,
+                fields: [
+                  {
+                    name: 'id',
+                    type: 'text',
+                    admin: { description: 'Custom row identifier.' },
+                  },
+                  { name: 'label', type: 'text' },
+                ],
+              },
+            ],
+          },
+        ],
+        localization,
+      } as Config)
+
+      const discoverySchema = entityToStandaloneJSONSchema({
+        config,
+        defaultIDType: 'text',
+        entity: config.collections[0]!,
+        schemaPurpose: 'discovery',
+        variant: 'input',
+      })
+
+      const idDescription = (discoverySchema.properties?.items?.items as JSONSchema4)?.properties
+        ?.id?.description
+      expect(idDescription).toContain('Custom row identifier.')
+      expect(idDescription).toContain('Row IDs belong to one locale.')
+    })
+  })
 })

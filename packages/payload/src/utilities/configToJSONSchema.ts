@@ -24,6 +24,39 @@ export type SchemaVariant = 'input' | 'output'
 /** Discovery describes what to send. Validation checks submitted data, including existing content. */
 export type SchemaPurpose = 'discovery' | 'validation'
 
+const localizedRowIDDescription =
+  'Row IDs belong to one locale. Include id only when updating a row read in the same locale. Omit id when writing rows copied from another locale.'
+
+const withLocalizedRowIDDescription = ({
+  properties,
+}: {
+  properties: { [k: string]: JSONSchema4 }
+}): { [k: string]: JSONSchema4 } => {
+  const idSchema = properties.id
+  if (!idSchema || typeof idSchema !== 'object') {
+    return properties
+  }
+
+  const existingDescription =
+    typeof idSchema.description === 'string' && idSchema.description.length > 0
+      ? idSchema.description
+      : undefined
+
+  if (existingDescription?.includes(localizedRowIDDescription)) {
+    return properties
+  }
+
+  return {
+    ...properties,
+    id: {
+      ...idSchema,
+      description: existingDescription
+        ? `${existingDescription} ${localizedRowIDDescription}`
+        : localizedRowIDDescription,
+    },
+  }
+}
+
 // Virtual fields (computed) and join fields (derived from the inverse relationship) are read-only.
 const fieldIsInputExcluded = (field: FlattenedField): boolean =>
   field.type === 'join' || fieldIsVirtual(field)
@@ -406,6 +439,8 @@ export type FieldsToJSONSchemaArgs = {
   i18n?: I18n
   /** Allows you to define new top-level interfaces that can be re-used in the output schema. */
   interfaceNameDefinitions: Map<string, JSONSchema4>
+  /** True when an ancestor field is localized. */
+  parentIsLocalized?: boolean
   /** Omitted for general schema and TypeScript generation. */
   schemaPurpose?: SchemaPurpose
   /**
@@ -424,6 +459,7 @@ export function fieldsToJSONSchema({
   forceInlineBlocks,
   i18n,
   interfaceNameDefinitions,
+  parentIsLocalized = false,
   schemaPurpose,
   typeStringDefinitions,
   variant = 'output',
@@ -434,11 +470,13 @@ export function fieldsToJSONSchema({
   required: string[]
 } {
   const requiredFieldNames = new Set<string>()
+  const localizationEnabled = config ? Boolean(config.localization) : true
+  const shouldAnnotateLocalizedRowID = variant === 'input' && schemaPurpose === 'discovery'
 
   // Registers a named-interface (group/tab/array/select) def and returns its `$ref` name. For input,
   // shares the read-shaped def when byte-identical; otherwise registers an `Input`-suffixed twin so
   // the write shape doesn't collide with the read one.
-  const registerNamedInterface = (name: string, schema: JSONSchema4): string => {
+  const registerNamedInterface = (name: string, schema: JSONSchema4): string | undefined => {
     // json-schema-to-typescript names a type after its `title`, so a json field's own schema
     // title is replaced with the registered name.
     const withTitle = (key: string): JSONSchema4 =>
@@ -450,7 +488,22 @@ export function fieldsToJSONSchema({
         return name
       }
       const inputName = `${name}Input`
-      claimInterfaceName(interfaceNameDefinitions, inputName, withTitle(inputName), name)
+      const candidate = withTitle(inputName)
+      const existing = interfaceNameDefinitions.get(inputName)
+      if (
+        schemaPurpose === 'discovery' &&
+        existing &&
+        JSON.stringify(existing) !== JSON.stringify(candidate)
+      ) {
+        const matchesShape = isSameShape(
+          resolveSchemaDefs(existing, interfaceNameDefinitions),
+          resolveSchemaDefs(candidate, interfaceNameDefinitions),
+        )
+        if (matchesShape) {
+          return undefined
+        }
+      }
+      claimInterfaceName(interfaceNameDefinitions, inputName, candidate, name)
       markExplicitInterfaceName(interfaceNameDefinitions, inputName)
       return inputName
     }
@@ -480,32 +533,45 @@ export function fieldsToJSONSchema({
         }
 
         let fieldSchema: JSONSchema4
+        const isLocalized =
+          localizationEnabled &&
+          Boolean(parentIsLocalized || ('localized' in field && field.localized))
 
         switch (field.type) {
           case 'array': {
+            const arrayItemSchema = fieldsToJSONSchema({
+              collectionIDFieldTypes,
+              config,
+              fields: field.flattenedFields,
+              forceInlineBlocks,
+              i18n,
+              interfaceNameDefinitions,
+              parentIsLocalized: isLocalized,
+              schemaPurpose,
+              typeStringDefinitions,
+              variant,
+            })
+
             fieldSchema = {
               ...baseFieldSchema,
               type: withNullableJSONSchemaType('array', isRequired),
               items: {
                 type: 'object',
                 additionalProperties: false,
-                ...fieldsToJSONSchema({
-                  collectionIDFieldTypes,
-                  config,
-                  fields: field.flattenedFields,
-                  forceInlineBlocks,
-                  i18n,
-                  interfaceNameDefinitions,
-                  schemaPurpose,
-                  typeStringDefinitions,
-                  variant,
-                }),
+                ...arrayItemSchema,
+                properties:
+                  shouldAnnotateLocalizedRowID && isLocalized
+                    ? withLocalizedRowIDDescription({ properties: arrayItemSchema.properties })
+                    : arrayItemSchema.properties,
               },
             }
 
             if (field.interfaceName) {
-              fieldSchema = {
-                $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
+              const interfaceRef = registerNamedInterface(field.interfaceName, fieldSchema)
+              if (interfaceRef) {
+                fieldSchema = {
+                  $ref: `#/$defs/${interfaceRef}`,
+                }
               }
             }
             break
@@ -538,16 +604,24 @@ export function fieldsToJSONSchema({
                         forceInlineBlocks,
                         i18n,
                         interfaceNameDefinitions,
+                        parentIsLocalized: isLocalized,
                         schemaPurpose,
                         typeStringDefinitions,
                         variant,
                       })
 
+                      const blockProperties =
+                        shouldAnnotateLocalizedRowID && isLocalized
+                          ? withLocalizedRowIDDescription({
+                              properties: blockFieldSchemas.properties,
+                            })
+                          : blockFieldSchemas.properties
+
                       const blockSchema: JSONSchema4 = {
                         type: 'object',
                         additionalProperties: false,
                         properties: {
-                          ...blockFieldSchemas.properties,
+                          ...blockProperties,
                           blockType: {
                             const: block.slug,
                           },
@@ -598,6 +672,7 @@ export function fieldsToJSONSchema({
                   forceInlineBlocks,
                   i18n,
                   interfaceNameDefinitions,
+                  parentIsLocalized: isLocalized,
                   schemaPurpose,
                   typeStringDefinitions,
                   variant,
@@ -605,8 +680,11 @@ export function fieldsToJSONSchema({
               }
 
               if (field.interfaceName) {
-                fieldSchema = {
-                  $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
+                const interfaceRef = registerNamedInterface(field.interfaceName, fieldSchema)
+                if (interfaceRef) {
+                  fieldSchema = {
+                    $ref: `#/$defs/${interfaceRef}`,
+                  }
                 }
               }
             }
@@ -675,8 +753,11 @@ export function fieldsToJSONSchema({
             }
 
             if (field.interfaceName && field.jsonSchema?.schema) {
-              fieldSchema = {
-                $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
+              const interfaceRef = registerNamedInterface(field.interfaceName, fieldSchema)
+              if (interfaceRef) {
+                fieldSchema = {
+                  $ref: `#/$defs/${interfaceRef}`,
+                }
               }
             }
 
@@ -725,8 +806,11 @@ export function fieldsToJSONSchema({
             }
 
             if (field.interfaceName) {
-              fieldSchema = {
-                $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
+              const interfaceRef = registerNamedInterface(field.interfaceName, fieldSchema)
+              if (interfaceRef) {
+                fieldSchema = {
+                  $ref: `#/$defs/${interfaceRef}`,
+                }
               }
             }
 
@@ -906,8 +990,11 @@ export function fieldsToJSONSchema({
               }
 
               if (field.interfaceName) {
-                fieldSchema = {
-                  $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
+                const interfaceRef = registerNamedInterface(field.interfaceName, fieldSchema)
+                if (interfaceRef) {
+                  fieldSchema = {
+                    $ref: `#/$defs/${interfaceRef}`,
+                  }
                 }
               }
               break
@@ -927,6 +1014,7 @@ export function fieldsToJSONSchema({
                 forceInlineBlocks,
                 i18n,
                 interfaceNameDefinitions,
+                parentIsLocalized: isLocalized,
                 schemaPurpose,
                 typeStringDefinitions,
                 variant,
@@ -934,8 +1022,11 @@ export function fieldsToJSONSchema({
             }
 
             if (field.interfaceName) {
-              fieldSchema = {
-                $ref: `#/$defs/${registerNamedInterface(field.interfaceName, fieldSchema)}`,
+              const interfaceRef = registerNamedInterface(field.interfaceName, fieldSchema)
+              if (interfaceRef) {
+                fieldSchema = {
+                  $ref: `#/$defs/${interfaceRef}`,
+                }
               }
             }
             break
@@ -1513,6 +1604,37 @@ const toShape = (schema: unknown, isProperties = false): unknown => {
     }
   }
   return result
+}
+
+/** Expands local `#/$defs/` references so inline and referenced children compare equal in shape. */
+const resolveSchemaDefs = (
+  schema: unknown,
+  definitions: Map<string, JSONSchema4>,
+  seen: Set<string> = new Set(),
+): JSONSchema4 => {
+  const expand = (node: unknown, active: Set<string>): unknown => {
+    if (Array.isArray(node)) {
+      return node.map((item) => expand(item, active))
+    }
+    if (!node || typeof node !== 'object') {
+      return node
+    }
+    const obj = node as JSONSchema4
+    if (typeof obj.$ref === 'string' && obj.$ref.startsWith('#/$defs/')) {
+      const refName = obj.$ref.slice('#/$defs/'.length)
+      const target = definitions.get(refName)
+      if (target && !active.has(refName)) {
+        const nextActive = new Set(active)
+        nextActive.add(refName)
+        return expand(target, nextActive)
+      }
+    }
+    return Object.fromEntries(
+      Object.entries(obj).map(([key, value]) => [key, expand(value, active)]),
+    )
+  }
+
+  return expand(schema, seen) as JSONSchema4
 }
 
 /** Whether two schemas generate the same type. */
