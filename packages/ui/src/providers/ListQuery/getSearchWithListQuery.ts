@@ -48,3 +48,27 @@ export const getSearchWithListQuery = ({
     queryByGroup: JSON.stringify(query.queryByGroup),
   })}`
 }
+
+/**
+ * `currentSearch` only reflects the last committed navigation, so while a
+ * `router.replace` is in flight it can still hold an older query. Comparing
+ * against the query we last asked for as well keeps a change back to that older
+ * value from being dropped as a no-op.
+ */
+export const shouldUpdateListQueryURL = ({
+  currentSearch,
+  query,
+  search,
+  updatedQuery,
+}: {
+  currentSearch: string
+  query: ListQuery
+  search: string
+  updatedQuery?: ListQuery
+}): boolean => {
+  if (currentSearch !== search) {
+    return true
+  }
+
+  return getSearchWithListQuery({ currentSearch, query, updatedQuery }) !== search
+}
