@@ -115,6 +115,8 @@ To publish a document, you must explicitly set `_status: 'published'` in your da
 - If you use `draft: false` or omit it, the main collection will be updated with the published status
 - If you use `draft: true`, the `_status: 'published'` takes precedence and will still update the main collection as published (overriding the `draft: true` behavior)
 
+Publishing starts from the latest version, so changes from a pending draft are published too. This also applies to bulk updates: `where` selects documents by their content in the main collection, or by their latest version with `draft: true`.
+
 **Quick reference**
 
 | Operation | `draft` param      | `_status` in data    | Result                                                         |

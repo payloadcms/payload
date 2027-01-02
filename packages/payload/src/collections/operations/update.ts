@@ -59,6 +59,7 @@ import { appendVersionToQueryKey } from '../../versions/drafts/appendVersionToQu
 import { getQueryDraftsSort } from '../../versions/drafts/getQueryDraftsSort.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
 import { buildBeforeOperation } from './utilities/buildBeforeOperation.js'
+import { canUpdateDraftStatus } from './utilities/canUpdateDraftStatus.js'
 import { copyDataWithFreshRowIDs } from './utilities/copyDataWithFreshRowIDs.js'
 import { sanitizeSortQuery } from './utilities/sanitizeSortQuery.js'
 import { updateDocument } from './utilities/update.js'
@@ -146,6 +147,12 @@ export const updateOperation = async <
       unpublishAllLocales: Boolean(args.unpublishAllLocales),
     })
 
+    // The status is written into `data` below, which must not reach the caller's object: when reused,
+    // it would look like an explicit request to publish.
+    if (initialAllLocalesPublicationStatus) {
+      args = { ...args, data: { ...args.data } }
+    }
+
     const initialAllLocalesPublicationIntent = normalizeAllLocalesPublicationStatus({
       data: args.data,
       status: initialAllLocalesPublicationStatus,
@@ -226,6 +233,14 @@ export const updateOperation = async <
 
     const shouldSaveDraft = Boolean(draftArg && hasDraftsEnabled(collectionConfig))
 
+    // With a localized status, `_status` may have been filled in because every locale is published by
+    // default. That is not a request to publish the pending drafts.
+    const isPublishRequested =
+      bulkUpdateData?._status === 'published' &&
+      (!initialAllLocalesPublicationIntent ||
+        initialAllLocalesPublicationIntent.previousStatus === 'published' ||
+        Boolean(publishAllLocales))
+
     // /////////////////////////////////////
     // Access
     // /////////////////////////////////////
@@ -290,6 +305,7 @@ export const updateOperation = async <
     })
 
     let docs
+    const latestDocsByID = new Map<number | string, DataFromCollectionSlug<TSlug>>()
 
     if (hasDraftsEnabled(collectionConfig) && (shouldSaveDraft || isTrashAttempt)) {
       const versionsWhere = appendVersionToQueryKey(fullWhere)
@@ -317,6 +333,31 @@ export const updateOperation = async <
       })
 
       docs = query.docs
+
+      // The documents above are the published ones. Publishing means publishing the pending
+      // drafts, as `updateByID` does, so start from the latest version of each document.
+      if (hasDraftsEnabled(collectionConfig) && isPublishRequested && docs.length > 0) {
+        const { docs: latestDocs } = await payload.db.queryDrafts<DataFromCollectionSlug<TSlug>>({
+          collection: collectionConfig.slug,
+          limit: 0,
+          locale: locale!,
+          pagination: false,
+          req,
+          where: appendVersionToQueryKey(
+            appendNonTrashedFilter({
+              enableTrash: collectionConfig.trash,
+              trash,
+              // Access applies to the draft as well. `where` does not: it has already selected the
+              // documents, and the draft may have changed the fields it queries.
+              where: combineQueries({ id: { in: docs.map(({ id }) => id) } }, accessResult!),
+            }),
+          ),
+        })
+
+        for (const latestDoc of latestDocs) {
+          latestDocsByID.set(latestDoc.id, latestDoc)
+        }
+      }
     }
 
     const sharedGeneratedFileData = !collectionConfig.upload
@@ -335,8 +376,8 @@ export const updateOperation = async <
     const sharedClientUploadDownload = createSharedClientUploadDownload()
 
     const processDocument = async (incomingDoc: (typeof docs)[number]) => {
-      let docWithLocales = incomingDoc
-      const { id } = docWithLocales
+      let storedDoc = incomingDoc
+      const { id } = storedDoc
       let documentTempFilePath: string | undefined
       let documentReq = req
 
@@ -347,6 +388,24 @@ export const updateOperation = async <
           docShouldCommit = await initTransaction(req)
         }
 
+        // Publish the pending draft, unless the user cannot change its status
+        const latestDoc = latestDocsByID.get(id)
+        if (
+          latestDoc &&
+          (await canUpdateDraftStatus<TSlug>({
+            allLocalesPublicationStatus,
+            collectionConfig,
+            data: bulkUpdateData,
+            draftDoc: latestDoc,
+            locale: locale!,
+            overrideAccess: overrideAccess!,
+            req,
+          }))
+        ) {
+          storedDoc = latestDoc
+        }
+
+        let docWithLocales = storedDoc
         const documentFile = req.file ? { ...req.file } : undefined
         if (collectionConfig.upload && documentFile?.tempFilePath) {
           documentTempFilePath = await copyTempFileForDocument({
@@ -441,7 +500,7 @@ export const updateOperation = async <
           ? await runCloudFileUpdate({
               id,
               collection: collectionConfig,
-              current: incomingDoc,
+              current: storedDoc,
               data: updateArgs.data,
               files: generatedFileData.files,
               req: documentReq,

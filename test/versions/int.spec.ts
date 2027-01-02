@@ -1,4 +1,4 @@
-import type { JsonObject, Payload } from 'payload'
+import type { FieldAccess, JsonObject, Payload, SelectField } from 'payload'
 
 import {
   getUpcomingScheduledPublishHandler,
@@ -35,6 +35,7 @@ import {
   autosaveWithMultiSelectCollectionSlug,
   draftCollectionSlug,
   draftGlobalSlug,
+  draftsNoReadVersionsSlug,
   draftUnlimitedGlobalSlug,
   draftWithUploadCloudStorageCollectionSlug,
   draftWithUploadCollectionSlug,
@@ -2063,6 +2064,281 @@ test.suite('Versions', { config: './config.ts', resetBetweenTests: false }, () =
         expect(updatedDoc.title).toStrictEqual('updated title')
         expect(findDoc.title).toStrictEqual('updated title')
         expect(findDoc.description).toStrictEqual('updated description')
+      })
+
+      test('should publish pending drafts without the draft argument', async ({ payload }) => {
+        const createPublished = (title: string) =>
+          payload.create({
+            collection: draftCollectionSlug,
+            data: { _status: 'published', description: 'published description', title },
+            overrideAccess: true,
+          })
+        const withDraft = await createPublished('bulk publish with draft')
+        const withoutDraft = await createPublished('bulk publish without draft')
+
+        await payload.update({
+          id: withDraft.id,
+          collection: draftCollectionSlug,
+          data: { description: 'pending description' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        // `where` selects by the published content, which the pending draft has changed
+        const { docs, errors } = await payload.update({
+          collection: draftCollectionSlug,
+          data: { _status: 'published' },
+          overrideAccess: true,
+          where: { description: { equals: 'published description' } },
+        })
+
+        expect(errors).toHaveLength(0)
+        expect(docs).toHaveLength(2)
+
+        for (const [id, description] of [
+          [withDraft.id, 'pending description'],
+          [withoutDraft.id, 'published description'],
+        ] as const) {
+          for (const draft of [false, true]) {
+            const doc = await payload.findByID({
+              id,
+              collection: draftCollectionSlug,
+              draft,
+              overrideAccess: true,
+            })
+
+            expect(doc).toMatchObject({ _status: 'published', description })
+          }
+        }
+      })
+
+      test('should not publish pending drafts the user cannot update', async ({ payload }) => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: {
+            _status: 'published',
+            description: 'published description',
+            title: 'bulk publish restricted draft',
+          },
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { description: 'pending description', restrictedToUpdate: true },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const { docs, errors } = await payload.update({
+          collection: draftCollectionSlug,
+          data: { _status: 'published' },
+          overrideAccess: false,
+          user,
+          where: { id: { equals: doc.id } },
+        })
+
+        expect(errors).toHaveLength(0)
+        expect(docs.map(({ id }) => id)).toStrictEqual([doc.id])
+
+        const publishedDoc = await payload.findByID({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+        })
+
+        expect(publishedDoc).toMatchObject({
+          _status: 'published',
+          description: 'published description',
+        })
+      })
+
+      test('should not publish pending drafts when access to `_status` is denied', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftsNoReadVersionsSlug,
+          data: {
+            _status: 'published',
+            description: 'published description',
+            title: 'bulk publish denied status',
+          },
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: doc.id,
+          collection: draftsNoReadVersionsSlug,
+          data: { description: 'pending description' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        const statusField = payload.collections[draftsNoReadVersionsSlug].config.fields.find(
+          (field) => 'name' in field && field.name === '_status',
+        ) as SelectField
+        const originalAccess = statusField.access
+
+        try {
+          for (const update of [
+            () => false,
+            // Allowed for the published document, but not for its draft
+            ({ data, doc: accessDoc }) => data?._status === accessDoc?._status,
+          ] as FieldAccess[]) {
+            statusField.access = { update }
+
+            const { docs, errors } = await payload.update({
+              collection: draftsNoReadVersionsSlug,
+              data: { _status: 'published' },
+              overrideAccess: false,
+              user,
+              where: { id: { equals: doc.id } },
+            })
+
+            expect(errors).toHaveLength(0)
+            expect(docs).toHaveLength(1)
+
+            const publishedDoc = await payload.findByID({
+              id: doc.id,
+              collection: draftsNoReadVersionsSlug,
+              overrideAccess: true,
+            })
+
+            expect(publishedDoc).toMatchObject({
+              _status: 'published',
+              description: 'published description',
+            })
+
+            // The update saved a version of the published document, so put the draft back on top
+            await payload.update({
+              id: doc.id,
+              collection: draftsNoReadVersionsSlug,
+              data: { description: 'pending description' },
+              draft: true,
+              overrideAccess: true,
+            })
+          }
+        } finally {
+          statusField.access = originalAccess
+        }
+      })
+
+      test('should not publish pending drafts unless asked to', async ({ payload }) => {
+        // `locale: 'all'` publishes every locale by default, which is not a request to publish drafts
+        for (const locale of ['en', 'all'] as const) {
+          const doc = await payload.create({
+            collection: draftCollectionSlug,
+            data: {
+              _status: 'published',
+              description: 'published description',
+              title: `bulk update pending draft ${locale}`,
+            },
+            overrideAccess: true,
+          })
+
+          // Publishing every locale requires a title in each of them
+          for (const otherLocale of ['es', 'de'] as const) {
+            await payload.update({
+              id: doc.id,
+              collection: draftCollectionSlug,
+              data: {
+                _status: 'published',
+                title: `bulk update pending draft ${locale} ${otherLocale}`,
+              },
+              locale: otherLocale,
+              overrideAccess: true,
+            })
+          }
+
+          await payload.update({
+            id: doc.id,
+            collection: draftCollectionSlug,
+            data: { description: 'pending description' },
+            draft: true,
+            overrideAccess: true,
+          })
+
+          const { errors } = await payload.update({
+            collection: draftCollectionSlug,
+            data: { radio: 'test' },
+            locale,
+            overrideAccess: true,
+            where: { id: { equals: doc.id } },
+          })
+
+          expect(errors).toHaveLength(0)
+
+          const publishedDoc = await payload.findByID({
+            id: doc.id,
+            collection: draftCollectionSlug,
+            overrideAccess: true,
+          })
+
+          expect(publishedDoc).toMatchObject({
+            _status: 'published',
+            description: 'published description',
+            radio: 'test',
+          })
+        }
+      })
+
+      test('should not publish pending drafts when the data of an earlier update is reused', async ({
+        payload,
+      }) => {
+        const doc = await payload.create({
+          collection: draftCollectionSlug,
+          data: {
+            _status: 'published',
+            description: 'published description',
+            title: 'bulk update reused data',
+          },
+          overrideAccess: true,
+        })
+
+        // Publishing every locale requires a title in each of them
+        for (const locale of ['es', 'de'] as const) {
+          await payload.update({
+            id: doc.id,
+            collection: draftCollectionSlug,
+            data: { _status: 'published', title: `bulk update reused data ${locale}` },
+            locale,
+            overrideAccess: true,
+          })
+        }
+
+        // `locale: 'all'` publishes every locale by default, which must not add `_status` to `data`
+        const data = { radio: 'test' } as const
+        const updateMetadata = () =>
+          payload.update({
+            collection: draftCollectionSlug,
+            data,
+            locale: 'all',
+            overrideAccess: true,
+            where: { id: { equals: doc.id } },
+          })
+
+        await updateMetadata()
+
+        expect(data).toStrictEqual({ radio: 'test' })
+
+        await payload.update({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          data: { description: 'pending description' },
+          draft: true,
+          overrideAccess: true,
+        })
+
+        await updateMetadata()
+
+        const publishedDoc = await payload.findByID({
+          id: doc.id,
+          collection: draftCollectionSlug,
+          overrideAccess: true,
+        })
+
+        expect(publishedDoc.description).toBe('published description')
       })
     })
 
