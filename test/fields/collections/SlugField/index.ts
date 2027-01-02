@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { slugify } from 'payload/shared'
+
 import { slugFieldSlug } from './shared.js'
 
 const SlugField: CollectionConfig = {
@@ -42,6 +44,23 @@ const SlugField: CollectionConfig = {
       required: false,
     },
     {
+      name: 'localizedGroupSlug',
+      type: 'slug',
+      localized: true,
+      required: false,
+      useAsSlug: 'group.translatedTitle',
+    },
+    {
+      // Reads a localized sibling, so it must receive the data of the locale being seeded.
+      name: 'localizedCustomSlug',
+      type: 'slug',
+      localized: true,
+      required: false,
+      slugify: ({ siblingData, valueToSlugify }) =>
+        slugify(`${valueToSlugify} ${siblingData.localizedTitle ?? ''}`),
+      useAsSlug: 'title',
+    },
+    {
       name: 'readOnlySlug',
       type: 'slug',
       useAsSlug: 'title',
@@ -54,6 +73,52 @@ const SlugField: CollectionConfig = {
       name: 'sourcelessSlug',
       type: 'slug',
       required: false,
+    },
+    {
+      name: 'group',
+      type: 'group',
+      fields: [
+        { name: 'title', type: 'text' },
+        { name: 'slug', type: 'slug', useAsSlug: 'title' },
+        { name: 'rootSlug', type: 'slug', useAsSlug: 'localizedTitle' },
+        { name: 'translatedTitle', type: 'text', localized: true },
+      ],
+    },
+    {
+      name: 'items',
+      type: 'array',
+      fields: [
+        { name: 'title', type: 'text' },
+        { name: 'uppercase', type: 'checkbox' },
+        { name: 'groupSlug', type: 'slug', useAsSlug: 'group.title' },
+        {
+          name: 'slug',
+          type: 'slug',
+          slugify: ({ siblingData, valueToSlugify }) =>
+            siblingData?.uppercase ? valueToSlugify?.toUpperCase() : slugify(valueToSlugify),
+          useAsSlug: 'title',
+        },
+      ],
+    },
+    {
+      name: 'content',
+      type: 'blocks',
+      blocks: [
+        {
+          slug: 'section',
+          fields: [
+            { name: 'title', type: 'text' },
+            {
+              name: 'slug',
+              type: 'slug',
+              required: true,
+              slugify: ({ valueToSlugify }) => valueToSlugify?.toUpperCase(),
+              useAsSlug: 'title',
+            },
+            { name: 'blockNameSlug', type: 'slug', useAsSlug: 'blockName' },
+          ],
+        },
+      ],
     },
     {
       type: 'text',

@@ -4,6 +4,7 @@ import type { Slugify } from './types.js'
 
 import { ValidationError } from '../../../errors/index.js'
 import { fieldValueExists } from '../../../utilities/fieldValueExists.js'
+import { getObjectDotNotation } from '../../../utilities/getObjectDotNotation.js'
 import { getUniqueFieldValue } from '../../../utilities/getUniqueFieldValue.js'
 import { hasDraftsEnabled } from '../../../utilities/getVersionsConfig.js'
 import { slugify as defaultSlugify } from '../../../utilities/slugify.js'
@@ -12,6 +13,7 @@ import { getSlugFallbackValue } from './getSlugFallbackValue.js'
 import { hasValue } from './hasValue.js'
 
 type Args = {
+  isTopLevelField: boolean
   localized?: boolean
   name: string
   slugify?: Slugify
@@ -23,29 +25,34 @@ type Args = {
  *
  * Fills the slug only while empty and never rewrites one that's set, so a lagging autosave can't
  * clobber it with a stale value:
- *   - empty with no source falls back to `<singular>-<N>`, e.g. `posts-1` (see {@link getSlugFallbackValue})
+ *   - empty top-level collection slugs fall back to `<singular>-<N>` (see {@link getSlugFallbackValue})
  *   - explicit input and the source field are slugified, e.g. "Hello World" → "hello-world"
  *   - an already-set slug is preserved as-is
  *
  * Generated values dedupe against existing slugs; a localized slug is unique per-locale, so its
- * dedupe and fallback are scoped to the locale being written. Globals have no collection to dedupe
- * against, so their slug is left as-is.
+ * dedupe and fallback are scoped to the locale being written. These collection-wide checks only
+ * apply to top-level slugs.
  */
 export const generateSlug =
-  ({ name, localized, slugify: customSlugify, useAsSlug }: Args): FieldHook =>
+  ({ name, isTopLevelField, localized, slugify: customSlugify, useAsSlug }: Args): FieldHook =>
   async ({
-    collection,
+    collection: parentCollection,
     context,
     data,
     operation,
     originalDoc,
     overrideAccess = false,
+    previousValue: storedSlug,
     req,
+    siblingData,
     value,
   }) => {
+    // Uniqueness and the fallback are scoped to the collection, which nested slugs don't take part in.
+    const collection = isTopLevelField ? parentCollection : undefined
+
     const slugify = (valueToSlugify: unknown) =>
       customSlugify
-        ? customSlugify({ data: (data ?? {}) as TypeWithID, req, valueToSlugify })
+        ? customSlugify({ data: (data ?? {}) as TypeWithID, req, siblingData, valueToSlugify })
         : defaultSlugify(valueToSlugify as string)
 
     // A localized slug is unique only within its locale, so every uniqueness query below is scoped
@@ -65,8 +72,6 @@ export const generateSlug =
         slugify,
       })
     }
-
-    const storedSlug = originalDoc?.[name]
 
     const storedSlugHasValue = hasValue(storedSlug)
 
@@ -115,8 +120,13 @@ export const generateSlug =
 
     // Derive an empty slug from its source, when present.
     // Dedupe so two documents don't both claim it if they have the same source value.
-    // Globals have no collection to dedupe against.
-    const source = useAsSlug ? data?.[useAsSlug] : undefined
+    // beforeValidate sets every declared field on siblingData, so a sibling wins over a root field of
+    // the same name even when it's empty.
+    const source =
+      useAsSlug &&
+      (useAsSlug in siblingData
+        ? siblingData[useAsSlug]
+        : getObjectDotNotation(data ?? {}, useAsSlug))
     const derived = source ? await slugify(source) : undefined
 
     if (hasValue(derived)) {
@@ -142,7 +152,9 @@ export const generateSlug =
     }
 
     if (!collection) {
-      return undefined
+      // Returning undefined leaves the input untouched, including values like `!!!` that
+      // normalized to an empty slug. Clear those when a nested slug has no usable source.
+      return !isTopLevelField && hasValue(value) ? null : undefined
     }
 
     return await getSlugFallbackValue({

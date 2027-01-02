@@ -27,12 +27,13 @@ const baseClass = 'slug-field-component'
 type SlugFieldProps = {
   readonly field: SlugFieldClient
   readonly path?: string
+  readonly schemaPath?: string
 }
 
 /**
  * @experimental This component is experimental and may change or be removed in the future. Use at your own risk.
  */
-const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
+const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path, schemaPath }) => {
   const { admin, label, required, useAsSlug } = field
   const { description, placeholder, readOnly: readOnlyFromProps } = admin || {}
 
@@ -52,7 +53,8 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
     value,
   } = useField<string>({ path: path || field.name })
 
-  const { getData, getDataByPath } = useForm()
+  const fieldID = `field-${fieldPath?.replace(/\./g, '__')}`
+  const { getData, getDataByPath, getSiblingData } = useForm()
 
   const [isLocked, setIsLocked] = useState(true)
 
@@ -64,7 +66,11 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
     async (e: React.MouseEvent<Element>) => {
       e.preventDefault()
 
-      const valueToSlugify = useAsSlug ? getDataByPath(useAsSlug) : undefined
+      const siblingData = getSiblingData(fieldPath)
+
+      // A sibling wins over a root field of the same name, even when it's empty (see generateSlug).
+      const valueToSlugify =
+        useAsSlug && (useAsSlug in siblingData ? siblingData[useAsSlug] : getDataByPath(useAsSlug))
 
       let formattedSlug: null | string | undefined
 
@@ -76,6 +82,8 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
           globalSlug,
           locale,
           path: fieldPath,
+          schemaPath,
+          siblingData,
           valueToSlugify,
         })
       } catch (_err) {
@@ -83,8 +91,12 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
         return
       }
 
-      // Empty only comes back for globals (no counter fallback) — keep the current value. For
-      // collections the server returns the `<singular>-N` fallback when there's no source.
+      // The row may have been moved or removed while the request was pending.
+      if (getSiblingData(fieldPath).id !== siblingData.id) {
+        return
+      }
+
+      // Globals and nested slugs have no counter fallback. Keep the current value if empty.
       if (formattedSlug === null || formattedSlug === undefined || formattedSlug === '') {
         return
       }
@@ -103,11 +115,13 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
       getData,
       slugify,
       getDataByPath,
+      getSiblingData,
       id,
       collectionSlug,
       globalSlug,
       locale,
       fieldPath,
+      schemaPath,
       t,
     ],
   )
@@ -138,7 +152,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
         .filter(Boolean)
         .join(' ')}
     >
-      <FieldLabel htmlFor={`field-${fieldPath}`} label={label} required={required} />
+      <FieldLabel htmlFor={fieldID} label={label} required={required} />
       <div className={`${baseClass}__wrap`}>
         <FieldError path={fieldPath} showError={showError} />
 
@@ -155,7 +169,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
             aria-label={getTranslation(label, i18n) || path}
             className={`form-input ${baseClass}__input`}
             disabled={isReadOnly}
-            id={`field-${fieldPath?.replace(/\./g, '__')}`}
+            id={fieldID}
             name={fieldPath}
             onChange={handleChange}
             placeholder={getTranslation(placeholder, i18n)}
@@ -171,7 +185,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
                   buttonStyle="ghost"
                   className={`${baseClass}__action-btn`}
                   icon={<RefreshIcon />}
-                  id={`field-${fieldPath?.replace(/\./g, '__')}-generate`}
+                  id={`${fieldID}-generate`}
                   margin={false}
                   onClick={handleGenerate}
                 />
@@ -181,7 +195,7 @@ const SlugFieldComponent: React.FC<SlugFieldProps> = ({ field, path }) => {
                 buttonStyle="ghost"
                 className={`${baseClass}__action-btn`}
                 icon={isLocked ? <LockIcon size={16} /> : <LockOpenIcon size={16} />}
-                id={`field-${fieldPath?.replace(/\./g, '__')}-lock`}
+                id={`${fieldID}-lock`}
                 margin={false}
                 onClick={toggleLock}
               />

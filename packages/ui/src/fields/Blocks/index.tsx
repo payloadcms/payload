@@ -537,7 +537,7 @@ const BlocksFieldComponent: React.FC<BlocksFieldClientProps> = (props) => {
                       row={row}
                       rowCount={rows.length}
                       rowIndex={i}
-                      schemaPath={schemaPath + blockConfig.slug}
+                      schemaPath={`${schemaPath}.${blockConfig.slug}`}
                       setCollapse={setCollapse}
                     />
                   )}

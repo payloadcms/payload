@@ -2189,8 +2189,26 @@ export interface SlugField {
   customSlugify: string;
   localizedSlug?: string | null;
   localizedSharedSlug?: string | null;
+  localizedGroupSlug?: string | null;
+  localizedCustomSlug?: string | null;
   readOnlySlug?: string | null;
   sourcelessSlug?: string | null;
+  group?: {
+    title?: string | null;
+    slug?: string | null;
+    rootSlug?: string | null;
+    translatedTitle?: string | null;
+  };
+  items?:
+    | {
+        title?: string | null;
+        uppercase?: boolean | null;
+        groupSlug?: string | null;
+        slug?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  content?: Section[] | null;
   test?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -2202,6 +2220,18 @@ export interface SlugField {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Section".
+ */
+export interface Section {
+  title?: string | null;
+  slug: string;
+  blockNameSlug?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'section';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4418,8 +4448,40 @@ export interface SlugFieldsSelect<T extends boolean = true> {
   customSlugify?: T;
   localizedSlug?: T;
   localizedSharedSlug?: T;
+  localizedGroupSlug?: T;
+  localizedCustomSlug?: T;
   readOnlySlug?: T;
   sourcelessSlug?: T;
+  group?:
+    | T
+    | {
+        title?: T;
+        slug?: T;
+        rootSlug?: T;
+        translatedTitle?: T;
+      };
+  items?:
+    | T
+    | {
+        title?: T;
+        uppercase?: T;
+        groupSlug?: T;
+        slug?: T;
+        id?: T;
+      };
+  content?:
+    | T
+    | {
+        section?:
+          | T
+          | {
+              title?: T;
+              slug?: T;
+              blockNameSlug?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
   test?: T;
   createdBy?: T;
   updatedBy?: T;

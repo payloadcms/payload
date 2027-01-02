@@ -458,6 +458,7 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
         config: config as unknown as Config,
         existingFieldNames: new Set(),
         fields: sanitizedBlock.fields,
+        isTopLevelField: false,
         parentIsLocalized: false,
         richTextSanitizers,
         validRelationships,
