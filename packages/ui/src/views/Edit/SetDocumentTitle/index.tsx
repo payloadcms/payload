@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react'
 import { useFormFields } from '../../../forms/Form/context.js'
 import { useDocumentTitle } from '../../../providers/DocumentTitle/index.js'
 import { useTranslation } from '../../../providers/Translation/index.js'
-import { formatDocTitle } from '../../../utilities/formatDocTitle/index.js'
+import { formatDocTitleWithSource } from '../../../utilities/formatDocTitle/index.js'
 
 export const SetDocumentTitle: React.FC<{
   collectionConfig?: ClientCollectionConfig
@@ -28,7 +28,7 @@ export const SetDocumentTitle: React.FC<{
 
   const dateFormatFromConfig = config?.admin?.dateFormat
 
-  const title = formatDocTitle({
+  const { isFallback, title } = formatDocTitleWithSource({
     collectionConfig,
     data: { id: '', [useAsTitle]: field?.value || '' },
     dateFormat: dateFormatFromConfig,
@@ -45,11 +45,11 @@ export const SetDocumentTitle: React.FC<{
 
     // Coalesce rapid field changes before updating the title and step navigation contexts.
     const animationFrame = requestAnimationFrame(() => {
-      setDocumentTitle(title)
+      setDocumentTitle(title, { isFallback })
     })
 
     return () => cancelAnimationFrame(animationFrame)
-  }, [setDocumentTitle, title])
+  }, [isFallback, setDocumentTitle, title])
 
   return null
 }

@@ -12,7 +12,7 @@ import { formatDate } from './formatDateTitle.js'
 import { formatLexicalDocTitle, isSerializedLexicalEditor } from './formatLexicalDocTitle.js'
 import { formatRelationshipTitle } from './formatRelationshipTitle.js'
 
-export const formatDocTitle = ({
+export const formatDocTitleWithSource = ({
   collectionConfig,
   data,
   dateFormat: dateFormatFromConfig,
@@ -26,7 +26,7 @@ export const formatDocTitle = ({
   fallback?: object | string
   globalConfig?: ClientGlobalConfig
   i18n: I18n<any, any>
-}): string => {
+}): { isFallback: boolean; title: string } => {
   let title: string
 
   if (collectionConfig) {
@@ -72,9 +72,13 @@ export const formatDocTitle = ({
     title = formatLexicalDocTitle(fallback.root.children?.[0]?.children || [], '')
   }
 
+  const isFallback = !title && typeof fallback === 'string'
   if (!title) {
     title = typeof fallback === 'string' ? fallback : i18n.t('general:untitled')
   }
 
-  return title
+  return { isFallback, title }
 }
+
+export const formatDocTitle = (args: Parameters<typeof formatDocTitleWithSource>[0]): string =>
+  formatDocTitleWithSource(args).title

@@ -1,15 +1,16 @@
 import type { ClientCollectionConfig, ClientGlobalConfig } from 'payload'
 
-import { createContext, use, useEffect, useState } from 'react'
+import { createContext, use, useCallback, useEffect, useState } from 'react'
 
-import { formatDocTitle } from '../../utilities/formatDocTitle/index.js'
+import { formatDocTitleWithSource } from '../../utilities/formatDocTitle/index.js'
 import { useConfig } from '../Config/index.js'
 import { useDocumentInfo } from '../DocumentInfo/index.js'
 import { useTranslation } from '../Translation/index.js'
 
 export type DocumentTitleContext = {
+  isID?: boolean
   isPlaceholder: boolean
-  setDocumentTitle: (title: string) => void
+  setDocumentTitle: (title: string, options?: { isFallback: boolean }) => void
   title: string
 }
 
@@ -30,8 +31,8 @@ export const DocumentTitleProvider: React.FC<{
 
   const { i18n } = useTranslation()
 
-  const [title, setDocumentTitle] = useState(() =>
-    formatDocTitle({
+  const [{ isFallback, title }, setTitle] = useState(() =>
+    formatDocTitleWithSource({
       collectionConfig: collectionSlug ? (docConfig as ClientCollectionConfig) : undefined,
       data: { ...(initialData || {}), id },
       dateFormat,
@@ -41,9 +42,16 @@ export const DocumentTitleProvider: React.FC<{
     }),
   )
 
+  const setDocumentTitle = useCallback<DocumentTitleContext['setDocumentTitle']>(
+    (title, options) => {
+      setTitle({ isFallback: options?.isFallback ?? false, title })
+    },
+    [],
+  )
+
   useEffect(() => {
-    setDocumentTitle(
-      formatDocTitle({
+    setTitle(
+      formatDocTitleWithSource({
         collectionConfig: collectionSlug ? (docConfig as ClientCollectionConfig) : undefined,
         data: { ...data, id },
         dateFormat,
@@ -54,7 +62,9 @@ export const DocumentTitleProvider: React.FC<{
     )
   }, [data, dateFormat, i18n, id, collectionSlug, docConfig, globalSlug])
 
+  const useAsTitle = collectionSlug && (docConfig as ClientCollectionConfig)?.admin?.useAsTitle
+  const isID = id != null && (isFallback || useAsTitle === 'id') && String(title) === String(id)
   const isPlaceholder = title === i18n.t('general:untitled')
 
-  return <Context value={{ isPlaceholder, setDocumentTitle, title }}>{children}</Context>
+  return <Context value={{ isID, isPlaceholder, setDocumentTitle, title }}>{children}</Context>
 }
