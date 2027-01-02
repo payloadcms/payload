@@ -272,6 +272,143 @@ test.suite('Conditional database updates', { config: './config.ts' }, () => {
     },
   )
 
+  test.options(
+    'should allow another transaction to reference a document while it is being updated',
+    { db: (adapter) => adapter.startsWith('postgres') },
+    async ({ payload }) => {
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { title: 'pending' },
+        overrideAccess: true,
+      })
+      const db = payload.db as unknown as PostgresAdapter
+      const updatingTransactionID = await db.beginTransaction()
+      const referencingTransactionID = await db.beginTransaction()
+
+      if (updatingTransactionID === null || referencingTransactionID === null) {
+        throw new Error('Expected PostgreSQL to start a transaction')
+      }
+
+      try {
+        // The array lives in its own table, so this does not take the optimized single UPDATE.
+        await payload.update({
+          collection: postsSlug,
+          data: { arrayWithIDs: [{ text: 'item' }], title: 'processing' },
+          id: post.id,
+          overrideAccess: true,
+          req: { transactionID: updatingTransactionID },
+        })
+
+        const transaction = db.sessions[referencingTransactionID]!.db as PostgresDB
+
+        await transaction.execute(sql`SET LOCAL lock_timeout = '2s'`)
+
+        const category = await payload.create({
+          collection: 'categories',
+          data: { hideout: { camera1: { time1Image: post.id } }, title: 'referencing' },
+          depth: 0,
+          overrideAccess: true,
+          req: { transactionID: referencingTransactionID },
+        })
+
+        expect(category.hideout?.camera1?.time1Image).toBe(post.id)
+      } finally {
+        await db.rollbackTransaction(referencingTransactionID)
+        await db.rollbackTransaction(updatingTransactionID)
+      }
+    },
+  )
+
+  test.options(
+    'should update documents with unique fields that reference each other in parallel transactions',
+    { db: (adapter) => adapter.startsWith('postgres') },
+    async ({ payload }) => {
+      const first = await payload.create({
+        collection: 'unique-fields',
+        data: { slugField: 'first' },
+        overrideAccess: true,
+      })
+      const second = await payload.create({
+        collection: 'unique-fields',
+        data: { slugField: 'second' },
+        overrideAccess: true,
+      })
+      const db = payload.db as unknown as PostgresAdapter
+      const firstTransactionID = await db.beginTransaction()
+      const secondTransactionID = await db.beginTransaction()
+
+      if (firstTransactionID === null || secondTransactionID === null) {
+        throw new Error('Expected PostgreSQL to start a transaction')
+      }
+
+      try {
+        await payload.update({
+          collection: 'unique-fields',
+          data: { related: [second.id] },
+          id: first.id,
+          overrideAccess: true,
+          req: { transactionID: firstTransactionID },
+        })
+
+        const transaction = db.sessions[secondTransactionID]!.db as PostgresDB
+
+        await transaction.execute(sql`SET LOCAL lock_timeout = '2s'`)
+        await payload.update({
+          collection: 'unique-fields',
+          data: { related: [first.id] },
+          id: second.id,
+          overrideAccess: true,
+          req: { transactionID: secondTransactionID },
+        })
+
+        await db.commitTransaction(firstTransactionID)
+        await db.commitTransaction(secondTransactionID)
+      } finally {
+        await db.rollbackTransaction(firstTransactionID)
+        await db.rollbackTransaction(secondTransactionID)
+      }
+
+      const { docs } = await payload.find({
+        collection: 'unique-fields',
+        depth: 0,
+        overrideAccess: true,
+        sort: 'slugField',
+      })
+
+      expect(docs).toEqual([
+        expect.objectContaining({ id: first.id, related: [second.id], slugField: 'first' }),
+        expect.objectContaining({ id: second.id, related: [first.id], slugField: 'second' }),
+      ])
+    },
+  )
+
+  test.options(
+    'should create a missing document when upserting complex data by ID',
+    { db: 'drizzle' },
+    async ({ payload }) => {
+      const post = await payload.create({
+        collection: postsSlug,
+        data: { title: 'deleted' },
+        overrideAccess: true,
+      })
+
+      await payload.delete({ collection: postsSlug, id: post.id, overrideAccess: true })
+
+      const result = await payload.db.updateOne({
+        collection: postsSlug,
+        data: { numbersHasMany: [1, 2], title: 'upserted' },
+        id: post.id,
+        options: { upsert: true },
+      })
+
+      expect(result).toMatchObject({
+        id: post.id,
+        numbersHasMany: [1, 2],
+        title: 'upserted',
+      })
+    },
+  )
+
   for (const shouldCommit of [true, false]) {
     test.options(
       shouldCommit

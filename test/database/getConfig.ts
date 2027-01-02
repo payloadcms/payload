@@ -1221,6 +1221,12 @@ export const getConfig: () => Partial<Config> = () => ({
           type: 'text',
           unique: true,
         },
+        {
+          name: 'related',
+          type: 'relationship',
+          hasMany: true,
+          relationTo: 'unique-fields',
+        },
       ],
       versions: false,
     },

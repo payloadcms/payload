@@ -233,14 +233,32 @@ export const upsertRow = async <T extends Record<string, unknown> | TypeWithID>(
       if (hasMainRowData) {
         if (id) {
           rowToInsert.row.id = id
-          ;[insertedRow] = await adapter.insert({
-            db,
-            onConflictDoUpdate: where
-              ? { set: rowToInsert.row, target, where }
-              : { set: rowToInsert.row, target },
-            tableName,
-            values: rowToInsert.row,
-          })
+
+          // On Postgres, ON CONFLICT DO UPDATE locks the row FOR UPDATE as soon as SET names a key
+          // column, even if its value stays the same. Foreign key checks on the row then wait for this
+          // transaction, and documents that reference each other deadlock when saved at the same time.
+          // A plain UPDATE only takes that lock if a key value changes, so upsert only a missing row.
+          const table = adapter.tables[tableName]
+          const [updatedRow] = upsertTarget
+            ? []
+            : await (db as LibSQLDatabase)
+                .update(table)
+                .set(rowToInsert.row)
+                .where(where ? and(eq(table.id, id), where) : eq(table.id, id))
+                .returning({ id: table.id })
+
+          if (updatedRow) {
+            insertedRow = updatedRow
+          } else {
+            ;[insertedRow] = await adapter.insert({
+              db,
+              onConflictDoUpdate: where
+                ? { set: rowToInsert.row, target, where }
+                : { set: rowToInsert.row, target },
+              tableName,
+              values: rowToInsert.row,
+            })
+          }
         } else {
           ;[insertedRow] = await adapter.insert({
             db,

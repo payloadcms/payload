@@ -1265,6 +1265,7 @@ export interface Cta {
 export interface UniqueField {
   id: string;
   slugField?: string | null;
+  related?: (string | UniqueField)[] | null;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -2390,6 +2391,7 @@ export interface BlocksDocsSelect<T extends boolean = true> {
  */
 export interface UniqueFieldsSelect<T extends boolean = true> {
   slugField?: T;
+  related?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
