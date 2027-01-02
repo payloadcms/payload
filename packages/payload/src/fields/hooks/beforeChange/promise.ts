@@ -243,8 +243,14 @@ export const promise = async ({
       let validationResult: string | true = true
       let failedLocale: string | undefined
 
-      const validationData = deepMergeWithSourceArrays<JsonObject>(doc, data)
-      const validationSiblingData = deepMergeWithSourceArrays<JsonObject>(siblingDoc, siblingData)
+      // Each merge copies the document and most validators never read `data` or `siblingData`,
+      // so build them on first read instead of once per field.
+      let validationData: JsonObject | undefined
+      let validationSiblingData: JsonObject | undefined
+      const getValidationData = (): JsonObject =>
+        (validationData ??= deepMergeWithSourceArrays<JsonObject>(doc, data))
+      const getValidationSiblingData = (): JsonObject =>
+        (validationSiblingData ??= deepMergeWithSourceArrays<JsonObject>(siblingDoc, siblingData))
 
       for (const { locale, value } of localizedValuesToValidate) {
         // Scope `req.locale` to the locale being validated without mutating the shared request.
@@ -267,26 +273,36 @@ export const promise = async ({
                   : blockData,
               data: flattenValidationData({
                 config: req.payload.config,
-                data: validationData,
+                data: getValidationData(),
                 fields: (collection?.fields || global?.fields)!,
                 locale,
               }),
               siblingData: flattenValidationData({
                 config: req.payload.config,
-                data: validationSiblingData,
+                data: getValidationSiblingData(),
                 fields: siblingFields!,
                 locale,
                 parentIsLocalized,
               }),
             }
-          : { blockData, data: validationData, siblingData: validationSiblingData }
+          : {
+              blockData,
+              get data() {
+                return getValidationData()
+              },
+              get siblingData() {
+                return getValidationSiblingData()
+              },
+            }
 
         validationResult = await validateFn(value as never, {
           ...field,
           id,
           blockData: localeContext.blockData!,
           collectionSlug: collection?.slug,
-          data: localeContext.data,
+          get data() {
+            return localeContext.data
+          },
           event: 'submit',
           // @ts-expect-error generic validation options cannot infer JSON fields
           jsonError,
@@ -298,7 +314,9 @@ export const promise = async ({
             ? (siblingDoc[field.name] as JsonObject)?.[locale]
             : siblingDoc[field.name],
           req: validationReq,
-          siblingData: localeContext.siblingData,
+          get siblingData() {
+            return localeContext.siblingData
+          },
         })
 
         if (typeof validationResult === 'string') {

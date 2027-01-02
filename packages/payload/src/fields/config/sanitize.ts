@@ -364,8 +364,25 @@ export const sanitizeField = ({
       } else {
         const defaultValidate = validations[field.type as keyof typeof validations]
         if (defaultValidate) {
-          field.validate = (val: any, options: any) =>
-            defaultValidate(val, { ...field, ...options })
+          field.validate = (val: any, options: any) => {
+            const validateOptions: any = { ...field }
+
+            // Same result as spreading `options`, but `data` and `siblingData` can be lazy getters
+            // (see `beforeChange`), and a spread would read them for every field.
+            for (const key of Object.keys(options ?? {})) {
+              if (key === 'data' || key === 'siblingData') {
+                Object.defineProperty(
+                  validateOptions,
+                  key,
+                  Object.getOwnPropertyDescriptor(options, key)!,
+                )
+              } else {
+                validateOptions[key] = options[key]
+              }
+            }
+
+            return defaultValidate(val, validateOptions)
+          }
         } else {
           field.validate = (): true => true
         }
