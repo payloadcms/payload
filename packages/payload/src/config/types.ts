@@ -950,6 +950,14 @@ export type Widget = {
   Component: PayloadComponent
   fields?: Field[]
   /**
+   * Alt text for the widget thumbnail shown in the add-widget drawer.
+   */
+  imageAltText?: string
+  /**
+   * URL of the widget thumbnail shown in the add-widget drawer.
+   */
+  imageURL?: string
+  /**
    * Human-friendly label for the widget.
    * Supports i18n by passing an object with locale keys, or a function with `t` for translations.
    * If not provided, the label will be auto-generated from the slug.
@@ -958,8 +966,6 @@ export type Widget = {
   maxWidth?: WidgetWidth
   minWidth?: WidgetWidth
   slug: string
-  // Maybe:
-  // ImageURL?: string // similar to Block
 }
 
 /**
@@ -967,6 +973,8 @@ export type Widget = {
  */
 export type ClientWidget = {
   fields?: ClientField[]
+  imageAltText?: string
+  imageURL?: string
   label?: StaticLabel
   maxWidth?: WidgetWidth
   minWidth?: WidgetWidth
