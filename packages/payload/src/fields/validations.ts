@@ -431,11 +431,11 @@ const validateArrayLength = (
     return true
   }
 
-  if (minRows && arrayLength < minRows) {
+  if (typeof minRows === 'number' && arrayLength < minRows) {
     return t('validation:requiresAtLeast', { count: minRows, label: t('general:rows') })
   }
 
-  if (maxRows && arrayLength > maxRows) {
+  if (typeof maxRows === 'number' && arrayLength > maxRows) {
     return t('validation:requiresNoMoreThan', { count: maxRows, label: t('general:rows') })
   }
 
@@ -768,7 +768,7 @@ export const upload: UploadFieldValidation = async (value, options) => {
   }
 
   if (Array.isArray(value) && value.length > 0) {
-    if (minRows && value.length < minRows) {
+    if (typeof minRows === 'number' && value.length < minRows) {
       return t('validation:lessThanMin', {
         label: t('general:rows'),
         min: minRows,
@@ -776,7 +776,7 @@ export const upload: UploadFieldValidation = async (value, options) => {
       })
     }
 
-    if (maxRows && value.length > maxRows) {
+    if (typeof maxRows === 'number' && value.length > maxRows) {
       return t('validation:greaterThanMax', {
         label: t('general:rows'),
         max: maxRows,
@@ -871,7 +871,7 @@ export const relationship: RelationshipFieldValidation = async (value, options) 
   }
 
   if (Array.isArray(value) && value.length > 0) {
-    if (minRows && value.length < minRows) {
+    if (typeof minRows === 'number' && value.length < minRows) {
       return t('validation:lessThanMin', {
         label: t('general:rows'),
         min: minRows,
@@ -879,7 +879,7 @@ export const relationship: RelationshipFieldValidation = async (value, options) 
       })
     }
 
-    if (maxRows && value.length > maxRows) {
+    if (typeof maxRows === 'number' && value.length > maxRows) {
       return t('validation:greaterThanMax', {
         label: t('general:rows'),
         max: maxRows,

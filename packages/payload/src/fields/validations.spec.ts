@@ -494,6 +494,25 @@ describe('Field Validations', () => {
       const allowed = await relationship(val, maxOptions)
       expect(allowed).toStrictEqual(true)
     })
+    it('should enforce maxRows: 0 (no rows allowed)', async () => {
+      const zeroMaxOptions = {
+        ...relationshipOptions,
+        hasMany: true,
+        maxRows: 0,
+      }
+      const result = await relationship(['a'], zeroMaxOptions)
+      expect(result).not.toBe(true)
+    })
+    it('should not skip minRows check when minRows is 0', async () => {
+      const zeroMinOptions = {
+        ...relationshipOptions,
+        hasMany: true,
+        minRows: 0,
+      }
+      // minRows: 0 means at least 0 rows — empty array satisfies this
+      const result = await relationship([], zeroMinOptions)
+      expect(result).toStrictEqual(true)
+    })
   })
 
   describe('select', () => {
