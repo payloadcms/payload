@@ -33,9 +33,8 @@ export const optionsReducer = (state: OptionGroup[], action: Action): OptionGrou
       const relation = collection.slug
       const loadedIDs = reduceToIDs(state)
       const newOptions = [...state]
-      const optionsToAddTo = newOptions.find(
-        (optionGroup) => optionGroup.label === collection.labels.plural,
-      )
+      const groupLabel = getTranslation(collection.labels.plural, i18n)
+      const optionsToAddTo = newOptions.find((optionGroup) => optionGroup.label === groupLabel)
       const newSubOptions = docs.reduce((docSubOptions, doc) => {
         if (
           loadedIDs.filter((item) => item.id === doc.id && item.relationTo === relation).length ===
@@ -85,7 +84,7 @@ export const optionsReducer = (state: OptionGroup[], action: Action): OptionGrou
         optionsToAddTo.options = sort ? sortOptions(subOptions) : subOptions
       } else {
         newOptions.push({
-          label: getTranslation(collection.labels.plural, i18n),
+          label: groupLabel,
           options: sort ? sortOptions(newSubOptions) : newSubOptions,
         })
       }
@@ -120,13 +119,12 @@ export const optionsReducer = (state: OptionGroup[], action: Action): OptionGrou
     }
 
     case 'REMOVE': {
-      const { id, collection } = action
+      const { id, collection, i18n } = action
 
       const newOptions = [...state]
 
-      const indexOfGroup = newOptions.findIndex(
-        (optionGroup) => optionGroup.label === collection.labels.plural,
-      )
+      const groupLabel = getTranslation(collection.labels.plural, i18n)
+      const indexOfGroup = newOptions.findIndex((optionGroup) => optionGroup.label === groupLabel)
 
       if (indexOfGroup === -1) {
         return newOptions
@@ -153,9 +151,8 @@ export const optionsReducer = (state: OptionGroup[], action: Action): OptionGrou
         i18n,
       })
 
-      const foundOptionGroup = newOptions.find(
-        (optionGroup) => optionGroup.label === collection.labels.plural,
-      )
+      const groupLabel = getTranslation(collection.labels.plural, i18n)
+      const foundOptionGroup = newOptions.find((optionGroup) => optionGroup.label === groupLabel)
       const foundOption = foundOptionGroup?.options?.find((option) => option.value === doc.id)
 
       if (foundOption) {
