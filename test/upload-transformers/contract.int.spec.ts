@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url'
 import { expect } from 'vitest'
 
 import type { ContractStages } from './contractFixtures.js'
+import type { JsonValue } from './payload-types.js'
 
 import { test } from '../__helpers/int/vitest.js'
 import { contractCalls, contractHookCalls, resetContractCalls } from './contractFixtures.js'
@@ -28,7 +29,7 @@ const createNote = ({
   contractStages,
   payload,
 }: {
-  _transforms?: Record<string, unknown>
+  _transforms?: Record<string, JsonValue>
   contractStages?: ContractStages
   payload: Payload
 }) =>
@@ -296,8 +297,14 @@ test.suite('File transformer contract', { config: './config.ts' }, () => {
   })
 
   test.for([
-    { name: 'a value its schema rejects', watermark: { opacity: 2, text: 'draft' } },
-    { name: 'a value its validate rejects', watermark: { text: 'forbidden' } },
+    {
+      name: 'a value its schema rejects',
+      watermark: { opacity: 2, text: 'draft' } as Record<string, JsonValue>,
+    },
+    {
+      name: 'a value its validate rejects',
+      watermark: { text: 'forbidden' } as Record<string, JsonValue>,
+    },
   ])(
     'should reject a declared key with $name, on the key path, and save nothing',
     async ({ watermark }, { payload }) => {
@@ -493,7 +500,7 @@ test.suite('File transformer contract', { config: './config.ts' }, () => {
       contractStages,
       payload,
     }: {
-      _transforms?: Record<string, unknown>
+      _transforms?: Record<string, JsonValue>
       contractStages?: ContractStages
       payload: Payload
     }) => {

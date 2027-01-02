@@ -7,6 +7,19 @@
  */
 
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload.JsonValue".
+ */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
  * Supported timezones in IANA format.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -65,79 +78,106 @@ export type SupportedTimezones =
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "UploadTransforms".
  */
-export type UploadTransforms = {
-  /**
-   * Time range on the original, in milliseconds. Start inclusive, end exclusive.
-   */
-  clip?: {
-    endMs: number;
-    startMs: number;
-  };
-  /**
-   * Rectangle in original-file pixels, applied before resize and encoding.
-   */
-  crop?: {
-    height: number;
-    width: number;
-    x: number;
-    y: number;
-  };
-  /**
-   * Encoding settings for the output format. Does not select the format.
-   */
-  encoding?: {
-    [k: string]: unknown;
-  };
-  /**
-   * Mirror the image on one or both axes.
-   */
-  flip?: {
-    horizontal?: boolean;
-    vertical?: boolean;
-  };
-  /**
-   * Preferred point as percentages of the original, from 0 to 100.
-   */
-  focalPoint?: {
-    x: number;
-    y: number;
-  };
-  /**
-   * Keep or remove metadata embedded in the output file.
-   */
-  metadataPolicy?: {
-    mode: 'preserve' | 'strip';
-  };
-  /**
-   * One-based, inclusive page range on the original document.
-   */
-  pageRange?: {
-    endPage: number;
-    startPage: number;
-  };
-  /**
-   * Video frame to use as the poster, in milliseconds on the original.
-   */
-  posterFrame?: {
-    timestampMs: number;
-  };
-  /**
-   * Target size for visual media.
-   */
-  resize?: {
-    fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
-    height?: number;
-    width?: number;
-    withoutEnlargement?: boolean;
-  };
-  /**
-   * Clockwise rotation in degrees.
-   */
-  rotate?: {
-    angle: number;
-  };
-  [k: string]: unknown;
-} | null;
+export type UploadTransforms =
+  | ({
+      /**
+       * Time range on the original, in milliseconds. Start inclusive, end exclusive.
+       */
+      clip?: {
+        endMs: number;
+        startMs: number;
+      };
+      /**
+       * Rectangle in original-file pixels, applied before resize and encoding.
+       */
+      crop?: {
+        height: number;
+        width: number;
+        x: number;
+        y: number;
+      };
+      /**
+       * Encoding settings for the output format. Does not select the format.
+       */
+      encoding?: {
+        [k: string]: JsonValue;
+      };
+      /**
+       * Mirror the image on one or both axes.
+       */
+      flip?: {
+        horizontal?: boolean;
+        vertical?: boolean;
+      };
+      /**
+       * Preferred point as percentages of the original, from 0 to 100.
+       */
+      focalPoint?: {
+        x: number;
+        y: number;
+      };
+      /**
+       * Keep or remove metadata embedded in the output file.
+       */
+      metadataPolicy?: {
+        mode: 'preserve' | 'strip';
+      };
+      /**
+       * One-based, inclusive page range on the original document.
+       */
+      pageRange?: {
+        endPage: number;
+        startPage: number;
+      };
+      /**
+       * Video frame to use as the poster, in milliseconds on the original.
+       */
+      posterFrame?: {
+        timestampMs: number;
+      };
+      /**
+       * Target size for visual media.
+       */
+      resize?: {
+        fit?: 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
+        height?: number;
+        width?: number;
+        withoutEnlargement?: boolean;
+      };
+      /**
+       * Clockwise rotation in degrees.
+       */
+      rotate?: {
+        angle: number;
+      };
+    } & {
+      [k: string]: JsonValue;
+    })
+  | null;
+/**
+ * Input data provided to the job
+ */
+export type JsonValue1 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * If hasError is true, this is the error that caused it
+ */
+export type JsonValue2 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_281C11F8".
@@ -375,7 +415,7 @@ export interface User {
         label?: string | null;
         type?: string | null;
         metadata?: {
-          [k: string]: unknown;
+          [k: string]: JsonValue;
         } | null;
       }[]
     | null;
@@ -425,15 +465,7 @@ export interface Page {
   virtualRelationship?: string | null;
   virtual?: string | null;
   hasManyNumber?: number[] | null;
-  jsonField?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  jsonField?: JsonValue;
   richTextField?: LexicalRichText<LexicalNodes_281C11F8> | null;
   relationship?: (string | null) | User;
   excerpt?: string | null;
@@ -838,15 +870,7 @@ export interface Export {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -897,15 +921,7 @@ export interface PostsExport {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -956,15 +972,7 @@ export interface PostsNoJobsQueueExport {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1015,15 +1023,7 @@ export interface PostsWithS3Export {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?: {
@@ -1076,15 +1076,7 @@ export interface PostsWithLimitsExport {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1135,15 +1127,7 @@ export interface PostsWithHooksExport {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   batchRef?: string | null;
   previewLimit?: string | null;
   draft?: string | null;
@@ -1199,15 +1183,7 @@ export interface PostsWithHooksJobsExport {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   batchRef?: string | null;
   previewLimit?: string | null;
   draft?: string | null;
@@ -1263,15 +1239,7 @@ export interface PostsWithFieldHooksExport {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1322,15 +1290,7 @@ export interface PostsWithColumnMapExport {
   selectionToUse?: ('currentSelection' | 'currentFilters' | 'all') | null;
   fields?: string[] | null;
   collectionSlug: string;
-  where?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  where?: JsonValue;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -1379,15 +1339,7 @@ export interface Import {
     updated?: number | null;
     total?: number | null;
     issues?: number | null;
-    issueDetails?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    issueDetails?: JsonValue;
   };
   createdBy?: {
     relationTo: 'users';
@@ -1437,15 +1389,7 @@ export interface PostsImport {
     updated?: number | null;
     total?: number | null;
     issues?: number | null;
-    issueDetails?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    issueDetails?: JsonValue;
   };
   createdBy?: {
     relationTo: 'users';
@@ -1495,15 +1439,7 @@ export interface PostsWithS3Import {
     updated?: number | null;
     total?: number | null;
     issues?: number | null;
-    issueDetails?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    issueDetails?: JsonValue;
   };
   prefix?: string | null;
   _objectKey?: string | null;
@@ -1555,15 +1491,7 @@ export interface PostsWithLimitsImport {
     updated?: number | null;
     total?: number | null;
     issues?: number | null;
-    issueDetails?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    issueDetails?: JsonValue;
   };
   createdBy?: {
     relationTo: 'users';
@@ -1613,15 +1541,7 @@ export interface PostsWithHooksImport {
     updated?: number | null;
     total?: number | null;
     issues?: number | null;
-    issueDetails?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    issueDetails?: JsonValue;
   };
   batchRef?: string | null;
   previewLimit?: string | null;
@@ -1675,15 +1595,7 @@ export interface PostsWithHooksJobsImport {
     updated?: number | null;
     total?: number | null;
     issues?: number | null;
-    issueDetails?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    issueDetails?: JsonValue;
   };
   batchRef?: string | null;
   previewLimit?: string | null;
@@ -1737,15 +1649,7 @@ export interface PostsWithFieldHooksImport {
     updated?: number | null;
     total?: number | null;
     issues?: number | null;
-    issueDetails?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    issueDetails?: JsonValue;
   };
   createdBy?: {
     relationTo: 'users';
@@ -1795,15 +1699,7 @@ export interface PostsWithColumnMapImport {
     updated?: number | null;
     total?: number | null;
     issues?: number | null;
-    issueDetails?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    issueDetails?: JsonValue;
   };
   createdBy?: {
     relationTo: 'users';
@@ -1845,15 +1741,7 @@ export interface PostsWithColumnMapImport {
 export interface PayloadKv {
   id: string;
   key: string;
-  data:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  data: JsonValue;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1861,54 +1749,16 @@ export interface PayloadKv {
  */
 export interface PayloadJob {
   id: string;
-  /**
-   * Input data provided to the job
-   */
-  input?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  taskStatus?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  input?: JsonValue1;
+  taskStatus?: JsonValue;
+  meta?: JsonValue;
   completedAt?: string | null;
   totalTried?: number | null;
   /**
    * If hasError is true this job will not be retried
    */
   hasError?: boolean | null;
-  /**
-   * If hasError is true, this is the error that caused it
-   */
-  error?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  error?: JsonValue2;
   /**
    * Task execution log
    */
@@ -1918,34 +1768,10 @@ export interface PayloadJob {
         completedAt: string;
         taskSlug: 'inline' | 'createCollectionExport' | 'createCollectionImport';
         taskID: string;
-        input:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
-        output?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        input: JsonValue;
+        output?: JsonValue;
         state: 'failed' | 'succeeded';
-        error?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        error?: JsonValue;
         parent?: {
           taskSlug?: ('inline' | 'createCollectionExport' | 'createCollectionImport') | null;
           taskID?: string | null;
@@ -2047,15 +1873,7 @@ export interface PayloadPreference {
     value: string | User;
   };
   key?: string | null;
-  value?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  value?: JsonValue;
   updatedAt: string;
   createdAt: string;
 }
@@ -3353,15 +3171,7 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
  */
 export interface PayloadJobsStat {
   id: string;
-  stats?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  stats?: JsonValue;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -3435,15 +3245,7 @@ export interface CollectionQueryWidget {
       | 'posts-with-field-hooks-import'
       | 'posts-with-column-map-import'
       | 'payload-jobs';
-    where?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    where?: JsonValue;
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
@@ -3578,15 +3380,7 @@ export interface TaskCreateCollectionExport {
     sort?: string | null;
     userCollection?: string | null;
     userID?: string | null;
-    where?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    where?: JsonValue;
   };
   output?: unknown;
 }

@@ -7,6 +7,43 @@
  */
 
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload.JsonValue".
+ */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * Input data provided to the job
+ */
+export type JsonValue1 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
+ * If hasError is true, this is the error that caused it
+ */
+export type JsonValue2 =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
  * Supported timezones in IANA format.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -275,7 +312,7 @@ export interface User {
         label?: string | null;
         type?: string | null;
         metadata?: {
-          [k: string]: unknown;
+          [k: string]: JsonValue;
         } | null;
       }[]
     | null;
@@ -307,15 +344,7 @@ export interface Simple {
 export interface PayloadKv {
   id: string;
   key: string;
-  data:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  data: JsonValue;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -323,54 +352,16 @@ export interface PayloadKv {
  */
 export interface PayloadJob {
   id: string;
-  /**
-   * Input data provided to the job
-   */
-  input?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  taskStatus?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  input?: JsonValue1;
+  taskStatus?: JsonValue;
+  meta?: JsonValue;
   completedAt?: string | null;
   totalTried?: number | null;
   /**
    * If hasError is true this job will not be retried
    */
   hasError?: boolean | null;
-  /**
-   * If hasError is true, this is the error that caused it
-   */
-  error?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  error?: JsonValue2;
   /**
    * Task execution log
    */
@@ -391,34 +382,10 @@ export interface PayloadJob {
           | 'DoNothingTask'
           | 'SelfCancel';
         taskID: string;
-        input:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
-        output?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        input: JsonValue;
+        output?: JsonValue;
         state: 'failed' | 'succeeded';
-        error?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        error?: JsonValue;
         parent?: {
           taskSlug?:
             | (
@@ -535,15 +502,7 @@ export interface PayloadPreference {
     value: string | User;
   };
   key?: string | null;
-  value?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  value?: JsonValue;
   updatedAt: string;
   createdAt: string;
 }
@@ -738,15 +697,7 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
  */
 export interface PayloadJobsStat {
   id: string;
-  stats?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  stats?: JsonValue;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -788,15 +739,7 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection: 'posts' | 'simple' | 'users' | 'payload-jobs';
-    where?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    where?: JsonValue;
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;

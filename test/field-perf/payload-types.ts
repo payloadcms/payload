@@ -7,6 +7,19 @@
  */
 
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload.JsonValue".
+ */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
  * Supported timezones in IANA format.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -238,7 +251,7 @@ export interface User {
         label?: string | null;
         type?: string | null;
         metadata?: {
-          [k: string]: unknown;
+          [k: string]: JsonValue;
         } | null;
       }[]
     | null;
@@ -252,15 +265,7 @@ export interface User {
 export interface PayloadKv {
   id: string;
   key: string;
-  data:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  data: JsonValue;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -296,15 +301,7 @@ export interface PayloadPreference {
     value: string | User;
   };
   key?: string | null;
-  value?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  value?: JsonValue;
   updatedAt: string;
   createdAt: string;
 }
@@ -485,15 +482,7 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection: 'blocks-collection' | 'users';
-    where?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    where?: JsonValue;
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;

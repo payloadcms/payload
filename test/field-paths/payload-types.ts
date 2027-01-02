@@ -7,6 +7,19 @@
  */
 
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload.JsonValue".
+ */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
  * Supported timezones in IANA format.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -166,438 +179,54 @@ export interface FieldPath {
   };
   textFieldInUnnamedGroup?: string | null;
   blocks?: CollapsibleBlock[] | null;
-  topLevelNamedField_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  topLevelNamedField_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  topLevelNamedField_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  topLevelNamedField_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinArray_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinArray_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinArray_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinArray_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNestedArray_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNestedArray_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNestedArray_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNestedArray_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinRowWithinArray_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinRowWithinArray_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinRowWithinArray_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinRowWithinArray_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinRow_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinRow_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinRow_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinRow_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinUnnamedTab_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinUnnamedTab_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinUnnamedTab_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinUnnamedTab_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNestedUnnamedTab_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNestedUnnamedTab_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNestedUnnamedTab_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNestedUnnamedTab_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNamedTab_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNamedTab_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNamedTab_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNamedTab_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinUnnamedTabWithinCollapsible_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinUnnamedTabWithinCollapsible_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinUnnamedTabWithinCollapsible_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinUnnamedTabWithinCollapsible_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNamedTabWithinCollapsible_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNamedTabWithinCollapsible_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNamedTabWithinCollapsible_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  fieldWithinNamedTabWithinCollapsible_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  textFieldInUnnamedGroup_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  textFieldInUnnamedGroup_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  textFieldInUnnamedGroup_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  textFieldInUnnamedGroup_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  textInCollapsibleInCollapsibleBlock_beforeValidate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  textInCollapsibleInCollapsibleBlock_beforeChange_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  textInCollapsibleInCollapsibleBlock_afterRead_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  textInCollapsibleInCollapsibleBlock_beforeDuplicate_FieldPaths?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  topLevelNamedField_beforeValidate_FieldPaths?: JsonValue;
+  topLevelNamedField_beforeChange_FieldPaths?: JsonValue;
+  topLevelNamedField_afterRead_FieldPaths?: JsonValue;
+  topLevelNamedField_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinArray_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinArray_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinArray_afterRead_FieldPaths?: JsonValue;
+  fieldWithinArray_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinNestedArray_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinNestedArray_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinNestedArray_afterRead_FieldPaths?: JsonValue;
+  fieldWithinNestedArray_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinRowWithinArray_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinRowWithinArray_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinRowWithinArray_afterRead_FieldPaths?: JsonValue;
+  fieldWithinRowWithinArray_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinRow_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinRow_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinRow_afterRead_FieldPaths?: JsonValue;
+  fieldWithinRow_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinUnnamedTab_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinUnnamedTab_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinUnnamedTab_afterRead_FieldPaths?: JsonValue;
+  fieldWithinUnnamedTab_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinNestedUnnamedTab_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinNestedUnnamedTab_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinNestedUnnamedTab_afterRead_FieldPaths?: JsonValue;
+  fieldWithinNestedUnnamedTab_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinNamedTab_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinNamedTab_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinNamedTab_afterRead_FieldPaths?: JsonValue;
+  fieldWithinNamedTab_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinUnnamedTabWithinCollapsible_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinUnnamedTabWithinCollapsible_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinUnnamedTabWithinCollapsible_afterRead_FieldPaths?: JsonValue;
+  fieldWithinUnnamedTabWithinCollapsible_beforeDuplicate_FieldPaths?: JsonValue;
+  fieldWithinNamedTabWithinCollapsible_beforeValidate_FieldPaths?: JsonValue;
+  fieldWithinNamedTabWithinCollapsible_beforeChange_FieldPaths?: JsonValue;
+  fieldWithinNamedTabWithinCollapsible_afterRead_FieldPaths?: JsonValue;
+  fieldWithinNamedTabWithinCollapsible_beforeDuplicate_FieldPaths?: JsonValue;
+  textFieldInUnnamedGroup_beforeValidate_FieldPaths?: JsonValue;
+  textFieldInUnnamedGroup_beforeChange_FieldPaths?: JsonValue;
+  textFieldInUnnamedGroup_afterRead_FieldPaths?: JsonValue;
+  textFieldInUnnamedGroup_beforeDuplicate_FieldPaths?: JsonValue;
+  textInCollapsibleInCollapsibleBlock_beforeValidate_FieldPaths?: JsonValue;
+  textInCollapsibleInCollapsibleBlock_beforeChange_FieldPaths?: JsonValue;
+  textInCollapsibleInCollapsibleBlock_afterRead_FieldPaths?: JsonValue;
+  textInCollapsibleInCollapsibleBlock_beforeDuplicate_FieldPaths?: JsonValue;
   createdBy?: {
     relationTo: 'users';
     value: string | User;
@@ -654,7 +283,7 @@ export interface User {
         label?: string | null;
         type?: string | null;
         metadata?: {
-          [k: string]: unknown;
+          [k: string]: JsonValue;
         } | null;
       }[]
     | null;
@@ -668,15 +297,7 @@ export interface User {
 export interface PayloadKv {
   id: string;
   key: string;
-  data:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  data: JsonValue;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -712,15 +333,7 @@ export interface PayloadPreference {
     value: string | User;
   };
   key?: string | null;
-  value?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  value?: JsonValue;
   updatedAt: string;
   createdAt: string;
 }
@@ -970,15 +583,7 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection: 'field-paths' | 'users';
-    where?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    where?: JsonValue;
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;

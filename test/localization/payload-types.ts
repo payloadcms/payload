@@ -7,6 +7,19 @@
  */
 
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload.JsonValue".
+ */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | {
+      [k: string]: JsonValue;
+    };
+/**
  * Supported timezones in IANA format.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -354,7 +367,7 @@ export interface User {
         label?: string | null;
         type?: string | null;
         metadata?: {
-          [k: string]: unknown;
+          [k: string]: JsonValue;
         } | null;
       }[]
     | null;
@@ -666,15 +679,7 @@ export interface AllFieldsLocalized {
   number?: number | null;
   email?: string | null;
   code?: string | null;
-  json?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  json?: JsonValue;
   select?: ('option1' | 'option2' | 'option3') | null;
   radio?: ('radio1' | 'radio2') | null;
   checkbox?: boolean | null;
@@ -768,24 +773,8 @@ export interface LocaleValidation {
   id: string;
   confirmation?: string | null;
   matchingText?: string | null;
-  sharedJSON?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  localizedJSON?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  sharedJSON?: JsonValue;
+  localizedJSON?: JsonValue;
   jsonText?: string | null;
   arrayText?: string | null;
   settings?: {
@@ -1422,15 +1411,7 @@ export interface PublicationHook {
 export interface PayloadKv {
   id: string;
   key: string;
-  data:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  data: JsonValue;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1586,15 +1567,7 @@ export interface PayloadPreference {
     value: string | User;
   };
   key?: string | null;
-  value?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  value?: JsonValue;
   updatedAt: string;
   createdAt: string;
 }
@@ -2601,24 +2574,8 @@ export interface LocaleValidationGlobal {
   id: string;
   confirmation?: string | null;
   matchingText?: string | null;
-  sharedJSON?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  localizedJSON?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  sharedJSON?: JsonValue;
+  localizedJSON?: JsonValue;
   jsonText?: string | null;
   arrayText?: string | null;
   settings?: {
@@ -3029,15 +2986,7 @@ export interface CollectionQueryWidget {
       | 'publication-before-operation'
       | 'publication-async-field-hook'
       | 'publication-hook';
-    where?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
+    where?: JsonValue;
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
