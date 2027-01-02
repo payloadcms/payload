@@ -36,6 +36,7 @@ import {
   slugPluralLabel,
 } from '../../shared.js'
 import {
+  customDocumentControlsSlug,
   customViews2CollectionSlug,
   disableCopyToLocale as disableCopyToLocaleSlug,
   disableDuplicateSlug,
@@ -336,6 +337,28 @@ describe('General', () => {
         await navigateToDoc(page, customViewsURL)
         const pattern = new RegExp(`^${customDefaultTabMetaTitle}`)
         await expect(page.title()).resolves.toMatch(pattern)
+      })
+
+      test('should name the collection and the global in the description of the versions view', async () => {
+        const doc = await payload.create({
+          collection: customDocumentControlsSlug,
+          data: { title: 'Versions description' },
+        })
+        const description = page.locator('meta[name="description"]')
+
+        await page.goto(
+          `${new AdminUrlUtil(serverURL, customDocumentControlsSlug).edit(doc.id)}/versions`,
+        )
+        await expect(description).toHaveAttribute(
+          'content',
+          'Viewing versions for the Custom Document Control',
+        )
+
+        await page.goto(`${globalURL.global(globalSlug)}/versions`)
+        await expect(description).toHaveAttribute(
+          'content',
+          'Viewing versions for the global My Global Label',
+        )
       })
 
       test('should render custom meta title from nested edit view', async () => {
