@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { localizedPostsSlug } from '../../shared.js'
+
 export const groupSlug = 'groups'
 
 export const Group: CollectionConfig = {
@@ -28,6 +30,23 @@ export const Group: CollectionConfig = {
         {
           name: 'title',
           type: 'text',
+        },
+        {
+          name: 'links',
+          type: 'array',
+          fields: [
+            {
+              name: 'tags',
+              type: 'text',
+              hasMany: true,
+            },
+            {
+              name: 'posts',
+              type: 'relationship',
+              hasMany: true,
+              relationTo: localizedPostsSlug,
+            },
+          ],
         },
       ],
       localized: true,
