@@ -160,6 +160,7 @@ export type LexicalNodes_C89B8DCB =
       | 'points'
       | 'force-select'
       | 'rels'
+      | 'select-array-rows'
       | 'relationships-blocks'
       | 'select-documents'
       | 'custom-ids'
@@ -200,6 +201,7 @@ export interface Config {
     'force-select': ForceSelect;
     upload: Upload;
     rels: Rel;
+    'select-array-rows': SelectArrayRow;
     'relationships-blocks': RelationshipsBlock;
     'select-documents': SelectDocument;
     'custom-ids': CustomId;
@@ -221,6 +223,7 @@ export interface Config {
     'force-select': ForceSelectSelect<false> | ForceSelectSelect<true>;
     upload: UploadSelect<false> | UploadSelect<true>;
     rels: RelsSelect<false> | RelsSelect<true>;
+    'select-array-rows': SelectArrayRowsSelect<false> | SelectArrayRowsSelect<true>;
     'relationships-blocks': RelationshipsBlocksSelect<false> | RelationshipsBlocksSelect<true>;
     'select-documents': SelectDocumentsSelect<false> | SelectDocumentsSelect<true>;
     'custom-ids': CustomIdsSelect<false> | CustomIdsSelect<true>;
@@ -718,6 +721,37 @@ export interface ForceSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "select-array-rows".
+ */
+export interface SelectArrayRow {
+  id: string;
+  title?: string | null;
+  rows?:
+    | {
+        label?: string | null;
+        link?: {
+          relationTo: 'rels';
+          value: string | Rel;
+        } | null;
+        links?: (string | Rel)[] | null;
+        tags?: string[] | null;
+        weights?: number[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "relationships-blocks".
  */
 export interface RelationshipsBlock {
@@ -853,6 +887,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'rels';
         value: string | Rel;
+      } | null)
+    | ({
+        relationTo: 'select-array-rows';
+        value: string | SelectArrayRow;
       } | null)
     | ({
         relationTo: 'relationships-blocks';
@@ -1280,6 +1318,27 @@ export interface RelsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "select-array-rows_select".
+ */
+export interface SelectArrayRowsSelect<T extends boolean = true> {
+  title?: T;
+  rows?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+        links?: T;
+        tags?: T;
+        weights?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "relationships-blocks_select".
  */
 export interface RelationshipsBlocksSelect<T extends boolean = true> {
@@ -1528,6 +1587,7 @@ export interface CollectionQueryWidget {
       | 'force-select'
       | 'upload'
       | 'rels'
+      | 'select-array-rows'
       | 'relationships-blocks'
       | 'select-documents'
       | 'custom-ids'
@@ -1564,6 +1624,7 @@ export interface ActivityWidget {
           | 'force-select'
           | 'upload'
           | 'rels'
+          | 'select-array-rows'
           | 'relationships-blocks'
           | 'select-documents'
           | 'custom-ids'
