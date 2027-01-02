@@ -216,6 +216,64 @@ test.suite('ecommerce', { config: './config.ts', resetBetweenTests: false }, () 
     expect(arTranslations?.['plugin-ecommerce']).toBeUndefined()
   })
 
+  test.describe('variant options validation', () => {
+    let hoodieID: string
+    let existingOptions: string[]
+
+    test.beforeAll(async ({ payloadInstance: payload }) => {
+      const hoodie = await payload.find({
+        collection: 'products',
+        depth: 0,
+        limit: 1,
+        overrideAccess: true,
+        where: { name: { equals: 'Hoodie' } },
+      })
+      hoodieID = hoodie.docs[0]!.id
+
+      const variants = await payload.find({
+        collection: 'variants',
+        depth: 0,
+        limit: 1,
+        overrideAccess: true,
+        where: { product: { equals: hoodieID } },
+      })
+      existingOptions = variants.docs[0]!.options.map((option) =>
+        typeof option === 'object' ? option.id : option,
+      )
+    })
+
+    test.for([
+      {
+        data: () => ({ options: [], product: hoodieID }),
+        message: 'Variant options are required.',
+        name: 'no options',
+      },
+      {
+        data: () => ({ options: existingOptions.slice(0, 1), product: hoodieID }),
+        message: 'All variant options are required.',
+        name: 'an option missing for a variant type',
+      },
+      {
+        data: () => ({ options: existingOptions, product: hoodieID }),
+        message:
+          'This variant combo is already in use by another variant. Please select different options.',
+        name: 'an options combination already in use',
+      },
+    ])('should return a translated message for $name', async ({ data, message }, { payload }) => {
+      await expect(
+        payload.create({
+          collection: 'variants',
+          data: data(),
+          overrideAccess: true,
+        }),
+      ).rejects.toMatchObject({
+        data: {
+          errors: expect.arrayContaining([expect.objectContaining({ message, path: 'options' })]),
+        },
+      })
+    })
+  })
+
   test.describe('guest cart access', () => {
     test('should allow guest users to create carts', async ({ restClient }) => {
       // Create a cart without authentication
