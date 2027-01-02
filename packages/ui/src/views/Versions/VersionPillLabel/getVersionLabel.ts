@@ -20,7 +20,10 @@ type Args = {
   version: {
     id: number | string
     publishedLocale?: string
-    version: { _status?: 'draft' | 'published'; updatedAt: string }
+    version: {
+      _status?: 'draft' | 'published' | Record<string, 'draft' | 'published' | undefined>
+      updatedAt: string
+    }
   }
 }
 
@@ -39,7 +42,14 @@ export function getVersionLabel({
   name: 'currentDraft' | 'currentlyPublished' | 'draft' | 'previouslyPublished' | 'published'
   pillStyle: Parameters<typeof Pill>[0]['pillStyle']
 } {
-  const status = version.version._status
+  const rawStatus = version.version._status
+  const isPerLocaleStatus = Boolean(rawStatus && typeof rawStatus === 'object')
+  const status =
+    rawStatus && typeof rawStatus === 'object'
+      ? currentLocale
+        ? rawStatus[currentLocale]
+        : undefined
+      : rawStatus
 
   if (status === 'draft') {
     const publishedNewerThanDraft =
@@ -62,8 +72,14 @@ export function getVersionLabel({
     }
   }
 
+  // publishedLocale is legacy scalar metadata from before per-locale statuses.
+  // Migrated versions can retain it next to the _status object, where the
+  // resolved locale status above already says which locale was published.
   const publishedInAnotherLocale =
-    status === 'published' && version.publishedLocale && currentLocale !== version.publishedLocale
+    !isPerLocaleStatus &&
+    status === 'published' &&
+    version.publishedLocale &&
+    currentLocale !== version.publishedLocale
 
   if (publishedInAnotherLocale) {
     return {
