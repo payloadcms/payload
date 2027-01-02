@@ -188,7 +188,10 @@ export const traverseFields = ({
           depth,
           draftsEnabled,
           fields: field.flattenedFields,
-          forceWithFields,
+          forceWithFields:
+            forceWithFields ||
+            arraySelect === true ||
+            (selectMode === 'exclude' && typeof arraySelect === 'undefined'),
           joinQuery,
           locale,
           parentIsLocalized: parentIsLocalized || field.localized,
@@ -316,7 +319,10 @@ export const traverseFields = ({
               depth,
               draftsEnabled,
               fields: block.flattenedFields,
-              forceWithFields: blockSelect === true,
+              forceWithFields:
+                forceWithFields ||
+                blockSelect === true ||
+                (blockSelectMode === 'exclude' && typeof blockSelect === 'undefined'),
               joinQuery,
               locale,
               parentIsLocalized: parentIsLocalized || field.localized,
