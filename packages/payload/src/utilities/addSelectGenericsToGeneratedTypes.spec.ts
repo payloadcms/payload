@@ -562,4 +562,18 @@ describe('addSelectGenericsToGeneratedTypes', () => {
       ).toStrictEqual(output)
     }
   })
+
+  it('should not depend on the comments above the generated types', () => {
+    // json-schema-to-typescript 17 and later don't print these comments
+    const removeReferenceComments = (types: string) =>
+      types.replace(/\/\*\*\n \* This interface was referenced by [\s\S]*?\*\/\n/g, '')
+
+    for (const { input, output } of INPUT_AND_OUTPUT) {
+      const inputWithoutComments = removeReferenceComments(input)
+      expect(inputWithoutComments).not.toContain('_select')
+      expect(
+        addSelectGenericsToGeneratedTypes({ compiledGeneratedTypes: inputWithoutComments }),
+      ).toStrictEqual(removeReferenceComments(output))
+    }
+  })
 })

@@ -1,9 +1,49 @@
+/**
+ * Finds the generated select types: those that `collectionsSelect` and `globalsSelect` name, and
+ * those that these refer to, such as the select type of a block with an `interfaceName`.
+ */
+const getSelectTypeNames = ({
+  compiledGeneratedTypes,
+}: {
+  compiledGeneratedTypes: string
+}): Set<string> => {
+  const interfaceBodies = new Map<string, string>()
+  for (const [, name, body] of compiledGeneratedTypes.matchAll(
+    /^export interface (\w+) \{(\}|\n[\s\S]*?^\})/gm,
+  )) {
+    interfaceBodies.set(name!, body!)
+  }
+
+  const selectTypeNames = new Set<string>()
+  const addSelectType = (name: string) => {
+    const body = interfaceBodies.get(name)
+    if (body === undefined || selectTypeNames.has(name)) {
+      return
+    }
+    selectTypeNames.add(name)
+    for (const [, nestedName] of body.matchAll(/\bboolean\s*\|\s*(\w+)/g)) {
+      addSelectType(nestedName!)
+    }
+  }
+
+  for (const [, entries] of compiledGeneratedTypes.matchAll(
+    /^ {2}(?:collections|globals)Select: \{\n([\s\S]*?)^ {2}\};/gm,
+  )) {
+    for (const [, name] of entries!.matchAll(/:\s*(\w+);/g)) {
+      addSelectType(name!)
+    }
+  }
+
+  return selectTypeNames
+}
+
 export const addSelectGenericsToGeneratedTypes = ({
   compiledGeneratedTypes,
 }: {
   compiledGeneratedTypes: string
 }) => {
   const modifiedLines: string[] = []
+  const selectTypeNames = getSelectTypeNames({ compiledGeneratedTypes })
 
   let isCollectionsSelectToken = false
   let isSelectTypeToken = false
@@ -25,8 +65,9 @@ export const addSelectGenericsToGeneratedTypes = ({
       }
     }
 
-    if (line.match(/via the `definition` "([\w-]+_select)"/g)) {
-      isSelectTypeToken = true
+    const interfaceName = line.match(/^export interface (\w+)/)?.[1]
+    if (interfaceName) {
+      isSelectTypeToken = selectTypeNames.has(interfaceName)
     }
 
     if (isSelectTypeToken) {
