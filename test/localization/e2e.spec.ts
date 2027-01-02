@@ -1157,6 +1157,23 @@ describe('Localization', () => {
       await expect(page.locator('#field-title')).toBeEmpty()
     })
 
+    test('should not show fallback data in the form after publishing a specific locale', async () => {
+      await page.goto(urlAllFieldsLocalized.create)
+      await changeLocale(page, defaultLocale)
+      await page.locator('#field-text').fill('English text')
+      await saveDocAndAssert(page)
+
+      await changeLocale(page, spanishLocale)
+      await expect(page.locator('#field-text')).toBeEmpty()
+
+      // Modify a non-localized field so the publish button is enabled in this locale
+      await page.locator('#field-nonLocalizedGroup__nonLocalizedText').fill('shared text')
+      await saveDocAndAssert(page)
+
+      // The publish response must not put the English fallback into the Spanish form
+      await expect(page.locator('#field-text')).toBeEmpty()
+    })
+
     test('blocks - ensure publish locale popup is visible on smaller screen sizes', async () => {
       // This verifies that the Popup component is not hidden behind overflow: hidden of the parent element,
       // which is set for smaller screen sizes.
