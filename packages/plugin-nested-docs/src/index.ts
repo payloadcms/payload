@@ -28,7 +28,7 @@ export const nestedDocsPlugin = (pluginConfig: NestedDocsPluginConfig): Plugin =
           (field) => 'name' in field && field.name === (pluginConfig?.parentFieldSlug || 'parent'),
         ) as SingleRelationshipField
 
-        const defaultFilterOptions = parentFilterOptions(pluginConfig?.breadcrumbsFieldSlug)
+        const defaultFilterOptions = parentFilterOptions(pluginConfig?.parentFieldSlug)
 
         if (existingParentField) {
           if (!existingParentField.filterOptions) {

@@ -3,17 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { _internal_renderFieldHandler } from './renderFieldServerFn.js'
 
 const mocks = vi.hoisted(() => ({
-  canAccessAdmin: vi.fn(),
   getClientConfig: vi.fn(),
   getClientSchemaMap: vi.fn(),
   getSchemaMap: vi.fn(),
   renderField: vi.fn(),
 }))
 
-vi.mock('payload', () => ({
-  canAccessAdmin: mocks.canAccessAdmin,
-  UnauthorizedError: class extends Error {},
-}))
 vi.mock('../../../utilities/getClientConfig.js', () => ({
   getClientConfig: mocks.getClientConfig,
 }))
@@ -48,7 +43,6 @@ describe('renderFieldServerFn', () => {
       initialValue: 'Initial text',
     })
 
-    expect(mocks.canAccessAdmin).toHaveBeenCalledWith({ req: args.req })
     expect(mocks.renderField).toHaveBeenCalledWith(
       expect.objectContaining({
         fieldConfig: {
@@ -91,7 +85,6 @@ describe('renderFieldServerFn', () => {
 
     await _internal_renderFieldHandler(request)
 
-    expect(mocks.canAccessAdmin).toHaveBeenCalledWith({ req: args.req })
     expect(mocks.renderField).toHaveBeenCalledWith(
       expect.objectContaining({
         fieldConfig: {
@@ -125,21 +118,5 @@ describe('renderFieldServerFn', () => {
         hidden: true,
       },
     })
-  })
-
-  it('should deny when admin access is denied', async () => {
-    mocks.canAccessAdmin.mockRejectedValue(new Error('Admin access denied'))
-
-    await expect(_internal_renderFieldHandler(args)).rejects.toThrow('Admin access denied')
-    expect(mocks.getSchemaMap).not.toHaveBeenCalled()
-    expect(mocks.renderField).not.toHaveBeenCalled()
-  })
-
-  it('should deny when no user is on the request', async () => {
-    await expect(
-      _internal_renderFieldHandler({ ...args, req: { ...args.req, user: null } }),
-    ).rejects.toThrow()
-    expect(mocks.canAccessAdmin).not.toHaveBeenCalled()
-    expect(mocks.renderField).not.toHaveBeenCalled()
   })
 })

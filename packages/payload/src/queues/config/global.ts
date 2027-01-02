@@ -3,8 +3,6 @@ import type { GlobalConfig } from '../../globals/config/types.js'
 import type { TaskType } from './types/taskTypes.js'
 import type { WorkflowTypes } from './types/workflowTypes.js'
 
-import { defaultAdminPanelUserAccess } from '../../auth/defaultAdminPanelUserAccess.js'
-
 export const jobStatsGlobalSlug = 'payload-jobs-stats'
 
 /**
@@ -38,8 +36,8 @@ export const getJobStatsGlobal: (config: Config) => GlobalConfig = (config) => {
   return {
     slug: jobStatsGlobalSlug,
     access: {
-      read: defaultAdminPanelUserAccess,
-      update: defaultAdminPanelUserAccess,
+      read: () => false,
+      update: () => false,
     },
     admin: {
       group: 'System',

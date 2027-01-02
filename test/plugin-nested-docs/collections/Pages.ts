@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import { editor, sectionSlug } from '../shared.js'
 import { populateFullTitle } from './populateFullTitle.js'
 
 export const Pages: CollectionConfig = {
@@ -17,7 +18,8 @@ export const Pages: CollectionConfig = {
     },
   },
   access: {
-    read: () => true,
+    read: ({ req }) =>
+      req.user?.email === editor.email ? { slug: { not_equals: sectionSlug } } : true,
   },
   fields: [
     {
@@ -46,4 +48,14 @@ export const Pages: CollectionConfig = {
       },
     },
   ],
+  hooks: {
+    beforeRead: [
+      ({ doc, req }) => {
+        if (req.user?.email === editor.email && doc.slug === sectionSlug) {
+          throw new Error('The section must be filtered before the document is read.')
+        }
+        return doc
+      },
+    ],
+  },
 }

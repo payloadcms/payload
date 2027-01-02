@@ -1,6 +1,12 @@
 import path from 'path'
 import { describe, beforeAll, afterAll, afterEach, beforeEach, it, expect } from 'vitest'
-import { _internal_jobSystemGlobals, _internal_resetJobSystemGlobals, type Payload } from 'payload'
+import {
+  _internal_jobSystemGlobals,
+  _internal_resetJobSystemGlobals,
+  Forbidden,
+  type Payload,
+  type TypedUser,
+} from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
@@ -14,6 +20,7 @@ import { timeFreeze, timeTravel, waitUntilAutorunIsDone, withoutAutoRun } from '
 let payload: Payload
 let restClient: NextRESTClient
 let token: string
+let user: TypedUser
 
 const { email, password } = devUser
 const filename = fileURLToPath(import.meta.url)
@@ -63,9 +70,51 @@ describe('Queues - scheduling, without automatic scheduling handling', () => {
     if (data.token) {
       token = data.token
     }
+    user = data.user
     payload.config.jobs.deleteJobOnComplete = true
     _internal_jobSystemGlobals.shouldAutoRun = true
     _internal_jobSystemGlobals.shouldAutoSchedule = true
+  })
+
+  it('should restrict job statistics reads for admin users', async () => {
+    expect(user.collection).toBe(payload.config.admin.user)
+    await expect(
+      payload.findGlobal({ slug: 'payload-jobs-stats', overrideAccess: false, user }),
+    ).rejects.toThrow(Forbidden)
+  })
+
+  it('should restrict job statistics updates for admin users', async () => {
+    expect(user.collection).toBe(payload.config.admin.user)
+    await expect(
+      payload.updateGlobal({
+        slug: 'payload-jobs-stats',
+        data: { stats: {} },
+        overrideAccess: false,
+        user,
+      }),
+    ).rejects.toThrow(Forbidden)
+  })
+
+  it('should preserve job statistics across scheduled queues', async () => {
+    await withoutAutoRun(async () => {
+      await payload.jobs.handleSchedules({ queue: 'autorunSecond' })
+      const first = await payload.findGlobal({ slug: 'payload-jobs-stats', overrideAccess: true })
+      expect(first.stats).toHaveProperty(
+        'scheduledRuns.queues.autorunSecond.tasks.EverySecond.lastScheduledRun',
+        expect.any(String),
+      )
+
+      await payload.jobs.handleSchedules({ queue: 'default' })
+      const updated = await payload.findGlobal({
+        slug: 'payload-jobs-stats',
+        overrideAccess: true,
+      })
+      expect(updated).toMatchObject({ stats: first.stats })
+      expect(updated.stats).toHaveProperty(
+        'scheduledRuns.queues.default.tasks.EverySecondMax2.lastScheduledRun',
+        expect.any(String),
+      )
+    })
   })
 
   it('can auto-schedule through local API and autorun jobs', async () => {

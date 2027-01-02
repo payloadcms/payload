@@ -3,7 +3,7 @@ import type { Payload, TypeWithID, Where } from 'payload'
 import path from 'path'
 import { getFileByPath } from 'payload'
 import { fileURLToPath } from 'url'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { NextRESTClient } from '../__helpers/shared/NextRESTClient.js'
 import type { Category, Config, DepthJoins1, DepthJoins3, Post, Singular } from './payload-types.js'
@@ -915,6 +915,32 @@ describe('Joins Field', () => {
       })
 
       expect(res.docs[0].relatedVersions.docs[0].id).toBe(version.id)
+    })
+
+    it('should apply the join query when reading drafts', async () => {
+      const category = await payload.create({ collection: 'categories-versions', data: {} })
+
+      for (const title of ['first', 'second', 'third']) {
+        await payload.create({
+          collection: 'versions',
+          data: { categoryVersion: category.id, title },
+        })
+      }
+
+      const res = await payload.find({
+        collection: 'categories-versions',
+        draft: true,
+        joins: {
+          relatedVersions: {
+            limit: 1,
+            where: { title: { not_equals: 'first' } },
+          },
+        },
+      })
+
+      expect(res.docs[0].relatedVersions.docs).toHaveLength(1)
+      expect(res.docs[0].relatedVersions.hasNextPage).toBe(true)
+      expect(res.docs[0].relatedVersions.docs[0].title).not.toBe('first')
     })
 
     it('should populate joins with hasMany when on both sides documents are in draft', async () => {
@@ -2099,6 +2125,73 @@ describe('Joins Field', () => {
       expect(result.children.totalDocs).toBe(1)
     })
 
+    it('should apply access constraints to joins nested in a group with an underscore', async () => {
+      const { allowedChild, parent } = await createConstrainedJoinDocuments()
+
+      const result = await restClient
+        .GET(`/${accessJoinParentsSlug}/${parent.id}`, {
+          query: {
+            depth: 0,
+            joins: {
+              'join_group.articles': { count: true },
+              'join_group.children': { count: true },
+            },
+          },
+        })
+        .then((response) => response.json())
+
+      expect(result.join_group.children.docs).toHaveLength(1)
+      expect(result.join_group.children.docs[0]?.value).toBe(allowedChild.id)
+      expect(result.join_group.children.totalDocs).toBe(1)
+      expect(result.join_group.articles.docs).toStrictEqual([allowedChild.id])
+      expect(result.join_group.articles.totalDocs).toBe(1)
+    })
+
+    it('should apply the where query of a join nested in a group with an underscore', async () => {
+      const { parent } = await createConstrainedJoinDocuments()
+
+      const result = await restClient
+        .GET(`/${accessJoinParentsSlug}/${parent.id}`, {
+          query: {
+            depth: 0,
+            joins: {
+              'join_group.children': {
+                count: true,
+                where: { title: { equals: 'no such title' } },
+              },
+            },
+          },
+        })
+        .then((response) => response.json())
+
+      expect(result.join_group.children.docs).toHaveLength(0)
+      expect(result.join_group.children.totalDocs).toBe(0)
+    })
+
+    it('should ignore join queries keyed on a path that is not a join field', async () => {
+      const { allowedChild, parent } = await createConstrainedJoinDocuments()
+
+      // The group is named `join_group`, so `join.group.*` does not match any field
+      const response = await restClient.GET(`/${accessJoinParentsSlug}/${parent.id}`, {
+        query: {
+          depth: 0,
+          joins: {
+            'join.group.articles': { count: true, where: { title: { exists: true } } },
+            'join.group.children': { count: true, where: { title: { exists: true } } },
+          },
+        },
+      })
+
+      expect(response.status).toBe(200)
+
+      const result = await response.json()
+
+      expect(result.join_group.children.docs).toHaveLength(1)
+      expect(result.join_group.children.docs[0]?.value).toBe(allowedChild.id)
+      expect(result.join_group.children.totalDocs).toBeUndefined()
+      expect(result.join_group.articles.docs).toStrictEqual([allowedChild.id])
+    })
+
     it('should normalize REST values for has-many select join constraints', async () => {
       const { allowedChild, parent } = await createConstrainedJoinDocuments()
 
@@ -3010,6 +3103,33 @@ describe('Joins Field', () => {
       expect(result.errors).toHaveLength(1)
       expect(result.errors[0].message).toBe('Something went wrong.')
     })
+  })
+
+  it('should only pass configured join paths to the database adapter', async () => {
+    const findSpy = vi.spyOn(payload.db, 'find')
+
+    try {
+      const response = await restClient.GET(`/${accessJoinParentsSlug}`, {
+        query: {
+          depth: 0,
+          joins: {
+            'join.group.articles': { limit: 1 },
+            'join_group.articles': { limit: 2 },
+          },
+        },
+      })
+
+      expect(response.status).toBe(200)
+
+      const findArgs = findSpy.mock.calls.find(
+        ([args]) => args.collection === accessJoinParentsSlug,
+      )?.[0]
+
+      expect(findArgs?.joins).not.toHaveProperty(['join.group.articles'])
+      expect(findArgs?.joins).toHaveProperty(['join_group.articles', 'limit'], 2)
+    } finally {
+      findSpy.mockRestore()
+    }
   })
 
   it('should support where querying by a top level join field', async () => {

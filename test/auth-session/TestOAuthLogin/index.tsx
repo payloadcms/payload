@@ -2,7 +2,8 @@
 
 import type { PayloadClientReactComponent, SanitizedConfig } from 'payload'
 
-import { Button, useConfig, useSearchParams } from '@payloadcms/ui'
+import { Button, useConfig } from '@payloadcms/ui'
+import { useSearchParams } from 'next/navigation.js'
 import { formatAdminURL, getSafeRedirect } from 'payload/shared'
 import React from 'react'
 

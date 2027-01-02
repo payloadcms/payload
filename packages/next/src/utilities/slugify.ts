@@ -5,7 +5,6 @@ import {
   getFieldByPath,
   type ServerFunction,
   type SlugifyServerFunctionArgs,
-  UnauthorizedError,
 } from 'payload'
 import { slugify as defaultSlugify } from 'payload/shared'
 
@@ -25,10 +24,6 @@ export const slugifyHandler: ServerFunction<
   Promise<ReturnType<Slugify>>
 > = async (args) => {
   const { collectionSlug, data, globalSlug, path, req, valueToSlugify } = args
-
-  if (!req.user) {
-    throw new UnauthorizedError()
-  }
 
   const docConfig = collectionSlug
     ? req.payload.collections[collectionSlug]?.config

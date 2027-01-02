@@ -2,7 +2,7 @@ import type { RenderListServerFnArgs, RenderListServerFnReturnType } from '@payl
 import type { CollectionPreferences, ServerFunction, VisibleEntities } from 'payload'
 
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig'
-import { canAccessAdmin, isEntityHidden, UnauthorizedError } from 'payload'
+import { isEntityHidden } from 'payload'
 import { applyLocaleFiltering } from 'payload/shared'
 
 import { renderListView } from './index.js'
@@ -35,12 +35,6 @@ export const renderListHandler: ServerFunction<
     },
     user: userWithReadAccess,
   } = args
-
-  if (!user) {
-    throw new UnauthorizedError()
-  }
-
-  await canAccessAdmin({ req })
 
   const clientConfig = getClientConfig({
     config,

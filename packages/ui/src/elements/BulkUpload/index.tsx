@@ -225,12 +225,12 @@ export function BulkUploadProvider({
 
   const drawerSlug = `${drawerSlugPrefix ? `${drawerSlugPrefix}-` : ''}${useBulkUploadDrawerSlug()}`
 
-  const setOnSuccess: BulkUploadContext['setOnSuccess'] = (onSuccess) => {
+  const setOnSuccess = React.useCallback<BulkUploadContext['setOnSuccess']>((onSuccess) => {
     setOnSuccessFunction(() => onSuccess)
-  }
-  const setOnCancel: BulkUploadContext['setOnCancel'] = (onCancel) => {
+  }, [])
+  const setOnCancel = React.useCallback<BulkUploadContext['setOnCancel']>((onCancel) => {
     setOnCancelFunction(() => onCancel)
-  }
+  }, [])
 
   return (
     <Context

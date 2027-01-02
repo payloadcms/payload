@@ -45,6 +45,7 @@ import {
   localeValidationSlug,
   localizedDateFieldsSlug,
   localizedDraftsSlug,
+  localizedFieldAccessSlug,
   localizedPostsSlug,
   localizedSortSlug,
   localizedStatusSharedGlobalSlug,
@@ -2036,6 +2037,57 @@ describe('Localization', () => {
     })
 
     describe('Duplicate Collection', () => {
+      const createdFieldAccessIDs: (number | string)[] = []
+
+      afterEach(async () => {
+        for (const id of createdFieldAccessIDs) {
+          await payload.delete({ id, collection: localizedFieldAccessSlug })
+        }
+        createdFieldAccessIDs.length = 0
+      })
+
+      it('should not copy any locale of a field denied by read access when duplicating', async () => {
+        const source = await payload.create({
+          collection: localizedFieldAccessSlug,
+          data: {
+            notes: 'english notes',
+            title: englishTitle,
+          },
+          locale: defaultLocale,
+        })
+
+        createdFieldAccessIDs.push(source.id)
+
+        await payload.update({
+          id: source.id,
+          collection: localizedFieldAccessSlug,
+          data: {
+            notes: 'spanish notes',
+            title: spanishTitle,
+          },
+          locale: spanishLocale,
+        })
+
+        const duplicate = await payload.duplicate({
+          id: source.id,
+          collection: localizedFieldAccessSlug,
+          locale: defaultLocale,
+          overrideAccess: false,
+        })
+
+        createdFieldAccessIDs.push(duplicate.id)
+
+        const allLocales = await payload.findByID({
+          id: duplicate.id,
+          collection: localizedFieldAccessSlug,
+          locale: 'all',
+        })
+
+        expect.soft(allLocales.title).toStrictEqual({ en: englishTitle, es: spanishTitle })
+        expect.soft(allLocales.notes?.en ?? null).toBeNull()
+        expect(allLocales.notes?.es ?? null).toBeNull()
+      })
+
       it('should duplicate localized document', async () => {
         const localizedPost = await payload.create({
           collection: localizedPostsSlug,
