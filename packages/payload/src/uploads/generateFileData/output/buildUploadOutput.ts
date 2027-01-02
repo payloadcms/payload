@@ -150,7 +150,7 @@ export async function buildUploadOutput({
           excludeDocumentID: ownDocumentID,
           prefix,
           req,
-          staticPath: staticDir!,
+          staticPath: disableLocalStorage ? undefined : staticDir!,
         })
       : main.filename
 
@@ -531,7 +531,7 @@ async function buildOriginalOutput({
           excludeDocumentID,
           prefix,
           req,
-          staticPath: staticPath!,
+          staticPath: collection.upload.disableLocalStorage ? undefined : staticPath,
         })
       : mainFilename)
   // A transformed original is a separate object, so it gets its own folder.

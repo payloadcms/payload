@@ -28,7 +28,8 @@ export const deleteAssociatedFiles: (args: Args) => Promise<void> = async ({
   overrideDelete,
   req,
 }) => {
-  if (!collectionConfig.upload) {
+  // With local storage disabled, uploads are never written to staticDir, so a file there is not theirs.
+  if (!collectionConfig.upload || collectionConfig.upload.disableLocalStorage) {
     return
   }
   const stored = withLegacyUploadFileData({ collection: collectionConfig, config, doc })

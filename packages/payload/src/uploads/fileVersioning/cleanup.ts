@@ -295,6 +295,11 @@ const deleteStoredFile = async ({
 }): Promise<void> => {
   const operations = collection.upload.fileOperations
   if (!operations) {
+    // The saved data can name a file that Payload did not write to staticDir.
+    if (collection.upload.disableLocalStorage) {
+      return
+    }
+
     const staticDir = collection.upload.staticDir
 
     if (!staticDir) {

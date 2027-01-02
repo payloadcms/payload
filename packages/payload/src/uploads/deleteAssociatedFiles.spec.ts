@@ -96,6 +96,26 @@ describe('deleteAssociatedFiles', () => {
     expect(await fileExists(generatedPath)).toBe(false)
   })
 
+  it('should keep local files with the same names when local storage is disabled', async () => {
+    const documentPath = path.join(staticDir, 'document.txt')
+    const generatedPath = path.join(staticDir, 'document-preview.txt')
+    await Promise.all([
+      fs.writeFile(documentPath, 'an unrelated local file'),
+      fs.writeFile(generatedPath, 'an unrelated local file'),
+    ])
+
+    const args = getArgs({
+      filename: 'document.txt',
+      variants: { preview: { filename: 'document-preview.txt' } },
+    })
+    args.collectionConfig.upload.disableLocalStorage = true
+
+    await deleteAssociatedFiles(args)
+
+    expect(await fileExists(documentPath)).toBe(true)
+    expect(await fileExists(generatedPath)).toBe(true)
+  })
+
   it('should skip generated files without filenames', async () => {
     const filename = 'document.txt'
     const originalPath = path.join(staticDir, filename)
