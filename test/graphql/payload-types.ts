@@ -79,6 +79,7 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'sanitized-names': SanitizedName;
     'hidden-fields': HiddenField;
     'all-hidden': AllHidden;
     posts: Post;
@@ -92,6 +93,7 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    'sanitized-names': SanitizedNamesSelect<false> | SanitizedNamesSelect<true>;
     'hidden-fields': HiddenFieldsSelect<false> | HiddenFieldsSelect<true>;
     'all-hidden': AllHiddenSelect<false> | AllHiddenSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
@@ -108,11 +110,13 @@ export interface Config {
   };
   fallbackLocale: null;
   globals: {
+    'sanitized-names-global': SanitizedNamesGlobal;
     'hidden-global': HiddenGlobal;
     'all-hidden-global': AllHiddenGlobal;
     home: Home;
   };
   globalsSelect: {
+    'sanitized-names-global': SanitizedNamesGlobalSelect<false> | SanitizedNamesGlobalSelect<true>;
     'hidden-global': HiddenGlobalSelect<false> | HiddenGlobalSelect<true>;
     'all-hidden-global': AllHiddenGlobalSelect<false> | AllHiddenGlobalSelect<true>;
     home: HomeSelect<false> | HomeSelect<true>;
@@ -147,6 +151,78 @@ export interface UserAuthOperations {
     email: string;
     password: string;
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sanitized-names".
+ */
+export interface SanitizedName {
+  id: string;
+  'my-text'?: string | null;
+  'my-group'?: {
+    'group-text'?: string | null;
+  };
+  'my-array'?:
+    | {
+        'row-text'?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  'my-tab'?: {
+    'tab-text'?: string | null;
+  };
+  'unnamed-tab-text'?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+        refreshCount?: number | null;
+        refreshedAt?: string | null;
+        label?: string | null;
+        type?: string | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -220,47 +296,6 @@ export interface HiddenFieldsContent {
   id?: string | null;
   blockName?: string | null;
   blockType: 'hidden-fields-content';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: string;
-  createdBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: string | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-        refreshCount?: number | null;
-        refreshedAt?: string | null;
-        label?: string | null;
-        type?: string | null;
-        metadata?: {
-          [k: string]: unknown;
-        } | null;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -347,6 +382,10 @@ export interface PayloadLockedDocument {
   id: string;
   document?:
     | ({
+        relationTo: 'sanitized-names';
+        value: string | SanitizedName;
+      } | null)
+    | ({
         relationTo: 'hidden-fields';
         value: string | HiddenField;
       } | null)
@@ -429,6 +468,34 @@ export interface PayloadLlmInstruction {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sanitized-names_select".
+ */
+export interface SanitizedNamesSelect<T extends boolean = true> {
+  'my-text'?: T;
+  'my-group'?:
+    | T
+    | {
+        'group-text'?: T;
+      };
+  'my-array'?:
+    | T
+    | {
+        'row-text'?: T;
+        id?: T;
+      };
+  'my-tab'?:
+    | T
+    | {
+        'tab-text'?: T;
+      };
+  'unnamed-tab-text'?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -637,6 +704,37 @@ export interface PayloadLlmInstructionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sanitized-names-global".
+ */
+export interface SanitizedNamesGlobal {
+  id: string;
+  'my-text'?: string | null;
+  'my-group'?: {
+    'group-text'?: string | null;
+  };
+  'my-array'?:
+    | {
+        'row-text'?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  'my-tab'?: {
+    'tab-text'?: string | null;
+  };
+  'unnamed-tab-text'?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: string | User;
+  } | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "hidden-global".
  */
 export interface HiddenGlobal {
@@ -719,6 +817,35 @@ export interface Home {
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sanitized-names-global_select".
+ */
+export interface SanitizedNamesGlobalSelect<T extends boolean = true> {
+  'my-text'?: T;
+  'my-group'?:
+    | T
+    | {
+        'group-text'?: T;
+      };
+  'my-array'?:
+    | T
+    | {
+        'row-text'?: T;
+        id?: T;
+      };
+  'my-tab'?:
+    | T
+    | {
+        'tab-text'?: T;
+      };
+  'unnamed-tab-text'?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -851,7 +978,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'hidden-fields' | 'all-hidden' | 'posts' | 'virtual-fields' | 'users';
+    relatedCollection: 'sanitized-names' | 'hidden-fields' | 'all-hidden' | 'posts' | 'virtual-fields' | 'users';
     where?:
       | {
           [k: string]: unknown;
@@ -873,7 +1000,8 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('hidden-fields' | 'all-hidden' | 'posts' | 'virtual-fields' | 'users')[] | null;
+    excludedCollections?:
+      ('sanitized-names' | 'hidden-fields' | 'all-hidden' | 'posts' | 'virtual-fields' | 'users')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

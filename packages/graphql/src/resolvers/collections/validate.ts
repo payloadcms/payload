@@ -10,6 +10,8 @@ import { isolateObjectProperty } from 'payload'
 
 import type { Context } from '../types.js'
 
+import { restoreInputFieldNames } from '../../utilities/restoreInputFieldNames.js'
+
 export type Resolver<TSlug extends CollectionSlug> = (
   _: unknown,
   args: {
@@ -37,7 +39,7 @@ export function validateResolver<TSlug extends CollectionSlug>(
     if (args.id === undefined) {
       return req.payload.validate({
         collection: collectionSlug,
-        data: args.data ?? {},
+        data: restoreInputFieldNames(collection.config.flattenedFields, args.data ?? {}),
         draft: args.draft,
         locale,
         overrideAccess: false,
@@ -48,7 +50,7 @@ export function validateResolver<TSlug extends CollectionSlug>(
     return req.payload.validate({
       id: args.id,
       collection: collectionSlug,
-      data: args.data,
+      data: restoreInputFieldNames(collection.config.flattenedFields, args.data),
       draft: args.draft,
       locale,
       overrideAccess: false,

@@ -926,8 +926,9 @@ export const fieldToSchemaMap: FieldToSchemaMap = {
 
         return {
           ...tabSchema,
-          [tab.name]: {
+          [formatName(tab.name)]: {
             type: graphqlResult.types.groupTypes[interfaceName],
+            extensions: { field: tab },
             resolve(parent, args, context: Context) {
               return {
                 ...parent[tab.name],

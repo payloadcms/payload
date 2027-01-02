@@ -10,6 +10,8 @@ import { isolateObjectProperty } from 'payload'
 
 import type { Context } from '../types.js'
 
+import { restoreInputFieldNames } from '../../utilities/restoreInputFieldNames.js'
+
 export type Resolver<TSlug extends GlobalSlug> = (
   _: unknown,
   args: {
@@ -34,7 +36,7 @@ export function validateResolver<TSlug extends GlobalSlug>(
 
     return req.payload.validateGlobal({
       slug: globalConfig.slug as TSlug,
-      data: args.data,
+      data: restoreInputFieldNames(globalConfig.flattenedFields, args.data),
       draft: args.draft,
       locale,
       overrideAccess: false,
