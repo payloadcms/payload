@@ -44,7 +44,7 @@ export const deleteFromStripe: CollectionAfterDeleteHookWithArgs = async (args) 
 
         const found = await stripe?.[syncConfig.stripeResourceType]?.retrieve(doc.stripeID)
 
-        if (found) {
+        if (found && !found.deleted) {
           await stripe?.[syncConfig.stripeResourceType]?.del(doc.stripeID)
           if (logs) {
             payload.logger.info(

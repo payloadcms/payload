@@ -6,6 +6,7 @@ import {
   getAccessResults,
   headersWithCors,
   initTransaction,
+  isBranchProjectionActive,
   killTransaction,
 } from 'payload'
 
@@ -74,6 +75,13 @@ export const generateReindexHandler =
     const { isValid: validCollections, message: collectionError } = validateCollections()
     if (!validCollections) {
       return Response.json({ message: collectionError }, { headers, status: 400 })
+    }
+
+    if (collections.some((collectionSlug) => isBranchProjectionActive({ collectionSlug, req }))) {
+      return Response.json(
+        { message: t('error:invalidRequestArgs', { args: "'branch'" }) },
+        { headers, status: 400 },
+      )
     }
 
     const payload = req.payload

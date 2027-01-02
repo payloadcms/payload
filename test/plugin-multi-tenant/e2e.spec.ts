@@ -33,6 +33,7 @@ import {
   menuItemsSlug,
   menuSlug,
   multiTenantPostsSlug,
+  notTenantedSlug,
   tenantsSlug,
   usersSlug,
 } from './shared.js'
@@ -76,6 +77,47 @@ test.describe('Multi Tenant', () => {
       serverURL,
     })
     await page.goto(usersURL.admin)
+  })
+
+  test('keeps the branch selector visible and disabled while editing shared content', async () => {
+    await loginClientSide({ data: credentials.admin, page, serverURL })
+    const main = page.getByRole('button', { name: 'Select branch: main' })
+    await expect(main).toBeVisible()
+    await expect(main).toBeDisabled()
+    await setTenantFilter({ page, tenant: 'Blue Dog', urlUtil: menuItemsURL })
+    await expect(main).toBeEnabled()
+
+    const shared = await payload.create({
+      collection: notTenantedSlug,
+      data: { name: 'Shared post' },
+      overrideAccess: true,
+    })
+    await main.press('Enter')
+    await page.getByRole('button', { name: 'Create new branch' }).click()
+    await page.getByRole('textbox', { name: 'Branch name' }).fill('Summer')
+    await page.getByRole('button', { name: 'Create and switch' }).click()
+    const selector = page.getByRole('button', { name: 'Select branch: Summer' })
+    await expect(page).toHaveURL(/branch=Summer/)
+    await expect(selector).toBeEnabled()
+
+    const sharedURL = new AdminUrlUtil(serverURL, notTenantedSlug)
+    for (const path of [sharedURL.edit(shared.id), sharedURL.global('site-header')]) {
+      const url = new URL(path)
+      url.searchParams.set('branch', 'Summer')
+      await page.goto(url.href)
+      await expect(selector).toBeVisible()
+      await expect(selector).toBeDisabled()
+      await expect(selector).toHaveCSS('pointer-events', 'none')
+    }
+
+    const scopedURL = new URL(menuItemsURL.create)
+    scopedURL.searchParams.set('branch', 'Summer')
+    await page.goto(scopedURL.href)
+    await expect(selector).toBeEnabled()
+    await selector.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Branches' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(selector).toBeFocused()
   })
 
   test('should preserve other tenants when deleting all selected-tenant documents', async () => {

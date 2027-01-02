@@ -1,5 +1,7 @@
 import type { CollectionBeforeChangeHook, CollectionConfig, Field } from 'payload'
 
+import { assertBranchReadable } from 'payload'
+
 import type { FormBuilderPluginConfig } from '../../types.js'
 
 import { defaultPaymentFields } from './fields/defaultPaymentFields.js'
@@ -107,6 +109,7 @@ export const generateSubmissionCollection = (
   ]
 
   const newConfig: CollectionConfig = {
+    branching: false,
     ...(formConfig?.formSubmissionOverrides || {}),
     slug: formConfig?.formSubmissionOverrides?.slug || 'form-submissions',
     access: {
@@ -136,6 +139,15 @@ export const generateSubmissionCollection = (
           : []),
         (data) => createCharge(data, formConfig),
         ...(formConfig?.formSubmissionOverrides?.hooks?.beforeChange || []),
+      ],
+      beforeOperation: [
+        async ({ operation, overrideAccess, req }) => {
+          // Submissions are shared, but their form may contain staged payment and email settings.
+          if (operation === 'create' && !overrideAccess) {
+            await assertBranchReadable({ collectionSlug: formSlug, req })
+          }
+        },
+        ...(formConfig?.formSubmissionOverrides?.hooks?.beforeOperation || []),
       ],
     },
   }

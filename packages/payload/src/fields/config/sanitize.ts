@@ -28,6 +28,7 @@ import { baseTimezoneField } from '../baseFields/timezone/baseField.js'
 import { defaultTimezones } from '../baseFields/timezone/defaultTimezones.js'
 import { getFieldPaths } from '../getFieldPaths.js'
 import { setDefaultBeforeDuplicate } from '../setDefaultBeforeDuplicate.js'
+import { registerDefaultRelationshipValidator } from '../validateFilterOptions.js'
 import { validations } from '../validations.js'
 import {
   reservedAPIKeyFieldNames,
@@ -366,6 +367,9 @@ export const sanitizeField = ({
         if (defaultValidate) {
           field.validate = (val: any, options: any) =>
             defaultValidate(val, { ...field, ...options })
+          if (field.type === 'relationship' || field.type === 'upload') {
+            registerDefaultRelationshipValidator({ validator: field.validate! })
+          }
         } else {
           field.validate = (): true => true
         }

@@ -27,6 +27,7 @@ export const getLexicalHooks: (args: {
           field,
           global,
           indexPath,
+          merge,
           operation,
           originalDoc,
           parentIsLocalized,
@@ -132,6 +133,7 @@ export const getLexicalHooks: (args: {
                 draft: Boolean(draft),
                 fields: subFields,
                 global,
+                merge,
                 operation,
                 parentIndexPath: indexPath.join('-'),
                 parentIsLocalized: parentIsLocalized || field.localized || false,
@@ -296,6 +298,7 @@ export const getLexicalHooks: (args: {
     beforeChange: [
       async (args) => {
         const {
+          id: documentID,
           collection,
           context: _context,
           data,
@@ -306,6 +309,7 @@ export const getLexicalHooks: (args: {
           fieldLabelPath,
           global,
           indexPath,
+          merge,
           mergeLocaleActions,
           operation,
           originalDoc,
@@ -428,7 +432,7 @@ export const getLexicalHooks: (args: {
 
             if (subFields?.length) {
               await beforeChangeTraverseFields({
-                id,
+                id: documentID,
                 blockData: nodeSiblingData,
                 collection,
                 context,
@@ -440,6 +444,7 @@ export const getLexicalHooks: (args: {
                 fieldLabelPath,
                 fields: subFields,
                 global,
+                merge,
                 mergeLocaleActions: mergeLocaleActions!,
                 operation: operation!,
                 overrideAccess,
@@ -502,6 +507,7 @@ export const getLexicalHooks: (args: {
           field,
           global,
           indexPath,
+          merge,
           operation,
           originalDoc,
           overrideAccess,
@@ -637,6 +643,7 @@ export const getLexicalHooks: (args: {
                 draft,
                 fields: subFields,
                 global,
+                merge,
                 operation,
                 overrideAccess: overrideAccess!,
                 parentIndexPath: indexPath.join('-'),

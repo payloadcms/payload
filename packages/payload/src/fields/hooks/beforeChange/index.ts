@@ -1,16 +1,27 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { ValidationFieldError } from '../../../errors/index.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
+import type { FieldAffectingData } from '../../config/types.js'
 
+import { resolveBranch } from '../../../branching/resolveBranch.js'
+import { assertScopeOwner, getBranchScopeID } from '../../../branching/scope.js'
+import { MAIN_BRANCH } from '../../../branching/types.js'
 import { ValidationError } from '../../../errors/index.js'
 import { deepCopyObjectSimple } from '../../../utilities/deepCopyObject.js'
 import { sanitizeUpdateData } from '../../../utilities/sanitizeUpdateData.js'
 import { recordNewDoc } from '../../baseFields/authorship/index.js'
 import { traverseFields } from './traverseFields.js'
 
+export type GetFieldValidator = (args: {
+  field: FieldAffectingData
+  parentIsLocalized: boolean
+  value: unknown
+}) => Extract<FieldAffectingData, { validate?: unknown }>['validate']
+
 export type Args<T extends JsonObject> = {
+  allowLocalizedFallback?: boolean
   collection: null | SanitizedCollectionConfig
   context: RequestContext
   data: T
@@ -22,12 +33,16 @@ export type Args<T extends JsonObject> = {
    * top-level fields and validates all nested fields below each submitted field.
    */
   fieldsToValidate?: ReadonlySet<string>
+  getFieldValidator?: GetFieldValidator
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation?: boolean
+  merge?: MergeInfo
   onDataProcessed?: (data: T) => void
   operation: FieldOperation
   overrideAccess?: boolean
+  /** Check a complete stored locale. The traversal only reads its input and skips write hooks and storage transforms. */
+  readOnly?: boolean
   req: PayloadRequest
   skipHooks?: boolean
   skipValidation?: boolean
@@ -44,6 +59,7 @@ export type Args<T extends JsonObject> = {
 
 export const beforeChange = async <T extends JsonObject>({
   id,
+  allowLocalizedFallback,
   collection,
   context,
   data: incomingData,
@@ -51,25 +67,31 @@ export const beforeChange = async <T extends JsonObject>({
   docWithLocales,
   draft,
   fieldsToValidate: submittedTopLevelFieldNames,
+  getFieldValidator,
   global,
   isValidationOperation,
+  merge,
   onDataProcessed,
   operation,
   overrideAccess,
+  readOnly = false,
   req,
   skipHooks,
   skipValidation,
 }: Args<T>): Promise<T> => {
-  const data = deepCopyObjectSimple(incomingData)
+  const data = readOnly ? incomingData : deepCopyObjectSimple(incomingData)
   const mergeLocaleActions: (() => Promise<void> | void)[] = []
   const errors: ValidationFieldError[] = []
 
   // Record the first-write flag before traversal mutates `docWithLocales`, so `createdBy` is
   // stamped reliably.
-  recordNewDoc(context, !docWithLocales || Object.keys(docWithLocales).length === 0)
+  if (!readOnly) {
+    recordNewDoc(context, !docWithLocales || Object.keys(docWithLocales).length === 0)
+  }
 
   await traverseFields({
     id,
+    allowLocalizedFallback,
     collection,
     context,
     data,
@@ -79,8 +101,10 @@ export const beforeChange = async <T extends JsonObject>({
     errors,
     fieldLabelPath: '',
     fields: (collection?.fields || global?.fields)!,
+    getFieldValidator,
     global,
     isValidationOperation,
+    merge,
     mergeLocaleActions,
     operation,
     overrideAccess: overrideAccess!,
@@ -88,6 +112,7 @@ export const beforeChange = async <T extends JsonObject>({
     parentIsLocalized: false,
     parentPath: '',
     parentSchemaPath: '',
+    readOnly,
     req,
     siblingData: data,
     siblingDoc: doc,
@@ -120,5 +145,13 @@ export const beforeChange = async <T extends JsonObject>({
     sanitizeUpdateData({ data })
   }
 
+  const branching = req.payload?.config?.branching
+  if (collection && branching?.scope && branching.branchableCollections.has(collection.slug)) {
+    const branch = resolveBranch({ req })
+    if (branch !== MAIN_BRANCH && !isValidationOperation) {
+      const owner = await getBranchScopeID({ branch, req })
+      assertScopeOwner({ data, fieldName: branching.scope.field.name, owner, req })
+    }
+  }
   return data
 }

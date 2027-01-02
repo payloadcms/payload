@@ -6,13 +6,14 @@ import type { SanitizedCollectionConfig, TypeWithID } from '../collections/confi
 import type { ImportMapGenerators, PayloadComponent, SanitizedConfig } from '../config/types.js'
 import type { ValidationFieldError } from '../errors/ValidationError.js'
 import type {
+  Field,
   FieldAffectingData,
   RichTextField,
   RichTextFieldClient,
   Validate,
 } from '../fields/config/types.js'
 import type { SanitizedGlobalConfig } from '../globals/config/types.js'
-import type { RequestContext, TypedFallbackLocale } from '../index.js'
+import type { MergeInfo, RequestContext, TypedFallbackLocale } from '../index.js'
 import type {
   BeforeValidateOperation,
   FieldOperation,
@@ -111,6 +112,8 @@ export type BeforeChangeRichTextHookArgs<
    * @example "Group Field > Tab Field > Rich Text Field"
    */
   fieldLabelPath: string
+  /** The owning document ID, when available. */
+  id?: number | string
   /** Only available in `beforeChange` field hooks */
   mergeLocaleActions?: (() => Promise<void> | void)[]
   /** A string relating to which operation the field type is currently executing within. */
@@ -144,6 +147,7 @@ export type BaseRichTextHookArgs<
   /** The global which the field belongs to. If the field belongs to a collection, this will be null. */
   global: null | SanitizedGlobalConfig
   indexPath: number[]
+  merge?: MergeInfo
   /** The full original document in `update` operations. In the `afterChange` hook, this is the resulting document of the operation. */
   originalDoc?: TData
   parentIsLocalized: boolean
@@ -206,6 +210,11 @@ export type RichTextHooks = {
   beforeValidate?: BeforeValidateRichTextHook[]
 }
 
+type ReadStoredSubFields<Value> = (args: {
+  req: PayloadRequest
+  value: Value
+}) => Iterable<{ data: JsonObject; fields: Field[]; id?: number | string }>
+
 type RichTextAdapterBase<
   Value extends object = object,
   AdapterProps = any,
@@ -234,6 +243,15 @@ type RichTextAdapterBase<
     schemaMap: FieldSchemaMap
     schemaPath: string
   }) => FieldSchemaMap
+  /**
+   * Reads candidate containers from the editor's serialized data independently of its validation
+   * reader. Locale projection replaces only objects present in the serialized value.
+   */
+  getStoredSubFieldContainers?: ReadStoredSubFields<Value>
+  /** Reads stored node fields for validation. Treat the value and yielded data as read-only. */
+  getStoredSubFields?: ReadStoredSubFields<Value>
+  /** Lists the possible stored node field schemas without reading a document. */
+  getSubFieldSchemas?: () => Iterable<Field[]>
   /**
    * Like an afterRead hook, but runs only for the GraphQL resolver. For populating data, this should be used, as afterRead hooks do not have a depth in graphQL.
    *

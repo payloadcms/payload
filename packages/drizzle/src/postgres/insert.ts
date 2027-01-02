@@ -4,11 +4,14 @@ import type { BasePostgresAdapter, Insert } from './types.js'
 
 export const insert: Insert = async function insert(
   this: BasePostgresAdapter,
-  { db, onConflictDoUpdate, returningInOrder, tableName, values },
+  { db, onConflictDoNothing, onConflictDoUpdate, returningInOrder, tableName, values },
 ): Promise<Record<string, unknown>[]> {
   const table: PgTable = this.tables[tableName]
   const insertRows = (connection: typeof db, rows: typeof values) => {
     const query = connection.insert(table).values(rows)
+    if (onConflictDoNothing) {
+      return query.onConflictDoNothing(onConflictDoNothing).returning()
+    }
     return onConflictDoUpdate
       ? query.onConflictDoUpdate(onConflictDoUpdate).returning()
       : query.returning()

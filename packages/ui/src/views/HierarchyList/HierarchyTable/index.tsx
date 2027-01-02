@@ -28,6 +28,7 @@ import { Link } from '../../../elements/Link/index.js'
 import { NoListResults } from '../../../elements/NoListResults/index.js'
 import { SimplePagination } from '../../../elements/Pagination/SimplePagination/index.js'
 import { TableSection } from '../../../elements/TableSection/index.js'
+import { useBranchParam } from '../../../providers/Branch/index.js'
 import { useConfig } from '../../../providers/Config/index.js'
 import { useDocumentSelection } from '../../../providers/DocumentSelection/index.js'
 import { useRouteCache } from '../../../providers/RouteCache/index.js'
@@ -95,6 +96,8 @@ export function HierarchyTable({
     },
     getEntityConfig,
   } = useConfig()
+
+  const branch = useBranchParam()
 
   // Children pagination state
   const [childDocs, setChildDocs] = useState(childrenData?.docs || [])
@@ -176,6 +179,7 @@ export function HierarchyTable({
 
         const queryString = qs.stringify(
           {
+            branch,
             joins: { [HIERARCHY_CONTENTS_FIELD]: false },
             limit: DEFAULT_HIERARCHY_LIST_LIMIT,
             page,
@@ -214,6 +218,7 @@ export function HierarchyTable({
       }
     },
     [
+      branch,
       apiRoute,
       baseFilter,
       childLoading,
@@ -278,6 +283,7 @@ export function HierarchyTable({
 
         const queryString = qs.stringify(
           {
+            branch,
             joins: { [HIERARCHY_CONTENTS_FIELD]: false },
             limit: DEFAULT_HIERARCHY_LIST_LIMIT,
             page,
@@ -321,6 +327,7 @@ export function HierarchyTable({
       }
     },
     [
+      branch,
       apiRoute,
       getEntityConfig,
       parentFieldName,

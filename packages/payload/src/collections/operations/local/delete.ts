@@ -1,3 +1,4 @@
+import type { BranchMergeOptions } from '../../../branching/types.js'
 import type {
   CollectionSlug,
   FindOptions,
@@ -17,6 +18,7 @@ import type { SharedLocalAPIOptions } from '../../../types/operations.js'
 import type { CreatePayloadRequestArgs } from '../../../utilities/createPayloadRequest.js'
 import type { BulkOperationResult, SelectFromCollectionSlug } from '../../config/types.js'
 
+import { branchMergeInfoKey } from '../../../branching/types.js'
 import { APIError } from '../../../errors/index.js'
 import { createPayloadRequest } from '../../../utilities/createPayloadRequest.js'
 import { deleteOperation } from '../delete.js'
@@ -24,15 +26,20 @@ import { deleteByIDOperation } from '../deleteByID.js'
 
 export type BaseOptions<TSlug extends CollectionSlug, TSelect extends SelectType> = {
   /**
-   * the Collection slug to operate against.
-   */
-  collection: TSlug
-  /**
    * [Context](https://payloadcms.com/docs/hooks/context), which will then be passed to `context` and `req.context`,
    * which can be read by hooks. Useful if you want to pass additional information to the hooks which
    * shouldn't be necessarily part of the document, for example a `triggerBeforeChange` option which can be read by the BeforeChange hook
    * to determine if it should run or not.
    */
+  /**
+   * Read and write against a specific content branch instead of resolving one
+   * from the request. `false` bypasses branching entirely.
+   */
+  branch?: false | string
+  /**
+   * the Collection slug to operate against.
+   */
+  collection: TSlug
   context?: RequestContext
   /**
    * [Control auto-population](https://payloadcms.com/docs/queries/depth) of nested relationship and upload fields.
@@ -144,7 +151,7 @@ async function deleteLocal<
   TSelect extends SelectFromCollectionSlug<TSlug>,
 >(
   payload: Payload,
-  options: Options<TSlug, TSelect>,
+  options: BranchMergeOptions & Options<TSlug, TSelect>,
 ): Promise<BulkOperationResult<TSlug, TSelect> | TransformCollectionWithSelect<TSlug, TSelect>> {
   const {
     id,
@@ -170,6 +177,7 @@ async function deleteLocal<
 
   const args = {
     id,
+    [branchMergeInfoKey]: options[branchMergeInfoKey],
     collection,
     depth,
     disableTransaction,

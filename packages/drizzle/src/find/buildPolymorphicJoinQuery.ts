@@ -1,7 +1,7 @@
 import type { SQL } from 'drizzle-orm'
 import type { LibSQLDatabase } from 'drizzle-orm/libsql'
 import type { SQLiteSelect } from 'drizzle-orm/sqlite-core'
-import type { FlattenedJoinField, Where } from 'payload'
+import type { FlattenedJoinField, PayloadRequest, Where } from 'payload'
 
 import { and, asc, count, desc, eq, getTableName, sql } from 'drizzle-orm'
 import { buildVersionCollectionFields, getFieldByPath } from 'payload'
@@ -12,7 +12,10 @@ import type { BuildQueryJoinAliases } from '../queries/buildQuery.js'
 import type { DrizzleAdapter, GenericTable } from '../types.js'
 import type { PolymorphicJoinWherePlan } from './createPolymorphicJoinWherePlan.js'
 
-import { getTableColumnFromPath } from '../queries/getTableColumnFromPath.js'
+import {
+  getBranchTableCondition,
+  getTableColumnFromPath,
+} from '../queries/getTableColumnFromPath.js'
 import { resolveRelationshipPath } from '../queries/resolveRelationshipPath.js'
 import { jsonAggBuildObject } from '../utilities/json.js'
 import { buildPolymorphicJoinWhere } from './buildPolymorphicJoinWhere.js'
@@ -29,6 +32,7 @@ type BuildPolymorphicJoinQueryArgs = {
   pageSize?: number
   parentCollectionSlug?: string
   path: string
+  req?: Partial<PayloadRequest>
   shouldCount: boolean
   sort?: string | string[]
   versions?: boolean
@@ -67,6 +71,7 @@ export const buildPolymorphicJoinQuery = ({
   pageSize = limit,
   parentCollectionSlug,
   path,
+  req,
   shouldCount,
   sort,
   versions,
@@ -272,6 +277,17 @@ export const buildPolymorphicJoinQuery = ({
     const needsLocaleRows = hasLocalizedSort || hasLocalizedWhere
     const localesTable = adapter.tables[`${getTableName(table)}${adapter.localesSuffix}`]
     const idColumn = shouldUseVersionTable ? table['parent'] : table['id']
+    const canonicalColumn = shouldUseVersionTable ? table['_branchParent'] : table['_branchDocID']
+    const canonicalIDExpression = canonicalColumn
+      ? sql`COALESCE(${canonicalColumn}, ${idColumn})`
+      : undefined
+    const branchCondition = getBranchTableCondition({
+      adapter,
+      canonicalIDExpression,
+      collectionSlug: collection,
+      req,
+      table,
+    })
     const sortTable = hasLocalizedSort ? localesTable : table
     const versionSortColumnName = `version_${sortPath}`
     const sortColumnName = shouldUseVersionTable ? versionSortColumnName : sortPath
@@ -292,7 +308,9 @@ export const buildPolymorphicJoinQuery = ({
         : (sortColumn ?? null)
     // Return document IDs so versioned targets can be populated by their parent.
     const selectFields = {
-      id: sql`${idColumn}`.as('id'),
+      id: (branchCondition && canonicalIDExpression ? canonicalIDExpression : sql`${idColumn}`).as(
+        'id',
+      ),
       parent: sql`${parentColumn}`.as('parent'),
       relationTo: sql`${collection}`.as('relationTo'),
       sortValue: sql`${sortValue}`.as('sortValue'),
@@ -350,9 +368,13 @@ export const buildPolymorphicJoinQuery = ({
     }
 
     // Older versions may contain the same relationship; exclude them before counting and paging.
-    if (whereConstraint || shouldUseVersionTable) {
+    if (whereConstraint || shouldUseVersionTable || branchCondition) {
       collectionQuery = collectionQuery.where(
-        and(whereConstraint, shouldUseVersionTable ? eq(table['latest'], true) : undefined),
+        and(
+          whereConstraint,
+          branchCondition,
+          shouldUseVersionTable ? eq(table['latest'], true) : undefined,
+        ),
       )
     }
 

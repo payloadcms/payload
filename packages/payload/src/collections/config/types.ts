@@ -42,6 +42,7 @@ import type {
   CollectionSlug,
   GeneratedTypes,
   JsonObject,
+  MergeInfo,
   RequestContext,
   TypedAuthOperations,
   TypedCollection,
@@ -133,7 +134,13 @@ export type AuthOperationsFromCollectionSlug<TSlug extends CollectionSlug> =
 
 export type RequiredDataFromCollection<TData extends JsonObject> = MarkOptional<
   TData,
-  'collection' | 'createdAt' | 'deletedAt' | 'id' | 'updatedAt'
+  // The branch is stamped by Payload, including on scoped content.
+  | ('_branchDocID' extends keyof TData ? '_branch' : never)
+  | 'collection'
+  | 'createdAt'
+  | 'deletedAt'
+  | 'id'
+  | 'updatedAt'
 >
 
 export type RequiredDataFromCollectionSlug<TSlug extends CollectionSlug> =
@@ -200,6 +207,8 @@ export type BeforeValidateHook<T extends TypeWithID = any> = (args: {
   data?: Partial<T>
   /** Whether this operation saves a draft version. Undefined for validation-only operations. */
   draft?: boolean
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Hook operation being performed
    */
@@ -220,6 +229,8 @@ export type BeforeChangeHook<T extends TypeWithID = any> = (args: {
   data: Partial<T>
   /** Whether this operation saves a draft version. Undefined for validation-only operations. */
   draft?: boolean
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Hook operation being performed
    */
@@ -245,6 +256,8 @@ export type AfterChangeHook<T extends TypeWithID = any> = (args: {
   doc: T
   /** Whether this operation saved a draft version. */
   draft?: boolean
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Hook operation being performed
    */
@@ -291,6 +304,8 @@ export type BeforeDeleteHook = (args: {
   collection: SanitizedCollectionConfig
   context: RequestContext
   id: number | string
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** Whether access control is bypassed for this operation. */
   overrideAccess?: boolean
   /** Whether document locks are bypassed for this operation. */
@@ -304,6 +319,8 @@ export type AfterDeleteHook<T extends TypeWithID = any> = (args: {
   context: RequestContext
   doc: T
   id: number | string
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   req: PayloadRequest
 }) => any
 
@@ -653,6 +670,17 @@ export type CollectionConfig<TSlug extends CollectionSlug = any> = {
    */
   authorship?: Authorship | boolean
   /**
+   * Opt this collection into or out of content branching.
+   *
+   * Defaults to the root `branching` setting, except for built-in Payload
+   * collections, which default to `false` and must opt in explicitly.
+   *
+   * Auth-enabled collections cannot use branching. A branch merge must not
+   * replace authentication credentials or sessions with data from a shadow
+   * row.
+   */
+  branching?: boolean
+  /**
    * Configuration for bulk operations
    */
   /** Extension point to add your custom data. Server only. */
@@ -896,6 +924,8 @@ export interface SanitizedCollectionConfig
    * Rows / collapsible / tabs w/o name `fields` merged to top, UIs are excluded
    */
   flattenedFields: FlattenedField[]
+  /** Includes translations inside referenced blocks. */
+  hasLocalizedFields: boolean
   /**
    * Hierarchy configuration (when collection is a hierarchy type like folders or tags)
    */

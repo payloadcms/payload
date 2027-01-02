@@ -1,4 +1,7 @@
-import { addDataAndFileToRequest, type DefaultDocumentIDType, type Endpoint } from 'payload'
+import type { DefaultDocumentIDType, Endpoint } from 'payload'
+
+import { addDataAndFileToRequest, MAIN_BRANCH, resolveBranch } from 'payload'
+import { extractID } from 'payload/shared'
 
 import type {
   CurrenciesConfig,
@@ -193,125 +196,68 @@ export const initiatePaymentHandler: InitiatePayment =
       )
     }
 
+    const onBranch = resolveBranch({ req }) !== MAIN_BRANCH
+    const priceField = `priceIn${currency.toUpperCase()}`
+    const validate = productsValidation ?? defaultProductsValidation
+    let subtotal = 0
+
     for (const item of cart.items) {
-      // Target field to check the price based on the currency so we can validate the total
-      const priceField = `priceIn${currency.toUpperCase()}`
       const quantity = item.quantity || 1
+      const collection = item.variant ? variantsSlug : productsSlug
+      const id = extractID(item.variant || item.product)
+      // Keep checkout's existing internal stock check on main. A branch copy can predate a sale.
+      const pricedItem = await payload.findByID({
+        id,
+        collection,
+        depth: 0,
+        overrideAccess: true,
+        select: {
+          inventory: true,
+          [priceField]: true,
+        },
+      })
 
-      // If the item has a product but no variant, we assume the product has a price in the specified currency
-      if (item.product && !item.variant) {
-        const id = typeof item.product === 'object' ? item.product.id : item.product
-
-        const product = await payload.findByID({
+      if (onBranch) {
+        // Only use a staged price the customer can read.
+        const staged = await payload.findByID({
           id,
-          collection: productsSlug,
+          collection,
           depth: 0,
-          overrideAccess: true,
-          select: {
-            inventory: true,
-            [priceField]: true,
-          },
+          overrideAccess: false,
+          req,
+          select: { [priceField]: true },
+          user: req.user,
         })
-
-        if (!product) {
-          return Response.json(
-            {
-              message: `Product with ID ${item.product} not found.`,
-            },
-            {
-              status: 404,
-            },
-          )
-        }
-
-        try {
-          if (productsValidation) {
-            await productsValidation({ currenciesConfig, currency, product, quantity })
-          } else {
-            await defaultProductsValidation({
-              currenciesConfig,
-              currency,
-              product,
-              quantity,
-            })
-          }
-        } catch (error) {
-          payload.logger.error(
-            error,
-            'Error validating product or variant during payment initiation.',
-          )
-
-          return Response.json(
-            {
-              message: error,
-              ...(error instanceof Error ? { cause: error.cause } : {}),
-            },
-            {
-              status: 400,
-            },
-          )
-        }
-
-        if (item.variant) {
-          const id = typeof item.variant === 'object' ? item.variant.id : item.variant
-
-          const variant = await payload.findByID({
-            id,
-            collection: variantsSlug,
-            depth: 0,
-            overrideAccess: true,
-            select: {
-              inventory: true,
-              [priceField]: true,
-            },
-          })
-
-          if (!variant) {
-            return Response.json(
-              {
-                message: `Variant with ID ${item.variant} not found.`,
-              },
-              {
-                status: 404,
-              },
-            )
-          }
-
-          try {
-            if (productsValidation) {
-              await productsValidation({
-                currenciesConfig,
-                currency,
-                product: item.product,
-                quantity,
-                variant,
-              })
-            } else {
-              await defaultProductsValidation({
-                currenciesConfig,
-                currency,
-                product: item.product,
-                quantity,
-                variant,
-              })
-            }
-          } catch (error) {
-            payload.logger.error(
-              error,
-              'Error validating product or variant during payment initiation.',
-            )
-
-            return Response.json(
-              {
-                message: error,
-              },
-              {
-                status: 400,
-              },
-            )
-          }
-        }
+        pricedItem[priceField] = staged[priceField]
+        subtotal += pricedItem[priceField] * quantity
       }
+
+      try {
+        await validate({
+          currenciesConfig,
+          currency,
+          product: item.variant ? item.product : pricedItem,
+          quantity,
+          ...(item.variant ? { variant: pricedItem } : {}),
+        })
+      } catch (error) {
+        payload.logger.error(
+          error,
+          'Error validating product or variant during payment initiation.',
+        )
+        return Response.json(
+          {
+            message: error,
+            ...(error instanceof Error ? { cause: error.cause } : {}),
+          },
+          { status: 400 },
+        )
+      }
+    }
+
+    // The same shared cart can be checked out on different branches.
+    if (onBranch) {
+      cart = { ...cart, subtotal }
     }
 
     try {

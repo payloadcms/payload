@@ -21,13 +21,14 @@ type Args = {
    * The full locale-keyed result from `beforeChange` — used as the version data.
    */
   result: JsonObject
+  shouldPreserveOtherLocales?: boolean
 }
 
 /**
  * Builds the data object to write to the main collection/global doc when saving
  * a single locale. The version row uses `result` as-is (all locales intact); the
- * main doc retains other locales from the current main doc. When publishing, only
- * previously-published locales are retained to avoid exposing stale draft data.
+ * main doc retains other locales from the current main doc. Ordinary publications
+ * only retain previously published locales to avoid exposing stale draft data.
  *
  * Returns the merged object (with `_status` set), ready for the DB write.
  */
@@ -37,6 +38,7 @@ export function buildLocalizedPublishData({
   fields,
   locale,
   result,
+  shouldPreserveOtherLocales = false,
 }: Args): JsonObject {
   const currentDocStatus =
     currentDoc?._status && typeof currentDoc._status === 'object'
@@ -49,20 +51,19 @@ export function buildLocalizedPublishData({
       : {}
   const localeStatus = resultStatus[locale] ?? currentDocStatus[locale] ?? 'draft'
 
-  // Only carry forward locales that were previously published. The main doc can contain
-  // stale draft-locale data written by the initial create (which always inserts into the
-  // main collection, even when draft:true). Restricting to published locales prevents that
-  // data from leaking into the published doc.
-  const previouslyPublishedLocales = Object.entries(currentDocStatus)
-    .filter(([, status]) => status === 'published')
-    .map(([lc]) => lc)
+  // Ordinary publications discard stale drafts left by create. A branch merge
+  // keeps other translations as stored on main, never taking them from the version.
+  const localesToPreserve =
+    localeStatus === 'published' && !shouldPreserveOtherLocales
+      ? Object.keys(currentDocStatus).filter((code) => currentDocStatus[code] === 'published')
+      : undefined
 
   const merged = mergeLocalizedData({
     configBlockReferences: config.blocks,
     dataWithLocales: result,
     docWithLocales: currentDoc ?? {},
     fields,
-    localesToPreserve: localeStatus === 'published' ? previouslyPublishedLocales : undefined,
+    localesToPreserve,
     localesToUpdate: [locale],
   })
 

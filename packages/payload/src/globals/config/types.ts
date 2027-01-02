@@ -21,6 +21,7 @@ import type {
   GlobalAdminCustom,
   GlobalCustom,
   GlobalSlug,
+  MergeInfo,
   RequestContext,
   TypedGlobal,
   TypedGlobalSelect,
@@ -103,6 +104,8 @@ export type BeforeValidateHook = (args: {
   draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** Hook operation being performed. */
   operation: GlobalChangeOperation
   originalDoc?: any
@@ -120,6 +123,8 @@ export type BeforeChangeHook = (args: {
   draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** Hook operation being performed. */
   operation: GlobalChangeOperation
   originalDoc?: any
@@ -140,6 +145,8 @@ export type AfterChangeHook = (args: {
   draft?: boolean
   /** The global which this hook is being run on */
   global: SanitizedGlobalConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /** Hook operation being performed. */
   operation: 'update'
   /**
@@ -185,6 +192,8 @@ export type BeforeOperationHook = (args: {
    * The Global which this hook is being run on
    * */
   global: SanitizedGlobalConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Hook operation being performed
    */
@@ -257,6 +266,11 @@ export type GlobalConfig<TSlug extends GlobalSlug = any> = {
    * @default true
    */
   authorship?: Authorship | boolean
+  /**
+   * Opt this global into or out of content branching. Defaults to the root
+   * `branching` setting.
+   */
+  branching?: boolean
   /** Extension point to add your custom data. Server only. */
   custom?: GlobalCustom
   /**
@@ -331,6 +345,8 @@ export interface SanitizedGlobalConfig
    * Rows / collapsible / tabs w/o name `fields` merged to top, UIs are excluded
    */
   flattenedFields: FlattenedField[]
+  /** Includes translations inside referenced blocks. */
+  hasLocalizedFields: boolean
   hooks: Required<GlobalHooks>
   slug: GlobalSlug
   versions?: SanitizedGlobalVersions

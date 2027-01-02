@@ -1,13 +1,15 @@
 import type { SanitizedCollectionConfig } from '../../../collections/config/types.js'
 import type { ValidationFieldError } from '../../../errors/index.js'
 import type { SanitizedGlobalConfig } from '../../../globals/config/types.js'
-import type { RequestContext } from '../../../index.js'
+import type { MergeInfo, RequestContext } from '../../../index.js'
 import type { FieldOperation, JsonObject, PayloadRequest } from '../../../types/index.js'
 import type { Field, TabAsField } from '../../config/types.js'
+import type { GetFieldValidator } from './index.js'
 
 import { promise } from './promise.js'
 
 type Args = {
+  allowLocalizedFallback?: boolean
   /**
    * Data of the nearest parent block. If no parent block exists, this will be the `undefined`
    */
@@ -33,9 +35,11 @@ type Args = {
    */
   fieldLabelPath: string
   fields: (Field | TabAsField)[]
+  getFieldValidator?: GetFieldValidator
   global: null | SanitizedGlobalConfig
   id?: number | string
   isValidationOperation?: boolean
+  merge?: MergeInfo
   mergeLocaleActions: (() => Promise<void> | void)[]
   operation: FieldOperation
   overrideAccess: boolean
@@ -46,6 +50,8 @@ type Args = {
   parentIsLocalized?: boolean
   parentPath: string
   parentSchemaPath: string
+  /** Validate a complete stored locale without preparing data for a write. */
+  readOnly?: boolean
   req: PayloadRequest
   siblingData: JsonObject
   /**
@@ -71,6 +77,7 @@ type Args = {
  */
 export const traverseFields = async ({
   id,
+  allowLocalizedFallback,
   blockData,
   blockFields,
   collection,
@@ -82,8 +89,10 @@ export const traverseFields = async ({
   errors,
   fieldLabelPath,
   fields,
+  getFieldValidator,
   global,
   isValidationOperation,
+  merge,
   mergeLocaleActions,
   operation,
   overrideAccess,
@@ -91,6 +100,7 @@ export const traverseFields = async ({
   parentIsLocalized,
   parentPath,
   parentSchemaPath,
+  readOnly,
   req,
   siblingData,
   siblingDoc,
@@ -105,6 +115,7 @@ export const traverseFields = async ({
     promises.push(
       promise({
         id,
+        allowLocalizedFallback,
         blockData,
         blockFields,
         collection,
@@ -117,8 +128,10 @@ export const traverseFields = async ({
         field,
         fieldIndex,
         fieldLabelPath,
+        getFieldValidator,
         global,
         isValidationOperation: isValidationOperation!,
+        merge,
         mergeLocaleActions,
         operation,
         overrideAccess,
@@ -126,12 +139,13 @@ export const traverseFields = async ({
         parentIsLocalized: parentIsLocalized!,
         parentPath,
         parentSchemaPath,
+        readOnly,
         req,
         siblingData,
         siblingDoc,
         siblingDocWithLocales,
         siblingFields: fields,
-        skipHooks: skipHooks!,
+        skipHooks: readOnly || skipHooks!,
         skipValidation: skipValidation!,
         submittedTopLevelFieldNames,
       }),

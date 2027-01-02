@@ -114,6 +114,10 @@ export type Execute<T> = (args: {
 
 export type Insert = (args: {
   db: LibSQLDatabase
+  onConflictDoNothing?: {
+    target?: SQLiteColumn | SQLiteColumn[]
+    where?: SQL
+  }
   onConflictDoUpdate?: SQLiteInsertOnConflictDoUpdateConfig<any>
   /** Return storage rows in input order when the caller cannot distinguish their positions. */
   returningInOrder?: boolean

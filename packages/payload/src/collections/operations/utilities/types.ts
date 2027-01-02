@@ -3,7 +3,12 @@ import type { loginOperation } from '../../../auth/operations/login.js'
 import type { refreshOperation } from '../../../auth/operations/refresh.js'
 import type { resetPasswordOperation } from '../../../auth/operations/resetPassword.js'
 import type { unlockOperation } from '../../../auth/operations/unlock.js'
-import type { CollectionSlug, RequestContext, restoreVersionOperation } from '../../../index.js'
+import type {
+  CollectionSlug,
+  MergeInfo,
+  RequestContext,
+  restoreVersionOperation,
+} from '../../../index.js'
 import type { PayloadRequest } from '../../../types/index.js'
 import type { SanitizedCollectionConfig, SelectFromCollectionSlug } from '../../config/types.js'
 import type { countOperation } from '../count.js'
@@ -53,6 +58,8 @@ export type OperationMap<TOperationGeneric extends CollectionSlug> = {
 export type AfterOperationArg<TOperationGeneric extends CollectionSlug> = {
   /** The collection which this hook is being run on */
   collection: SanitizedCollectionConfig
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Whether access control is being overridden for this operation
    */
@@ -189,6 +196,8 @@ export type BeforeOperationArg<TOperationGeneric extends CollectionSlug> = {
   /** The collection which this hook is being run on */
   collection: SanitizedCollectionConfig
   context: RequestContext
+  /** Source of this write when applying a branch change to main. */
+  merge?: MergeInfo
   /**
    * Whether access control is being overridden for this operation
    */

@@ -1,4 +1,4 @@
-import type { CollectionSlug, ServerProps, ViewTypes } from 'payload'
+import type { CollectionSlug, PayloadRequest, ServerProps, ViewTypes } from 'payload'
 
 import type { MultiTenantPluginConfig } from '../../types.js'
 
@@ -8,6 +8,7 @@ type Args = {
   collectionSlug: CollectionSlug
   docID?: number | string
   globalSlugs: string[]
+  req?: PayloadRequest
   tenantFieldName: string
   tenantsArrayFieldName: string
   tenantsArrayTenantFieldName: string
@@ -26,18 +27,20 @@ export const GlobalViewRedirect = async (args: Args) => {
       )
     }
     const headers = await args.server.getHeaders()
+    const req = args.payload.config.branching.scope ? args.req : undefined
     const redirectRoute = await getGlobalViewRedirect({
       slug: collectionSlug,
       docID: args.docID,
       headers,
       payload: args.payload,
+      req,
       server: args.server,
       tenantFieldName: args.tenantFieldName,
       tenantsArrayFieldName: args.tenantsArrayFieldName,
       tenantsArrayTenantFieldName: args.tenantsArrayTenantFieldName,
       tenantsCollectionSlug: args.tenantsCollectionSlug,
       useAsTitle: args.useAsTitle,
-      user: args.user,
+      user: req?.user ?? args.user,
       userHasAccessToAllTenants: args.userHasAccessToAllTenants,
       view: args.viewType,
     })

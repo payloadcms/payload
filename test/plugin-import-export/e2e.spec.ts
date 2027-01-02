@@ -62,6 +62,46 @@ test.describe('Import Export Plugin', () => {
     ;({ page } = await initPage({ context, serverURL }))
   })
 
+  test('content branching keeps import and export actions available', async () => {
+    const branch = await payload.create({
+      collection: 'payload-branches',
+      data: { name: 'Catalog' },
+      overrideAccess: true,
+    })
+    try {
+      await page.goto(postsURL.list)
+      for (const name of ['Catalog', 'main']) {
+        await page.locator('.branch-selector__trigger').click()
+        await page
+          .locator('.branch-selector__popup .combobox__entry', { hasText: name })
+          .first()
+          .click()
+        await expect(page).toHaveURL(
+          (url) => url.searchParams.get('branch') === (name === 'main' ? null : name),
+        )
+        await page.getByRole('button', { name: 'More options', exact: true }).press('Enter')
+        for (const action of ['Import Posts', 'Export Posts']) {
+          const item = page.getByRole('menuitem', { name: action, exact: true })
+          await expect(item).toBeVisible()
+          await expect(item).toBeEnabled()
+        }
+        if (name === 'Catalog') {
+          const preview = page.waitForResponse((response) =>
+            new URL(response.url()).pathname.endsWith('/export-preview'),
+          )
+          await page.getByRole('menuitem', { name: 'Export Posts', exact: true }).press('Enter')
+          const response = await preview
+          expect(response.ok()).toBe(true)
+          expect(new URL(response.url()).searchParams.get('branch')).toBe(name)
+          await expect(page.locator('.export-preview')).toBeVisible()
+        }
+        await page.keyboard.press('Escape')
+      }
+    } finally {
+      await payload.delete({ id: branch.id, collection: 'payload-branches', overrideAccess: true })
+    }
+  })
+
   test.describe('Export', () => {
     test('should navigate to exports collection and create a CSV export', async () => {
       await page.goto(exportsURL.create)
@@ -294,7 +334,7 @@ test.describe('Import Export Plugin', () => {
       await expect(formatField.locator('.rs__single-value')).toHaveText('CSV')
 
       // Verify other fields are NOT disabled
-      const nameField = page.locator('input[name="name"]')
+      const nameField = page.locator('#field-name')
       await expect(nameField).toBeVisible()
       await expect(nameField).toBeEnabled()
 
