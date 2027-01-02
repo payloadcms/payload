@@ -379,6 +379,64 @@ describe('filterDataToSelectedLocales', () => {
     })
   })
 
+  describe('localized named tabs', () => {
+    it('keeps already-localized values inside groups, arrays, and blocks', () => {
+      const localizedTitle: Field = { name: 'title', type: 'text', localized: true }
+      const fields: Field[] = [
+        {
+          type: 'tabs',
+          tabs: [
+            {
+              name: 'details',
+              fields: [
+                { name: 'summary', type: 'group', fields: [localizedTitle] },
+                { name: 'items', type: 'array', fields: [localizedTitle] },
+                {
+                  name: 'layout',
+                  type: 'blocks',
+                  blocks: [{ slug: 'hero', fields: [localizedTitle] }],
+                },
+              ],
+              localized: true,
+            },
+          ],
+        },
+      ]
+      const en = {
+        items: [{ title: 'Row' }],
+        layout: [{ id: '1', blockName: 'Hero', blockType: 'hero', title: 'Block' }],
+        summary: { title: 'Group' },
+      }
+
+      const result = filterDataToSelectedLocales({
+        configBlockReferences,
+        docWithLocales: { details: { en, es: { summary: { title: 'Grupo' } } } },
+        fields,
+        selectedLocales,
+      })
+
+      expect(result.details).toEqual({ en })
+    })
+
+    it('filters localized children separately when the tab is not localized', () => {
+      const fields: Field[] = [
+        {
+          type: 'tabs',
+          tabs: [{ name: 'details', fields: [{ name: 'title', type: 'text', localized: true }] }],
+        },
+      ]
+
+      const result = filterDataToSelectedLocales({
+        configBlockReferences,
+        docWithLocales: { details: { title: { en: 'Title', es: 'Título' } } },
+        fields,
+        selectedLocales,
+      })
+
+      expect(result.details).toEqual({ title: { en: 'Title' } })
+    })
+  })
+
   describe('simple fields', () => {
     it('should filter localized field values to selected locales', () => {
       const fields: Field[] = [
