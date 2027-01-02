@@ -28,7 +28,7 @@ export const RenderTitle: React.FC<RenderTitleProps> = (props) => {
   const { className, element = 'h1', fallback, renderAsLink, title: titleFromProps } = props
 
   const { id, collectionSlug, globalSlug, isInitializing } = useDocumentInfo()
-  const { isPlaceholder, title: titleFromContext } = useDocumentTitle()
+  const { isID, isPlaceholder, title: titleFromContext } = useDocumentTitle()
   const {
     config: {
       routes: { admin: adminRoute },
@@ -37,7 +37,7 @@ export const RenderTitle: React.FC<RenderTitleProps> = (props) => {
 
   const title = titleFromProps || titleFromContext || fallback
 
-  const idAsTitle = title === id
+  const idAsTitle = !titleFromProps && isID
 
   const showPlaceholder = !titleFromProps && isPlaceholder
 
@@ -69,7 +69,7 @@ export const RenderTitle: React.FC<RenderTitleProps> = (props) => {
     >
       {isInitializing ? (
         EmptySpace
-      ) : idAsTitle ? (
+      ) : idAsTitle && id != null ? (
         <IDLabel className={`${baseClass}__id`} id={id} />
       ) : docPath ? (
         <Link className={`${baseClass}__link`} href={docPath}>
