@@ -994,6 +994,21 @@ const createTimezoneContextTests = (contextName: string, timezoneId: string) => 
       await expect(timezoneColumnOption).toBeHidden()
     })
 
+    test('timezone companion should not be offered as a column by default', async () => {
+      await goToListView(page)
+
+      await page.locator('.columns-button__button').click()
+
+      const columnSelector = page.locator('.popup__content .column-selector')
+      await expect(columnSelector).toBeVisible()
+
+      const timezoneColumnOption = getColumnSelectorItem({
+        container: columnSelector,
+        label: 'Default With Timezone Tz',
+      })
+      await expect(timezoneColumnOption).toBeHidden()
+    })
+
     test('creates the expected UTC value when the selected timezone is UTC', async () => {
       const expectedDateInput = 'Jan 1, 2025 6:00 PM'
       const expectedUTCValue = '2025-01-01T18:00:00.000Z'
