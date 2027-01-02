@@ -18,6 +18,7 @@ type Args = {
   parentIsLocalized: boolean
   rawSort?: SQL
   selectFields: Record<string, GenericColumn>
+  skipFallbackSort?: boolean
   sort?: Sort
   tableName: string
 }
@@ -34,6 +35,7 @@ export const buildOrderBy = ({
   parentIsLocalized,
   rawSort,
   selectFields,
+  skipFallbackSort,
   sort,
   tableName,
 }: Args): BuildQueryResult['orderBy'] => {
@@ -49,23 +51,19 @@ export const buildOrderBy = ({
     }
   }
 
-  if (typeof sort === 'string') {
-    sort = [sort]
+  const sortItems = typeof sort === 'string' ? [sort] : [...sort]
+
+  if (!skipFallbackSort) {
+    if (createdAt && !(sortItems.includes('-createdAt') || sortItems.includes('createdAt'))) {
+      sortItems.push('-createdAt')
+    }
+
+    if (!(sortItems.includes('-id') || sortItems.includes('id'))) {
+      sortItems.push('-id')
+    }
   }
 
-  // In the case of Mongo, when sorting by a field that is not unique, the results are not guaranteed to be in the same order each time.
-  // So we add a fallback sort to ensure that the results are always in the same order.
-  let fallbackSort = '-id'
-
-  if (createdAt) {
-    fallbackSort = '-createdAt'
-  }
-
-  if (!(sort.includes(fallbackSort) || sort.includes(fallbackSort.replace('-', '')))) {
-    sort.push(fallbackSort)
-  }
-
-  for (const sortItem of sort) {
+  for (const sortItem of sortItems) {
     let sortProperty: string
     let sortDirection: 'asc' | 'desc'
     if (sortItem[0] === '-') {

@@ -169,12 +169,10 @@ export const buildSortParam = ({
     }
   }
 
-  if (typeof sort === 'string') {
-    sort = [sort]
-  }
+  const sortItems = typeof sort === 'string' ? [sort] : [...sort]
 
   // We use this flag to determine if the sort is unique or not to decide whether to add a fallback sort.
-  const isUniqueSort = sort.some((item) => {
+  const isUniqueSort = sortItems.some((item) => {
     const field = getFieldByPath({ fields, path: item })
     return field?.field?.unique
   })
@@ -190,13 +188,22 @@ export const buildSortParam = ({
   const includeFallbackSort =
     !adapter.disableFallbackSort &&
     !isUniqueSort &&
-    !(sort.includes(fallbackSort) || sort.includes(fallbackSort.replace('-', '')))
+    !(sortItems.includes(fallbackSort) || sortItems.includes(fallbackSort.replace('-', '')))
 
   if (includeFallbackSort) {
-    sort.push(fallbackSort)
+    sortItems.push(fallbackSort)
   }
 
-  const sorting = sort.reduce<Record<string, string>>((acc, item) => {
+  if (
+    timestamps &&
+    !adapter.disableFallbackSort &&
+    !isUniqueSort &&
+    !(sortItems.includes('-id') || sortItems.includes('id'))
+  ) {
+    sortItems.push('-id')
+  }
+
+  const sorting = sortItems.reduce<Record<string, string>>((acc, item) => {
     let sortProperty: string
     let sortDirection: SortDirection
     if (item.indexOf('-') === 0) {
