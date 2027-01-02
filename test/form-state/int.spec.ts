@@ -1,5 +1,6 @@
 import type { Data, FieldState, FormState, PayloadRequest, User } from 'payload'
 
+import { fieldSchemasToFormState } from '@payloadcms/ui/forms/fieldSchemasToFormState'
 import { buildFormState } from '@payloadcms/ui/utilities/buildFormState'
 import { createPayloadRequest, getAccessResults } from 'payload'
 import { getDataByPath, getDataFromFormState } from 'payload/shared'
@@ -71,6 +72,74 @@ test.suite('Form State', { config: './config.ts', resetBetweenTests: false }, ()
 
   test.afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  test('should preserve block rows after skipping a malformed middle row', async ({ payload }) => {
+    const doc = await payload.create({
+      collection: postsSlug,
+      data: {
+        title: 'Malformed block row round trip',
+        blocks: [
+          { blockType: 'text', text: 'first' },
+          { blockType: 'text', text: 'second' },
+        ],
+      },
+      overrideAccess: true,
+    })
+    const firstRow = doc.blocks?.[0]
+    const secondRow = doc.blocks?.[1]
+    if (!firstRow || !secondRow) {
+      throw new Error('Expected two blocks in the test document')
+    }
+    const firstID = firstRow.id
+    const secondID = secondRow.id
+    const data = { ...doc, blocks: [firstRow, undefined, secondRow] }
+    const req = await createPayloadRequest({ payload, user })
+
+    const state = await fieldSchemasToFormState({
+      id: doc.id,
+      collectionSlug: postsSlug,
+      data,
+      fields: payload.collections[postsSlug].config.fields,
+      fieldSchemaMap: undefined,
+      permissions: true,
+      preferences: { fields: {} },
+      operation: 'update',
+      renderAllFields: false,
+      req,
+      schemaPath: postsSlug,
+    })
+
+    expect(state.blocks?.rows?.map((row) => row.id)).toEqual([firstID, secondID])
+    expect(state.blocks?.value).toBe(2)
+    expect(state['blocks.1.text']?.value).toBe('second')
+
+    const secondTextField = state['blocks.1.text']
+    if (!secondTextField) {
+      throw new Error('Expected the second block text field')
+    }
+    secondTextField.value = 'edited'
+    const values = getDataFromFormState(state, true)
+    expect(values.blocks).toMatchObject([
+      { id: firstID, text: 'first' },
+      { id: secondID, text: 'edited' },
+    ])
+
+    await payload.update({
+      collection: postsSlug,
+      id: doc.id,
+      data: { blocks: values.blocks },
+      overrideAccess: true,
+    })
+    const reloaded = await payload.findByID({
+      collection: postsSlug,
+      id: doc.id,
+      overrideAccess: true,
+    })
+    expect(reloaded.blocks).toMatchObject([
+      { id: firstID, text: 'first' },
+      { id: secondID, text: 'edited' },
+    ])
   })
 
   test('should respect field create access when initializing an autosave draft', async ({

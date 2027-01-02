@@ -441,7 +441,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
       }
 
       case 'blocks': {
-        const blocksValue = Array.isArray(data[field.name]) ? data[field.name] : []
+        const blocksValue: Data[] = Array.isArray(data[field.name]) ? data[field.name] : []
 
         // Handle blocks filterOptions
         let filterOptionsValidationResult: Awaited<
@@ -460,19 +460,32 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           fieldState.blocksFilterOptions = filterOptionsValidationResult.allowedBlockSlugs
         }
 
-        const { promises, rowMetadata } = blocksValue.reduce(
+        const { promises, rowMetadata, validRows } = Array.from(blocksValue).reduce(
           (acc, row, i: number) => {
-            const blockTypeToMatch: string = row.blockType
+            const blockTypeToMatch: string | undefined = row?.blockType
 
             const block =
-              req.payload.blocks[blockTypeToMatch] ??
-              (field.blocks.find(
-                (blockType) => typeof blockType !== 'string' && blockType.slug === blockTypeToMatch,
-              ) as FlattenedBlock | undefined)
+              blockTypeToMatch == null
+                ? undefined
+                : (req.payload.blocks[blockTypeToMatch] ??
+                  (field.blocks.find(
+                    (blockType) =>
+                      typeof blockType !== 'string' && blockType.slug === blockTypeToMatch,
+                  ) as FlattenedBlock | undefined))
 
             if (!block) {
+              if (blockTypeToMatch == null && row == null) {
+                // Empty slots can be rehydrated from gaps in persisted `_order` values.
+                // Skip them without leaving holes in the form state. Rows containing data
+                // but no block type must still throw, since skipping them would lose data.
+                req.payload.logger.warn({
+                  msg: `Skipping malformed block row at "${schemaPath}.${i}": it has no "blockType". This usually indicates corrupt block data such as a gap in the persisted "_order" sequence.`,
+                })
+                return acc
+              }
+
               throw new Error(
-                `Block with type "${row.blockType}" was found in block data, but no block with that type is defined in the config for field with schema path ${schemaPath}.`,
+                `Block with type "${blockTypeToMatch}" was found in block data, but no block with that type is defined in the config for field with schema path ${schemaPath}.`,
               )
             }
 
@@ -482,7 +495,8 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
               selectMode,
             })
 
-            const rowPath = path + '.' + i
+            const rowPath = path + '.' + acc.rowMetadata.length
+            acc.validRows.push(row)
 
             if (block) {
               row.id = row?.id || generateObjectIdHex()
@@ -631,7 +645,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
                 collapsedPrefs: preferences?.fields?.[path]?.collapsed,
                 field,
                 previousRow,
-                row,
+                row: row as Row,
               })
 
               if (isCollapsed) {
@@ -644,6 +658,7 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           {
             promises: [],
             rowMetadata: [],
+            validRows: [],
           },
         )
 
@@ -654,10 +669,10 @@ export const addFieldStatePromise = async (args: AddFieldStatePromiseArgs): Prom
           fieldState.value = null
           fieldState.initialValue = null
         } else {
-          fieldState.value = forceFullValue ? blocksValue : blocksValue.length
-          fieldState.initialValue = forceFullValue ? blocksValue : blocksValue.length
+          fieldState.value = forceFullValue ? validRows : validRows.length
+          fieldState.initialValue = forceFullValue ? validRows : validRows.length
 
-          if (forceFullValue && blocksValue.length > 0) {
+          if (forceFullValue && validRows.length > 0) {
             fieldState.disableFormData = true
           }
         }
