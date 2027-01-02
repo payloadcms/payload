@@ -336,7 +336,8 @@ export const sanitizeField = ({
   if (field.type === 'array' && field.fields) {
     const hasCustomID = field.fields.some((f) => 'name' in f && f.name === 'id')
     if (!hasCustomID) {
-      field.fields.push(baseIDField)
+      // Copy the array so a group that reuses this fields config does not inherit the row id.
+      field.fields = [...field.fields, baseIDField]
     }
   }
 
