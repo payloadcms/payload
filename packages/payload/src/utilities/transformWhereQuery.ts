@@ -13,6 +13,10 @@ export const transformWhereQuery = (whereQuery: Where): Where => {
     return {}
   }
 
+  const { and: _and, or: _or, ...siblings } = whereQuery
+  // top-level siblings of 'or' and 'and' are considered 'and'
+  const siblingConditions: Where[] = Object.keys(siblings).length > 0 ? [siblings] : []
+
   // Check if 'whereQuery' has 'or' field but no 'and'. This is the case for "correct" queries
   if (whereQuery.or && !whereQuery.and) {
     return {
@@ -20,10 +24,10 @@ export const transformWhereQuery = (whereQuery: Where): Where => {
         // ...but if the or query does not have an and, we need to add it
         if (!query.and) {
           return {
-            and: [query],
+            and: [query, ...siblingConditions],
           }
         }
-        return query
+        return { ...query, and: [...query.and, ...siblingConditions] }
       }),
     }
   }
@@ -33,7 +37,7 @@ export const transformWhereQuery = (whereQuery: Where): Where => {
     return {
       or: [
         {
-          and: whereQuery.and,
+          and: [...whereQuery.and, ...siblingConditions],
         },
       ],
     }
