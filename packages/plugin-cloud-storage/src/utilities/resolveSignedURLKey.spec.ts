@@ -104,4 +104,56 @@ describe('resolveSignedURLKey', () => {
       expect.objectContaining({ adapterData: { providerUploadID: 'provider-1' } }),
     )
   })
+
+  it('should scope the filename lookup to the signed prefix when filenames are unique per prefix', async () => {
+    const req = {
+      payload: {
+        collections: {
+          uploads: {
+            config: {
+              upload: { filenameCompoundIndex: ['filename', 'prefix'] },
+            },
+          },
+        },
+      },
+    }
+
+    const result = await resolveSignedURLKey({
+      collectionPrefix: 'media',
+      collectionSlug: 'uploads',
+      docPrefix: 'media/site-b',
+      filename: 'logo.png',
+      req: req as never,
+    })
+
+    expect(vi.mocked(getSafeFileName).mock.calls[0][0].prefix).toBe('media/site-b')
+    expect(result.sanitizedDocPrefix).toBe('media/site-b')
+    expect(result.sanitizedFilename).toBe('logo.png')
+    expect(result.uploadReference.prefix).toBe('media/site-b')
+  })
+
+  it('should keep the filename lookup global without a compound prefix index', async () => {
+    const req = {
+      payload: {
+        collections: {
+          uploads: {
+            config: {
+              upload: {},
+            },
+          },
+        },
+      },
+    }
+
+    const result = await resolveSignedURLKey({
+      collectionPrefix: 'media',
+      collectionSlug: 'uploads',
+      docPrefix: 'media/site-b',
+      filename: 'logo.png',
+      req: req as never,
+    })
+
+    expect(vi.mocked(getSafeFileName).mock.calls[0][0].prefix).toBeUndefined()
+    expect(result.sanitizedDocPrefix).toBe('media/site-b')
+  })
 })

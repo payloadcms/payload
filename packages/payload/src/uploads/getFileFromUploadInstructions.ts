@@ -63,6 +63,7 @@ export const getFileFromUploadInstructions = async ({
   const uploadConfig = req.payload.collections[collectionSlug]!.config.upload
   const clientData = getClientData({ uploadReference: file.uploadReference })
   let allowOverwrite = false
+  let hasVerifiedReceipt = false
   let providerFilename = file.filename
   let verifiedOriginal:
     | {
@@ -83,6 +84,7 @@ export const getFileFromUploadInstructions = async ({
       req,
       signedReceipt,
     })
+    hasVerifiedReceipt = true
     allowOverwrite = receipt.allowOverwrite === true
     let storageFilePath: string
 
@@ -174,7 +176,11 @@ export const getFileFromUploadInstructions = async ({
     (await docWithFilenameExists({
       collectionSlug,
       filename: file.filename,
-      matchAnyPrefix: true,
+      // Only a verified receipt carries a trusted, normalized prefix. References submitted
+      // without one keep the global filename check, whatever prefix they claim.
+      matchAnyPrefix: !(
+        hasVerifiedReceipt && uploadConfig?.filenameCompoundIndex?.includes('prefix')
+      ),
       path: '',
       prefix,
       req,

@@ -50,17 +50,26 @@ export async function resolveSignedURLKey({
   storageFilePath: string
   uploadReference: UploadReference
 }> {
-  const sanitizedFilename = await getSafeFileName({
-    collectionSlug,
-    desiredFilename: getSanitizedUploadFilename(filename),
-    req,
-  })
-
   const rawBaseDocPrefix = useCompositePrefixes ? docPrefix : docPrefix || collectionPrefix
   const { sanitizedDocPrefix } = buildUploadPrefix({
     collectionPrefix,
     docPrefix: rawBaseDocPrefix,
     useCompositePrefixes,
+  })
+
+  // A compound filename index that includes the prefix makes filenames unique per prefix only,
+  // so the duplicate lookup stays inside the signed prefix, like `generateFileData` on save.
+  // Without it the filename index is global, and the lookup must stay global too.
+  const uploadConfig = req.payload?.collections?.[collectionSlug]?.config?.upload
+  const uniquePerPrefix =
+    typeof uploadConfig === 'object' &&
+    Boolean(uploadConfig.filenameCompoundIndex?.includes('prefix'))
+
+  const sanitizedFilename = await getSafeFileName({
+    collectionSlug,
+    desiredFilename: getSanitizedUploadFilename(filename),
+    prefix: uniquePerPrefix ? sanitizedDocPrefix : undefined,
+    req,
   })
 
   const _objectKey = randomUUID()
