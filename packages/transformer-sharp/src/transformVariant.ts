@@ -9,15 +9,19 @@ import type {
 } from 'payload'
 import type { SharpOptions } from 'sharp'
 
+import { ValidationError } from 'payload'
+
 import type { SharpCollectionConfig, SharpDependency } from './types.js'
 
 import { ANIMATED_MIME_TYPES } from './animatedMimeTypes.js'
 import { createSharpFromSource, probeSource } from './createSharpFromSource.js'
+import { getDecodedFrameCount } from './getDecodedFrameCount.js'
 import { getImageResizeAction } from './getImageResizeAction.js'
 import { optionallyAppendMetadata } from './optionallyAppendMetadata.js'
-import { probeImageFile } from './probeImage.js'
+import { probeImageFile, selectedPageOptions } from './probeImage.js'
 import { getSavedFocalPoint } from './readSavedTransforms.js'
 import { sanitizeResizeConfig } from './sanitizeResizeConfig.js'
+import { DEFAULT_MAX_INPUT_PIXELS } from './types.js'
 
 /** The MIME type of each `formatOptions.format` that Sharp writes. */
 const FORMAT_MIME_TYPES: Record<string, string> = {
@@ -42,9 +46,11 @@ const FORMAT_MIME_TYPES: Record<string, string> = {
  */
 export function createTransformVariant({
   collections,
+  maxInputPixels: globalMaxInputPixels = DEFAULT_MAX_INPUT_PIXELS,
   sharpDependency,
 }: {
   collections: Partial<Record<string, SharpCollectionConfig>>
+  maxInputPixels?: number
   sharpDependency: SharpDependency
 }): (args: TransformVariantArgs) => Promise<TransformVariantResult> {
   return async function transformVariant({
@@ -69,13 +75,61 @@ export function createTransformVariant({
       return { status: 'skip' }
     }
 
+    // The collection's own cap wins over the transformer's global one. The probe reads the
+    // header only, so the pixel count is known before any pixel is decoded. The budget
+    // counts the frames Sharp decodes for the size, not every page in the file.
+    // Throwing fails the upload; a skip would save the upload with the size as null.
+    // When the decode selects a page, that page's size drives the count, the resize
+    // admission, and the focal-point geometry: Sharp decodes the selected page, so
+    // cutting from the first page's aspect ratio can extract outside the frame. The
+    // file's total page count stays separate, for frame accounting only.
+    const maxInputPixels = collectionUpload.maxInputPixels ?? globalMaxInputPixels
+    const selection = selectedPageOptions({ options: collectionUpload.constructorOptions })
+    const selectedDimensions = selection
+      ? ((await probeSource({
+          options: selection,
+          sharpDependency,
+          source: originalSource,
+        })) ?? originalDimensions)
+      : originalDimensions
+    const frameCount = getDecodedFrameCount({
+      options: {
+        ...collectionUpload.constructorOptions,
+        ...(ANIMATED_MIME_TYPES.includes(originalSource.mimeType) ? { animated: true } : {}),
+      },
+      totalPages: originalDimensions.pages,
+    })
+    const sourcePixels = selectedDimensions.width * selectedDimensions.height * frameCount
+
+    if (sourcePixels > maxInputPixels) {
+      throw new ValidationError({
+        errors: [
+          {
+            message: req.t(
+              frameCount > 1
+              ? 'upload:imageExceedsMaxInputPixelsFrames'
+              : 'upload:imageExceedsMaxInputPixels',
+              {
+                frameCount,
+                height: selectedDimensions.height,
+                maxInputPixels,
+                sourcePixels,
+                width: selectedDimensions.width,
+              },
+            ),
+            path: 'file',
+          },
+        ],
+      })
+    }
+
     const imageResizeConfig = sanitizeResizeConfig(sizeConfig)
     // Same precedence `init()` applies: Sharp's setting, else the collection's own `focalPoint`.
     const isFocalPointEnabled =
       (collectionUpload.focalPoint ??
         req.payload.collections[collectionSlug]?.config.upload?.focalPoint) !== false
     const resizeAction = getImageResizeAction({
-      dimensions: originalDimensions,
+      dimensions: selectedDimensions,
       // Whether a size may use a focal point. It is used only when one is saved.
       hasFocalPoint: isFocalPointEnabled,
       imageResizeConfig,
@@ -87,9 +141,11 @@ export function createTransformVariant({
 
     const file = await resizeFromSource({
       canUseFocalPoint: resizeAction === 'resizeWithFocalPoint',
+      constructorOptions: collectionUpload.constructorOptions,
       doc,
       imageResizeConfig,
-      originalDimensions,
+      maxInputPixels,
+      originalDimensions: selectedDimensions,
       req,
       sharpDependency,
       signal,
@@ -105,8 +161,10 @@ export function createTransformVariant({
 /** One size from the source: a cut around the saved focal point, or a resize with its config. */
 async function resizeFromSource({
   canUseFocalPoint,
+  constructorOptions,
   doc,
   imageResizeConfig,
+  maxInputPixels,
   originalDimensions,
   req,
   sharpDependency,
@@ -115,8 +173,10 @@ async function resizeFromSource({
   withMetadata,
 }: {
   canUseFocalPoint: boolean
+  constructorOptions: SharpCollectionConfig['constructorOptions']
   doc: Readonly<Document>
   imageResizeConfig: ImageSize
+  maxInputPixels: number
   originalDimensions: ProbedImageSize
   req: PayloadRequest
   sharpDependency: SharpDependency
@@ -126,12 +186,16 @@ async function resizeFromSource({
   withMetadata: SharpCollectionConfig['withMetadata']
 }): Promise<File> {
   const focalPoint = canUseFocalPoint ? getSavedFocalPoint({ doc }) : undefined
-  const sharpOptions: SharpOptions = ANIMATED_MIME_TYPES.includes(source.mimeType)
-    ? { animated: true }
-    : {}
+  // `constructorOptions` used to reach only the main file; a size decodes the same
+  // source, so it gets the same options (and the same input-pixel cap).
+  const sharpOptions: SharpOptions = { ...constructorOptions }
+
+  if (ANIMATED_MIME_TYPES.includes(source.mimeType)) {
+    sharpOptions.animated = true
+  }
 
   const sharpBase = (
-    await createSharpFromSource({ options: sharpOptions, sharpDependency, source })
+    await createSharpFromSource({ maxInputPixels, options: sharpOptions, sharpDependency, source })
   ).rotate()
   const originalImageMeta = await sharpBase.metadata()
 
@@ -181,9 +245,11 @@ async function resizeFromSource({
     signal.throwIfAborted()
     const { info } = await metadataAppended.toBuffer({ resolveWithObject: true })
 
-    const resizedHeight = originalImageMeta.pages
-      ? info.height / originalImageMeta.pages
-      : info.height
+    // `info.height` spans every decoded frame for an animated source, while the
+    // resize that ran before this call already cut each frame to `pageHeight`.
+    // Dividing by the source's page count instead would use a fraction of one
+    // frame whenever the decode selected fewer pages than the source has.
+    const resizedHeight = info.pageHeight ?? info.height
     const resizedWidth = info.width
 
     const halfResizeX = resizeWidth / 2
