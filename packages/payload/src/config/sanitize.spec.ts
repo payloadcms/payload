@@ -1,8 +1,11 @@
+import type { RichTextAdapter } from '../admin/RichText.js'
+import type { Block, RichTextField } from '../fields/config/types.js'
 import type { Config } from './types.js'
 
 import { describe, expect, it } from 'vitest'
 
 import { InvalidConfiguration } from '../errors/InvalidConfiguration.js'
+import { MissingEditorProp } from '../errors/MissingEditorProp.js'
 import { getHierarchyFieldName, HIERARCHY_CONTENTS_FIELD } from '../hierarchy/constants.js'
 import { resolveHierarchyCollections } from '../hierarchy/resolveHierarchyCollections.js'
 import { sanitizeConfig } from './sanitize.js'
@@ -237,5 +240,46 @@ describe('sanitizeConfig', () => {
       localeCodes: [],
       locales: [],
     })
+  })
+
+  it('should keep top-level blocks when an already sanitized config is sanitized again', () => {
+    const block: NonNullable<Config['blocks']>[number] = {
+      slug: 'hero',
+      fields: [{ name: 'title', type: 'text' }],
+    }
+
+    const firstPass = sanitizeConfig({ ...configDefaults, blocks: [block] })
+    const fieldsAfterFirstPass = firstPass.blocks[0]!.fields.length
+
+    const secondPass = sanitizeConfig({ ...configDefaults, blocks: [block] })
+
+    expect(secondPass.blocks.map(({ slug }) => slug)).toEqual(['hero'])
+    expect(secondPass.blocks[0]!.fields).toHaveLength(fieldsAfterFirstPass)
+  })
+
+  it('refreshes only inherited editors when reusing a block', () => {
+    const first = {} as RichTextAdapter
+    const second = {} as RichTextAdapter
+    const inherited: RichTextField = { name: 'body', type: 'richText' }
+    const explicit: RichTextField = { name: 'caption', type: 'richText', editor: () => first }
+    const block: Block = {
+      slug: 'hero',
+      fields: [{ name: 'content', type: 'group', fields: [inherited, explicit] }],
+    }
+
+    sanitizeConfig({ ...configDefaults, blocks: [block], editor: () => first })
+    expect(inherited.editor).toBe(first)
+    expect(explicit.editor).toBe(first)
+
+    sanitizeConfig({ ...configDefaults, blocks: [block], editor: () => second })
+    expect(inherited.editor).toBe(second)
+    expect(explicit.editor).toBe(first)
+  })
+
+  it('reports a missing editor if a reused block loses its root editor', () => {
+    const block: Block = { slug: 'hero', fields: [{ name: 'body', type: 'richText' }] }
+    sanitizeConfig({ ...configDefaults, blocks: [block], editor: () => ({}) as RichTextAdapter })
+
+    expect(() => sanitizeConfig({ ...configDefaults, blocks: [block] })).toThrow(MissingEditorProp)
   })
 })

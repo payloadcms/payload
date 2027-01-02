@@ -4,6 +4,7 @@ import { en } from '@payloadcms/translations/languages/en'
 
 import type { RichTextSanitizer } from '../fields/config/sanitize.js'
 import type { OrderableJoinInfo } from '../fields/config/sanitizeJoinField.js'
+import type { Block } from '../fields/config/types.js'
 import type { CollectionSlug, GlobalSlug, SanitizedCollectionConfig } from '../index.js'
 import type { SanitizedJobsConfig } from '../queues/config/types/index.js'
 import type {
@@ -303,6 +304,8 @@ const addDefaultDashboardWidgets = ({
   ]
 }
 
+const blockRichTextSanitizers = new WeakMap<Block, RichTextSanitizer[]>()
+
 export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
   const configWithDefaults = addDefaultsToConfig(incomingConfig)
 
@@ -444,6 +447,11 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
       const sanitizedBlock = block
 
       if (sanitizedBlock._sanitized === true) {
+        const sanitizers = blockRichTextSanitizers.get(sanitizedBlock)
+        if (sanitizers) {
+          richTextSanitizers.push(...sanitizers)
+        }
+        config.blocks.push(flattenBlock({ block: sanitizedBlock }))
         continue
       }
       sanitizedBlock._sanitized = true
@@ -454,6 +462,7 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
         ? formatLabels(sanitizedBlock.slug)
         : sanitizedBlock.labels
 
+      const start = richTextSanitizers.length
       sanitizedBlock.fields = sanitizeFields({
         config: config as unknown as Config,
         existingFieldNames: new Set(),
@@ -462,6 +471,10 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
         richTextSanitizers,
         validRelationships,
       })
+
+      if (richTextSanitizers.length > start) {
+        blockRichTextSanitizers.set(sanitizedBlock, richTextSanitizers.slice(start))
+      }
 
       const flattenedSanitizedBlock = flattenBlock({ block })
 

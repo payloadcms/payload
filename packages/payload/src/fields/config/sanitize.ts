@@ -395,10 +395,12 @@ export const sanitizeField = ({
 
   // Make sure that the richText field has an editor
   if (field.type === 'richText') {
+    let inheritedEditor: SanitizedConfig['editor']
     const sanitizeRichText: RichTextSanitizer = (sanitizedConfig) => {
-      if (!field.editor) {
+      if (!field.editor || field.editor === inheritedEditor) {
         if (sanitizedConfig.editor && !requireFieldLevelRichTextEditor) {
-          field.editor = sanitizedConfig.editor
+          inheritedEditor = sanitizedConfig.editor
+          field.editor = inheritedEditor
         } else {
           throw new MissingEditorProp(field) // while we allow disabling editor functionality, you should not have any richText fields defined if you do not have an editor
         }
