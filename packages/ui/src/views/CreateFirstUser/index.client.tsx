@@ -6,7 +6,7 @@ import type {
   SanitizedDocumentPermissions,
 } from 'payload'
 
-import { formatAdminURL } from 'payload/shared'
+import { flattenTopLevelFields, formatAdminURL } from 'payload/shared'
 import React from 'react'
 
 import type { UserWithToken } from '../../providers/Auth/index.js'
@@ -34,6 +34,7 @@ export const CreateFirstUserClient: React.FC<{
 }> = ({ docPermissions, initialState, loginWithUsername, userSlug }) => {
   const {
     config: {
+      defaultMaxTextLength,
       routes: { admin, api: apiRoute },
     },
     getEntityConfig,
@@ -43,6 +44,10 @@ export const CreateFirstUserClient: React.FC<{
   const { setUser } = useAuth()
 
   const collectionConfig = getEntityConfig({ collectionSlug: userSlug })
+
+  const passwordField = flattenTopLevelFields(collectionConfig.fields).find(
+    (field) => field.name === 'password',
+  )
 
   const formInitialState = React.useMemo<FormState>(
     () => ({
@@ -100,6 +105,19 @@ export const CreateFirstUserClient: React.FC<{
               field={{
                 name: 'password',
                 label: t('authentication:newPassword'),
+                maxLength:
+                  passwordField?.type === 'text' && typeof passwordField.maxLength === 'number'
+                    ? defaultMaxTextLength
+                      ? Math.min(
+                          passwordField.maxLength || defaultMaxTextLength,
+                          defaultMaxTextLength,
+                        )
+                      : passwordField.maxLength
+                    : undefined,
+                minLength:
+                  passwordField?.type === 'text' && typeof passwordField.minLength === 'number'
+                    ? Math.max(passwordField.minLength, 3)
+                    : undefined,
                 required: true,
               }}
               path="password"
