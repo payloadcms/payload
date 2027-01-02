@@ -2082,6 +2082,7 @@ test.suite('Collections - Uploads', suiteOptions, () => {
               focalX: 30,
               focalY: 30,
             },
+            disableTransaction: true,
             overrideAccess: true,
             req: {
               query: {

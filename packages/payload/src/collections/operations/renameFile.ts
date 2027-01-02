@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { JsonObject, PayloadRequest } from '../../types/index.js'
 import type { StoredFileRole } from '../../uploads/fileVersioning/types.js'
 import type { FileSize } from '../../uploads/types.js'
+import type { TransactionSnapshot } from '../../utilities/initTransaction.js'
 import type { Collection } from '../config/types.js'
 
 import { executeAccess } from '../../auth/executeAccess.js'
@@ -32,8 +33,8 @@ import {
 } from '../../uploads/fileVersioning/storedFiles.js'
 import { getUnplannedSafeFileName } from '../../uploads/getSafeFilename.js'
 import { commitTransaction } from '../../utilities/commitTransaction.js'
-import { initTransaction } from '../../utilities/initTransaction.js'
-import { killTransaction } from '../../utilities/killTransaction.js'
+import { getTransactionSnapshot, initTransaction } from '../../utilities/initTransaction.js'
+import { killOwnedTransaction } from '../../utilities/killTransaction.js'
 import { getLatestCollectionVersion } from '../../versions/getLatestCollectionVersion.js'
 import { saveVersion } from '../../versions/saveVersion.js'
 import { buildAfterOperation } from './utilities/buildAfterOperation.js'
@@ -59,8 +60,15 @@ export const renameFileOperation = async (
   const { req } = args
   beginFileOperationScope({ req })
 
+  // A hook can replace the request's transaction; cleanup must only roll back the original one.
+  let operationTransaction: TransactionSnapshot = {
+    hadSession: false,
+    transactionID: undefined,
+  }
+
   try {
     const shouldCommit = !args.disableTransaction && (await initTransaction(req))
+    operationTransaction = await getTransactionSnapshot(req)
     args = await buildBeforeOperation({
       args,
       collection: args.collection.config,
@@ -334,7 +342,7 @@ export const renameFileOperation = async (
     await completeFileOperationScope({ req })
     return finalResult as JsonObject
   } catch (err) {
-    await killTransaction(req)
+    await killOwnedTransaction({ ...operationTransaction, req })
     await abortFileOperationScope({ req })
     throw err
   }
