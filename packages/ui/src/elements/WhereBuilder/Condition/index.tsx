@@ -41,7 +41,7 @@ import { useTranslation } from '../../../providers/Translation/index.js'
 import { Button } from '../../Button/index.js'
 import { ReactSelect } from '../../ReactSelect/index.js'
 import { DefaultFilter } from './DefaultFilter/index.js'
-import { getOperatorValueTypes } from './validOperators.js'
+import { shouldResetValueOnOperatorChange } from './validOperators.js'
 import './index.css'
 
 const baseClass = 'condition'
@@ -137,8 +137,6 @@ export const Condition: React.FC<Props> = (props) => {
 
   const handleOperatorChange = useCallback(
     async (nextOperator: Option<Operator>) => {
-      const operatorValueTypes = getOperatorValueTypes(reducedField.field.type)
-      const validOperatorValue = operatorValueTypes[nextOperator.value] || 'any'
       const dateField = reducedField.field.type === 'date' ? reducedField.field : undefined
       const isCalendarDayValue = dateField !== undefined && isDateOnlyFilterValue(internalValue)
       const shouldPreserveCalendarDay =
@@ -148,10 +146,12 @@ export const Condition: React.FC<Props> = (props) => {
         isDateOnlyFilter({ field: dateField, operator: nextOperator.value })
       const isValidValue = isCalendarDayValue
         ? shouldPreserveCalendarDay
-        : validOperatorValue === 'any' ||
-          typeof internalValue === validOperatorValue ||
-          (validOperatorValue === 'boolean' &&
-            (internalValue === 'true' || internalValue === 'false'))
+        : !shouldResetValueOnOperatorChange({
+            fieldType: reducedField.field.type,
+            newOperator: nextOperator.value,
+            previousOperator: operator,
+            value: internalValue,
+          })
 
       if (!isValidValue) {
         // if the current value is not valid for the new operator
