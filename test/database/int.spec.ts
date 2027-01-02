@@ -689,6 +689,104 @@ test.suite('database', { config: './config.ts', resetBetweenTests: false }, () =
       })
     })
 
+    test('should store updatedAt when updating a global changes only an array', async ({
+      payload,
+    }) => {
+      const first = await payload.updateGlobal({
+        slug: 'header',
+        data: { itemsLvl1: [{ label: 'one' }] },
+        overrideAccess: true,
+      })
+
+      await new Promise((resolve) => setTimeout(resolve, 2))
+
+      const second = await payload.updateGlobal({
+        slug: 'header',
+        data: { itemsLvl1: [{ label: 'two' }] },
+        overrideAccess: true,
+      })
+
+      const stored = await payload.findGlobal({ slug: 'header', overrideAccess: true })
+
+      expect(stored.itemsLvl1?.[0]?.label).toBe('two')
+      expect(stored.updatedAt).toBe(second.updatedAt)
+      expect(new Date(stored.updatedAt!).getTime()).toBeGreaterThan(
+        new Date(first.updatedAt!).getTime(),
+      )
+    })
+
+    test('should store updatedAt when updating a document changes only an array', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'aliases',
+        data: { thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName: [] },
+        overrideAccess: true,
+      })
+
+      await new Promise((resolve) => setTimeout(resolve, 2))
+
+      const updated = await payload.update({
+        id: created.id,
+        collection: 'aliases',
+        data: {
+          thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName: [
+            { nestedArray: [{ text: 'hello' }] },
+          ],
+        },
+        overrideAccess: true,
+      })
+
+      const stored = await payload.findByID({
+        id: created.id,
+        collection: 'aliases',
+        overrideAccess: true,
+      })
+
+      expect(stored.updatedAt).toBe(updated.updatedAt)
+      expect(new Date(stored.updatedAt).getTime()).toBeGreaterThan(
+        new Date(created.updatedAt).getTime(),
+      )
+
+      await payload.delete({ id: created.id, collection: 'aliases', overrideAccess: true })
+    })
+
+    test('should not change updatedAt when db.updateOne changes only an array and sets it to `null`', async ({
+      payload,
+    }) => {
+      const created = await payload.create({
+        collection: 'aliases',
+        data: { thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName: [] },
+        overrideAccess: true,
+      })
+
+      await new Promise((resolve) => setTimeout(resolve, 2))
+
+      await payload.db.updateOne({
+        id: created.id,
+        collection: 'aliases',
+        data: {
+          thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName: [
+            { id: 'row-1', nestedArray: [{ id: 'nested-1', text: 'hello' }] },
+          ],
+          updatedAt: null,
+        },
+      })
+
+      const stored = await payload.findByID({
+        id: created.id,
+        collection: 'aliases',
+        overrideAccess: true,
+      })
+
+      expect(
+        stored.thisIsALongFieldNameThatCanCauseAPostgresErrorEvenThoughWeSetAShorterDBName,
+      ).toHaveLength(1)
+      expect(stored.updatedAt).toBe(created.updatedAt)
+
+      await payload.delete({ id: created.id, collection: 'aliases', overrideAccess: true })
+    })
+
     test.options.describe('conditional updateOne', { db: 'drizzle' }, () => {
       test('should allow exactly one concurrent compare-and-set winner', async ({ payload }) => {
         const post = await payload.create({
