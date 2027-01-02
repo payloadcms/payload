@@ -292,8 +292,7 @@ export const thTranslations: DefaultTranslationsObject = {
     cancel: 'ยกเลิก',
     changesNotSaved: 'การเปลี่ยนแปลงยังไม่ได้ถูกบันทึก ถ้าคุณออกตอนนี้ สิ่งที่แก้ไขไว้จะหายไป',
     checked: 'ตรวจสอบแล้ว',
-    clear:
-      'ให้เคารพความหมายของข้อความต้นฉบับภายในบริบทของ Payload นี่คือรายการของคำที่มักใช้ใน Payload ที่มีความหมายที่เฉพาะเจาะจงมาก:\n    - Collection: Collection คือกลุ่มของเอกสารที่มีโครงสร้างและจุดประสงค์ท',
+    clear: 'ล้าง',
     clearAll: 'ล้างทั้งหมด',
     clearSearch: 'ล้างการค้นหา',
     close: 'ปิด',
@@ -480,8 +479,7 @@ export const thTranslations: DefaultTranslationsObject = {
     restore: 'กู้คืน',
     restoreAsPublished: 'เรียกคืนเป็นเวอร์ชันที่เผยแพร่',
     restoredCountSuccessfully: 'ได้ทำการกู้คืน {{count}} {{label}} สำเร็จแล้ว',
-    restoring:
-      'สนับสนุนความหมายของข้อความต้นฉบับในบริบทของ Payload นี่คือรายการของคำที่เกี่ยวข้องกับ Payload ที่มีความหมายเฉพาะเจาะจง:\n    - Collection: Collection เป็นกลุ่มของเอกสารที่มีโครงสร้างและจุดประสงค์ที่เหมือน',
+    restoring: 'กำลังกู้คืน...',
     retry: 'ลองใหม่',
     row: 'แถว',
     rows: 'แถว',
@@ -764,8 +762,7 @@ export const thTranslations: DefaultTranslationsObject = {
     modifiedOnly: 'แก้ไขเท่านั้น',
     moreVersions: 'เพิ่มเวอร์ชั่น...',
     noFurtherVersionsFound: 'ไม่พบเวอร์ชันอื่น ๆ',
-    noLabelGroup:
-      'ร่วมให้ความหมายของข้อความต้นฉบับภายในบริบทของ Payload นี่คือรายการของคำศัพท์ Payload ทั่วไปที่มีความหมายที่แน่นอนมาก :\n    - Collection: Collection คือกลุ่มของเอกสารที่มีโครงสร้างและจุดประสงค์ที่เหม',
+    noLabelGroup: 'กลุ่มที่ไม่มีชื่อ',
     noRowsFound: 'ไม่พบ {{label}}',
     noRowsSelected: 'ไม่มี {{label}} ที่ถูกเลือก',
     preview: 'ตัวอย่าง',

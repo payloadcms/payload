@@ -307,8 +307,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     changesNotSaved:
       'আপনার পরিবর্তনগুলি সংরক্ষণ করা হয়নি। আপনি যদি এখন চলে যান, তাহলে আপনার পরিবর্তনগুলি হারিয়ে যাবে।',
     checked: 'পরীক্ষিত',
-    clear:
-      'মূল পাঠের অর্থ সম্মান করুন পেলোড প্রসঙ্গে। এখানে পেলোড নির্দিষ্ট বিশেষ অর্থ বহন করে এরকম একটি সাধারণ টার্মের তালিকা:\n    - সংগ্রহ',
+    clear: 'সাফ করুন',
     clearAll: 'সমস্ত সাফ করুন',
     clearSearch: 'অনুসন্ধান মুছুন',
     close: 'বন্ধ করুন',
@@ -500,8 +499,7 @@ export const bnBdTranslations: DefaultTranslationsObject = {
     restore: 'পুনরুদ্ধার করুন',
     restoreAsPublished: 'প্রকাশিত সংস্করণ হিসাবে পুনরুদ্ধার করুন',
     restoredCountSuccessfully: '{{count}} {{label}} সফলভাবে পুনরুদ্ধার করা হয়েছে।',
-    restoring:
-      'Payload এর প্রসঙ্গে মূল পাঠের অর্থ সম্মান করুন। এখানে Payload পদ গুলির একটি তালিকা রয়েছে যা খুব নির্দিষ্ট অর্থ বহন করে:\n     - সংগ্রহ: একটি সং',
+    restoring: 'পুনরুদ্ধার করা হচ্ছে...',
     retry: 'পুনরায় চেষ্টা করুন',
     row: 'সারি',
     rows: 'সারিগুলি',

@@ -309,8 +309,7 @@ export const azTranslations: DefaultTranslationsObject = {
     changesNotSaved:
       'Dəyişiklikləriniz saxlanılmayıb. İndi çıxsanız, dəyişikliklərinizi itirəcəksiniz.',
     checked: 'Yoxlanılıb',
-    clear:
-      'Payload kontekstində orijinal mətnin mənasını qoruya. İşte Payload terminləri siyahısıdır ki, onlar üzərində çox xüsusi mənalar gəlir:\n    - Kolleksiya: Kolleksiya sənədlərin hamıya ortaq struktur və məqsəd sərbəst olan bir qrupdur. Kolleksiyalar Payload-da məzmunu təşkil etmək və idarə etmək üçün istifadə edilir.\n    - Sahə: Sahə',
+    clear: 'Təmizlə',
     clearAll: 'Hamısını təmizlə',
     clearSearch: 'Axtarışı təmizlə',
     close: 'Bağla',
@@ -503,8 +502,7 @@ export const azTranslations: DefaultTranslationsObject = {
     restore: 'Bərpa et',
     restoreAsPublished: 'Nəşr edilmiş versiya kimi bərpa et',
     restoredCountSuccessfully: '{{count}} {{label}} uğurla bərpa edildi.',
-    restoring:
-      'Orijinal mətnin mənasını Payload kontekstində qoruyun. Ən əhəmiyyətli Payload ifadələrinin siyahısı aşağıdakı kimi dir:\n\n    - Collection: "Collection" bir sıra sənədlərin əməkdaş olduğu, ortaq struktur və məqsədi olan bir qrupdur. "Collections", Payload-də məzmunu təşkil etmək və idarə etmək üçün istifadə edilir.\n    - Field: "Field", kolle',
+    restoring: 'Bərpa olunur...',
     retry: 'Yenidən cəhd et',
     row: 'Sətir',
     rows: 'Sətirlər',
