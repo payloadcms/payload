@@ -119,7 +119,7 @@ On boot, a seed migration performed to create a user with email `demo@payloadcms
 To run Payload in production, you need to build and serve the Admin panel. To do so, follow these steps:
 
 1. First invoke the `payload build` script by running `pnpm build`, `yarn build`, or `npm run build` in your project root. This creates a `./build` directory with a production-ready admin bundle.
-1. Then run `pnpm serve`, `yarn serve`, or `npm run serve` to run Node.js in production and serve Payload from the `./build` directory.
+1. Then run `pnpm start`, `yarn start`, or `npm run start` to run Node.js in production and serve Payload from the `./build` directory.
 
 ### Deployment
 
