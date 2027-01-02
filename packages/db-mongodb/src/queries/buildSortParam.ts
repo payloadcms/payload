@@ -211,16 +211,14 @@ export const buildSortParam = ({
     }
   }
 
-  if (typeof sort === 'string') {
-    sort = [sort]
-  }
+  const sortItems = typeof sort === 'string' ? [sort] : [...sort]
 
   // We use this flag to determine if the sort is unique or not to decide whether to add a fallback sort.
   // Version collections are built without unique indexes, and everything under a localized parent is localized.
   const isUniqueSort =
     !versions &&
     !parentIsLocalized &&
-    sort.some((item) => isUniqueSortPath({ fields, path: parseSortItem(item).property }))
+    sortItems.some((item) => isUniqueSortPath({ fields, path: parseSortItem(item).property }))
 
   // In the case of Mongo, when sorting by a field that is not unique, the results are not guaranteed to be in the same order each time.
   // So we add a fallback sort to ensure that the results are always in the same order.
@@ -233,13 +231,22 @@ export const buildSortParam = ({
   const includeFallbackSort =
     !adapter.disableFallbackSort &&
     !isUniqueSort &&
-    !(sort.includes(fallbackSort) || sort.includes(fallbackSort.replace('-', '')))
+    !(sortItems.includes(fallbackSort) || sortItems.includes(fallbackSort.replace('-', '')))
 
   if (includeFallbackSort) {
-    sort.push(fallbackSort)
+    sortItems.push(fallbackSort)
   }
 
-  const sorting = sort.reduce<Record<string, string>>((acc, item) => {
+  if (
+    timestamps &&
+    !adapter.disableFallbackSort &&
+    !isUniqueSort &&
+    !(sortItems.includes('-id') || sortItems.includes('id'))
+  ) {
+    sortItems.push('-id')
+  }
+
+  const sorting = sortItems.reduce<Record<string, string>>((acc, item) => {
     const { direction: sortDirection, property: sortProperty } = parseSortItem(item)
 
     if (sortProperty === 'id') {
