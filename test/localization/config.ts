@@ -35,6 +35,7 @@ import { Tab } from './collections/Tab/index.js'
 import {
   blocksWithLocalizedSameName,
   cannotCreateDefaultLocale,
+  customUpdatedBySlug,
   defaultLocale,
   englishTitle,
   globalWithDraftsSlug,
@@ -113,6 +114,15 @@ export default buildConfigWithDefaults({
       LocalizedDateFields,
       AllFieldsLocalized,
       LocaleValidation,
+      {
+        slug: customUpdatedBySlug,
+        authorship: false,
+        fields: [
+          { name: 'title', type: 'text', localized: true },
+          { name: 'updatedBy', type: 'text' },
+        ],
+        versions: { drafts: { localizeStatus: true } },
+      },
       {
         slug: 'users',
         admin: {

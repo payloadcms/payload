@@ -92,6 +92,7 @@ export type LexicalNodes_0691B1E3 =
       | 'localized-date-fields'
       | 'all-fields-localized'
       | 'locale-validation'
+      | 'custom-updated-by'
       | 'users'
       | 'localized-posts'
       | 'no-localized-fields'
@@ -155,6 +156,7 @@ export interface Config {
     'localized-date-fields': LocalizedDateField;
     'all-fields-localized': AllFieldsLocalized;
     'locale-validation': LocaleValidation;
+    'custom-updated-by': CustomUpdatedBy;
     users: User;
     'localized-posts': LocalizedPost;
     'no-localized-fields': NoLocalizedField;
@@ -195,6 +197,7 @@ export interface Config {
     'localized-date-fields': LocalizedDateFieldsSelect<false> | LocalizedDateFieldsSelect<true>;
     'all-fields-localized': AllFieldsLocalizedSelect<false> | AllFieldsLocalizedSelect<true>;
     'locale-validation': LocaleValidationSelect<false> | LocaleValidationSelect<true>;
+    'custom-updated-by': CustomUpdatedBySelect<false> | CustomUpdatedBySelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'localized-posts': LocalizedPostsSelect<false> | LocalizedPostsSelect<true>;
     'no-localized-fields': NoLocalizedFieldsSelect<false> | NoLocalizedFieldsSelect<true>;
@@ -807,6 +810,18 @@ export interface LocaleValidation {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom-updated-by".
+ */
+export interface CustomUpdatedBy {
+  id: string;
+  title?: string | null;
+  updatedBy?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1484,6 +1499,10 @@ export interface PayloadLockedDocument {
         value: string | LocaleValidation;
       } | null)
     | ({
+        relationTo: 'custom-updated-by';
+        value: string | CustomUpdatedBy;
+      } | null)
+    | ({
         relationTo: 'users';
         value: string | User;
       } | null)
@@ -1973,6 +1992,17 @@ export interface LocaleValidationSelect<T extends boolean = true> {
   updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom-updated-by_select".
+ */
+export interface CustomUpdatedBySelect<T extends boolean = true> {
+  title?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3008,6 +3038,7 @@ export interface CollectionQueryWidget {
       | 'localized-date-fields'
       | 'all-fields-localized'
       | 'locale-validation'
+      | 'custom-updated-by'
       | 'users'
       | 'localized-posts'
       | 'no-localized-fields'
@@ -3063,6 +3094,7 @@ export interface ActivityWidget {
           | 'localized-date-fields'
           | 'all-fields-localized'
           | 'locale-validation'
+          | 'custom-updated-by'
           | 'users'
           | 'localized-posts'
           | 'no-localized-fields'

@@ -1,6 +1,6 @@
 import type { CollectionSlug, RequestContext } from '../../../index.js'
 import type { PayloadRequest } from '../../../types/index.js'
-import type { FieldHook, PolymorphicRelationshipField } from '../../config/types.js'
+import type { Field, FieldHook, PolymorphicRelationshipField } from '../../config/types.js'
 import type { Authorship, SanitizedAuthorship } from './types.js'
 
 export type { Authorship, SanitizedAuthorship }
@@ -81,6 +81,15 @@ const setUpdatedBy: FieldHook = ({ context, data, overrideAccess, previousValue,
 
   return userToRelation(req) ?? previousValue
 }
+
+/**
+ * Identifies an updatedBy authorship field by its stamping hook. The field
+ * name alone is not enough because collections may define their own updatedBy.
+ */
+export const isUpdatedByAuthorshipField = ({ field }: { field: Field }): boolean =>
+  field.type === 'relationship' &&
+  field.name === 'updatedBy' &&
+  field.hooks?.beforeChange?.includes(setUpdatedBy) === true
 
 const setCreatedBy: FieldHook = ({
   collection,
