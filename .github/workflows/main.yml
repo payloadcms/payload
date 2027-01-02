@@ -38,8 +38,19 @@ jobs:
       needs_sbom: ${{ steps.filter.outputs.needs_sbom }}
     steps:
       # https://github.com/actions/virtual-environments/issues/1187
+      # GitHub-hosted AWS runners do not always name the primary NIC eth0.
+      # Read the token after "dev". A route with no interface skips tuning.
+      # smorimoto/tune-github-hosted-runner-network fails that case:
+      # https://github.com/smorimoto/tune-github-hosted-runner-network/issues/7
       - name: tune linux network
-        run: sudo ethtool -K eth0 tx off rx off
+        run: |
+          iface="$(ip -o -4 route show to default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')"
+          if [ -z "$iface" ]; then
+            echo "No default IPv4 interface found; skipping network offload tuning"
+            exit 0
+          fi
+          echo "Disabling RX/TX checksum offload on $iface"
+          sudo ethtool -K "$iface" tx off rx off
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
