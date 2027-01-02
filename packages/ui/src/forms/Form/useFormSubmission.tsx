@@ -43,6 +43,7 @@ import { requests } from '../../utilities/api.js'
 import { isSameOriginURL, uploadRequest } from '../../utilities/uploadRequest.js'
 import { errorMessages } from './errorMessages.js'
 import { fieldReducer } from './fieldReducer.js'
+import { getRetainedServerErrors, hasActiveValidationErrors } from './getRetainedServerErrors.js'
 import { requestPriority } from './requestPriority.js'
 import { abandonSaveUploadProgress, trackSaveUploadProgress } from './trackSaveUploadProgress.js'
 
@@ -304,6 +305,11 @@ export const useFormSubmission = ({
         skipValidation,
         submissionType,
       } = options || {}
+
+      // An unvalidated background draft save cannot clear the errors from a failed publish.
+      // Explicit draft saves and successful validating submits retain their existing behavior.
+      const preserveSubmitted =
+        submissionType === 'autosave' && Boolean(skipValidation && contextRef.current.submitted)
 
       const disableToast = disableSuccessStatusFromArgs ?? disableSuccessStatus
 
@@ -612,9 +618,51 @@ export const useFormSubmission = ({
           }
         } finally {
           const isSuccessfulResponse = res?.status < 400
+          const previousSubmissionErrors =
+            preserveSubmitted && isSuccessfulResponse && submissionErrorsRef.current
 
-          if (isSuccessfulResponse && requestContext.isCurrent()) {
+          if (
+            previousSubmissionErrors &&
+            previousSubmissionErrors.serverErrors?.length &&
+            !requestContext.isQueueReset()
+          ) {
+            // An edit may invalidate the post-save refresh. Keep the snapshot until
+            // reconciliation completes, so a later refresh can still retain these errors.
+            submissionErrorsRef.current = {
+              ...previousSubmissionErrors,
+              persistAfterAutosave: true,
+            }
+          } else if (isSuccessfulResponse && requestContext.isCurrent()) {
             submissionErrorsRef.current = undefined
+          }
+
+          const reconcileAutosaveErrors = (fields: FormState) => {
+            if (!preserveSubmitted || !isSuccessfulResponse || !requestContext.isCurrent()) {
+              return
+            }
+
+            // A draft save cannot revalidate submit-only errors. Keep errors for unchanged
+            // fields even if an unrelated edit invalidated the original request.
+            const retainedErrors = previousSubmissionErrors
+              ? getRetainedServerErrors({
+                  currentFields: fields,
+                  errors: previousSubmissionErrors.serverErrors ?? [],
+                  previousFields: previousSubmissionErrors.fields,
+                })
+              : []
+
+            if (retainedErrors.length) {
+              applyFieldErrors({ errors: retainedErrors })
+              submissionErrorsRef.current = {
+                fields: contextRef.current.fields,
+                isCurrent: requestContext.isCurrent,
+                persistAfterAutosave: true,
+                serverErrors: retainedErrors,
+              }
+            } else {
+              submissionErrorsRef.current = undefined
+            }
+            setIsValid(!retainedErrors.length && !hasActiveValidationErrors(fields))
           }
 
           if (requestContext.isCurrent() && (hasFormSubmitAction || !didRefreshFormState)) {
@@ -626,11 +674,13 @@ export const useFormSubmission = ({
                       type: 'afterSave',
                       acceptValues,
                       isCurrent: requestContext.isCurrent,
+                      preserveSubmitted,
                       refreshPermissions: context?.getDocPermissions !== false,
                       savedDocument: json?.doc ?? json?.result,
                     }
                   : { type: 'refresh', isCurrent: requestContext.isCurrent },
               )
+              reconcileAutosaveErrors(refreshedFields ?? contextRef.current.fields)
               if (refreshedFields) {
                 onRefresh()
               }
@@ -638,6 +688,9 @@ export const useFormSubmission = ({
               if (isSuccessfulResponse) {
                 // Persistence succeeded; a refresh failure must not turn this into a failed save.
                 if (requestContext.isCurrent()) {
+                  // A failed refresh did not validate the current fields. Restore validity
+                  // and the retained-error snapshot using the state that remains available.
+                  reconcileAutosaveErrors(contextRef.current.fields)
                   toast.error(err instanceof Error ? err.message : t('error:unknown'))
                 }
               } else {
@@ -684,6 +737,7 @@ export const useFormSubmission = ({
             submissionErrorsRef.current = {
               fields: contextRef.current.fields,
               isCurrent: requestContext.isCurrent,
+              serverErrors: serverValidationErrors,
             }
           }
         }
@@ -778,7 +832,9 @@ export const useFormSubmission = ({
           preservePromiseToast = true
 
           setIsModified(false)
-          setIsSubmitted(false)
+          if (!preserveSubmitted) {
+            setIsSubmitted(false)
+          }
 
           if (redirect) {
             if (requestContext.isCurrent()) {
@@ -817,6 +873,7 @@ export const useFormSubmission = ({
             submissionErrorsRef.current = {
               fields: contextRef.current.fields,
               isCurrent: requestContext.isCurrent,
+              serverErrors: fieldErrors,
             }
 
             nonFieldErrors.forEach((error) => {

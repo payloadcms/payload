@@ -237,12 +237,13 @@ export const Form: React.FC<FormProps> = (props) => {
         submitted: contextRef.current.submitted,
       }
       resetSequenceRef.current += 1
+      submissionErrorsRef.current = undefined
       resetQueue()
       restoreRequestState()
       setModified(false)
       dispatchFields({ type: 'REPLACE_STATE', state })
     },
-    [dispatchFields, resetQueue, restoreRequestState, setModified],
+    [dispatchFields, resetQueue, restoreRequestState, setModified, submissionErrorsRef],
   )
 
   const addFieldRow: FormContextType['addFieldRow'] = useCallback(
@@ -356,6 +357,7 @@ export const Form: React.FC<FormProps> = (props) => {
         submitted: contextRef.current.submitted,
       }
       resetSequenceRef.current += 1
+      submissionErrorsRef.current = undefined
       resetQueue()
       restoreRequestState()
       dispatchFields({
@@ -364,7 +366,7 @@ export const Form: React.FC<FormProps> = (props) => {
         state: initialState,
       })
     }
-  }, [initialState, dispatchFields, resetQueue, restoreRequestState])
+  }, [initialState, dispatchFields, resetQueue, restoreRequestState, submissionErrorsRef])
 
   useThrottledEffect(
     () => {
