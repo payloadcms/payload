@@ -41,7 +41,7 @@ describe('builds sort params', () => {
       } as MongooseAdapter,
     })
 
-    expect(result).toStrictEqual({ order: 'asc', createdAt: 'desc' })
+    expect(result).toStrictEqual({ order: 'asc', createdAt: 'desc', _id: 'desc' })
   })
 
   it('adds a fallback when sort isnt provided', () => {
@@ -66,7 +66,7 @@ describe('builds sort params', () => {
       } as MongooseAdapter,
     })
 
-    expect(result).toStrictEqual({ createdAt: 'desc' })
+    expect(result).toStrictEqual({ createdAt: 'desc', _id: 'desc' })
   })
 
   it('does not add a fallback on non-unique field when disableFallbackSort is true', () => {
@@ -92,6 +92,27 @@ describe('builds sort params', () => {
     })
 
     expect(result).toStrictEqual({ order: 'asc' })
+  })
+
+  it('adds id after createdAt when sorting by createdAt', () => {
+    const result = buildSortParam({
+      config,
+      parentIsLocalized: false,
+      fields: [
+        {
+          name: 'title',
+          type: 'text',
+        },
+      ],
+      locale: 'en',
+      sort: 'createdAt',
+      timestamps: true,
+      adapter: {
+        disableFallbackSort: false,
+      } as MongooseAdapter,
+    })
+
+    expect(result).toStrictEqual({ createdAt: 'asc', _id: 'desc' })
   })
 
   // This test should be true even when disableFallbackSort is false
@@ -169,7 +190,7 @@ describe('builds sort params', () => {
       } as MongooseAdapter,
     })
 
-    expect(result).toStrictEqual({ order: 'desc', createdAt: 'desc' })
+    expect(result).toStrictEqual({ order: 'desc', createdAt: 'desc', _id: 'desc' })
   })
 
   // Localized unique fields are unique per locale with a sparse index, so documents missing a locale tie
@@ -194,7 +215,7 @@ describe('builds sort params', () => {
       } as MongooseAdapter,
     })
 
-    expect(result).toStrictEqual({ 'order.en': 'desc', createdAt: 'desc' })
+    expect(result).toStrictEqual({ 'order.en': 'desc', createdAt: 'desc', _id: 'desc' })
   })
 
   // Version collections are built without unique indexes
@@ -225,7 +246,7 @@ describe('builds sort params', () => {
       } as MongooseAdapter,
     })
 
-    expect(result).toStrictEqual({ 'version.order': 'desc', createdAt: 'desc' })
+    expect(result).toStrictEqual({ 'version.order': 'desc', createdAt: 'desc', _id: 'desc' })
   })
 
   it('adds a fallback on descending non-unique field', () => {
@@ -250,7 +271,7 @@ describe('builds sort params', () => {
       } as MongooseAdapter,
     })
 
-    expect(result).toStrictEqual({ title: 'desc', createdAt: 'desc' })
+    expect(result).toStrictEqual({ title: 'desc', createdAt: 'desc', _id: 'desc' })
   })
 
   it('does not add a fallback when any key of a multi-key descending sort is unique', () => {
@@ -325,7 +346,7 @@ describe('builds sort params', () => {
       timestamps: true,
     })
 
-    expect(result).toStrictEqual({ '__author.slug': 'desc', createdAt: 'desc' })
+    expect(result).toStrictEqual({ '__author.slug': 'desc', createdAt: 'desc', _id: 'desc' })
   })
 
   it('does not add a fallback when sorting by a required unique root field next to a relationship', () => {

@@ -31,6 +31,7 @@ type BuildQueryArgs = {
   locale?: string
   parentIsLocalized?: boolean
   selectLocale?: boolean
+  skipFallbackSort?: boolean
   sort?: Sort
   tableName: string
   where: Where
@@ -54,6 +55,7 @@ export const buildQuery = function buildQuery({
   locale,
   parentIsLocalized,
   selectLocale,
+  skipFallbackSort,
   sort,
   tableName,
   where: incomingWhere,
@@ -90,6 +92,7 @@ export const buildQuery = function buildQuery({
     parentIsLocalized,
     rawSort: context.rawSort,
     selectFields,
+    skipFallbackSort,
     sort: context.sort,
     tableName,
   })
