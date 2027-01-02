@@ -2,6 +2,8 @@ import type { PayloadRequest } from 'payload'
 
 import { parse } from 'csv-parse'
 
+import { unescapeCSVFormulaString } from './escapeCSVFormulaString.js'
+
 export type ParseCSVArgs = {
   data: Buffer | string
   req: PayloadRequest
@@ -33,6 +35,12 @@ export const parseCSV = async ({ data, req }: ParseCSVArgs): Promise<Record<stri
         // Explicit null requires typing "null" or "NULL"
         if (value === 'null' || value === 'NULL') {
           return null
+        }
+
+        // Text that was escaped on export stays text, so it skips the number check below
+        const unescapedValue = unescapeCSVFormulaString(value)
+        if (unescapedValue !== value) {
+          return unescapedValue
         }
 
         // Keep comma-separated values as strings for hasMany fields
