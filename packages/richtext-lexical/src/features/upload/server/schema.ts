@@ -96,6 +96,7 @@ export const createUploadNodeJSONSchema =
     config,
     i18n,
     interfaceNameDefinitions,
+    schemaPurpose,
     typeStringDefinitions,
     variant,
   }) => {
@@ -123,6 +124,7 @@ export const createUploadNodeJSONSchema =
               fields: flattenedExtra,
               i18n,
               interfaceNameDefinitions,
+              schemaPurpose,
               typeStringDefinitions,
               variant,
             })

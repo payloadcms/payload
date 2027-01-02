@@ -167,6 +167,7 @@ export const restoreVersionOperation = async <T extends JsonObject = any>(
         result = await payload.db.updateGlobal({
           slug: globalConfig.slug,
           data: result,
+          isRestoringVersion: true,
           req,
         })
       }

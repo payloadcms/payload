@@ -139,18 +139,18 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_D59D388B".
+ * via the `definition` "LexicalNodes_C89B8DCB".
  */
-export type LexicalNodes_D59D388B =
+export type LexicalNodes_C89B8DCB =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_D59D388B>
-  | SerializedAutoLinkNode<LexicalNodes_D59D388B, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_D59D388B, LexicalLinkFields>
+  | SerializedParagraphNode<LexicalNodes_C89B8DCB>
+  | SerializedAutoLinkNode<LexicalNodes_C89B8DCB, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_C89B8DCB, LexicalLinkFields>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'upload'>
-  | SerializedQuoteNode<LexicalNodes_D59D388B>
+  | SerializedQuoteNode<LexicalNodes_C89B8DCB>
   | SerializedRelationshipNode<
       | 'posts'
       | 'localized-posts'
@@ -169,9 +169,9 @@ export type LexicalNodes_D59D388B =
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedListNode<LexicalNodes_D59D388B>
-  | SerializedListItemNode<LexicalNodes_D59D388B>
-  | SerializedHeadingNode<LexicalNodes_D59D388B>;
+  | SerializedListNode<LexicalNodes_C89B8DCB>
+  | SerializedListItemNode<LexicalNodes_C89B8DCB>
+  | SerializedHeadingNode<LexicalNodes_C89B8DCB>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -657,7 +657,7 @@ export interface Introduction {
       | null;
     label: string;
   };
-  richTextLexical?: LexicalRichText<LexicalNodes_D59D388B> | null;
+  richTextLexical?: LexicalRichText<LexicalNodes_C89B8DCB> | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'introduction';
@@ -1645,6 +1645,7 @@ export interface SerializedParagraphNode<TChildren> extends SerializedLexicalEle
 export interface LexicalLinkFields {
   [k: string]: unknown;
   doc?: {
+    frontendURL?: null | string;
     relationTo: string;
     value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
   } | null;

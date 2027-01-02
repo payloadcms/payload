@@ -4,6 +4,8 @@ import type { DeepPartial } from 'ts-essentials'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromCollectionSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type DocAccessOptions<T extends PayloadTypesShape, TSlug extends CollectionSlug<T>> = {
   /**
    * the Collection slug to operate against.
@@ -28,7 +30,7 @@ export async function docAccess<T extends PayloadTypesShape, TSlug extends Colle
     init,
     json: options.data ?? {},
     method: 'POST',
-    path: `/${options.collection}/access${options.id === undefined ? '' : `/${encodeURIComponent(String(options.id))}`}`,
+    path: `/${encodePathSegment({ segment: options.collection })}/access${options.id === undefined ? '' : `/${encodePathSegment({ segment: options.id })}`}`,
   })
 
   return response.json()

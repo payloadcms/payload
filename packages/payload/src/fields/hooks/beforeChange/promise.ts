@@ -13,6 +13,7 @@ import { isolateObjectProperty } from '../../../utilities/isolateObjectProperty.
 import { fieldAffectsData, fieldShouldBeLocalized, tabHasName } from '../../config/types.js'
 import { getFieldPaths } from '../../getFieldPaths.js'
 import { flattenValidationData } from './flattenValidationData.js'
+import { getExistingBlockRowDoc } from './getExistingBlockRowDoc.js'
 import { getExistingRowDoc } from './getExistingRowDoc.js'
 import { traverseFields } from './traverseFields.js'
 
@@ -473,12 +474,15 @@ export const promise = async ({
         const promises: Promise<void>[] = []
 
         rows.forEach((row, rowIndex) => {
-          const rowSiblingDoc = getExistingRowDoc(row as JsonObject, siblingDoc[field.name])
+          const rowSiblingDoc = getExistingBlockRowDoc({
+            existingRows: siblingDoc[field.name],
+            incomingRow: row as JsonObject,
+          })
 
-          const rowSiblingDocWithLocales = getExistingRowDoc(
-            row as JsonObject,
-            siblingDocWithLocales ? siblingDocWithLocales[field.name] : {},
-          )
+          const rowSiblingDocWithLocales = getExistingBlockRowDoc({
+            existingRows: siblingDocWithLocales ? siblingDocWithLocales[field.name] : {},
+            incomingRow: row as JsonObject,
+          })
 
           const blockTypeToMatch = (row as JsonObject).blockType || rowSiblingDoc.blockType
 

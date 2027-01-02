@@ -252,8 +252,8 @@ export const Products: CollectionConfig = {
   admin: {
     components: {
       Icon: {
-        clientProps: { color: '#FFFF00' }, // Neon Yellow
         path: '/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon',
+        serverProps: { color: '#FFFF00' }, // Neon Yellow
       },
     },
     defaultColumns: ['name', 'parentFolder'],

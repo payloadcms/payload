@@ -10,6 +10,7 @@ import type {
   SanitizedGlobalConfig,
   UploadTransferProgress,
   User,
+  WithFrontendURL,
 } from 'payload'
 
 import React from 'react'
@@ -65,7 +66,7 @@ export type DocumentInfoProps = {
   readonly unpublishedVersionCount: number
   readonly Upload?: React.ReactNode
   readonly versionCount: number
-}
+} & Partial<Readonly<WithFrontendURL>>
 
 export type DocumentInfoContext = {
   currentEditor?: null | number | string | User
@@ -92,6 +93,7 @@ export type DocumentInfoContext = {
     fieldPreferences: { [key: string]: unknown } & Partial<InsideFieldsPreferences>,
   ) => void
   setDocumentIsLocked?: React.Dispatch<React.SetStateAction<boolean>>
+  setFrontendURL?: React.Dispatch<React.SetStateAction<WithFrontendURL['frontendURL']>>
   setHasPublishedDoc: React.Dispatch<React.SetStateAction<boolean>>
   setHasScheduledPublish: React.Dispatch<React.SetStateAction<boolean>>
   setIsStale: React.Dispatch<React.SetStateAction<boolean>>

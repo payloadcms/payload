@@ -117,6 +117,68 @@ function runPopupFocusTests({ isShadowRoot }: { isShadowRoot: boolean }) {
     return <PopupTestRoot isShadowRoot={isShadowRoot}>{children}</PopupTestRoot>
   }
 
+  test('should leave the background interactive when focus trapping is disabled', async () => {
+    const onBackgroundClick = vi.fn()
+    const screen = await render(
+      <PayloadModalProvider>
+        <button onClick={onBackgroundClick} type="button">
+          Background action
+        </button>
+        <Modal openOnInit slug="non-trapping-modal" trapFocus={false}>
+          <h2>Non-trapping modal</h2>
+          <button type="button">Modal action</button>
+        </Modal>
+        <ModalContainer />
+      </PayloadModalProvider>,
+      { wrapper: Root },
+    )
+    const background = screen.getByRole('button', { name: 'Background action' })
+    const modal = screen.getByRole('dialog', { name: 'Non-trapping modal' })
+    const modalAction = modal.getByRole('button', { name: 'Modal action' })
+
+    await expect.element(modalAction).toBeVisible()
+    await expect.element(modal).toHaveAttribute('aria-modal', 'false')
+    await expect.element(background).toBeVisible()
+    await modalAction.click()
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await expectFocus({ locator: background })
+    await userEvent.keyboard('{Enter}')
+    expect(onBackgroundClick).toHaveBeenCalledOnce()
+  })
+
+  test('should update background isolation when focus trapping changes', async () => {
+    function Fixture({ shouldTrapFocus = true }: { shouldTrapFocus?: boolean }) {
+      return (
+        <PayloadModalProvider>
+          <button aria-hidden="false" data-testid="background-action" type="button">
+            Background action
+          </button>
+          <Modal openOnInit slug="changing-focus-trap" trapFocus={shouldTrapFocus}>
+            <h2>Changing focus trap</h2>
+            <button type="button">Modal action</button>
+          </Modal>
+          <ModalContainer />
+        </PayloadModalProvider>
+      )
+    }
+
+    const screen = await render(<Fixture />, { wrapper: Root })
+    const background = screen.getByTestId('background-action')
+    const modal = screen.getByRole('dialog', { name: 'Changing focus trap' })
+
+    await expect.poll(() => background.element().inert).toBe(true)
+    await expect.element(background).toHaveAttribute('aria-hidden', 'true')
+    await expect.element(modal).toHaveAttribute('aria-modal', 'true')
+    await screen.rerender(<Fixture shouldTrapFocus={false} />)
+    await expect.poll(() => background.element().inert).toBe(false)
+    await expect.element(background).toHaveAttribute('aria-hidden', 'false')
+    await expect.element(modal).toHaveAttribute('aria-modal', 'false')
+    await screen.rerender(<Fixture />)
+    await expect.poll(() => background.element().inert).toBe(true)
+    await expect.element(background).toHaveAttribute('aria-hidden', 'true')
+    await expect.element(modal).toHaveAttribute('aria-modal', 'true')
+  })
+
   test('should remember the action and parent menu triggers for focus restoration', async () => {
     let targets: readonly HTMLElement[] = []
     const screen = await render(

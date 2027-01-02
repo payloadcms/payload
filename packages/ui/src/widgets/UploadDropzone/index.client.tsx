@@ -8,6 +8,7 @@ import { Button } from '../../elements/Button/index.js'
 import { Dropzone } from '../../elements/Dropzone/index.js'
 import { useModal } from '../../elements/Modal/index.js'
 import { ImageStackIcon } from '../../icons/ImageStack/index.js'
+import { useRouter } from '../../providers/RouterAdapter/index.js'
 import { useTranslation } from '../../providers/Translation/index.js'
 import { isFileTypeAccepted } from '../../utilities/isFileTypeAccepted.js'
 
@@ -19,9 +20,10 @@ type Props = {
  * @internal - may change or be removed without a major version bump
  */
 export function UploadDropzoneWidgetClient({ collections }: Props) {
-  const { modalSlug, setCollectionSlug, setInitialFiles, setSelectableCollections } =
+  const { modalSlug, setCollectionSlug, setInitialFiles, setOnSuccess, setSelectableCollections } =
     useBulkUpload()
   const { openModal } = useModal()
+  const router = useRouter()
   const { t } = useTranslation()
 
   const openUpload = React.useCallback(
@@ -32,14 +34,18 @@ export function UploadDropzoneWidgetClient({ collections }: Props) {
       setSelectableCollections(collections.map(({ slug }) => slug))
       setCollectionSlug(collectionSlug)
       setInitialFiles(files)
+      // Widgets render on the server, so a refresh shows the new files in every widget.
+      setOnSuccess(() => router.refresh())
       openModal(modalSlug)
     },
     [
       collections,
       modalSlug,
       openModal,
+      router,
       setCollectionSlug,
       setInitialFiles,
+      setOnSuccess,
       setSelectableCollections,
     ],
   )

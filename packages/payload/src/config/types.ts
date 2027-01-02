@@ -71,7 +71,7 @@ import type {
 } from '../index.js'
 import type { QueryPreset, QueryPresetConstraints } from '../query-presets/types.js'
 import type { SanitizedJobsConfig } from '../queues/config/types/index.js'
-import type { MaybePromise, PayloadRequest, Where } from '../types/index.js'
+import type { MaybePromise, PayloadRequest, Where, WithFrontendURL } from '../types/index.js'
 import type {
   UploadSessionsConfig,
   UploadSessionTransferConfig,
@@ -327,18 +327,14 @@ export type LivePreviewConfig = {
    * or if you need to do something more complex, cache your function as needed.
    */
   url?:
-    | ((args: {
-        collectionConfig?: SanitizedCollectionConfig
-        data: Record<string, any>
-        globalConfig?: SanitizedGlobalConfig
-        locale: Locale
-        /**
-         * @deprecated
-         * Use `req.payload` instead. This will be removed in the next major version.
-         */
-        payload: Payload
-        req: PayloadRequest
-      }) => LivePreviewURLType | Promise<LivePreviewURLType>)
+    | ((
+        args: {
+          collectionConfig?: SanitizedCollectionConfig
+          data: Record<string, any>
+          globalConfig?: SanitizedGlobalConfig
+          req: PayloadRequest
+        } & WithFrontendURL,
+      ) => LivePreviewURLType | Promise<LivePreviewURLType>)
     | LivePreviewURLType
 }
 
@@ -373,10 +369,9 @@ export type MetaConfig = {
 export type ServerOnlyLivePreviewProperties = keyof Pick<RootLivePreviewConfig, 'url'>
 
 type GeneratePreviewURLOptions = {
-  locale: string
   req: PayloadRequest
   token: null | string
-}
+} & WithFrontendURL
 
 export type GeneratePreviewURL = (
   doc: Record<string, unknown>,
@@ -1019,8 +1014,6 @@ export type SidebarTab = {
   }
   /** Disable this tab */
   disabled?: boolean
-  /** Make this tab active by default */
-  isDefaultActive?: boolean
   /**
    * Label for accessibility and tab display.
    * Supports i18n by passing an object with locale keys, or a function with `t` for translations.
@@ -1139,7 +1132,16 @@ type RootAdminConfig = {
     /** Sidebar configuration */
     sidebar?: {
       /** Extensible tab system */
-      tabs?: SidebarTab[]
+      tabs?: {
+        /** Tabs to add to the sidebar. Hierarchy collections add their tabs here. */
+        items?: SidebarTab[]
+        /**
+         * Tab slugs in the order to show them. The built-in Collections tab has the slug `nav`.
+         * Tabs that are not listed come after the listed ones, in their default order.
+         * The first tab is active until the user selects another one.
+         */
+        order?: string[]
+      }
     }
     /**
      * Add custom items to the user menu popup in the admin panel header.

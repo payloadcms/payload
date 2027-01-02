@@ -56,8 +56,10 @@ export type CreateExportArgs = {
    */
   download?: boolean
   exportDoc: ExportDoc
+  /** Saved document to attach the file to when processing a queued export. */
+  id?: Export['id']
   req: PayloadRequest
-} & Export
+} & Omit<Export, 'id'>
 
 export const createExport = async (args: CreateExportArgs) => {
   const {

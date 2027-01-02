@@ -15,6 +15,7 @@ import { DialogModal } from '../../Dialog/DialogModal/index.js'
 import { DialogTitle } from '../../Dialog/DialogTitle/index.js'
 import { Dropzone } from '../../Dropzone/index.js'
 import { ErrorPill } from '../../ErrorPill/index.js'
+import { BulkHierarchyFields } from '../../Hierarchy/Field/BulkHierarchyFields.js'
 import { LoadingOverlay } from '../../Loading/index.js'
 import { ActionsBar } from '../ActionsBar/index.js'
 import { AddFilesView } from '../AddFilesView/index.js'
@@ -78,7 +79,7 @@ export function AddingFilesView({ modalSlug }: Props) {
   const collectionConfig = getEntityConfig({ collectionSlug })
 
   return (
-    <>
+    <BulkHierarchyFields collectionSlug={collectionSlug}>
       <DialogModal className={baseClass} size="large" slug={modalSlug}>
         <Dropzone
           className={`${baseClass}__dropzone`}
@@ -162,6 +163,6 @@ export function AddingFilesView({ modalSlug }: Props) {
         />
         <DiscardWithoutSaving />
       </DialogModal>
-    </>
+    </BulkHierarchyFields>
   )
 }

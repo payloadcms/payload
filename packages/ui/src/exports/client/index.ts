@@ -40,6 +40,7 @@ export { QueryPresetsGroupByCell } from '../../elements/QueryPresets/cells/Group
 export { QueryPresetsColumnField } from '../../elements/QueryPresets/fields/ColumnsField/index.js'
 export { QueryPresetsWhereField } from '../../elements/QueryPresets/fields/WhereField/index.js'
 export { QueryPresetsGroupByField } from '../../elements/QueryPresets/fields/GroupByField/index.js'
+export { CollectionIcon, CollectionIconProvider } from '../../elements/CollectionIcon/index.js'
 export { CollectionCardsClient } from '../../widgets/CollectionCards/index.client.js'
 export { CollectionQuerySortField } from '../../widgets/CollectionQuery/SortField/index.js'
 export { CollectionFilter } from '../../widgets/shared/CollectionFilter/index.js'

@@ -3,6 +3,8 @@ import type { PayloadTypesShape, UploadCollectionSlug } from 'payload'
 import type { PayloadSDK } from '../index.js'
 import type { DataFromCollectionSlug } from '../types.js'
 
+import { encodePathSegment } from '../utilities/encodePathSegment.js'
+
 export type RenameFileOptions<
   T extends PayloadTypesShape,
   TSlug extends UploadCollectionSlug<T>,
@@ -37,7 +39,7 @@ export async function renameFile<
     init,
     json: { draft: options.draft, filename: options.filename },
     method: 'POST',
-    path: `/${options.collection}/${encodeURIComponent(String(options.id))}/rename`,
+    path: `/${encodePathSegment({ segment: options.collection })}/${encodePathSegment({ segment: options.id })}/rename`,
   })
 
   const json = await response.json()

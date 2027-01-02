@@ -8,7 +8,10 @@ import type {
   ServerFunctionHandler,
 } from 'payload'
 
-import { sharedServerFunctions } from './serverFunctionRegistry.js'
+import { canAccessAdmin, UnauthorizedError } from 'payload'
+
+import { isFirstUserFormStateRequest } from './isFirstUserFormStateRequest.js'
+import { sharedServerFunctions } from './registry.js'
 
 type InitAdminContextFn = (args: {
   configPromise: Promise<SanitizedConfig> | SanitizedConfig
@@ -40,6 +43,7 @@ export const createServerFunctionHandler = ({
   initAdminContext,
   serverFunctions,
 }: CreateServerFunctionHandlerArgs): ServerFunctionHandler => {
+  const originalFormState = sharedServerFunctions['form-state']
   const baseServerFunctions: Record<string, ServerFunction<any, any>> = serverFunctions
     ? { ...sharedServerFunctions, ...serverFunctions }
     : sharedServerFunctions
@@ -60,7 +64,7 @@ export const createServerFunctionHandler = ({
       overrides: requestLocale !== undefined ? { locale: requestLocale } : undefined,
     })
 
-    const augmentedArgs: DefaultServerFunctionArgs = {
+    const augmentedArgs: DefaultServerFunctionArgs & Record<string, unknown> = {
       ...fnArgs,
       cookies,
       importMap,
@@ -70,16 +74,37 @@ export const createServerFunctionHandler = ({
       user,
     }
 
-    const fn =
-      (extraServerFunctions && Object.hasOwn(extraServerFunctions, fnKey)
+    const customFn =
+      extraServerFunctions && Object.hasOwn(extraServerFunctions, fnKey)
         ? extraServerFunctions[fnKey]
-        : undefined) ||
+        : undefined
+
+    const resolvedFn =
+      customFn ||
       (Object.hasOwn(baseServerFunctions, fnKey) ? baseServerFunctions[fnKey] : undefined)
 
-    if (typeof fn !== 'function') {
+    if (typeof resolvedFn !== 'function') {
       throw new Error(`Unknown Server Function: ${fnKey}`)
     }
 
-    return await fn(augmentedArgs)
+    if (!customFn) {
+      // Reserve anonymous setup for Payload's original form-state handler.
+      const isFirstUserSetupRequest =
+        !req.user &&
+        fnKey === 'form-state' &&
+        resolvedFn === originalFormState &&
+        isFirstUserFormStateRequest(augmentedArgs)
+
+      if ((!req.user || !permissions.canAccessAdmin) && !isFirstUserSetupRequest) {
+        throw new UnauthorizedError()
+      }
+
+      if (isFirstUserSetupRequest) {
+        // Anonymous first-user requests still need the empty-admin-collection check.
+        await canAccessAdmin({ req })
+      }
+    }
+
+    return await resolvedFn(augmentedArgs)
   }
 }

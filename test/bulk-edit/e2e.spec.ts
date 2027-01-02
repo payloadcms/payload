@@ -112,7 +112,9 @@ test.describe('Bulk Edit', () => {
     await selectTableRow(page, titleOfPostToDelete2)
 
     await page.locator('.delete-documents__toggle').click()
-    await page.locator('#confirm-delete-many-docs [data-dialog-action="confirm"]').click()
+    const confirmation = page.locator('#confirm-delete-many-docs')
+    await expect(confirmation).toHaveAccessibleDescription('You are about to delete 2 Posts')
+    await confirmation.locator('[data-dialog-action="confirm"]').click()
 
     await expect(page.locator('.payload-toast-container .toast-success')).toContainText(
       'Deleted 2 Posts successfully.',

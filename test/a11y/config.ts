@@ -133,7 +133,6 @@ export default buildConfigWithDefaults({
     },
     plugins: [
       seoPlugin({
-        generateURL: () => 'https://example.com/accessibility-post',
         globals: [menuSlug],
       }),
     ],

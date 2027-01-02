@@ -10,23 +10,10 @@ import type { TextMatchTransformer } from '@lexical/markdown'
 
 import { $createTextNode } from 'lexical'
 
-import type { SerializedLinkNode } from './server/schema.js'
-
 import { sanitizeUrl } from '../../lexical/utils/url.js'
 import { $createLinkNode, $isLinkNode, LinkNode } from './nodes/LinkNode.js'
 
 // - then longer tags match (e.g. ** or __ should go before * or _)
-
-export type CreatePayloadLinkTransformerArgs = {
-  /**
-   * A function that receives a serialized internal link node and returns the URL string.
-   * Required for internal links (linkType === 'internal') to be exported correctly, since
-   * internal links store a doc reference rather than a URL.
-   *
-   * Without this, internal links will export as `[text]()` with an empty href.
-   */
-  internalDocToHref?: (args: { linkNode: SerializedLinkNode }) => string
-}
 
 const $replaceTransformer: TextMatchTransformer['replace'] = (textNode, match) => {
   const [, linkText, linkUrl] = match
@@ -46,9 +33,7 @@ const $replaceTransformer: TextMatchTransformer['replace'] = (textNode, match) =
   return linkTextNode
 }
 
-export const createPayloadLinkTransformer = (
-  args?: CreatePayloadLinkTransformerArgs,
-): TextMatchTransformer => ({
+export const createPayloadLinkTransformer = (): TextMatchTransformer => ({
   type: 'text-match',
   dependencies: [LinkNode],
   export: (_node, exportChildren) => {
@@ -61,12 +46,14 @@ export const createPayloadLinkTransformer = (
     let url: string
 
     if (fields.linkType === 'internal') {
-      if (args?.internalDocToHref) {
-        url = sanitizeUrl(args.internalDocToHref({ linkNode: node.exportJSON() }))
+      const frontendURL = fields.doc?.frontendURL
+
+      if (frontendURL !== undefined) {
+        url = sanitizeUrl(frontendURL ?? '')
       } else {
         // eslint-disable-next-line no-console
         console.warn(
-          'Lexical → Markdown converter: found internal link but internalDocToHref is not provided — link will have an empty href',
+          'Lexical → Markdown converter: found internal link without a frontend URL, so the link will have an empty href. Add generateFrontendURL to the linked collection and fetch the document with a depth of at least 1 (the default)',
         )
         url = ''
       }
@@ -75,7 +62,7 @@ export const createPayloadLinkTransformer = (
     }
 
     const textContent = exportChildren(node)
-    return `[${textContent}](${url})`
+    return `[${textContent}](${url.replaceAll('(', '%28').replaceAll(')', '%29')})`
   },
   importRegExp: /(?<!!)\[([^[]+)\]\(([^()\s]+)(?:\s"((?:[^"]*\\")*[^"]*)"\s*)?\)/,
   regExp: /(?<!!)\[([^[]+)\]\(([^()\s]+)(?:\s"((?:[^"]*\\")*[^"]*)"\s*)?\)$/,

@@ -5,7 +5,7 @@ const dirname = path.dirname(filename)
 import { nestedDocsPlugin } from '@payloadcms/plugin-nested-docs'
 
 import { buildConfigWithDefaults } from '../buildConfigWithDefaults.js'
-import { devUser } from '../credentials.js'
+import { devUser, regularUser } from '../credentials.js'
 import { Categories } from './collections/Categories.js'
 import { Pages } from './collections/Pages.js'
 import { Users } from './collections/Users.js'
@@ -50,6 +50,12 @@ export default buildConfigWithDefaults({
         email: devUser.email,
         password: devUser.password,
       },
+      overrideAccess: true,
+    })
+
+    await payload.create({
+      collection: 'users',
+      data: { email: regularUser.email, password: regularUser.password },
       overrideAccess: true,
     })
 

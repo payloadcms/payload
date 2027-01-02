@@ -11,6 +11,8 @@ import {
   serverExternalPackages as serverExternalPayloadPackages,
 } from 'payload/build-config'
 
+import { getUploadTracingInclude } from './getUploadTracingInclude.js'
+
 const poweredByHeader = {
   key: 'X-Powered-By',
   value: 'Next.js, Payload',
@@ -235,6 +237,17 @@ export const withPayload = (nextConfig = {}, options = {}) => {
         },
       }
     },
+  }
+
+  if (nextConfig.output === 'standalone') {
+    const include = getUploadTracingInclude()
+    if (include) {
+      const includes = nextConfig.outputFileTracingIncludes
+      baseConfig.outputFileTracingIncludes = {
+        ...includes,
+        '**/*': [...(includes?.['**/*'] ?? []), include],
+      }
+    }
   }
 
   if (nextConfig.basePath) {

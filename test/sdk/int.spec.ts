@@ -822,6 +822,91 @@ test.suite('@payloadcms/sdk', { config: './config.ts', resetBetweenTests: false 
     }
   })
 
+  test.describe('path segment encoding', () => {
+    const getRequestedPaths = (fetchSpy: { mock: { calls: unknown[][] } }) =>
+      fetchSpy.mock.calls.map(([path]) => String(path).split('?')[0])
+
+    test('should keep a document ID inside its own path segment', async ({ sdk }) => {
+      const fetchSpy = vi.spyOn(sdk, 'fetch')
+
+      try {
+        await expect(
+          sdk.findByID({ id: '../users/me', collection: 'posts' }),
+        ).rejects.toBeInstanceOf(PayloadSDKError)
+        // Adapters with number IDs read this ID as `post.id`, so the request may succeed. What
+        // matters is that `?trash=true#` stays inside the ID segment instead of becoming a query.
+        await sdk
+          .findByID({ id: `${post.id}?trash=true#`, collection: 'posts' })
+          .catch(() => undefined)
+
+        expect(getRequestedPaths(fetchSpy)).toStrictEqual([
+          '/posts/..%2Fusers%2Fme',
+          `/posts/${post.id}%3Ftrash%3Dtrue%23`,
+        ])
+      } finally {
+        fetchSpy.mockRestore()
+      }
+    })
+
+    test('should keep a verification token inside its own path segment', async ({ sdk }) => {
+      const fetchSpy = vi.spyOn(sdk, 'fetch')
+
+      try {
+        await expect(
+          sdk.verifyEmail({ collection: 'users', token: '../../posts' }),
+        ).rejects.toBeInstanceOf(PayloadSDKError)
+
+        expect(getRequestedPaths(fetchSpy)).toStrictEqual(['/users/verify/..%2F..%2Fposts'])
+      } finally {
+        fetchSpy.mockRestore()
+      }
+    })
+
+    test('should keep collection and global slugs inside their own path segment', async ({
+      sdk,
+    }) => {
+      const fetchSpy = vi.spyOn(sdk, 'fetch')
+
+      try {
+        await sdk.find({ collection: '../users' as 'posts' }).catch(() => undefined)
+        await sdk.findGlobal({ slug: '../posts' as never }).catch(() => undefined)
+
+        expect(getRequestedPaths(fetchSpy)).toStrictEqual(['/..%2Fusers', '/globals/..%2Fposts'])
+      } finally {
+        fetchSpy.mockRestore()
+      }
+    })
+
+    test('should reject dot segments without sending a request', async ({ sdk }) => {
+      const fetchSpy = vi.spyOn(sdk, 'fetch')
+
+      try {
+        await expect(sdk.findByID({ id: '..', collection: 'posts' })).rejects.toThrow(
+          'Invalid path segment',
+        )
+        await expect(sdk.delete({ id: '.', collection: 'posts' })).rejects.toThrow(
+          'Invalid path segment',
+        )
+        await expect(
+          sdk.request({ method: 'GET', path: '/posts/%2e%2E/users/me' }),
+        ).rejects.toThrow('Invalid request path')
+
+        // URL parsers treat a backslash as `/` and drop tabs and newlines, so these resolve to /users/me too
+        for (const path of [
+          '/posts/..\\users/me',
+          '/posts/.\t./users/me',
+          '/posts/.\n./users/me',
+        ]) {
+          await expect(sdk.request({ method: 'GET', path })).rejects.toThrow('Invalid request path')
+        }
+
+        expect(fetchSpy).not.toHaveBeenCalled()
+      } finally {
+        fetchSpy.mockRestore()
+      }
+    })
+  })
+
   test.describe('Error Handling', () => {
     test.afterEach(async ({ payload }) => {
       await payload.db.deleteMany({ collection: 'emails', where: { id: { exists: true } } })

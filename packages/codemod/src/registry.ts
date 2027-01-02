@@ -22,14 +22,18 @@ import { migrateListViewSelectAPI } from './transforms/migrate-list-view-select-
 import { migrateNextGenerateViewportExport } from './transforms/migrate-next-generate-viewport-export/index.js'
 import { migrateNextSubpathExports } from './transforms/migrate-next-subpath-exports/index.js'
 import { migratePayloadRequestCreation } from './transforms/migrate-payload-request-creation/index.js'
+import { migratePreviewURLArgs } from './transforms/migrate-preview-url-args/index.js'
 import { migrateSharpToTransformer } from './transforms/migrate-sharp-to-transformer/index.js'
 import { migrateSlugField } from './transforms/migrate-slug-field/index.js'
 import { migrateStorageAdaptersToConfig } from './transforms/migrate-storage-adapters-to-config/index.js'
 import { migrateVersionsDefault } from './transforms/migrate-versions-default/index.js'
 import { removeDefaultLocalePublishOption } from './transforms/remove-default-locale-publish-option/index.js'
 import { removeGroupByTrue } from './transforms/remove-group-by-true/index.js'
+import { removeLexicalInternalDocToHref } from './transforms/remove-lexical-internal-doc-to-href/index.js'
 import { removeLocalizeStatusConfig } from './transforms/remove-localize-status-config/index.js'
 import { removePublishSpecificLocale } from './transforms/remove-publish-specific-locale/index.js'
+import { removeSEOGenerateURL } from './transforms/remove-seo-generate-url/index.js'
+import { removeSEOHasGenerateFn } from './transforms/remove-seo-has-generate-fn/index.js'
 import { removeStorageAlwaysInsertFields } from './transforms/remove-storage-always-insert-fields/index.js'
 import { removeVersionsTrue } from './transforms/remove-versions-true/index.js'
 import { renameDiffValueProps } from './transforms/rename-diff-value-props/index.js'
@@ -72,6 +76,10 @@ export const transforms: Transform[] = [
   removeVersionsTrue,
   removePublishSpecificLocale,
   removeStorageAlwaysInsertFields,
+  removeLexicalInternalDocToHref,
+  removeSEOGenerateURL,
+  removeSEOHasGenerateFn,
+  migratePreviewURLArgs,
   renameTypescriptSchemaToJsonSchema,
   renameExperimentalTableFeature,
 ]

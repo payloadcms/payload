@@ -45,6 +45,7 @@ import { flattenAllFields, flattenBlock } from '../utilities/flattenAllFields.js
 import { hasScheduledPublishEnabled } from '../utilities/getVersionsConfig.js'
 import { validateTimezones } from '../utilities/validateTimezones.js'
 import { getSchedulePublishTask } from '../versions/schedule/job.js'
+import { assertValidSidebarTabs } from './assertValidSidebarTabs.js'
 import { addDefaultsToConfig } from './defaults.js'
 import { addOrderableEndpoint, addOrderableFieldsAndHook } from './orderable/index.js'
 
@@ -564,6 +565,8 @@ export const sanitizeConfig = (incomingConfig: Config): SanitizedConfig => {
 
   // Resolve hierarchy relationships across collections (also adds sidebar tabs)
   resolveHierarchyCollections(config as unknown as Config)
+
+  assertValidSidebarTabs({ config: config as unknown as Config })
 
   if (schedulePublishCollections.length || schedulePublishGlobals.length) {
     ;((config.jobs ??= {} as SanitizedJobsConfig).tasks ??= []).push(

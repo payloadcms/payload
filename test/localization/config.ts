@@ -20,6 +20,7 @@ import {
 } from './collections/LocaleValidation/index.js'
 import { LocalizedDateFields } from './collections/LocalizedDateFields/index.js'
 import { LocalizedDrafts } from './collections/LocalizedDrafts/index.js'
+import { LocalizedFieldAccess } from './collections/LocalizedFieldAccess/index.js'
 import {
   LocalizedQueryReferences,
   LocalizedQueryTargets,
@@ -106,6 +107,7 @@ export default buildConfigWithDefaults({
       NestedArray,
       NestedFields,
       LocalizedDrafts,
+      LocalizedFieldAccess,
       LocalizedQueryTargets,
       LocalizedQueryReferences,
       LocalizedDateFields,
@@ -134,6 +136,7 @@ export default buildConfigWithDefaults({
       {
         slug: localizedPostsSlug,
         access: openAccess,
+        generateFrontendURL: ({ doc }) => (doc.title ? `/posts/${doc.title}` : null),
         admin: {
           useAsTitle: 'title',
         },

@@ -6,7 +6,7 @@ import type {
   Where,
 } from 'payload'
 
-import { canAccessAdmin, Forbidden } from 'payload'
+import { Forbidden } from 'payload'
 import { hasScheduledPublishEnabled } from 'payload/shared'
 
 import type { UpcomingEvent } from '../elements/PublishButton/ScheduleDrawer/types.js'
@@ -41,8 +41,6 @@ export const getUpcomingScheduledPublishHandler: ServerFunction<
 > = async ({ id, collectionSlug, globalSlug, req }) => {
   const { payload } = req
 
-  await canAccessAdmin({ req })
-
   await assertCanSchedulePublish({ id, collectionSlug, globalSlug, req })
 
   const { docs } = await payload.db.find<UpcomingEvent>({
@@ -74,8 +72,6 @@ export const schedulePublishHandler: ServerFunction<SchedulePublishHandlerArgs> 
   timezone,
 }) => {
   const { i18n, payload, user } = req
-
-  await canAccessAdmin({ req })
 
   if (deleteID) {
     const job = await payload.db.findOne<ScheduledPublishJob>({

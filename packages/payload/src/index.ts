@@ -1592,6 +1592,7 @@ export type {
   CollectionConfig,
   CollectionIconProps,
   DataFromCollectionSlug,
+  GenerateCollectionFrontendURL,
   HookOperationType,
   IDTypeForCollectionSlug,
   MeHook as CollectionMeHook,
@@ -2007,6 +2008,7 @@ export type {
   BeforeReadHook as GlobalBeforeReadHook,
   BeforeValidateHook as GlobalBeforeValidateHook,
   DataFromGlobalSlug,
+  GenerateGlobalFrontendURL,
   GlobalAccess,
   GlobalAdminOptions,
   GlobalConfig,
@@ -2144,6 +2146,7 @@ export {
   isSameShape,
   registerBlockInterface,
   registerExplicitInterface,
+  type SchemaPurpose,
   type SchemaVariant,
   withNullableJSONSchemaType,
 } from './utilities/configToJSONSchema.js'
@@ -2190,11 +2193,14 @@ export { flattenAllFields } from './utilities/flattenAllFields.js'
 export { flattenTopLevelFields } from './utilities/flattenTopLevelFields.js'
 export { formatErrors } from './utilities/formatErrors.js'
 export { formatLabels, formatNames, toWords } from './utilities/formatLabels.js'
+export { generateFrontendURL } from './utilities/generateFrontendURL.js'
+export type { GenerateFrontendURLOptions } from './utilities/generateFrontendURL.js'
 export { getBlockSelect } from './utilities/getBlockSelect.js'
 export { getCollectionIDFieldTypes } from './utilities/getCollectionIDFieldTypes.js'
 export { getFieldByPath } from './utilities/getFieldByPath.js'
 export { getObjectDotNotation } from './utilities/getObjectDotNotation.js'
 export { getRequestLanguage } from './utilities/getRequestLanguage.js'
+export { getRequestOrigin } from './utilities/getRequestOrigin.js'
 export { getUniqueFieldValue } from './utilities/getUniqueFieldValue.js'
 export { hasDraftsEnabled, hasDraftValidationEnabled } from './utilities/getVersionsConfig.js'
 export {

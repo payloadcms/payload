@@ -1322,6 +1322,79 @@ test.suite('trash', { config: './config.ts', resetBetweenTests: false }, () => {
           }),
         ).rejects.toThrow(/Cannot restore a version of a trashed document/i)
       })
+
+      test('should restore a version saved while the document was trashed after the document is restored', async ({
+        payload,
+      }) => {
+        const post = await payload.create({
+          collection: postsSlug,
+          data: { title: 'Saved while trashed' },
+          overrideAccess: true,
+        })
+
+        await payload.update({
+          id: post.id,
+          collection: postsSlug,
+          data: { deletedAt: new Date().toISOString() },
+          overrideAccess: true,
+          trash: true,
+        })
+
+        await payload.update({
+          id: post.id,
+          collection: postsSlug,
+          data: { deletedAt: null, title: 'Current' },
+          overrideAccess: true,
+          trash: true,
+        })
+
+        const { docs: versions } = await payload.findVersions({
+          collection: postsSlug,
+          overrideAccess: true,
+          trash: true,
+          where: {
+            and: [{ parent: { equals: post.id } }, { 'version.deletedAt': { exists: true } }],
+          },
+        })
+
+        expect(versions).toHaveLength(1)
+
+        const restored = await payload.restoreVersion({
+          id: versions[0]!.id,
+          collection: postsSlug,
+          overrideAccess: false,
+          user: user.user,
+        })
+
+        expect(restored.title).toBe('Saved while trashed')
+        expect(restored.deletedAt).toBeFalsy()
+
+        const { docs: notTrashed } = await payload.find({
+          collection: postsSlug,
+          overrideAccess: true,
+          where: { id: { equals: post.id } },
+        })
+
+        expect(notTrashed).toHaveLength(1)
+
+        await payload.restoreVersion({
+          id: versions[0]!.id,
+          collection: postsSlug,
+          draft: true,
+          overrideAccess: false,
+          user: user.user,
+        })
+
+        const latestDraft = await payload.findByID({
+          id: post.id,
+          collection: postsSlug,
+          draft: true,
+          overrideAccess: true,
+        })
+
+        expect(latestDraft.title).toBe('Saved while trashed')
+        expect(latestDraft.deletedAt).toBeFalsy()
+      })
     })
 
     test.describe('count operation', () => {

@@ -53,6 +53,7 @@ const nextSuites: TestConfig[] = [
   { file: 'fields__collections__Upload', shards: 1 },
   { file: 'fields__collections__UploadPoly', shards: 1 },
   { file: 'fields__collections__UploadMultiPoly', shards: 1 },
+  { file: 'folders', shards: 1 },
   { file: 'group-by', shards: 1 },
   { file: 'hierarchy', shards: 1 },
   { file: 'hooks', shards: 1 },

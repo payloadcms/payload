@@ -198,7 +198,9 @@ export interface Config {
   collectionsJoins: {
     'access-join-parents': {
       articles: 'access-join-articles';
+      'join_group.articles': 'access-join-articles';
       children: 'access-join-articles' | 'access-join-notes';
+      'join_group.children': 'access-join-articles' | 'access-join-notes';
     };
     'operator-handler-join-parents': {
       children: 'operator-handler-join-articles' | 'operator-handler-join-notes';
@@ -425,6 +427,27 @@ export interface AccessJoinParent {
     docs?: (string | AccessJoinArticle)[];
     hasNextPage?: boolean;
     totalDocs?: number;
+  };
+  join_group?: {
+    children?: {
+      docs?: (
+        | {
+            relationTo?: 'access-join-articles';
+            value: string | AccessJoinArticle;
+          }
+        | {
+            relationTo?: 'access-join-notes';
+            value: string | AccessJoinNote;
+          }
+      )[];
+      hasNextPage?: boolean;
+      totalDocs?: number;
+    };
+    articles?: {
+      docs?: (string | AccessJoinArticle)[];
+      hasNextPage?: boolean;
+      totalDocs?: number;
+    };
   };
   createdBy?: {
     relationTo: 'users';
@@ -1753,6 +1776,12 @@ export interface AccessJoinNotesSelect<T extends boolean = true> {
 export interface AccessJoinParentsSelect<T extends boolean = true> {
   children?: T;
   articles?: T;
+  join_group?:
+    | T
+    | {
+        children?: T;
+        articles?: T;
+      };
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
