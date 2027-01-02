@@ -439,9 +439,15 @@ export const RelationshipInput: React.FC<RelationshipInputProps> = (props) => {
 
       const idsToLoad = ids.filter((id) => {
         return !options.find((optionGroup) =>
-          optionGroup?.options?.find(
-            (option) => option.value === id && option.relationTo === relation,
-          ),
+          optionGroup?.options?.find((option) => {
+            if (!(option.value === id && option.relationTo === relation)) {
+              return false
+            }
+
+            // Treat the untitled fallback label as not loaded yet, so the id is
+            // fetched again and ADD can replace the placeholder with the real title.
+            return option.label !== `${t('general:untitled')} - ID: ${id}`
+          }),
         )
       })
 

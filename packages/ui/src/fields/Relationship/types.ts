@@ -11,7 +11,7 @@ import type {
 } from 'payload'
 
 export type Option = {
-  allowEdit: boolean
+  allowEdit?: boolean
   doc?: Record<string, unknown>
   label: string
   options?: Option[]

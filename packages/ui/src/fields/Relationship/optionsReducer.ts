@@ -34,22 +34,24 @@ export const optionsReducer = (state: OptionGroup[], action: Action): OptionGrou
       const loadedIDs = reduceToIDs(state)
       const newOptions = [...state]
       const optionsToAddTo = newOptions.find(
-        (optionGroup) => optionGroup.label === collection.labels.plural,
+        (optionGroup) => optionGroup.label === getTranslation(collection.labels.plural, i18n),
       )
       const newSubOptions = docs.reduce((docSubOptions, doc) => {
+        const fallback = `${i18n.t('general:untitled')} - ID: ${doc.id}`
+
+        const docTitle = formatDocTitle({
+          collectionConfig: collection,
+          data: doc,
+          dateFormat: config.admin.dateFormat,
+          fallback,
+          i18n,
+        })
+
         if (
           loadedIDs.filter((item) => item.id === doc.id && item.relationTo === relation).length ===
           0
         ) {
           loadedIDs.push({ id: doc.id, relationTo: relation })
-
-          const docTitle = formatDocTitle({
-            collectionConfig: collection,
-            data: doc,
-            dateFormat: config.admin.dateFormat,
-            fallback: `${i18n.t('general:untitled')} - ID: ${doc.id}`,
-            i18n,
-          })
 
           return [
             ...docSubOptions,
@@ -60,6 +62,37 @@ export const optionsReducer = (state: OptionGroup[], action: Action): OptionGrou
               value: doc.id,
             },
           ]
+        }
+
+        // An option may already be loaded with the untitled fallback label when an
+        // earlier fetch resolved before the doc title was available. Replace that
+        // label with the real one instead of dropping the doc, like UPDATE does.
+        // Search every group by value and relationTo, not just the group matched
+        // by the untranslated plural label, which misses the fallback when
+        // labels.plural is an object and the group was stored under the
+        // translated label.
+        if (docTitle !== fallback) {
+          const existingOption =
+            docSubOptions.find(
+              (option) => option.value === doc.id && option.relationTo === relation,
+            ) ??
+            newOptions
+              .find((optionGroup) =>
+                optionGroup.options?.some(
+                  (option) => option.value === doc.id && option.relationTo === relation,
+                ),
+              )
+              ?.options?.find((option) => option.value === doc.id && option.relationTo === relation)
+
+          if (existingOption?.label === fallback) {
+            existingOption.doc = doc
+            existingOption.label = docTitle
+            existingOption.relationTo = relation
+
+            // Drop the placeholder marker instead of forcing allowEdit true, so
+            // the field level allowEdit setting applies again downstream.
+            delete existingOption.allowEdit
+          }
         }
 
         return docSubOptions
@@ -83,7 +116,7 @@ export const optionsReducer = (state: OptionGroup[], action: Action): OptionGrou
         const subOptions = [...optionsToAddTo.options, ...newSubOptions]
 
         optionsToAddTo.options = sort ? sortOptions(subOptions) : subOptions
-      } else {
+      } else if (newSubOptions.length > 0) {
         newOptions.push({
           label: getTranslation(collection.labels.plural, i18n),
           options: sort ? sortOptions(newSubOptions) : newSubOptions,
