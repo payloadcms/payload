@@ -13,7 +13,7 @@ import {
 } from 'payload'
 import { wait } from 'payload/shared'
 import { fileURLToPath } from 'url'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
 import { devUser } from '../credentials.js'
@@ -1437,6 +1437,37 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     expect(jobAfterRun.processingUntil).toBeFalsy()
   })
 
+  test('should apply step retries and log failures when a JSON workflow step throws', async ({
+    payload,
+  }) => {
+    payload.config.jobs.deleteJobOnComplete = false
+
+    const job = await payload.jobs.queue({
+      workflow: 'jsonStepThrowsRetries2',
+      input: {},
+      overrideAccess: true,
+    })
+
+    let hasJobsRemaining = true
+    while (hasJobsRemaining) {
+      const response = await payload.jobs.run({ silent: true, overrideAccess: true })
+      if (response.noJobsRemaining) {
+        hasJobsRemaining = false
+      }
+    }
+
+    const jobAfterRun = await payload.findByID({
+      collection: 'payload-jobs',
+      id: job.id,
+      overrideAccess: true,
+    })
+
+    // Initial attempt + 2 step retries = 3
+    expect(jobAfterRun.totalTried).toBe(3)
+    expect(jobAfterRun.hasError).toBe(true)
+    expect(jobAfterRun.log?.filter((entry) => entry.state === 'failed')).toHaveLength(3)
+  })
+
   test.describe('worker recovery', () => {
     // The child process can share the file-backed SQLite test database.
     test.options(
@@ -2424,6 +2455,115 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
     expect(runResponse.jobStatus).toBeUndefined()
   })
 
+  test('should not claim a job that was cancelled after it was selected as a candidate', async ({
+    payload,
+  }) => {
+    if (!('drizzle' in payload.db)) {
+      return
+    }
+    _internal_jobSystemGlobals.shouldAutoRun = false
+
+    const job = await payload.jobs.queue({
+      workflow: 'longRunning',
+      input: {},
+      overrideAccess: true,
+    })
+    await payload.jobs.cancelByID({ id: job.id, overrideAccess: true })
+
+    // Matching only by id makes the candidate read return the cancelled job,
+    // like a worker that read it just before it was cancelled.
+    const claimed = await payload.db.updateJobs({
+      data: {
+        processingToken: 'stale-worker',
+        processingUntil: new Date(Date.now() + 60_000).toISOString(),
+      },
+      where: { id: { equals: job.id } },
+    })
+
+    const jobAfterClaim = await payload.findByID({
+      collection: 'payload-jobs',
+      id: job.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    expect(claimed).toHaveLength(0)
+    expect(jobAfterClaim.processingToken).toBeFalsy()
+    expect(jobAfterClaim.processingUntil).toBeFalsy()
+  })
+
+  test('should not release a job that another worker claimed after the release selected it', async ({
+    payload,
+  }) => {
+    if (!('drizzle' in payload.db)) {
+      return
+    }
+    _internal_jobSystemGlobals.shouldAutoRun = false
+
+    const job = await payload.jobs.queue({
+      workflow: 'longRunning',
+      input: {},
+      overrideAccess: true,
+    })
+
+    // The first worker holds a lease that has already expired
+    await payload.db.updateJobs({
+      data: {
+        processingToken: 'first-worker',
+        processingUntil: new Date(Date.now() - 1_000).toISOString(),
+      },
+      where: { id: { equals: job.id } },
+    })
+
+    const db = payload.db as unknown as {
+      drizzle: { query: Record<string, unknown> }
+      primaryDrizzle?: { query: Record<string, unknown> }
+      tableNameMap: Map<string, string>
+    }
+    // With read replicas, reads right after a write go to the primary
+    const readDb = db.primaryDrizzle ?? db.drizzle
+    const queryBuilder = readDb.query[db.tableNameMap.get('payload_jobs') as string] as {
+      findMany: (...args: unknown[]) => Promise<unknown>
+    }
+    const originalFindMany = queryBuilder.findMany.bind(queryBuilder)
+
+    // Another worker claims the job right after the release has read it
+    const findManySpy = vi
+      .spyOn(queryBuilder, 'findMany')
+      .mockImplementationOnce(async (...args: unknown[]) => {
+        const selected = await originalFindMany(...args)
+        await payload.db.updateJobs({
+          data: {
+            processingToken: 'other-worker',
+            processingUntil: new Date(Date.now() + 60_000).toISOString(),
+          },
+          where: { id: { equals: job.id } },
+        })
+        return selected
+      })
+
+    try {
+      // Same data the queue sends when it releases a job
+      await payload.db.updateJobs({
+        data: { processingToken: null, processingUntil: null },
+        returning: false,
+        where: { id: { equals: job.id } },
+      })
+    } finally {
+      findManySpy.mockRestore()
+    }
+
+    const jobAfterRelease = await payload.findByID({
+      collection: 'payload-jobs',
+      id: job.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    expect(jobAfterRelease.processingToken).toBe('other-worker')
+    expect(jobAfterRelease.processingUntil).toBeTruthy()
+  })
+
   test('should cancel only the scheduled job with the exact input message', async ({ payload }) => {
     const message = "Editor's Café/UK"
     const waitUntil = new Date(Date.now() + 60_000)
@@ -3360,6 +3500,50 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
       expect(pendingJobFinal.completedAt).toBeDefined()
     })
 
+    test('should not run a job when another runner claimed the same key after the running-keys read', async ({
+      payload,
+    }) => {
+      payload.config.jobs.deleteJobOnComplete = false
+
+      const job1 = await payload.jobs.queue({
+        workflow: 'exclusiveConcurrency',
+        input: { resourceId: 'stale-keys-test', delayMs: 10 },
+        overrideAccess: true,
+      })
+      const job2 = await payload.jobs.queue({
+        workflow: 'exclusiveConcurrency',
+        input: { resourceId: 'stale-keys-test', delayMs: 10 },
+        overrideAccess: true,
+      })
+
+      // Another runner holds a valid lease on job1
+      await payload.db.updateJobs({
+        data: {
+          processingToken: 'other-worker',
+          processingUntil: new Date(Date.now() + 60_000).toISOString(),
+        },
+        where: { id: { equals: job1.id } },
+      })
+
+      // The running-keys read happened before the other runner's claim, so it sees nothing
+      const findSpy = vi.spyOn(payload.db, 'find').mockResolvedValueOnce({ docs: [] } as any)
+
+      try {
+        await payload.jobs.run({ silent: true, limit: 10, overrideAccess: true })
+      } finally {
+        findSpy.mockRestore()
+      }
+
+      const job2After = await payload.findByID({
+        collection: 'payload-jobs',
+        id: job2.id,
+        overrideAccess: true,
+      })
+
+      expect(job2After.completedAt).toBeFalsy()
+      expect(job2After.processingUntil).toBeFalsy()
+    })
+
     test('should pass queue name to concurrency key function for queue-specific concurrency', async ({
       payload,
     }) => {
@@ -3457,6 +3641,35 @@ test.suite('Queues - Payload', { config: './config.ts' }, () => {
         // C should still exist
         expect(jobCAfter).not.toBeNull()
         expect(jobCAfter.concurrencyKey).toBe('supersedes:supersedes-test')
+      })
+
+      test('should not delete cancelled jobs when supersedes is enabled', async ({ payload }) => {
+        payload.config.jobs.deleteJobOnComplete = false
+
+        const cancelledJob = await payload.jobs.queue({
+          workflow: 'supersedesConcurrency',
+          input: { resourceId: 'supersedes-cancelled-test', delayMs: 10 },
+          overrideAccess: true,
+        })
+
+        await payload.jobs.cancelByID({ id: cancelledJob.id, overrideAccess: true })
+
+        await payload.jobs.queue({
+          workflow: 'supersedesConcurrency',
+          input: { resourceId: 'supersedes-cancelled-test', delayMs: 10 },
+          overrideAccess: true,
+        })
+
+        const cancelledJobAfter = await payload
+          .findByID({
+            collection: 'payload-jobs',
+            id: cancelledJob.id,
+            overrideAccess: true,
+          })
+          .catch(() => null)
+
+        expect(cancelledJobAfter).not.toBeNull()
+        expect(cancelledJobAfter?.hasError).toBe(true)
       })
 
       test('should not delete running jobs when supersedes is enabled', async ({ payload }) => {

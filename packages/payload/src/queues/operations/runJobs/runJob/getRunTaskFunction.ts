@@ -164,34 +164,54 @@ export const getRunTaskFunction = <TIsInline extends boolean>(
         })
       }
 
-      if (taskConfig?.onSuccess) {
-        await taskConfig.onSuccess({
-          input,
+      try {
+        if (taskConfig?.onSuccess) {
+          await taskConfig.onSuccess({
+            input,
+            job,
+            req,
+            taskStatus,
+          })
+        }
+
+        const newLogItem: JobLog = {
+          id: generateObjectIdHex(),
+          completedAt: getCurrentDate().toISOString(),
+          executedAt: executedAt.toISOString(),
+          input: input ?? {},
+          output,
+          parent,
+          state: 'succeeded',
+          taskID,
+          taskSlug,
+        }
+
+        await updateJob({
+          log: {
+            $push: newLogItem,
+          } as any,
+          // Skip updating the main job row when appending to its task log on Postgres.
+          updatedAt: null as any,
+        })
+      } catch (err: any) {
+        if (err instanceof JobCancelledError || err instanceof JobRunAbortedError) {
+          throw err
+        }
+        throw new TaskError({
+          executedAt,
+          input: input!,
           job,
-          req,
+          message: err.message || 'Task onSuccess or log update threw an error',
+          output,
+          parent,
+          retriesConfig: finalRetriesConfig,
+          taskConfig,
+          taskID,
+          taskSlug,
           taskStatus,
+          workflowConfig,
         })
       }
-
-      const newLogItem: JobLog = {
-        id: generateObjectIdHex(),
-        completedAt: getCurrentDate().toISOString(),
-        executedAt: executedAt.toISOString(),
-        input: input ?? {},
-        output,
-        parent,
-        state: 'succeeded',
-        taskID,
-        taskSlug,
-      }
-
-      await updateJob({
-        log: {
-          $push: newLogItem,
-        } as any,
-        // Skip updating the main job row when appending to its task log on Postgres.
-        updatedAt: null as any,
-      })
 
       return output
     }) as any
