@@ -33,5 +33,20 @@ describe('fieldReducer', () => {
 
       expect(next.group.errorPaths).toEqual(['group.title'])
     })
+
+    it('should add a deeply nested error to every field that contains it', () => {
+      const state: FormState = {
+        group: { errorPaths: [] },
+        'group.subgroup': { errorPaths: [] },
+      }
+
+      const next = fieldReducer(state, {
+        type: 'ADD_SERVER_ERRORS',
+        errors: [{ message: 'Required', path: 'group.subgroup.title' }],
+      })
+
+      expect(next.group.errorPaths).toEqual(['group.subgroup.title'])
+      expect(next['group.subgroup'].errorPaths).toEqual(['group.subgroup.title'])
+    })
   })
 })
