@@ -2,6 +2,7 @@ import type { Command } from 'commander'
 
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 
 /**
  * Returns the raw value that the command schema will validate.
@@ -78,9 +79,12 @@ const parseJSONInput = async (input: string): Promise<unknown> => {
   switch (input) {
     case '-': {
       json = ''
+      // Keeps characters that are split between two chunks.
+      const decoder = new StringDecoder('utf8')
       for await (const chunk of process.stdin) {
-        json += chunk.toString()
+        json += decoder.write(chunk)
       }
+      json += decoder.end()
       break
     }
 
