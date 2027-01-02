@@ -143,6 +143,14 @@ export const AccessJoinNotes: CollectionConfig = {
       type: 'text',
     },
     {
+      name: 'value',
+      type: 'number',
+    },
+    {
+      name: '_joinSort0',
+      type: 'number',
+    },
+    {
       name: 'availability',
       type: 'text',
     },

@@ -18,6 +18,7 @@ type Args = {
   config: SanitizedConfig
   fields: FlattenedField[]
   locale?: string
+  omitFallbackSort?: boolean
   parentIsLocalized?: boolean
   sort?: Sort
   sortAggregation?: PipelineStage[]
@@ -197,6 +198,7 @@ export const buildSortParam = ({
   config,
   fields,
   locale,
+  omitFallbackSort = false,
   parentIsLocalized = false,
   sort,
   sortAggregation,
@@ -231,6 +233,7 @@ export const buildSortParam = ({
   }
 
   const includeFallbackSort =
+    !omitFallbackSort &&
     !adapter.disableFallbackSort &&
     !isUniqueSort &&
     !(sort.includes(fallbackSort) || sort.includes(fallbackSort.replace('-', '')))

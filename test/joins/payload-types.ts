@@ -352,6 +352,8 @@ export interface AccessJoinArticle {
   id: string;
   parent?: (string | null) | AccessJoinParent;
   title?: string | null;
+  value?: number | null;
+  _joinSort0?: number | null;
   availability?: string | null;
   score?: number | null;
   /**
@@ -469,6 +471,8 @@ export interface AccessJoinNote {
   id: string;
   parent?: (string | null) | AccessJoinParent;
   title?: string | null;
+  value?: number | null;
+  _joinSort0?: number | null;
   availability?: string | null;
   score?: number | null;
   /**
@@ -1692,6 +1696,8 @@ export interface PayloadLlmInstruction {
 export interface AccessJoinArticlesSelect<T extends boolean = true> {
   parent?: T;
   title?: T;
+  value?: T;
+  _joinSort0?: T;
   availability?: T;
   score?: T;
   coordinates?: T;
@@ -1736,6 +1742,8 @@ export interface AccessJoinArticlesSelect<T extends boolean = true> {
 export interface AccessJoinNotesSelect<T extends boolean = true> {
   parent?: T;
   title?: T;
+  value?: T;
+  _joinSort0?: T;
   availability?: T;
   score?: T;
   coordinates?: T;

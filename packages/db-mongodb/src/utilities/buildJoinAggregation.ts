@@ -104,6 +104,8 @@ export const buildJoinAggregation = async ({
       config: adapter.payload.config,
       fields: aggregatedFields,
       locale,
+      // Polymorphic joins already have stable relationTo and _id tiebreakers.
+      omitFallbackSort: true,
       sort: sortJoin,
       timestamps: true,
     })
@@ -115,10 +117,27 @@ export const buildJoinAggregation = async ({
       where: whereJoin,
     })
 
-    const sortProperty = Object.keys(sort)[0]! // assert because buildSortParam always returns at least 1 key.
-    const sortDirection = sort[sortProperty] === 'asc' ? 1 : -1
-
-    const projectSort = sortProperty !== '_id' && sortProperty !== 'relationTo'
+    const sortSpec = buildMultiKeySortSpec(sort)
+    const sortEntries = Object.entries(sortSpec).map(([property, direction], index) => ({
+      direction,
+      property,
+      sortKey: property === '_id' || property === 'relationTo' ? property : `_joinSort${index}`,
+    }))
+    // Keep temporary sort values separate from the polymorphic reference's value field.
+    const projectSort = Object.fromEntries(
+      sortEntries
+        .filter(({ property }) => property !== '_id' && property !== 'relationTo')
+        .map(({ direction, property, sortKey }) => [
+          sortKey,
+          // A dotted path may traverse an array of documents, where a native
+          // document sort and an expression path resolve values differently.
+          // Keep the existing projection for those paths.
+          property.includes('.') ? `$${property}` : buildProjectedSortKey(property, direction),
+        ]),
+    )
+    const projectedSortSpec = Object.fromEntries(
+      sortEntries.map(({ direction, sortKey }) => [sortKey, direction]),
+    )
 
     const aliases: string[] = []
 
@@ -168,8 +187,8 @@ export const buildJoinAggregation = async ({
             ...basePipeline,
             {
               $sort: {
-                [sortProperty]: sortDirection,
-                ...(sortProperty === '_id' ? {} : { _id: 1 }),
+                ...sortSpec,
+                ...('_id' in sortSpec ? {} : { _id: 1 }),
               },
             },
             ...(limitJoin > 0
@@ -183,9 +202,7 @@ export const buildJoinAggregation = async ({
             {
               $project: {
                 value: '$_id',
-                ...(projectSort && {
-                  [sortProperty]: 1,
-                }),
+                ...projectSort,
                 relationTo: 1,
               },
             },
@@ -242,9 +259,9 @@ export const buildJoinAggregation = async ({
           $sortArray: {
             input: `$${as}.docs`,
             sortBy: {
-              [sortProperty]: sortDirection,
-              ...(sortProperty === 'relationTo' ? {} : { relationTo: 1 }),
-              ...(sortProperty === '_id' ? {} : { _id: 1 }),
+              ...projectedSortSpec,
+              ...('relationTo' in sortSpec ? {} : { relationTo: 1 }),
+              ...('_id' in sortSpec ? {} : { _id: 1 }),
             },
           },
         },
@@ -273,6 +290,18 @@ export const buildJoinAggregation = async ({
         },
       })
     }
+
+    aggregate.push({
+      $set: {
+        [`${as}.docs`]: {
+          $map: {
+            as: 'doc',
+            in: { relationTo: '$$doc.relationTo', value: '$$doc.value' },
+            input: `$${as}.docs`,
+          },
+        },
+      },
+    })
   }
 
   for (const slug of Object.keys(joinConfig)) {
@@ -338,8 +367,7 @@ export const buildJoinAggregation = async ({
         sort: useDrafts ? getQueryDraftsSort({ collectionConfig, sort: sortJoin }) : sortJoin,
         timestamps: true,
       })
-      const sortProperty = Object.keys(sort)[0]!
-      const sortDirection = sort[sortProperty] === 'asc' ? 1 : -1
+      const sortSpec = buildMultiKeySortSpec(sort)
 
       const $match = await JoinModel.buildQuery({
         locale,
@@ -356,7 +384,7 @@ export const buildJoinAggregation = async ({
       const pipeline: Exclude<PipelineStage, PipelineStage.Merge | PipelineStage.Out>[] = [
         { $match },
         {
-          $sort: { [sortProperty]: sortDirection },
+          $sort: sortSpec,
         },
       ]
 
@@ -521,3 +549,38 @@ export const buildJoinAggregation = async ({
 
   return aggregate
 }
+
+const buildMultiKeySortSpec = (sort: Record<string, string>): Record<string, -1 | 1> =>
+  Object.fromEntries(
+    Object.entries(sort).map(([property, direction]) => [property, direction === 'asc' ? 1 : -1]),
+  )
+
+// A document sort uses the smallest array element for ascending order and the
+// largest for descending order. $sortArray instead compares whole array values
+// lexicographically. Project comparable keys so lookup pagination and the
+// merged sort use the same ordering, without discarding the lookup's limit.
+// Empty arrays sort before null/missing in MongoDB, so distinguish them from
+// ordinary values; null and missing share the same sort key.
+const buildProjectedSortKey = (property: string, direction: -1 | 1) => ({
+  $let: {
+    in: {
+      $cond: [
+        { $isArray: '$$source' },
+        {
+          $cond: [
+            { $eq: [{ $size: '$$source' }, 0] },
+            { rank: 0, value: null },
+            {
+              rank: 1,
+              value: {
+                $arrayElemAt: [{ $sortArray: { input: '$$source', sortBy: direction } }, 0],
+              },
+            },
+          ],
+        },
+        { rank: 1, value: { $ifNull: ['$$source', null] } },
+      ],
+    },
+    vars: { source: `$${property}` },
+  },
+})

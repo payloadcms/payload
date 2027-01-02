@@ -36,14 +36,188 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
       )
     }
 
-    const identity = ({ relationTo, value }: { relationTo: string; value: number | string }) =>
-      `${relationTo}:${value}`
+    const aggregations = (payload.db as unknown as MongooseAdapter).useJoinAggregations
+    expect(!aggregations || String(notes.at(-1)?.value) < String(articles[0]?.value)).toBe(true)
+    expect(referenceIdentities(documents, aggregations)).toEqual(
+      referenceIdentities([...articles, ...notes], aggregations),
+    )
+  })
 
-    expect(documents.map(identity).sort()).toEqual([...articles, ...notes].map(identity).sort())
+  test('should sort using a value field without replacing polymorphic IDs', async ({ payload }) => {
+    const { parentID } = await createJoinedDocuments({ payload })
+    const ranked = []
 
-    if ((payload.db as unknown as MongooseAdapter).useJoinAggregations) {
-      expect(String(notes.at(-1)?.value) < String(articles[0]?.value)).toBe(true)
-      expect(documents).toEqual([...articles, ...notes])
+    for (const [collection, value] of [
+      [accessJoinArticlesSlug, 2],
+      [accessJoinNotesSlug, 9],
+      [accessJoinArticlesSlug, 5],
+    ] as const) {
+      const child = await payload.create({
+        collection,
+        data: { _joinSort0: value, parent: parentID, title: 'Same title', value },
+        depth: 0,
+        overrideAccess: true,
+      })
+      ranked.push({ relationTo: collection, value: child.id })
+    }
+
+    const parent = await payload.findByID({
+      collection: accessJoinParentsSlug,
+      id: parentID,
+      depth: 0,
+      overrideAccess: true,
+      joins: { children: { sort: ['title', '-value'] } },
+    })
+
+    expect(parent.children?.docs).toEqual([ranked[1], ranked[2], ranked[0]])
+
+    const sortedByAliasName = await payload.findByID({
+      collection: accessJoinParentsSlug,
+      id: parentID,
+      depth: 0,
+      overrideAccess: true,
+      joins: { children: { sort: ['-_joinSort0', 'title'] } },
+    })
+
+    expect(sortedByAliasName.children?.docs).toEqual([ranked[1], ranked[2], ranked[0]])
+  })
+
+  for (const direction of ['tags', '-tags'] as const) {
+    test(`should paginate array-valued secondary sorts and preserve native order with aggregations (${direction})`, async ({
+      payload,
+    }) => {
+      const { parentID } = await createJoinedDocuments({ payload })
+      const collections = [accessJoinArticlesSlug, accessJoinNotesSlug] as const
+      const cases = [
+        ['unavailable', 'allowed-marker'],
+        ['not-permitted', 'available'],
+        ['not-permitted'],
+        ['allowed-marker', 'unavailable'],
+        [],
+        undefined,
+      ] as const
+      for (const tags of cases) {
+        await payload.create({
+          collection: collections[0],
+          data: { parent: parentID, tags: tags ? [...tags] : undefined, title: 'Same title' },
+          depth: 0,
+          overrideAccess: true,
+        })
+      }
+
+      const sort = ['title', direction, 'id']
+      const direct = await payload.find({
+        collection: collections[0],
+        depth: 0,
+        limit: 0,
+        overrideAccess: true,
+        pagination: false,
+        sort,
+        where: { parent: { equals: parentID } },
+      })
+
+      const ids = direct.docs.map(({ id }) => ({ relationTo: collections[0], value: id }))
+      const documents = []
+      for (let page = 1; page <= cases.length; page++) {
+        const parent = await payload.findByID({
+          collection: accessJoinParentsSlug,
+          depth: 0,
+          id: parentID,
+          joins: { children: { count: true, limit: 1, page, sort } },
+          overrideAccess: true,
+        })
+        documents.push(...(parent.children?.docs ?? []))
+        expect(parent.children?.totalDocs).toBe(cases.length)
+        expect(parent.children?.hasNextPage).toBe(page < cases.length)
+      }
+
+      // The aggregation pipeline preserves MongoDB's BSON sort semantics.
+      // The compatibility fallback uses JavaScript comparisons, including a
+      // different treatment of empty arrays and null/missing values.
+      const aggregations = (payload.db as unknown as MongooseAdapter).useJoinAggregations
+      expect(referenceIdentities(documents, aggregations)).toEqual(
+        referenceIdentities(ids, aggregations),
+      )
+    })
+  }
+
+  test('should paginate mixed array sort keys across both targets and preserve native order with aggregations', async ({
+    payload,
+  }) => {
+    const { parentID } = await createJoinedDocuments({ payload })
+    const cases = [
+      [accessJoinArticlesSlug, ['unavailable', 'allowed-marker']],
+      [accessJoinNotesSlug, ['not-permitted', 'available']],
+      [accessJoinArticlesSlug, ['not-permitted']],
+      [accessJoinNotesSlug, ['allowed-marker', 'unavailable']],
+      [accessJoinArticlesSlug, []],
+      [accessJoinNotesSlug, undefined],
+      [accessJoinArticlesSlug, ['available']],
+      [accessJoinNotesSlug, ['available', 'not-permitted']],
+      [accessJoinNotesSlug, null],
+      [accessJoinArticlesSlug, undefined],
+    ] as const
+
+    const adapter = payload.db as unknown as MongooseAdapter
+    const references = []
+    for (const [collection, tags] of cases) {
+      const child = await payload.create({
+        collection,
+        data: { parent: parentID, tags: tags ? [...tags] : undefined, title: 'Same title' },
+        depth: 0,
+        overrideAccess: true,
+      })
+      references.push({ relationTo: collection, value: child.id })
+      // Distinguish an empty array from an absent or null field in stored
+      // documents even if Payload defaults the omitted select to an array.
+      const model = adapter.collections[collection]!
+      if (tags === undefined) {
+        await model.updateOne({ _id: child.id }, { $unset: { tags: 1 } })
+      } else if (tags === null) {
+        await model.updateOne({ _id: child.id }, { $set: { tags: null } })
+      }
+    }
+
+    const articles = adapter.collections[accessJoinArticlesSlug]!
+    const notes = adapter.collections[accessJoinNotesSlug]!
+    const match = { $match: { $expr: { $eq: [{ $toString: '$parent' }, String(parentID)] } } }
+
+    for (const order of [1, -1] as const) {
+      const documents = []
+      const sort = ['title', order === 1 ? 'tags' : '-tags']
+      for (let page = 1; page <= cases.length / 2; page++) {
+        const parent = await payload.findByID({
+          collection: accessJoinParentsSlug,
+          depth: 0,
+          id: parentID,
+          joins: { children: { count: true, limit: 2, page, sort } },
+          overrideAccess: true,
+        })
+        documents.push(...(parent.children?.docs ?? []))
+        expect(parent.children?.totalDocs).toBe(cases.length)
+        expect(parent.children?.hasNextPage).toBe(page < cases.length / 2)
+      }
+
+      let expected = references
+      if (adapter.useJoinAggregations) {
+        // A single native MongoDB document sort after a union is the independent
+        // reference for the two bounded lookups and their in-memory merge.
+        expected = await articles.aggregate([
+          match,
+          { $set: { relationTo: { $literal: accessJoinArticlesSlug } } },
+          {
+            $unionWith: {
+              coll: notes.collection.name,
+              pipeline: [match, { $set: { relationTo: { $literal: accessJoinNotesSlug } } }],
+            },
+          },
+          { $sort: { title: 1, tags: order, relationTo: 1, _id: 1 } },
+          { $project: { _id: 0, relationTo: 1, value: { $toString: '$_id' } } },
+        ])
+      }
+      expect(referenceIdentities(documents, adapter.useJoinAggregations)).toEqual(
+        referenceIdentities(expected, adapter.useJoinAggregations),
+      )
     }
   })
 
@@ -192,6 +366,18 @@ test.suite('Polymorphic join pagination', { config: './config.ts', db: 'mongo' }
     }
   }
 })
+
+/**
+ * Native aggregations must match the database's order. Compatibility mode
+ * must still return exactly the same references across all pages.
+ */
+function referenceIdentities(
+  references: { relationTo: string; value: number | string }[],
+  preserveOrder: boolean,
+): string[] {
+  const identities = references.map(({ relationTo, value }) => `${relationTo}:${value}`)
+  return preserveOrder ? identities : identities.sort()
+}
 
 async function createJoinedDocuments({
   payload,
