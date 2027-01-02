@@ -20,6 +20,7 @@ import { test } from '../__helpers/int/vitest.js'
 import { mongooseList } from '../__helpers/shared/isMongoose.js'
 import {
   requestHeaders,
+  restrictedFieldAfterReadCalls,
   setInheritedReadVersionsAllowedID,
   setInheritedReadVersionsAllowedVersionID,
 } from './getConfig.js'
@@ -2704,6 +2705,26 @@ test.suite('Access Control', { config: './config.ts', resetBetweenTests: false }
         const retrievedDoc = await payload.findByID({ id, collection: slug, overrideAccess: false })
 
         expect(retrievedDoc.restrictedField).toBeUndefined()
+      })
+
+      test('should not run afterRead hooks for fields without read access', async ({ payload }) => {
+        const { id } = await createDoc({ payload }, { restrictedField: 'restricted' })
+
+        restrictedFieldAfterReadCalls.count = 0
+        const retrievedDoc = await payload.findByID({ id, collection: slug, overrideAccess: false })
+
+        expect(retrievedDoc.restrictedField).toBeUndefined()
+        expect(restrictedFieldAfterReadCalls.count).toBe(0)
+
+        restrictedFieldAfterReadCalls.count = 0
+        const docWithOverrideAccess = await payload.findByID({
+          id,
+          collection: slug,
+          overrideAccess: true,
+        })
+
+        expect(docWithOverrideAccess.restrictedField).toBe('restricted')
+        expect(restrictedFieldAfterReadCalls.count).toBe(1)
       })
 
       test.for(['AND', 'OR', 'AnD', 'oR'])(
