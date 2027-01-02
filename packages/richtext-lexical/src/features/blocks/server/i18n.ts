@@ -246,10 +246,10 @@ export const i18n: Partial<GenericLanguages> = {
   },
   sk: {
     inlineBlocks: {
-      create: 'Vytvorte {{label}}',
+      create: 'Vytvoriť {{label}}',
       edit: 'Upraviť {{label}}',
       label: 'Inline bloky',
-      remove: 'Odstráňte {{label}}',
+      remove: 'Odstrániť {{label}}',
     },
     label: 'Bloky',
   },

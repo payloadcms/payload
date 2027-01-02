@@ -111,7 +111,7 @@ export const i18n: Partial<GenericLanguages> = {
   },
   sk: {
     label: 'Odkaz',
-    loadingWithEllipsis: 'Načítava sa...',
+    loadingWithEllipsis: 'Načítavanie...',
   },
   sl: {
     label: 'Povezava',

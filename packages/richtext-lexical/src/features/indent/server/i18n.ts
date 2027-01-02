@@ -154,7 +154,7 @@ export const i18n: Partial<GenericLanguages> = {
       'Нажмите Escape, затем Tab или Shift+Tab, чтобы переместить фокус за пределы редактора.',
   },
   sk: {
-    decreaseLabel: 'Znížiť odsadenie',
+    decreaseLabel: 'Zmenšiť odsadenie',
     increaseLabel: 'Zväčšiť odsadenie',
     keyboardHint: 'Na presunutie fokusu mimo editora stlačte Escape a potom Tab alebo Shift+Tab.',
   },

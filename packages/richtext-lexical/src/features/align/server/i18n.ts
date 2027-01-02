@@ -164,7 +164,7 @@ export const i18n: Partial<GenericLanguages> = {
     alignRightLabel: 'Выровнять по правому краю',
   },
   sk: {
-    alignCenterLabel: 'Vycentrovať',
+    alignCenterLabel: 'Zarovnať na stred',
     alignJustifyLabel: 'Zarovnať do bloku',
     alignLeftLabel: 'Zarovnať doľava',
     alignRightLabel: 'Zarovnať doprava',
